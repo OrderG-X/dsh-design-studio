@@ -421,6 +421,10 @@ if (!bin) {
     // 调样式改了槽位本身的内边距、插件里用了同名的 .dsh-head：都不算外框被改；外框根节点字号被盖：算；插件里 12px 的小按钮：报点击区太小
     fs.writeFileSync(path.join(site, 'fr-slot.html'), filled.replace('<div data-slot="main">', '<div data-slot="main" class="pomo-wrap" style="padding-left: 24px">').replace('<section class="pomo">', '<header class="dsh-head" style="height: 48px">番茄钟设置</header><section class="pomo">'))
     fs.writeFileSync(path.join(site, 'fr-root.html'), filled.replace('</head>', '<style>.dsh-app { font-size: 18px }</style>\n</head>'))
+    // 嵌入式屏幕：合规的一屏什么都不报；超高、毛玻璃、文字阴影、径向 / 斜向渐变、3 种字体、6 种字号、30px 的按钮都报
+    const emHead = '<!doctype html><html><head><meta charset="utf-8"><meta name="dsh-design" content="embedded"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101418;color:#e8edf2;font-family:Arial,sans-serif}button{font-family:inherit}'
+    fs.writeFileSync(path.join(site, 'em-ok.html'), emHead + '.top{height:48px;display:flex;align-items:center;padding:0 16px;font-size:18px;background:#1b2128}.main{display:flex;gap:16px;padding:16px}.card{flex:1;height:300px;border-radius:12px;background:linear-gradient(180deg,#1f2933,#161c22);box-shadow:0 4px 12px rgba(0,0,0,.4);padding:16px;font-size:14px}.big{font-size:48px}button{width:120px;height:48px;font-size:18px;border:0;border-radius:8px;background:#1f5fd0;color:#fff}</style></head><body><div class="top">咖啡机</div><div class="main"><div class="card"><div class="big">92.5</div>水温</div><div class="card">选饮品<br><button>开始</button></div></div></body></html>')
+    fs.writeFileSync(path.join(site, 'em-bad.html'), emHead + '.glass{backdrop-filter:blur(12px);height:60px;font-size:13px}.glow{text-shadow:0 0 8px #0ff;font-size:15px;font-family:Georgia,serif}.rad{height:80px;background:radial-gradient(circle,#345,#123);font-size:17px;font-family:Courier,monospace}.diag{height:80px;background:linear-gradient(135deg,#345,#123);font-size:19px}.tall{height:400px;font-size:21px;display:flex;align-items:flex-end}button{width:30px;height:30px;font-size:23px}</style></head><body><div class="glass">毛玻璃</div><div class="glow">发光字</div><div class="rad">径向</div><div class="diag">斜向</div><button>+</button><div class="tall">很高</div></body></html>')
     fs.writeFileSync(path.join(site, 'fr-tap.html'), filled.replace('<section class="pomo">', '<section class="pomo"><button style="width: 12px; height: 12px; padding: 0; border: 0" aria-label="设置"></button>'))
   }
   // 图表：四种样图（fixtures/diagram）+ 技能目录里的 tokens.css、diagram.css；再加一张写错的
@@ -890,6 +894,16 @@ document.getElementById('f').src = q.get('src')
     const clipRow = more.find((r) => r.key === 'clip.html'), frontRow = more.find((r) => r.key === 'front.html')
     check('真浏览器：被外层裁掉、本来就看不见的字伸到底栏位置，不算压住', clipRow && !clipRow.issues.some((x) => x.type === 'covered'), JSON.stringify(clipRow && clipRow.issues))
     check('真浏览器：画在底栏上面的字不算压住，也不报「压住内容」', frontRow && !frontRow.issues.some((x) => x.type === 'covered') && frontRow.metrics.bars.every((x) => x.gap === null || x.gap >= 0), JSON.stringify(frontRow && [frontRow.issues, frontRow.metrics]))
+    {
+      const em = await measureAll(b, { screens: ['em-ok.html', 'em-bad.html'].map((key) => ({ key, url: `${entry.origin}/${key}`, label: key })), sizes: [[800, 480]], kind: 'embedded' })
+      const ok = em.find((r) => r.key === 'em-ok.html'), bad = em.find((r) => r.key === 'em-bad.html')
+      const ty = (r, t) => (r ? r.issues.filter((x) => x.type === t) : [])
+      check('真浏览器嵌入式：合规的一屏（两色竖向渐变、一层阴影、4 种字号、48 高的按钮）什么都不报', ok && ok.issues.length === 0, JSON.stringify(ok && ok.issues))
+      const fx = ty(bad, 'emfx').flatMap((x) => x.fx)
+      check('真浏览器嵌入式：超高报「整屏放不下」（严重），毛玻璃、文字阴影、径向和斜向渐变都报「画不出来」', ty(bad, 'emfit').length === 1 && ty(bad, 'emfit')[0].sev === 2 && ty(bad, 'emfit')[0].vh === 480 && ['backdrop', 'tshadow', 'grad'].every((c) => fx.includes(c)) && ty(bad, 'emfx').filter((x) => x.fx.includes('grad')).length === 2, JSON.stringify(bad && bad.issues.map((x) => [x.type, x.fx || x.h])))
+      check('真浏览器嵌入式：字号超过 4 种、字体超过 2 种、800 宽屏按钮不到 44 都报', ty(bad, 'fonts').length === 1 && ty(bad, 'fonts')[0].max === 4 && ty(bad, 'emfont').length === 1 && ty(bad, 'emfont')[0].n === 3 && ty(bad, 'tap').some((x) => x.min === 44), JSON.stringify(bad && bad.issues.map((x) => [x.type, x.n, x.min])))
+      check('嵌入式：给模型的字说清画不出来的是什么、怎么换', /毛玻璃（backdrop-filter）/.test(detailOf({ type: 'emfx', fx: ['backdrop'] })) && /删减内容/.test(detailOf({ type: 'emfit', h: 700, vh: 480 })) && /最多 4 种/.test(detailOf({ type: 'fonts', sizes: [12, 14, 16, 18, 20], max: 4 })))
+    }
     const miniScreens = ['mini.html', 'mini-ok.html'].map((key) => ({ key, url: `${entry.origin}/${key}`, label: key }))
     const mp = await measureAll(b, { screens: miniScreens, sizes: [[375, 812]], kind: 'miniprogram' })
     const capOf = (r) => (r ? r.issues.filter((x) => x.type === 'capsule') : [])

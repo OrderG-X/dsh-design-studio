@@ -11,7 +11,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import http from 'node:http'
-import { detectProject, projectFor, defaultFramework, routeOf, pagePathOf, sharedParts, slotHtml, isFramed, implUrl, implServe, handoffMd, handoffScreens, findHandoffScreen, buildHandoff, compareScreens, diffIn, blockAt, FRAMEWORKS, defaultDest, pickedDest, within, localOnly } from '../lib/handoff.js'
+import { IMAGE_FILE, imageDims, detectProject, projectFor, isCode, defaultFramework, routeOf, pagePathOf, sharedParts, slotHtml, isFramed, implUrl, implServe, handoffMd, handoffScreens, findHandoffScreen, buildHandoff, compareScreens, diffIn, blockAt, FRAMEWORKS, defaultDest, pickedDest, within, localOnly, collectEmbeddedFonts, embeddedAssetsMd, embeddedTextFonts } from '../lib/handoff.js'
 import { compareTool, handoffTool, studio } from '../lib/index.js'
 import { createHub } from '../lib/serve.js'
 import { findBrowser, createBrowser } from '../lib/browser.js'
@@ -38,7 +38,7 @@ const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ha
   fs.writeFileSync(path.join(p, 'package.json'), JSON.stringify({ dependencies: { nuxt: '3', vue: '3' } }))
   check('项目：Nuxt 算 vue', detectProject(p).framework === 'vue' && detectProject(p).label === 'Nuxt')
 }
-check('框架：六种都有名字，新建命令带项目名占位（原生小程序、纯 HTML 没有脚手架）', Object.keys(FRAMEWORKS).join() === 'react,vue,next,html,uniapp,weapp' && FRAMEWORKS.react.create.includes('{name}') && FRAMEWORKS.uniapp.create.includes('{name}') && !FRAMEWORKS.html.create && !FRAMEWORKS.weapp.create)
+check('框架：八种都有名字，新建命令带项目名占位（原生小程序、纯 HTML、嵌入式没有脚手架）', Object.keys(FRAMEWORKS).join() === 'react,vue,next,html,uniapp,weapp,lvgl,qml' && FRAMEWORKS.react.create.includes('{name}') && FRAMEWORKS.uniapp.create.includes('{name}') && !FRAMEWORKS.html.create && !FRAMEWORKS.weapp.create)
 
 // ── 小程序项目（issue #4）：uni-app（命令行 / HBuilderX）、微信原生、Taro ──
 {
@@ -117,6 +117,8 @@ check('地址：端口 → localhost；本机地址原样；本地文件 → fil
   msg = ''
   try { implUrl('notes.txt', site) } catch (e) { msg = e.message }
   check('地址：不是 .html 的文件不比', /只比网页/.test(msg), msg)
+  fs.writeFileSync(path.join(site, 'shot.PNG'), 'x')
+  check('地址：截图文件（PNG / JPG）也能比，不带 #参数', implUrl('shot.PNG', site).endsWith('/shot.PNG') && IMAGE_FILE.test('a.jpeg') && !IMAGE_FILE.test('a.svg'))
   msg = ''
   try { implUrl(tmp) } catch (e) { msg = e.message }
   check('地址：没有 index.html 的文件夹不比', /index\.html/.test(msg), msg)
@@ -215,6 +217,7 @@ check('本机：localhost / 127.0.0.1 / ::1、本地文件算；外网、别的�
   check('monorepo 根目录：Nx 集成式（nx.json，根上没有 project.json）算；Nx 单项目（有 project.json）不算', isMono({ 'package.json': '{"devDependencies":{"nx":"20"}}', 'nx.json': '{}' }) && !isMono({ 'package.json': '{"devDependencies":{"nx":"20"}}', 'nx.json': '{}', 'project.json': '{}' }))
   const odd = (c) => { const d = mk(`odd-${++mi}`, { 'package.json': c }); try { return detectProject(d).pkg } catch (e) { return 'throw ' + e.message } }
   check('package.json 是 null / 数组 / 写坏了 / 带 BOM：不抛错，能读的照读', odd('null') === false && odd('[1]') === false && odd('{oops') === false && odd('\uFEFF{"dependencies":{"vue":"3"}}') === true)
+  check('默认框架：嵌入式屏幕的设计放进纯 HTML 站点 / React 项目 → 还是 LVGL（只出 LVGL / QML）', defaultFramework(detectProject(path.join(pk, 'static')), 'embedded') === 'lvgl' && defaultFramework(detectProject(preact), 'embedded') === 'lvgl')
   check('默认框架：认得出的项目跟它一样、纯 HTML 站点纯 HTML、别的 React', defaultFramework(detectProject(preact)) === 'same' && defaultFramework(detectProject(path.join(pk, 'static'))) === 'html' && defaultFramework(detectProject(path.join(pk, 'api'))) === 'react' && defaultFramework(detectProject(path.join(pk, 'nope'))) === 'react' && defaultFramework(null) === 'react')
   const ng = mk('ng', { 'package.json': '{"dependencies":{"@angular/core":"20"}}', 'src/index.html': '<app-root></app-root>', 'src/main.ts': '' })
   const lib = mk('lib', { 'package.json': '{"name":"lib"}', 'docs/index.html': '<h1>docs</h1>' })
@@ -225,6 +228,168 @@ check('本机：localhost / 127.0.0.1 / ::1、本地文件算；外网、别的�
     check('在里面：软链接的别名也认得出是设计目录', within(path.join(tmp, 'alias'), des) && within(path.join(tmp, 'alias', 'src'), des))
   }
   if (process.platform === 'darwin' || process.platform === 'win32') check('在里面：大小写不同也算（mac / Windows）', within(path.join(ws, 'shop design', 'src'), des))
+}
+
+// ── 嵌入式工程和交接包 ──
+{
+  const mk = (name, files) => {
+    const dir = path.join(tmp, name)
+    for (const [rel, source] of Object.entries(files)) {
+      const file = path.join(dir, rel)
+      fs.mkdirSync(path.dirname(file), { recursive: true })
+      fs.writeFileSync(file, source)
+    }
+    return dir
+  }
+  const version = (major, minor, patch) => `#define LVGL_VERSION_MAJOR ${major}\n#define LVGL_VERSION_MINOR ${minor}\n#define LVGL_VERSION_PATCH ${patch}\n`
+  const cube = mk('cube', {
+    'Middlewares/Third_Party/lvgl/lvgl.h': version(8, 3, 11),
+    'Core/Inc/lv_conf.h': '// #define LV_COLOR_DEPTH 32\n#define LV_COLOR_DEPTH (16)\n#define LV_USE_FONT_COMPRESSED 0',
+    'station.ioc': '',
+    'Debug/lvgl/lv_version.h': version(9, 6, 0),
+  })
+  const cubeProject = detectProject(cube)
+  check('嵌入式工程：LVGL 8.3 的 lvgl.h、CubeIDE 和 lv_conf.h', isCode(cubeProject) && !cubeProject.pkg && cubeProject.framework === 'lvgl' &&
+    cubeProject.label === 'LVGL 8.3（STM32CubeIDE，16 位色）' && cubeProject.lvgl.patch === 11 && cubeProject.lvgl.fontCompressed === 0 &&
+    cubeProject.lvgl.at === 'Middlewares/Third_Party/lvgl', JSON.stringify(cubeProject))
+  const settings = {
+    'Middlewares/Third_Party/lvgl/lv_version.h': '#warning deprecated\n#include "../include/lvgl/lv_version.h"', // 9.6 真文件就是这么写的
+    'Middlewares/Third_Party/lvgl/include/lvgl/lv_version.h': version(9, 6, 0),
+    'CMakeLists.txt': 'project(firmware)',
+    'lv_conf.h': '#define LV_COLOR_FORMAT_DEFAULT LV_COLOR_FORMAT_RGB565\n#define LV_USE_FONT_COMPRESSED 1',
+  }
+  const modern = mk('lvgl96', settings)
+  const modernProject = detectProject(modern)
+  check('嵌入式工程：LVGL 9.6 转发头、CMake 和新版色格式', modernProject.framework === 'lvgl' &&
+    modernProject.label === 'LVGL 9.6（CMake，16 位色）' && modernProject.lvgl.fontCompressed === 1 &&
+    modernProject.lvgl.at === 'Middlewares/Third_Party/lvgl', JSON.stringify(modernProject))
+  const middle = mk('lvgl92', { 'lib/lvgl/lv_version.h': version(9, 2, 2), 'platformio.ini': '' })
+  const skips = mk('no-embedded', Object.fromEntries(['.git', 'build', 'Debug', 'Release', 'node_modules', 'a/b/c/d/e']
+    .map((dir) => [dir + '/lv_version.h', version(9, 6, 0)])))
+  check('嵌入式工程：跳过构建目录和四层以外的头文件', detectProject(skips).framework === '')
+  // 工作区里放着几个工程：工作区本身不算工程（不然代码会被放进工作区根目录、跟着子工程的版本写）
+  const ews = mk('emb-ws', { 'fw-a/Middlewares/Third_Party/lvgl/lvgl.h': version(8, 3, 11), 'fw-a/a.ioc': '', 'fw-b/lib/lvgl/lv_version.h': version(9, 6, 0), 'fw-b/platformio.ini': '', 'notes/readme.md': 'x' })
+  check('嵌入式工程：只有子文件夹里是工程的工作区不算工程；子工程各认各的', detectProject(ews).framework === '' && detectProject(path.join(ews, 'fw-a')).lvgl?.major === 8 && detectProject(path.join(ews, 'fw-b')).lvgl?.minor === 6
+    && projectFor(path.join(ews, 'fw-b', 'ui')).lvgl?.minor === 6, JSON.stringify(detectProject(ews)))
+  // 工程里另放着一份别的 LVGL（例子、备份）：只认常放的位置
+  const odd = mk('odd', { 'lib/lvgl/lv_version.h': version(9, 2, 2), 'platformio.ini': '', 'docs/old/backup/x/lv_version.h': version(8, 3, 0) })
+  check('嵌入式工程：只认 LVGL 常放的位置', detectProject(odd).lvgl?.minor === 2, JSON.stringify(detectProject(odd).lvgl))
+  const qt6 = mk('qt6', { 'CMakeLists.txt': '# find_package(Qt5 COMPONENTS Quick)\nfind_package(Qt6 6.5 REQUIRED COMPONENTS\n  Core Quick)\nqt_add_qml_module(app URI Station)' })
+  const qt5 = mk('qt5', { 'station.pro': 'QT_MAJOR_VERSION = 5\nQT += core \\\n quick qml\n' })
+  const qtUnknown = mk('qt-unknown', { 'station.pro': 'QT += quick' })
+  const qtModule = mk('qt-module', { 'qml/qmldir': 'module Station', 'qml/Station.qml': 'import QtQuick' })
+  const qtDesign = mk('qt-design', { 'station.qmlproject': '' })
+  const qtDual = mk('qt-dual', { 'CMakeLists.txt': 'find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Quick)\nfind_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Quick)' })
+  check('嵌入式工程：识别 Qt 6 CMake、Qt 5 qmake，qmake 或双版本 CMake 未指定就保留未知', detectProject(qt6).label === 'Qt 6 QML（CMake）' &&
+    detectProject(qt5).qt?.major === 5 && detectProject(qt5).qt?.build === 'qmake' && detectProject(qtUnknown).qt?.major === 0 &&
+    detectProject(qtDual).qt?.major === 0)
+  check('嵌入式工程：识别 qmlproject 和 qmldir 模块', detectProject(qtModule).framework === 'qml' && detectProject(qtDesign).qt?.build === 'Qt Design Studio')
+  const layout = path.join(cube, 'Core', 'Src')
+  fs.mkdirSync(layout)
+  check('嵌入式工程：默认跟现有工程、工程目录或子目录可直接选，新稿默认 LVGL',
+    defaultFramework(cubeProject, 'embedded') === 'same' && defaultFramework(null, 'embedded') === 'lvgl' &&
+    defaultFramework(detectProject(qt6)) === 'same' && pickedDest(cube).dest === cube && projectFor(layout).dir === cube &&
+    defaultFramework(projectFor(path.join(layout, 'new-ui'))) === 'same' &&
+    pickedDest(layout).dest === layout && defaultDest(path.join(tmp, 'other-design'), cube, cubeProject) === cube)
+  check('嵌入式目标：两种都手搭骨架，无路由依赖', ['lvgl', 'qml'].every((target) => FRAMEWORKS[target].create === '' && FRAMEWORKS[target].router === ''))
+
+  const root = mk('station-design', {
+    'fonts/设备字体 A.ttf': '',
+    'tokens.css': ':root { --font-size-sm: 12px; --text-base: var(--normal); --normal: 1rem; --radius: 9px; }',
+    'css/screen.css': '.logo { width: 80px; height: 24px; } .copy { font-size: 20px; }',
+    'mock.json': JSON.stringify({ values: ['流量', { state: '报警' }] }),
+    'home.html': '<head><title>无关</title><link rel="stylesheet" href="css/screen.css"><meta name="dsh-states" content="idle:运行,warn:报警"></head>' +
+      '<!-- 注释 --><style>/* font-size:100px */p{font-size:24px}</style><script>忽略</script>' +
+      '<p>温度 &#x8BBE; &deg; &#x20000; &amp;</p><img class="logo" src="img/logo.png"><input placeholder="湿度" style="font-size: 28px"><a data-back href="details.html">返回</a>',
+    'details.html': '<p style="font: bold 32px/64px sans-serif">设置</p><svg width="18" height="20"><use href="icons.svg#settings"></use></svg>',
+  })
+  const screens = handoffScreens(root)
+  const rows = screens.map((sc) => ({ ...sc, shots: [sc.label + '-1.jpg'] }))
+  const htmlByKey = new Map(screens.map((sc) => [sc.key, fs.readFileSync(path.join(root, sc.key), 'utf8')]))
+  const mockData = { values: ['流量', { state: '报警' }] }
+  const font = collectEmbeddedFonts(htmlByKey, { root, mockData })
+  check('嵌入式字库：收集屏幕、实体、扩展汉字和模拟数据，跳过无关内容及间距变量', [...'温度设°𠀀&湿设置流量报警'].every((c) => font.characters.includes(c)) &&
+    ![...'无关注释忽略'].some((c) => font.characters.includes(c)) && String(font.sizes) === '12,16,20,24,28,32', JSON.stringify(font))
+  const makeMd = (framework, dest, project = detectProject(dest), kind = 'embedded') =>
+    handoffMd({ root, rows, kind, size: [800, 480], framework, dest, project, htmlByKey })
+  const md8 = makeMd('lvgl', cube)
+  const md92 = makeMd('same', middle)
+  const md96 = makeMd('same', modern)
+  check('LVGL 交接：8.3 / 9.2 / 9.6 各选正确的根节点滚动 API 和转图工具',
+    md8.includes('lv_obj_clear_flag(root, LV_OBJ_FLAG_SCROLLABLE)') && md8.includes('lv_img_conv.js') &&
+    md92.includes('lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE)') && md96.includes('lv_obj_set_scrollable(root, false)') &&
+    md96.includes('LVGLImage.py') && md96.includes('LV_COLOR_FORMAT_DEFAULT'))
+  check('LVGL 交接：列实际素材和尺寸、全套不压缩字库、Flash 估算和字号提醒',
+    md96.includes('img/logo.png` — home.html（80×24）') && md96.includes('icons.svg#settings` — details.html（18×20）') &&
+    (md96.match(/npx lv_font_conv --no-compress/g) || []).length === font.sizes.length + font.pairs.length && font.pairs.length > 0 &&
+    [...'温设𠀀流报警'].every((c) => md96.split('\n').filter((l) => l.startsWith('npx')).every((l) => l.includes(c))) &&
+    md96.includes('设备字体 A.ttf') && md96.includes('字号超过 4 档') && md96.includes('合计 ≈'),
+    md96.slice(md96.indexOf('## 图片和字体'), md96.indexOf('## 做法和验收')))
+  const fresh = mk('station-empty', { 'README.md': '' })
+  check('LVGL 交接：无版本时说明默认和确认要求', makeMd('lvgl', fresh).includes('最新版（9.6）'))
+  const huge = handoffMd({ root, rows, kind: 'embedded', size: [800, 480], framework: 'lvgl', dest: modern, project: modernProject,
+    htmlByKey: new Map([['home.html', '<p style="font-size:150px">温度</p>']]) })
+  check('LVGL 交接：字库总预估超过 512 KB 时提醒 Flash 余量', huge.includes('字库预估超过 512 KB'))
+  // 浏览器量出来的字号 × 字重（<b> 套在粗体里是 900）：每种组合转一份；别的字体（数字字体）不算进主字体
+  const libRoot = mk('emb-lib-font', { 'home.html': '<p style="font-weight:700">温度 <b data-var="t">92</b></p>' })
+  fs.mkdirSync(path.join(libRoot, 'dsh-fonts'))
+  fs.writeFileSync(path.join(libRoot, 'dsh-fonts', 'noto-sans-sc.woff2'), 'x')
+  const libHtml = new Map([['home.html', fs.readFileSync(path.join(libRoot, 'home.html'), 'utf8')]])
+  const measured = embeddedAssetsMd('lvgl', { root: libRoot, htmlByKey: libHtml, rows: [{ key: 'home.html', fonts: [[48, 900, 'noto sans sc'], [14, 700, 'noto sans sc'], [20, 400, 'jetbrains mono']] }] }).join('\n')
+  const notMeasured = embeddedAssetsMd('lvgl', { root: libRoot, htmlByKey: libHtml, rows: [{ key: 'home.html', fonts: [[48, 900, 'noto sans sc']] }, { key: 'b.html' }] }).join('\n')
+  const qmlMeasured = embeddedAssetsMd('qml', { root: libRoot, htmlByKey: libHtml, rows: [{ key: 'home.html', fonts: [[48, 900, 'noto sans sc'], [14, 700, 'noto sans sc']] }] }).join('\n')
+  // 样式表里写了、各屏各状态都没量到的字号（点了才出现的弹窗）：不转，但提示
+  const popRoot = mk('emb-popup', { 'home.html': '<p style="font-size:16px">温度</p><div style="font-size:32px;font-weight:700">缺水</div>' })
+  fs.mkdirSync(path.join(popRoot, 'dsh-fonts'))
+  fs.writeFileSync(path.join(popRoot, 'dsh-fonts', 'noto-sans-sc.woff2'), 'x')
+  const popHtml = new Map([['home.html', fs.readFileSync(path.join(popRoot, 'home.html'), 'utf8')]])
+  const popMd = embeddedAssetsMd('lvgl', { root: popRoot, htmlByKey: popHtml, rows: [{ key: 'home.html', fonts: [[16, 400, 'noto sans sc']] }] }).join('\n')
+  const popQml = embeddedAssetsMd('qml', { root: popRoot, htmlByKey: popHtml, rows: [{ key: 'home.html', fonts: [[16, 400, 'noto sans sc']] }] }).join('\n')
+  check('嵌入式字库：样式表里有、量的时候没看到的字号 / 字重不转，但提示可能是弹窗要补转',
+    popMd.includes('ui_font_16.c') && !popMd.includes('ui_font_32') && /还写了 32px.*弹窗/.test(popMd) && /还写了字重 700.*弹窗/.test(popQml), popMd + popQml)
+  // ::after 里写的单位（正文里没有）也要进字库
+  const unitMd = embeddedAssetsMd('lvgl', { root: mk('emb-unit', { 'home.html': '<style>.t::after{content:"℃"}.p::before{content:"\\25B2 "}</style><p class="t">25</p><p class="p">1</p>' }),
+    htmlByKey: new Map([['home.html', '<style>.t::after{content:"℃"}.p::before{content:"\\25B2 "}</style><p class="t">25</p><p class="p">1</p>']]), rows: [] }).join('\n')
+  check('嵌入式字库：::before / ::after 里写的字（℃、\\25B2 转义）收进 --symbols', /--symbols '[^']*℃/.test(unitMd) && /--symbols '[^']*▲/.test(unitMd), unitMd.split('\n').filter((l) => l.startsWith('npx')).join('\n'))
+  // 字体文件名带空格、$()：输出文件名只留安全字符，命令里不会执行文件名里的东西
+  const oddRoot = mk('emb-odd-font', { 'home.html': '<p>温度</p>' })
+  fs.mkdirSync(path.join(oddRoot, 'fonts'))
+  fs.writeFileSync(path.join(oddRoot, 'fonts', 'dev $(id) A.woff2'), 'x')
+  const oddMd = embeddedAssetsMd('lvgl', { root: oddRoot, htmlByKey: new Map([['home.html', '<p>温度</p>']]), rows: [] }).join('\n')
+  const oddQml = embeddedAssetsMd('qml', { root: oddRoot, htmlByKey: new Map([['home.html', '<p>温度</p>']]), rows: [] }).join('\n')
+  const sh = (md) => md.slice(md.indexOf('```sh'), md.indexOf('```', md.indexOf('```sh') + 5))
+  check('嵌入式字库：字体文件名带空格和 $()，命令里只在引号里出现原名，输出文件名换成安全的',
+    [oddMd, oddQml].every((md) => !/\$\(id\)/.test(sh(md).replace(/'[^']*'/g, '')) && /fonts\/(_src\/)?dev_id_A\.ttf/.test(sh(md))), sh(oddMd) + sh(oddQml))
+  check('嵌入式字库：量出来的字号 × 字重各转一份（48px 900、14px 700），切 900 那档，不转数字字体的字号；有一屏没量过就退回静态扫描；QML 切 700 / 900 两档',
+    measured.includes('ui_font_48_w900.c') && measured.includes('wght=900') && measured.includes('ui_font_14_w700.c') && !measured.includes('ui_font_20') && !measured.includes('ui_font_14.c') && measured.includes('实际量出来的') &&
+    notMeasured.includes('静态扫描') && !notMeasured.includes('ui_font_48_w900.c') &&
+    qmlMeasured.includes('wght=700') && qmlMeasured.includes('wght=900') && !qmlMeasured.includes('wght=400'), measured)
+  const qm6 = makeMd('qml', qt6)
+  const qm5 = makeMd('same', qt5)
+  check('QML 交接：Qt 6 无版本导入、Basic 和 CMake；Qt 5 版本导入、Default 和资源文件',
+    qm6.includes('`import QtQuick`') && qm6.includes('QT_QUICK_CONTROLS_STYLE=Basic') && qm6.includes('qt_add_qml_module') &&
+    qm5.includes('`import QtQuick 2.15`') && qm5.includes('QT_QUICK_CONTROLS_STYLE=Default') && qm5.includes('`.qrc`') && !qm5.includes('`import QtQuick`'))
+  check('嵌入式交接：同表保留截图、状态和模拟数据，验收比电脑上出的图',
+    [md8, md92, md96, qm6, qm5, makeMd('qml', qt6, detectProject(qt6), 'miniprogram')].every((md) =>
+      md.includes('home-1.jpg') && md.includes('mock.json') && md.includes('`url` 填这张图的文件路径') &&
+      md.includes('800×480') && !/3%|npm create|vite@latest|建议路由|开发服务器|小程序设计做成网页/.test(md)) &&
+    md8.includes('screens/ui_home.c') && md8.includes('同一屏的状态设置函数') && qm6.includes('screens/HomePage.qml') && qm6.includes('同一页面的 QML `State`'))
+  const viewports = []
+  const browser = {
+    available: () => true,
+    withPage: ({ url, w, h }, run) => {
+      viewports.push([w, h])
+      return run({
+        eval: async (code) => code.includes('.links') ? [] : code.includes('.scroll') ? { of: 1 } : code.includes('.info') ? {}
+          : code.includes('backgroundImage.matchAll') && url.endsWith('/home.html') ? [['img/logo.png', 72, 18]] : true,
+        shot: async () => Buffer.from(url),
+      })
+    },
+  }
+  const built = await buildHandoff(browser, { root, kind: 'embedded', project: modernProject, dest: modern })
+  check('嵌入式交接包：默认 800×480、跟随工程，图片实测尺寸优先于静态扫描',
+    built.shots === 2 && String(viewports) === '800,480,800,480' && !built.md.includes('home-mobile.jpg') &&
+    built.md.includes('LVGL 9.6.0') && built.md.includes('img/logo.png` — home.html（72×18）') && !built.md.includes('home.html（80×24）'))
 }
 
 // ── 交接包不跟软链接写到别处 ──
@@ -602,6 +767,42 @@ else {
     check('比对：拼图是 JPEG，比单张宽（三栏）', diff.jpg[0] === 0xff && diff.jpg[1] === 0xd8 && diff.jpg.length > 5000)
     const bottom = await compareScreens(b, { design: design0, impl: pathToFileURL(path.join(impl, 'same.html')).href, size: [1024, 700], at: 'bottom' })
     check('比对：滚到底也能比', /滚到底/.test(bottom.text) && bottom.pct < 1, bottom.text)
+    // 截图文件（LVGL / QML 这类浏览器跑不了的）：直接拿图比；2 倍大的截图缩回设计尺寸再比
+    const png1 = await b.withPage({ url: design0.url, w: 1024, h: 700 }, (page) => page.shot({ format: 'png' }))
+    const png2 = Buffer.from(await b.withPage({ url: 'about:blank', w: 200, h: 200 }, (page) => page.eval(`(async () => {
+      const i = new Image(); i.src = 'data:image/png;base64,${png1.toString('base64')}'; await i.decode()
+      const c = document.createElement('canvas'); c.width = 2048; c.height = 1400; c.getContext('2d').drawImage(i, 0, 0, 2048, 1400)
+      return c.toDataURL('image/png').split(',')[1] })()`)), 'base64')
+    const img1 = await compareScreens(b, { design: design0, impl: 'file:///x/shot.png', shown: '/x/shot.png', size: [1024, 700], implImage: png1 })
+    const img2 = await compareScreens(b, { design: design0, impl: 'file:///x/shot2.png', shown: '/x/shot2.png', size: [1024, 700], implImage: png2 })
+    check('比对截图：同样的图差异 < 1%，写明比的是截图、不说「做出来的是空白处」', img1.pct < 1 && /设计稿 vs 截图 \/x\/shot\.png/.test(img1.text) && !/空白处/.test(img1.text), img1.text)
+    check('比对截图：2 倍大的截图缩回设计尺寸再比，说清缩放', img2.pct < 3 && /截图是 2048×1400，缩放到 1024×700 再比/.test(img2.text) && !/比例和设计稿不一样/.test(img2.text), img2.text)
+    check('比对截图：读得出 PNG / JPEG 的宽高', JSON.stringify(imageDims(png2)) === '[2048,1400]' && JSON.stringify(imageDims(diff.jpg)) !== 'null')
+    // 板子 / 模拟器常是 16 位色（RGB565），出图程序常存 BMP：同一张图量化成 565 存 BMP，认得出、不算差（纯色块、字都不该算差）
+    const rgba = Buffer.from(await b.withPage({ url: 'about:blank', w: 200, h: 200 }, (page) => page.eval(`(async () => {
+      const i = new Image(); i.src = 'data:image/png;base64,${png1.toString('base64')}'; await i.decode()
+      const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0)
+      const d = g.getImageData(0, 0, c.width, c.height).data; let s = ''
+      for (let k = 0; k < d.length; k += 0x8000) s += String.fromCharCode.apply(null, d.subarray(k, k + 0x8000))
+      return btoa(s) })()`)), 'base64')
+    const bmp = Buffer.alloc(54 + 1024 * 700 * 3)
+    bmp.write('BM'); bmp.writeUInt32LE(bmp.length, 2); bmp.writeUInt32LE(54, 10); bmp.writeUInt32LE(40, 14)
+    bmp.writeInt32LE(1024, 18); bmp.writeInt32LE(-700, 22); bmp.writeUInt16LE(1, 26); bmp.writeUInt16LE(24, 28)
+    const q5 = (v) => ((v >> 3) << 3) | (v >> 5), q6 = (v) => ((v >> 2) << 2) | (v >> 6)
+    for (let k = 0, o = 54; k < rgba.length; k += 4, o += 3) { bmp[o] = q5(rgba[k + 2]); bmp[o + 1] = q6(rgba[k + 1]); bmp[o + 2] = q5(rgba[k]) }
+    fs.writeFileSync(path.join(design, 'emb-fonts.html'), '<!doctype html><html><head><meta charset="utf-8"><style>.u::after{content:"°C";font-size:11px}input::placeholder{font-size:13px}</style></head><body style="font-family:Arial"><p style="font-weight:700;font-size:20px">温度 <b>92</b></p><p style="display:none;font-size:99px">藏起来</p><span style="font-size:14px">说明</span><input value="25" style="font-size:32px"><input placeholder="水温" style="font-size:30px"><span class="u" style="font-size:14px">9</span></body></html>')
+    const fontsSeen = await b.withPage({ url: `${entry.origin}/emb-fonts.html`, w: 800, h: 480 }, (page) => page.eval(embeddedTextFonts))
+    fs.writeFileSync(path.join(design, 'emb-states.html'), '<!doctype html><html data-state="idle"><head><meta charset="utf-8"><meta name="dsh-states" content="idle:待机, alarm:报警"><style>.al{display:none;font-size:32px;font-weight:700}[data-state="alarm"] .al{display:block}</style></head><body style="font-family:Arial"><p style="font-size:16px">待机</p><div class="al">水箱缺水</div></body></html>')
+    const stSeen = await b.withPage({ url: `${entry.origin}/emb-states.html`, w: 800, h: 480 }, async (page) => [await page.eval(embeddedTextFonts), await page.eval('document.documentElement.getAttribute("data-state")')])
+    check('嵌入式字库：写了几个状态的屏每个状态各量一遍（报警状态才露面的 32px 粗体也量到），量完切回原来的状态',
+      JSON.stringify(stSeen[0].map(([z, w]) => z + 'x' + w).sort()) === '["16x400","32x700"]' && stSeen[1] === 'idle', JSON.stringify(stSeen))
+    check('嵌入式字库：在浏览器里量出 <b> 套在粗体里是 900、输入框的值和占位字、::after 里的字，藏起来的不算', JSON.stringify(fontsSeen.map(([z, w]) => z + 'x' + w).sort()) === '["11x400","13x400","14x400","20x700","20x900","32x400"]', JSON.stringify(fontsSeen))
+    const img3 = await compareScreens(b, { design: design0, impl: 'file:///x/shot.bmp', shown: '/x/shot.bmp', size: [1024, 700], implImage: bmp })
+    check('比对截图：16 位色的 BMP 也认得，量化误差不算差异', JSON.stringify(imageDims(bmp)) === '[1024,700]' && img3.pct < 1 && !/缩放/.test(img3.text), img3.text)
+    // 截图差 3–10%：不说基本一致；说清字边缘不用抠、整块控件要改，并提醒逐字核对文字
+    for (let y = 300; y < 480; y++) for (let x = 100; x < 330; x++) { const o = 54 + (y * 1024 + x) * 3; bmp[o] = 0; bmp[o + 1] = 0; bmp[o + 2] = 255 }
+    const img4 = await compareScreens(b, { design: design0, impl: 'file:///x/shot.bmp', shown: '/x/shot.bmp', size: [1024, 700], implImage: bmp })
+    check('比对截图：差 3–10% 不算基本一致，说清字边缘不用抠、整块控件要改，提醒逐字核对', img4.pct > 3 && img4.pct < 10 && !/基本一致/.test(img4.text) && /字边缘/.test(img4.text) && /整块控件/.test(img4.text) && /逐个核对/.test(img4.text), img4.text)
 
     // 整屏淡灰 vs 白：无损截图，不当噪点
     fs.writeFileSync(path.join(impl, 'grey.html'), plain('#e8e8e8'))
