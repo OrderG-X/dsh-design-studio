@@ -369,11 +369,13 @@ check('本机：localhost / 127.0.0.1 / ::1、本地文件算；外网、别的�
   check('QML 交接：Qt 6 无版本导入、Basic 和 CMake；Qt 5 版本导入、Default 和资源文件',
     qm6.includes('`import QtQuick`') && qm6.includes('QT_QUICK_CONTROLS_STYLE=Basic') && qm6.includes('qt_add_qml_module') &&
     qm5.includes('`import QtQuick 2.15`') && qm5.includes('QT_QUICK_CONTROLS_STYLE=Default') && qm5.includes('`.qrc`') && !qm5.includes('`import QtQuick`'))
-  check('嵌入式交接：同表保留截图、状态和模拟数据，验收比电脑上出的图',
+  check('嵌入式交接：同表保留截图、状态和模拟数据，验收让插件编工程出图（写好 ui_dev_show / devShow）',
     [md8, md92, md96, qm6, qm5, makeMd('qml', qt6, detectProject(qt6), 'miniprogram')].every((md) =>
-      md.includes('home-1.jpg') && md.includes('mock.json') && md.includes('`url` 填这张图的文件路径') &&
+      md.includes('home-1.jpg') && md.includes('mock.json') && md.includes('`url` 填工程目录') && md.includes('插件自己') &&
       md.includes('800×480') && !/3%|npm create|vite@latest|建议路由|开发服务器|小程序设计做成网页/.test(md)) &&
-    md8.includes('screens/ui_home.c') && md8.includes('同一屏的状态设置函数') && qm6.includes('screens/HomePage.qml') && qm6.includes('同一页面的 QML `State`'))
+    md8.includes('screens/ui_home.c') && md8.includes('同一屏的状态设置函数') && qm6.includes('screens/HomePage.qml') && qm6.includes('同一页面的 QML `State`') &&
+    [md8, md92, md96].every((md) => md.includes('ui/tools/ui_dev.c') && md.includes('void ui_dev_show(const char * screen, const char * state)')) &&
+    [qm6, qm5].every((md) => md.includes('function devShow(screen, state)') && md.includes('DSH_PYSIDE_PYTHON')))
   const viewports = []
   const browser = {
     available: () => true,
