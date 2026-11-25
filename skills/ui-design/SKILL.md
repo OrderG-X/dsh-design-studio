@@ -29,6 +29,7 @@
    | `miniprogram` | 375×812（微信小程序） | 手机 + 右上角胶囊 | `references/miniprogram.md` |
    | `tablet` | 820×1180 | 平板 | `references/app.md` 末尾 |
    | `desktop` | 1280×800（Mac / Windows 软件窗口） | 窗口 + 左上角红绿灯（Windows 是右上角三个按钮） | `references/desktop.md` |
+   | `embedded` | 800×480，常见 480×272 / 1024×600 等（单片机 LVGL、嵌入式 Linux QML 的设备屏） | 屏幕黑边 | `references/embedded.md`（整屏不滚动、只用板子画得出来的写法、字号最多 4 档，先读） |
    | `poster` | 1080×1350（4:5），可改 1080×1920 / 1080×1080 | 卡片 | `references/poster.md` |
    | `slides` | 1280×720（16:9） | 卡片 | `references/slides.md` |
    | `email` | 600 宽 | 卡片 | `references/email.md` |
@@ -43,7 +44,7 @@
 3. **一屏一个 HTML 文件，放同一个目录**。新做一套设计时先建这套设计自己的文件夹（英文短名，如 `murmur-landing/`；工作区里已有项目就放在 `design/` 下），`tokens.css`、每一屏都放进去。**不要把文件直接写在工作区最外层**——用户的项目里很可能已经有 `index.html`、`style.css`，会被覆盖。按用户会看的顺序一屏一屏写（画布按创建顺序排：登录 → 首页 → 详情 → …）。文件名用英文小写（`login.html`、`home.html`），`<title>` 写「屏名 · 产品名」，用界面的语言（如「首页 · 梅林练」「Home · Pedal」，每屏的产品名写成一样的）：画布上只显示屏名，导出整套展示图时产品名做大标题。临时试验的页面用 `_` 开头（`_test.html`），不会上画布。每屏 `<head>` 里写：
 
    ```html
-   <meta name="dsh-design" content="app">          <!-- 类型；小程序写 miniprogram；Windows 软件写 desktop windows；海报可带尺寸：poster 1080x1920；图表写 diagram 1600x1000；DSH 插件写 dshplugin 1280x800；套外框照外框里写好的那行，别改 -->
+   <meta name="dsh-design" content="app">          <!-- 类型；小程序写 miniprogram；Windows 软件写 desktop windows；海报可带尺寸：poster 1080x1920；图表写 diagram 1600x1000；DSH 插件写 dshplugin 1280x800；嵌入式屏幕写 embedded 480x272；套外框照外框里写好的那行，别改 -->
    ```
 
    **几屏共用的东西只写一份**：样式放 `tokens.css` 和公共的 `app.css`；图标、书封这类 SVG 放进 `icons.svg`（每个图标一个 `<symbol id="…">`），用 `<svg><use href="icons.svg#cart"></use></svg>` 引用——换风格时改一处所有屏一起变，不会漏改。**4 屏以上、同一块出现在 2 屏以上**（标签栏、顶栏、卡片、列表项、按钮组等），先在 `components/` 下写组件（`components/<名>.html`，组件文件只放 `components/` 下），各屏用 `<c-名>` 引用，改组件所有屏一起变；3 屏以内或只出现一次的块照常写（用户明确要抽组件、或要把老设计改成组件时照做），共用样式放 `app.css`，别在各屏 `<style>` 里各写一份（`check_design` 会提醒「部件各屏写得不一样」）。详细规则见 `references/components.md`，最小例子（上为组件文件，下为页面用法）：

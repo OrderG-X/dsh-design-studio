@@ -563,6 +563,9 @@ const { STYLES, formatStyle, accentUse } = mod._test
   const server = await import('../lib/styles.js')
   check('风格卡：服务端（pick_style）那份和右侧栏一字不差', JSON.stringify(server.STYLES) === JSON.stringify(STYLES))
   check('自动风格：服务端的题材规则和右侧栏一样', server.AUTO_STYLE.every(([k, re]) => clientSrc.includes(`['${k}', /${re.source}/`)) && [server.SAID_STYLE, server.NOT_STYLE_FENG, server.PROPOSAL, server.DIAGRAM_WORD].every((re) => clientSrc.includes(re.source)))
+  check('自动风格：嵌入式屏幕换掉画不出来的卡，服务端和右侧栏一样', clientSrc.includes(`const EMBED_SWAP = { ${Object.entries(server.EMBED_SWAP).map(([k, v]) => `${k}: '${v}'`).join(', ')} }`)
+    && server.autoStyle('智能家居中控屏：空调、灯光、窗帘', 'embedded').id === 'tech' && server.autoStyle('智能家居中控屏：空调、灯光、窗帘', 'tablet').id === 'glass'
+    && server.pickStyles('音乐播放器面板', 'embedded', 3).every((x) => !server.EMBED_SWAP[x.id]), clientSrc.match(/const EMBED_SWAP = .*/)?.[0])
   check('自动风格：服务端的兜底和右侧栏一样', clientSrc.includes(`const AUTO_SPREAD = ${JSON.stringify(server.AUTO_SPREAD).replace(/"/g, "'").replace(/,/g, ', ')}`) && Object.entries(server.AUTO_BY_KIND).every(([k, v]) => new RegExp(`const AUTO_BY_KIND = \\{[^}]*\\b${k}: '${v}'`).test(clientSrc)))
 }
 {
@@ -822,7 +825,7 @@ check('中文 / 英文翻译都拿得到', tZ('chipMark') === '标注图' && tE(
   const lf = src.replace(/\r\n/g, '\n') // Windows 拉下来是 CRLF
   const zs = lf.indexOf('const ZH = {'), es = lf.indexOf('const EN = {'), ee = lf.indexOf('\n    }\n', es)
   const rest = [lf.slice(0, zs), lf.slice(ee), ...libSrc(new URL('../lib/', import.meta.url)).filter((x) => x !== src)].join('\n')
-  const DYN = /^(ck|cd|ckOs|ckZone|ckEdge|ckWhen|ckWhat|mkHow|anT|el|tkn|mkErr|zipWhy|pkNote|shGhErr|shSubErr)_|^styleW\d+$/
+  const DYN = /^(ck|cd|ckOs|ckZone|ckEdge|ckWhen|ckWhat|ckFx|mkHow|anT|el|tkn|mkErr|zipWhy|pkNote|shGhErr|shSubErr)_|^styleW\d+$/
   const unused = Object.keys(LZ).filter((k) => typeof LZ[k] === 'string' && !DYN.test(k) && !new RegExp(`\\b${k}\\b`).test(rest))
   check('文案：每个键都有人用', !unused.length, unused.join(' '))
   // 同一套文案里一个键写了两次：后面那条悄悄盖掉前面的（#30 的「并排看全部状态」被风格卡的「全部」盖过）
