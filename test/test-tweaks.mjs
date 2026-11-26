@@ -9,7 +9,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { parseTweaks, normValue, cssValue, shownValue, readTweaks, setVarDecl, setHtmlAttr, applyTweaks, lintTweaks, MAX_TWEAKS } from '../lib/tweaks.js'
+import { parseTweaks, normValue, cssValue, shownValue, readTweaks, setVarDecl, setHtmlAttr, applyTweaks, lintTweaks, MAX_TWEAKS, hardColors } from '../lib/tweaks.js'
 import { createTracker, parseTarget } from '../lib/core.js'
 import { createHistory } from '../lib/history.js'
 import { createHub } from '../lib/serve.js'
@@ -239,10 +239,122 @@ else {
     check('真浏览器：拖滑块（CSS 变量）页面跟着变', r.b.pad === '24px' && r.b.radius === '2px' && r.b.bg === 'rgb(51, 102, 153)', JSON.stringify(r))
     check('真浏览器：几选一（<html> 属性）页面跟着变', r.a.cols === 1 && r.a.attr === 'list' && r.b.cols === 2 && r.b.attr === 'grid', JSON.stringify(r))
     check('真浏览器：撤掉后回到文件里的样子（原来的属性还原）', r.c.pad === r.a.pad && r.c.radius === r.a.radius && r.c.attr === 'list' && r.c.cols === 1, JSON.stringify(r))
+    // 试穿（2.0）：几份样式表都写了同一个变量 → 记页面上真正生效的那条的出处；值里引用了别的变量的算 alias
+    const d6 = path.join(tmp, 'eff')
+    fs.mkdirSync(path.join(d6, 'styles'), { recursive: true })
+    fs.writeFileSync(path.join(d6, 'styles', 'contrast.css'), ':root { --bg: #fff; --primary: #aaa; --shadow: 0 2px 8px var(--c); --c: #000 }\n')
+    fs.writeFileSync(path.join(d6, 'styles', 'base.css'), ':root { --primary: #123456; --accent: #111111; --brand: #111111; --hi: #111111; --lb: #111111 }\nhtml { --bg: #000 }\n@media (min-width: 9999px) { :root { --primary: #999 } }\n')
+    fs.writeFileSync(path.join(d6, 'styles', 'mobile.css'), '@media (max-width: 700px) { :root { --accent: #444444 } }\n')
+    // 先加载的手机覆盖带 !important（后加载的基础表压不过它）；和别的选择器写在一起的赢了也记 noTry
+    fs.writeFileSync(path.join(d6, 'styles', 'early.css'), '@media (max-width: 700px) { :root { --ink: #444444 !important } }\n:root, .x { --mix: #222 }\n')
+    fs.writeFileSync(path.join(d6, 'styles', 'late.css'), ':root { --ink: #111111 }\nhtml { --mix: #333 }\n@layer x { :root { --lb: #555555 !important } }\n')
+    fs.writeFileSync(path.join(d6, 'styles', 'brand.css'), ':root { --brand: #abcdef }\n')
+    fs.writeFileSync(path.join(d6, 'styles', 'wrap.css'), '@import url("brand.css");\n@import url("vendor.css") layer(vendor);\n')
+    fs.writeFileSync(path.join(d6, 'styles', 'vendor.css'), ':root { --primary: #224488; --hi: #224488 !important }\n') // 放进层里的：压不过层外的 base.css
+    fs.writeFileSync(path.join(d6, 'styles', 'print.css'), ':root { --primary: #000 }\n')
+    fs.writeFileSync(path.join(d6, 'home.html'), '<!doctype html><html><head><link rel="stylesheet" href="styles/early.css"><link rel="stylesheet" href="styles/late.css"><link rel="stylesheet" href="styles/contrast.css"><link rel="stylesheet" href="styles/base.css"><link rel="stylesheet" media="print" href="styles/print.css"><link rel="stylesheet" href="styles/mobile.css"><link rel="stylesheet" href="styles/wrap.css"></head><body>x</body></html>')
+    const e6 = await hub.open({ kind: 'file', root: d6 })
+    const toks = await b.withPage({ url: `${e6.origin}/home.html`, w: 400, h: 300 }, async (page) => {
+      await prepare(page, false)
+      return page.eval('window.__dshDesign.tokens()')
+    })
+    const tk6 = Object.fromEntries((toks || []).map((x) => [x.name, x]))
+    check('真浏览器：同名变量后加载的赢 → 出处记 base.css（打印样式不算）；:root 压过 html → --bg 记 contrast.css', /styles\/base\.css$/.test(tk6['--primary']?.href || '') && tk6['--primary']?.value === '#123456' && /styles\/contrast\.css$/.test(tk6['--bg']?.href || '') && !tk6['--primary']?.alias, JSON.stringify(toks))
+    check('真浏览器：值里引用了别的变量（0 2px 8px var(--c)）算 alias，试穿不碰', tk6['--shadow']?.alias === true && !tk6['--c']?.alias, JSON.stringify(toks))
+    check('真浏览器：这个宽度下 @media 里的覆盖赢了 → 记 noTry（试穿不碰）；没生效的 @media 不算', tk6['--accent']?.noTry === true && tk6['--accent']?.value === '#444444' && !tk6['--primary']?.noTry, JSON.stringify(toks))
+    check('真浏览器：先加载的 @media 覆盖带 !important → 也记 noTry（加载顺序无关）', tk6['--ink']?.noTry === true && tk6['--ink']?.value === '#444444', JSON.stringify(toks))
+    check('真浏览器：生效的是 :root, .x 这种和别的选择器写在一起的 → noTry', tk6['--mix']?.noTry === true, JSON.stringify(toks))
+    check('真浏览器：@import … layer() 放进层里的不算（层外的 base.css 才生效）', /styles\/base\.css$/.test(tk6['--primary']?.href || '') && tk6['--primary']?.value === '#123456', JSON.stringify(tk6['--primary']))
+    check('真浏览器：层里带 !important 的（@import … layer()、@layer 块）压过层外的 → noTry，不按层外的出处写', tk6['--hi']?.noTry === true && tk6['--hi']?.value === '#224488' && tk6['--lb']?.noTry === true && tk6['--lb']?.value === '#555555', JSON.stringify([tk6['--hi'], tk6['--lb']]))
+    check('真浏览器：@import 进来的样式表按它自己的地址记', /styles\/brand\.css$/.test(tk6['--brand']?.href || '') && tk6['--brand']?.value === '#abcdef', JSON.stringify(tk6['--brand']))
   } finally {
     b.stop()
     hub.closeAll()
   }
+}
+
+// ── 试穿风格「保存这个风格」（2.0）：每个变量只写进它生效的那份公共样式表 ──
+{
+  const d = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ddp-only-')))
+  fs.mkdirSync(path.join(d, 'styles'))
+  fs.writeFileSync(path.join(d, 'styles', 'tokens.css'), ':root { --primary: #123456; --brand-2: var(--primary) }\n')
+  const other = '<!doctype html><html><head><link rel="stylesheet" href="styles/tokens.css"><style>:root{--primary:var(--campaign)} </style></head><body></body></html>'
+  fs.writeFileSync(path.join(d, 'promo.html'), other)
+  fs.writeFileSync(path.join(d, 'app.css'), ':root { --primary: #999 }\n')
+  const r = applyTweaks(d, {}, { '--primary': '#a9542a', '--brand-2': '#000' }, { where: { '--primary': 'styles/tokens.css', '--brand-2': 'styles/tokens.css' } })
+  const tk = fs.readFileSync(path.join(d, 'styles', 'tokens.css'), 'utf8')
+  check('试穿保存：子目录里的公共样式表写进去', r.ok && r.changed.some((c) => c.id === '--primary') && tk.includes('--primary: #a9542a'), JSON.stringify(r) + tk)
+  check('试穿保存：引用别的变量的那条不改（--brand-2: var(--primary) 留着）', tk.includes('--brand-2: var(--primary)') && r.missed.some((m) => m.id === '--brand-2'))
+  check('试穿保存：别的屏自己 <style> 里的、别的样式表里的同名变量不动', fs.readFileSync(path.join(d, 'promo.html'), 'utf8') === other && fs.readFileSync(path.join(d, 'app.css'), 'utf8') === ':root { --primary: #999 }\n')
+  const bad = applyTweaks(d, {}, { '--primary': '#000' }, { where: { '--primary': '../x.css', '--a': '/etc/passwd', '--b': 'promo.html', '--c': '.hidden/a.css' } })
+  check('试穿保存：越出目录、不是 .css 的不认 → 一项都没写', bad.ok && !bad.changed.length && bad.missed.length === 1 && fs.readFileSync(path.join(d, 'styles', 'tokens.css'), 'utf8') === tk)
+  // 目录外的文件放在这次测试自己的临时目录里（几个工作树同时跑测试不互相删）
+  const outDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ddp-out-')))
+  const outside = path.join(outDir, 'outside.css')
+  fs.writeFileSync(outside, ':root{--primary:#111}')
+  if (process.platform !== 'win32') {
+    fs.symlinkSync(outside, path.join(d, 'link.css'))
+    const ln = applyTweaks(d, {}, { '--primary': '#000' }, { where: { '--primary': 'link.css' } })
+    check('试穿保存：软链接指到外面的不写', !ln.changed.length && fs.readFileSync(outside, 'utf8') === ':root{--primary:#111}')
+  }
+  fs.rmSync(outDir, { recursive: true, force: true })
+  // 进不了版本记录的（四层深、dist/ 里的）：不写，免得「能在版本里撤回」是空话
+  fs.mkdirSync(path.join(d, 'src', 'styles', 'themes', 'light'), { recursive: true })
+  fs.writeFileSync(path.join(d, 'src', 'styles', 'themes', 'light', 'tokens.css'), ':root { --primary: #123 }\n')
+  fs.mkdirSync(path.join(d, 'dist'))
+  fs.writeFileSync(path.join(d, 'dist', 'a.css'), ':root { --bg: #fff }\n')
+  const deep = applyTweaks(d, {}, { '--primary': '#000', '--bg': '#000' }, { where: { '--primary': 'src/styles/themes/light/tokens.css', '--bg': 'dist/a.css' } })
+  if (process.platform !== 'win32') {
+    // styles2 → dist 的软链接目录：版本记录不跟软链接，写了撤不回 → 不写
+    fs.symlinkSync(path.join(d, 'dist'), path.join(d, 'styles2'))
+    const ali = applyTweaks(d, {}, { '--bg': '#000' }, { where: { '--bg': 'styles2/a.css' } })
+    check('试穿保存：软链接目录里的样式表（版本记录收不到）不写', !ali.changed.length && fs.readFileSync(path.join(d, 'dist', 'a.css'), 'utf8').includes('#fff'), JSON.stringify(ali))
+  }
+  check('试穿保存：进不了版本记录的样式表（太深、dist/）不写', !deep.changed.length && fs.readFileSync(path.join(d, 'src', 'styles', 'themes', 'light', 'tokens.css'), 'utf8').includes('#123') && fs.readFileSync(path.join(d, 'dist', 'a.css'), 'utf8').includes('#fff'), JSON.stringify(deep))
+  // 两份样式表都写了 --primary：首页生效的是 base.css 那条，contrast.css 那条是别的屏用的 → 只改 base.css 的
+  fs.writeFileSync(path.join(d, 'styles', 'contrast.css'), ':root { --bg: #fff; --primary: #aaa; --shadow: 0 2px 8px var(--shadow-color) }\n')
+  fs.writeFileSync(path.join(d, 'styles', 'base.css'), ':root { --primary: #123 }\n')
+  const two = applyTweaks(d, {}, { '--bg': '#fdf6ec', '--primary': '#c0392b', '--shadow': '0 1px 2px #000' }, { where: { '--bg': 'styles/contrast.css', '--primary': 'styles/base.css', '--shadow': 'styles/contrast.css' } })
+  const ct = fs.readFileSync(path.join(d, 'styles', 'contrast.css'), 'utf8')
+  check('试穿保存：几份样式表都有同名变量 → 只改它生效的那份，别的屏用的那条不动', two.ok && ct.includes('--bg: #fdf6ec') && ct.includes('--primary: #aaa') && fs.readFileSync(path.join(d, 'styles', 'base.css'), 'utf8').includes('--primary: #c0392b'), JSON.stringify(two) + ct)
+  fs.writeFileSync(path.join(d, 'styles', 'base.css'), ':root { --primary: #123 }\nhtml, .checkout { --primary: #0a0 }\n')
+  applyTweaks(d, {}, { '--primary': '#c0392b' }, { where: { '--primary': 'styles/base.css' } })
+  check('试穿保存：同一份里和别的选择器写在一起的（html, .checkout）不动，单写 :root 的改', fs.readFileSync(path.join(d, 'styles', 'base.css'), 'utf8') === ':root { --primary: #c0392b }\nhtml, .checkout { --primary: #0a0 }\n', fs.readFileSync(path.join(d, 'styles', 'base.css'), 'utf8'))
+  check('试穿保存：值里引用了别的变量（0 2px 8px var(--c)）的不改成定值', ct.includes('--shadow: 0 2px 8px var(--shadow-color)') && two.missed.some((m) => m.id === '--shadow'))
+  check('试穿保存：没给出处的变量一个文件都不碰', applyTweaks(d, {}, { '--bg': '#000' }, { where: {} }).changed.length === 0 && fs.readFileSync(path.join(d, 'styles', 'contrast.css'), 'utf8') === ct)
+  fs.rmSync(d, { recursive: true, force: true })
+}
+
+// ── 试穿风格之后：页面里写死的颜色（2.0） ──
+{
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ddp-hard-'))
+  fs.writeFileSync(path.join(d, 'tokens.css'), ':root { --bg: #fff; --text: #222 }\n[data-theme="dark"] { --bg: #111 }\n.btn { color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2) }\n')
+  fs.writeFileSync(path.join(d, 'app.css'), '/* #abc 注释里的不算 */\n.card { background: var(--surface, #fafafa); border: 1px solid #e5e5e5; }\n.mask { background: rgba(0,0,0,.4) }\n.hero { background: url(a.png) #f00; color: oklch(50% 0.1 30) }\n')
+  fs.writeFileSync(path.join(d, 'home.html'), '<!doctype html><style>:root{--x:#000} h1{color:#333}</style><svg><path fill="#f00"/></svg><script>const c = "#fff"</script><p style="color: red; background:#eee">x</p>')
+  fs.mkdirSync(path.join(d, 'components'))
+  fs.writeFileSync(path.join(d, 'components', 'card.html'), '<style>.c{border-color:#ddd}</style><div class="c"></div>')
+  const r = hardColors(d)
+  const by = Object.fromEntries(r.files.map((f) => [f.file, f.n]))
+  // tokens.css：变量声明不算，.btn 的白字算 1；app.css：后备值、半透明遮罩、url 里的不算 → 边框、#f00、oklch 共 3；
+  // home.html：<style> 里 h1 算 1，style="" 里 red（颜色名）和 background #eee 各算 1，SVG、脚本里的不算；组件 1
+  check('写死的颜色：只数管颜色的属性，变量声明、var() 后备值、半透明遮罩、SVG、脚本里的都不算；颜色名也算', by['tokens.css'] === 1 && by['app.css'] === 3 && by['home.html'] === 3 && by['components/card.html'] === 1 && r.n === 8, JSON.stringify(r))
+  check('写死的颜色：有深色版变量 → dark（试穿只换了浅色那套）', r.dark === true)
+  fs.writeFileSync(path.join(d, 'app.css'), '.b{background-color: tomato; border: 1px solid transparent; color: currentColor} .t{text-decoration: underline}\n')
+  check('写死的颜色：tomato 这种颜色名算，transparent、currentColor、underline 不算', Object.fromEntries(hardColors(d).files.map((f) => [f.file, f.n]))['app.css'] === 1, JSON.stringify(hardColors(d)))
+  // 页面 <link> 进来的子目录样式表也数；没被页面用的子目录样式表（导出的代码、草稿）不数
+  fs.mkdirSync(path.join(d, 'styles'))
+  fs.mkdirSync(path.join(d, 'code'))
+  fs.writeFileSync(path.join(d, 'styles', 'tokens.css'), ':root { --primary: #123 }\nbutton { background: tomato }\n')
+  fs.writeFileSync(path.join(d, 'code', 'app.css'), '.x { color: #f00 }\n')
+  fs.writeFileSync(path.join(d, 'home.html'), '<!doctype html><link rel="stylesheet" href="styles/tokens.css?v=2"><link rel="stylesheet" href="../outside.css"><p>x</p>')
+  const sub = Object.fromEntries(hardColors(d).files.map((f) => [f.file, f.n]))
+  check('写死的颜色：页面 <link> 的子目录样式表（styles/tokens.css）也数，没被用的、目录外的不数', sub['styles/tokens.css'] === 1 && !sub['code/app.css'], JSON.stringify(sub))
+  fs.mkdirSync(path.join(d, 'dist'))
+  fs.writeFileSync(path.join(d, 'dist', 'theme.css'), 'button { color: tomato }\n')
+  fs.writeFileSync(path.join(d, 'home.html'), '<!doctype html><link rel="stylesheet" href="dist/theme.css"><p>x</p>')
+  check('写死的颜色：页面直接 <link> 的 dist/ 样式也数（数和存不是一个边界）', Object.fromEntries(hardColors(d).files.map((f) => [f.file, f.n]))['dist/theme.css'] === 1)
+  fs.rmSync(d, { recursive: true, force: true })
+  check('写死的颜色：目录不在了 → 0', hardColors(d).n === 0)
 }
 
 fs.rmSync(tmp, { recursive: true, force: true })

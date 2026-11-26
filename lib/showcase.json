@@ -1,0 +1,9 @@
+[
+  { "id": "warm", "tpl": "orderg-x__alley-noodles", "cat": "craft", "kind": "miniprogram", "biz": { "zh": "餐饮 · 点单", "en": "Food · Ordering" }, "screens": [{ "zh": "点单", "en": "Menu" }, { "zh": "购物车", "en": "Cart" }, { "zh": "订单", "en": "Order" }] },
+  { "id": "cute", "tpl": "orderg-x__paw-diary", "cat": "trend", "kind": "app", "biz": { "zh": "宠物 · 照护", "en": "Pets · Care" }, "screens": [{ "zh": "首页", "en": "Home" }, { "zh": "健康", "en": "Health" }, { "zh": "预约洗护", "en": "Grooming" }] },
+  { "id": "glass", "tpl": "orderg-x__slow-trip", "cat": "craft", "kind": "miniprogram", "biz": { "zh": "旅行 · 行程", "en": "Travel · Trips" }, "screens": [{ "zh": "行程总览", "en": "Trip overview" }, { "zh": "当天路线", "en": "Day route" }, { "zh": "打包清单", "en": "Packing list" }] },
+  { "id": "ink", "tpl": "orderg-x__slow-breath", "cat": "minimal", "kind": "app", "biz": { "zh": "冥想 · 睡眠", "en": "Meditation · Sleep" }, "screens": [{ "zh": "今日", "en": "Today" }, { "zh": "练习中", "en": "In session" }, { "zh": "记录", "en": "Journal" }] },
+  { "id": "soft", "tpl": "orderg-x__nail-booking", "cat": "craft", "kind": "miniprogram", "biz": { "zh": "美业 · 预约", "en": "Beauty · Booking" }, "screens": [{ "zh": "款式", "en": "Designs" }, { "zh": "预约", "en": "Booking" }, { "zh": "我的", "en": "Me" }] },
+  { "id": "playful", "tpl": "orderg-x__weekend-go", "cat": "trend", "kind": "miniprogram", "biz": { "zh": "本地 · 活动", "en": "Local · Events" }, "screens": [{ "zh": "发现", "en": "Discover" }, { "zh": "活动详情", "en": "Event detail" }, { "zh": "电子票", "en": "Ticket" }] },
+  { "id": "retro", "tpl": "orderg-x__book-club", "cat": "trend", "kind": "app", "biz": { "zh": "阅读 · 社区", "en": "Reading · Community" }, "screens": [{ "zh": "动态", "en": "Feed" }, { "zh": "书页", "en": "Book" }, { "zh": "读书会", "en": "Club" }] }
+]
