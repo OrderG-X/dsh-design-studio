@@ -1,0 +1,51 @@
+// 首页风格墙的样板图：把设计市场里各风格的成品模板逐屏截成 webp，放进 assets/showcase/（随插件发，离线也能看）。
+// node tools/showcase-shots.mjs [市场仓库目录，默认 ../dsh-design-gallery]
+// 每套风格一行：风格 id → 模板目录；截图按模板 design.json 里的屏顺序，最多 3 屏，按类型的默认画幅、2 倍像素。
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { KIND_SIZE } from '../lib/kinds.js'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const GALLERY = path.resolve(process.argv[2] || path.join(ROOT, '..', 'dsh-design-gallery'))
+const OUT = path.join(ROOT, 'assets', 'showcase')
+const LIST = JSON.parse(fs.readFileSync(path.join(ROOT, 'lib', 'showcase.json'), 'utf8'))
+const CHROME = process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+fs.mkdirSync(OUT, { recursive: true })
+const udd = fs.mkdtempSync(path.join(os.tmpdir(), 'ddp-showcase-'))
+const proc = spawn(CHROME, ['--remote-debugging-pipe', `--user-data-dir=${udd}`, '--headless=new', '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--no-proxy-server', '--use-mock-keychain', '--lang=zh-CN', 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] })
+const pending = new Map(); let seq = 0; let buf = Buffer.alloc(0)
+proc.stdio[4].on('data', (d) => { buf = Buffer.concat([buf, d]); let i; while ((i = buf.indexOf(0)) >= 0) { const msg = JSON.parse(buf.subarray(0, i).toString('utf8')); buf = buf.subarray(i + 1); const p = msg.id && pending.get(msg.id); if (!p) continue; pending.delete(msg.id); if (msg.error) p.reject(new Error(msg.error.message)); else p.resolve(msg.result) } })
+const cdp = (method, params = {}, sessionId) => new Promise((resolve, reject) => { const id = ++seq; pending.set(id, { resolve, reject }); proc.stdio[3].write(`${JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) })}\0`); setTimeout(() => { if (pending.delete(id)) reject(new Error(`${method} 超时`)) }, 30000) })
+
+let total = 0
+try {
+  const { targetId } = await cdp('Target.createTarget', { url: 'about:blank' })
+  const { sessionId } = await cdp('Target.attachToTarget', { targetId, flatten: true })
+  await cdp('Page.enable', {}, sessionId)
+  for (const x of LIST) {
+    const dir = path.join(GALLERY, 'templates', x.tpl)
+    const man = JSON.parse(fs.readFileSync(path.join(dir, 'design.json'), 'utf8'))
+    const [w, h] = man.size || KIND_SIZE[man.kind] || [390, 844]
+    await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: true }, sessionId)
+    const screens = (man.screens || []).slice(0, 3)
+    for (const [i, s] of screens.entries()) {
+      await cdp('Page.navigate', { url: 'file://' + path.join(dir, s.file) }, sessionId)
+      await sleep(900)
+      await cdp('Runtime.evaluate', { expression: 'document.fonts ? document.fonts.ready.then(() => 1) : 1', awaitPromise: true }, sessionId)
+      const { data } = await cdp('Page.captureScreenshot', { format: 'webp', quality: 74, clip: { x: 0, y: 0, width: w, height: h, scale: 1 } }, sessionId)
+      const f = path.join(OUT, `${x.id}-${i + 1}.webp`)
+      fs.writeFileSync(f, Buffer.from(data, 'base64'))
+      total += fs.statSync(f).size
+      console.log(`${x.id}-${i + 1}.webp  ${s.file}  ${(fs.statSync(f).size / 1024).toFixed(0)} KB`)
+    }
+  }
+  console.log(`共 ${(total / 1024).toFixed(0)} KB → ${OUT}`)
+} finally {
+  proc.kill('SIGKILL')
+  fs.rmSync(udd, { recursive: true, force: true })
+}

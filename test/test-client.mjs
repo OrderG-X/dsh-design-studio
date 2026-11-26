@@ -858,6 +858,11 @@ for (const [tt, lang] of [[tZ, '中文'], [tE, '英文']]) {
     ['look', 'chipLook', formatStyle(tt, STYLES.find((x) => x.id === 'glass'), true)],
     ['look', '--brand', formatToken({ name: '--brand', value: '#c2410c', href: 'http://127.0.0.1:9/tokens.css' }, fileSt)],
     ['look', 'chipTokens', tt('tokensAskText') + '\n'],
+    ['look', 'chipTryFix', tt('tryFixText', { name: '温暖手作', n: 12, files: 'home.html（8）、app.css（4）', dark: tt('tryFixDark') }) + '\n'],
+    ['look', 'chipTryFix', tt('tryFixText', { name: 'Warm craft', n: 3, files: 'home.html (3)', dark: '' }) + '\n'],
+    ['layers', 'chipComp', tt('compUseText', { name: 'activity-card', usage: mod._test.compUsage({ name: 'activity-card', params: [{ name: 'title', def: '周末 "徒步"' }, { name: 'tag', def: null }], slot: true }) }) + '\n'],
+    ['layers', 'chipComp', tt('compUseText', { name: 'tab-bar', usage: '<c-tab-bar />' }) + '\n'],
+    ['layers', 'chipCompMake', tt('compMakeText') + '\n'],
     ['template', 'chipTpl', formatTpl(tt, { title: { zh: '温暖手作', en: 'Warm craft' }, dir: '/Users/me/项目 (新)/warm', screens: ['home.html', 'menu.html', 'cart.html'], license: 'CC0-1.0' })],
     ['share', 'chipPrep', formatPrep(tt, [{ msg: '「home.html」第 3 行有脚本' }, { msg: '「home.html」第 9 行连了外网\n（fonts.googleapis.com）' }, { code: 'phone' }])],
   ]
@@ -1118,6 +1123,29 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     !L(null, rec, [552, 516], false, true).boxOk) // 记的是槽位比的，现在没套外框：对不上
   check('和做出来的比：浅色比的、现在看深色 → 不标；深色比的看深色 → 标',
     !L(slot, rec, [800, 600], false, true, true).boxOk && L(slot, { ...rec, dark: true }, [800, 600], false, true, true).boxOk)
+}
+
+// ── 试穿风格（2.0）：风格卡 → 这套设计自己的变量 ──
+{
+  const { tryOnVars, STYLES } = mod._test
+  const warm = STYLES.find((x) => x.id === 'warm')
+  const css = 'http://127.0.0.1:9/tokens.css'
+  const page = 'http://127.0.0.1:9/home.html'
+  const tk = (name, value, href = css, extra = {}) => ({ name, value, href, ...extra })
+  // 模型起的名字五花八门：--bg / --surface-2 / --primary-press / --on / --r-md / --shadow，认得出就换
+  const a = tryOnVars([tk('--bg', '#F3F7F2'), tk('--surface', '#FFFFFF'), tk('--surface-2', '#EDF4EB'), tk('--text', '#1F2A22'), tk('--muted', '#56665A'), tk('--line', '#DCE6DA'),
+    tk('--primary', '#2F7D4F'), tk('--primary-press', '#276B43'), tk('--primary-soft', '#DCEEDF'), tk('--on', '#FFFFFF'), tk('--accent', '#C9962A'), tk('--danger', '#C0392B'), tk('--leaf', '#6FAE7E'),
+    tk('--font', '"PingFang SC", sans-serif'), tk('--font-head', '"PingFang SC", sans-serif'), tk('--r-sm', '10px'), tk('--r-md', '14px'), tk('--r-full', '999px'), tk('--shadow', '0 6px 18px rgba(0,0,0,.1)'), tk('--shadow-sm', '0 1px 3px rgba(0,0,0,.08)')], warm)
+  check('试穿：底色、卡片、文字、线、主色和它的深浅、点缀色都换成卡上的', a.vars['--bg'] === warm.c.bg && a.vars['--surface'] === warm.c.surface && a.vars['--text'] === warm.c.text && a.vars['--muted'] === warm.c.muted && a.vars['--line'] === warm.c.line && a.vars['--primary'] === warm.c.primary && a.vars['--accent'] === warm.c.accent && /^#[0-9a-f]{6}$/i.test(a.vars['--primary-press']) && /^#[0-9a-f]{6}$/i.test(a.vars['--primary-soft']) && /^#[0-9a-f]{6}$/i.test(a.vars['--surface-2']), JSON.stringify(a.vars))
+  check('试穿：状态色、插画色、正文字体、全圆不动；主文字色上的白字一样就不算改', !('--danger' in a.vars) && !('--leaf' in a.vars) && !('--font' in a.vars) && !('--r-full' in a.vars) && !('--on' in a.vars) && a.roles.includes('on'), JSON.stringify(Object.keys(a.vars)))
+  check('试穿：标题字体换成卡上的，圆角按中号等比例换（卡 16 → 中号 16、小号 11），主阴影换、小阴影留着', a.vars['--font-head'] === warm.head && a.vars['--r-md'] === '16px' && a.vars['--r-sm'] === '11px' && a.vars['--shadow'] === warm.shadow && !('--shadow-sm' in a.vars), JSON.stringify(a.vars))
+  // 只认公共样式表里的：var() 引用的跟着被引用的走；页面自己 <style> 里的（三个方向各写各的）不认
+  const b = tryOnVars([tk('--brand', '#c2410c'), tk('--primary', '#c2410c', css, { alias: true }), tk('--bg', '#fff', page), tk('--text', '#222', page)], warm)
+  check('试穿：var() 引用的不动、页面自己 <style> 里的不认', b.vars['--brand'] === warm.c.primary && !('--primary' in b.vars) && !('--bg' in b.vars) && b.shared === 1, JSON.stringify(b))
+  const c = tryOnVars([tk('--bg', '#fff', page)], warm)
+  check('试穿：没有公共样式表 → 一个都不认（界面上只能让 AI 换）', c.shared === 0 && c.n === 0)
+  const d = tryOnVars([tk('--color-bg', '#fff'), tk('--color-olive', '#556b2f'), tk('--radius', '0px'), tk('--shadow-md', '0 1px 2px #000')], STYLES.find((x) => x.id === 'editorial'))
+  check('试穿：主色变量名太特别认不出 → roles 里没有 primary（界面说主色不会变）；卡上没阴影就全去掉；设计没圆角时直接用卡上的', !d.roles.includes('primary') && d.vars['--shadow-md'] === 'none' && d.vars['--radius'] === '2px' && !('--color-olive' in d.vars), JSON.stringify(d))
 }
 
 console.log(`\n${pass} 通过，${fail} 失败`)

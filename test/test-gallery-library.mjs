@@ -742,6 +742,58 @@ check('落地：design.json 记上来源', JSON.parse(fs.readFileSync(path.join(
 check('落地：登记成别人做的，内容哈希对得上', library.get(r1.dir).trust === 'zip' && library.strictHtml(fs.readFileSync(path.join(r1.dir, 'home.html'))) && library.strictRoot(r1.dir))
 const r2 = installPack(prepared, { base: work, name: '晨光咖啡', trust: 'zip', from: { zip: 'x.zip' }, library })
 check('落地：重名加 -2，不覆盖', r2.dir === path.join(work, '晨光咖啡-2'))
+{
+  // 模板里带了 rules.md（2.0 项目规矩）：原样落地的那份记下哈希（模板作者写的），改过就不算
+  const withRules = installPack(preparePack([...readZip(zipBuf).files, { path: 'rules.md', data: Buffer.from('- 模板作者的规矩\n') }]), { base: work, name: '带规矩', trust: 'zip', from: { zip: 'r.zip' }, library })
+  const rb = fs.readFileSync(path.join(withRules.dir, 'rules.md'))
+  const mine = Buffer.from('- 模板作者的规矩\n- 我加的\n')
+  check('落地：模板带的 rules.md 记成别人写的；改过一个字就不算', library.rulesFromPackage(withRules.dir, rb) && !library.rulesFromPackage(withRules.dir, mine))
+  // 只比这套自己记下的：别的设计（自己的项目）里一模一样的字不算模板的
+  check('别的设计里一模一样的规矩 → 不算模板的', library.rulesFromPackage(work, rb) === false && library.rulesFromPackage(r1.dir, rb) === false)
+  // 旧版本装的（那时只记 HTML 哈希）：2.0 之前没有项目规矩，第一次看到时已有的 rules.md 算包里带的，补记哈希
+  const w0 = library.get(withRules.dir)
+  const noRules = Object.fromEntries(Object.entries(w0.hashes).filter(([k]) => k !== 'rules.md'))
+  library.put(withRules.dir, { hashes: noRules })
+  const later = new Date(Number(w0.added) + 86_400_000)
+  fs.utimesSync(path.join(withRules.dir, 'rules.md'), later, later) // 市场就地更新过（文件比装的时候新）也一样
+  check('旧版本装的：第一次看到时已有的 rules.md → 模板作者写的，并补记哈希', library.rulesFromPackage(withRules.dir, rb) === true && library.get(withRules.dir).hashes['rules.md'] === sha256(rb))
+  check('旧版本装的：补记以后用户改了 → 用户的；退回原版 → 又是模板的', library.rulesFromPackage(withRules.dir, mine) === false && library.rulesFromPackage(withRules.dir, rb) === true)
+  // 旧版本装的、第一次看到时没有 rules.md：记空串，以后用户（或模型）写的都算用户的
+  fs.rmSync(path.join(withRules.dir, 'rules.md'))
+  library.put(withRules.dir, { hashes: noRules })
+  check('旧版本装的、当时没有规矩：记一笔空的', library.rulesFromPackage(withRules.dir, null) === false && library.get(withRules.dir).hashes['rules.md'] === '')
+  fs.writeFileSync(path.join(withRules.dir, 'rules.md'), rb)
+  check('旧版本装的、后来才写的规矩（哪怕和模板一字不差）→ 用户的', library.rulesFromPackage(withRules.dir, rb) === false)
+  check('新装、包里没带 rules.md → 记空串', library.get(r1.dir).hashes['rules.md'] === '')
+  check('自己的设计（不是装的）→ 不算', library.rulesFromPackage(work, rb) === false)
+  // 导入的设计整个复制一份再打开（副本没登记）：design.json 还写着来源、规矩和包里的一字不差 → 还是模板作者的
+  library.put(withRules.dir, { hashes: { ...noRules, 'rules.md': sha256(rb) } })
+  const copy = path.join(work, '带规矩-副本')
+  fs.cpSync(withRules.dir, copy, { recursive: true })
+  check('导入的设计复制一份（或拿到别的电脑）：带着导入来源，规矩先算模板作者的', library.rulesFromPackage(copy, rb) === true && library.rulesFromPackage(copy, mine) === true)
+  fs.writeFileSync(path.join(copy, 'rules.md'), mine)
+  library.adoptRules(copy)
+  check('副本里用户在右侧栏存过的那版 → 用户的；再换成别的字又先当模板的', library.rulesFromPackage(copy, mine) === false && library.rulesFromPackage(copy, rb) === true)
+  // 先后存了两版，再从版本里退回第一版：还认得是自己存过的
+  const mine2 = Buffer.from('- 模板作者的规矩\n- 我加的\n- 又加一条\n')
+  fs.writeFileSync(path.join(copy, 'rules.md'), mine2)
+  library.adoptRules(copy)
+  check('副本里先后存两版、退回第一版 → 还是用户的', library.rulesFromPackage(copy, mine2) === false && library.rulesFromPackage(copy, mine) === false && library.rulesFromPackage(copy, rb) === true)
+  check('旧数据 rulesMine 是一个字符串也认', (library.put(copy, { rulesMine: sha256(mine) }), library.rulesFromPackage(copy, mine) === false && library.rulesFromPackage(copy, mine2) === true))
+  const sys = path.join(work, '系统副本')
+  fs.mkdirSync(sys)
+  fs.writeFileSync(path.join(sys, 'system.json'), JSON.stringify({ name: 'x', market: { id: 'a__b', rev: '1' } }))
+  check('设计系统副本（system.json 记着市场来源）→ 也先算模板作者的', library.rulesFromPackage(sys, rb) === true)
+  fs.writeFileSync(path.join(sys, 'system.json'), '﻿' + JSON.stringify({ name: 'x', market: { id: 'a__b', rev: '1' } }))
+  check('system.json 带 BOM → 照样认出来源', library.rulesFromPackage(sys, rb) === true)
+  fs.writeFileSync(path.join(sys, 'system.json'), '{ "name": "x", "market": { "id": "a__b", }, }')
+  check('system.json 解析不了、原文写着 market → 先当模板的', library.rulesFromPackage(sys, rb) === true)
+  fs.writeFileSync(path.join(sys, 'system.json'), JSON.stringify({ name: '我自己的系统', sources: [] }))
+  check('自己建的设计系统（没有 market）→ 用户的', library.rulesFromPackage(sys, rb) === false)
+  fs.rmSync(sys, { recursive: true, force: true })
+  fs.rmSync(copy, { recursive: true, force: true })
+  fs.rmSync(withRules.dir, { recursive: true, force: true })
+}
 check('文件夹名：去掉路径符号', slugOf('../a/b:c*?.zip') === 'a-b-c' && slugOf('...') === 'template' && slugOf('CON') === 'template')
 check('放哪：会话目录是家目录就放 ~/DSH 设计', baseFor(os.homedir()) === path.join(os.homedir(), 'DSH 设计') && baseFor(work) === work && baseFor('') === path.join(os.homedir(), 'DSH 设计'))
 

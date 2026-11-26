@@ -49,8 +49,13 @@ const html = `<!doctype html><html><head><meta charset="utf-8">
 
 const out = bundle(html, { key: 'menu.html', read, base: 'http://127.0.0.1:5000/menu.html', tail: '<!--TAIL-->' })
 
-check('样式表内联成 <style data-href>', /<style data-href="css\/app.css">/.test(out) && !/<link rel="stylesheet" href="css\/app.css">/.test(out))
+check('样式表内联成 <style data-href>', /<style data-href="css\/app.css"[ >]/.test(out) && !/<link rel="stylesheet" href="css\/app.css">/.test(out))
 check('@import 展开（相对样式表算路径）', out.includes(':root{--brand:#e60}'))
+check('展开过 @import 的 <style> 标 data-imports（试穿不按入口文件写回）', /<style data-href="css\/app.css" data-imports>/.test(out))
+{
+  const o = bundle('<link rel="stylesheet" href="plain.css">', { key: 'a.html', read: () => Buffer.from(':root{--a:#111}') })
+  check('没有 @import 的样式表不标 data-imports', /<style data-href="plain.css">/.test(o) && !o.includes('data-imports'))
+}
 check('带媒体条件的 @import 包进 @media', /@media print\{body\{color:#000\}\}/.test(out))
 check('样式表里的 url() 换成 data:', out.includes(`.hero{background:url("data:image/png;base64,${b64}")}`))
 check('外网 url() 原样留着', out.includes('url("https://cdn.example/x.png")'))

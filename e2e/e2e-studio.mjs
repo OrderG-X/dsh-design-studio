@@ -96,6 +96,7 @@ const TUNE = path.join(tmp, 'work', 'tune') // 调样式「各屏一起改」+ �
 const BIG = path.join(tmp, 'work', 'big') // 70 屏的设计：右侧栏只显示 60 屏，导出要连收起来的 10 屏一起（#29）
 const BIG_N = Math.max(70, Math.min(1000, Number(process.env.E2E_BIG_N) || 70)) // E2E_BIG_N=400：照 #29 那位的屏数量一量要多久
 let tunePort = '' // 模型那一轮收到的整个请求
+let rulesPing = '' // 2.0 项目规矩：存下以后下一轮模型收到的整个请求
 let tuneDesign = '' // 设计模式会话里同样那一轮
 const HEAD = (title) => `<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><link rel="stylesheet" href="tokens.css">`
 const BASE = 'body{margin:0;font:16px/1.5 -apple-system,"PingFang SC",sans-serif;background:var(--bg);color:var(--fg)}header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px}h1{font-size:24px;margin:0}main{padding:0 20px}.go{display:flex;align-items:center;justify-content:center;width:100%;height:48px;border:0;border-radius:12px;background:var(--brand);color:#fff;font-size:16px;text-decoration:none}'
@@ -239,6 +240,7 @@ const llm = http.createServer((req, res) => {
     if (said.includes('DRAFT-FIRST')) return slowWrite(res, FIRST_DRAFT, `${HEAD('第一屏')}<meta name="dsh-design" content="app"></head><body><main><h1>第一屏草稿</h1><p>${'边写边看的内容。'.repeat(80)}</p></main></body></html>`, 8000)
     if (said.includes('OPEN-BIG')) return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_open', name: 'preview_page', input: { target: path.join(BIG, `s${BIG_N}.html`) } }], 'tool_use')
     if (said.includes('OPEN-TUNE')) return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_open', name: 'preview_page', input: { target: path.join(TUNE, 'a.html') } }], 'tool_use')
+    if (raw.includes('RULES-PING') && !rulesPing) { rulesPing = raw; return sse(res, [{ type: 'text', text: '好。' }], 'end_turn') }
     if (raw.includes('TUNE-PORT') && !tunePort) { tunePort = raw; return sse(res, [{ type: 'text', text: '好，我先重读文件。' }], 'end_turn') }
     if (raw.includes('TUNE-DESIGN') && !tuneDesign) { tuneDesign = raw; return sse(res, [{ type: 'text', text: '好，我先重读文件。' }], 'end_turn') }
     if (said.includes('OPEN-WEB')) return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_open', name: 'preview_page', input: { target: path.join(WEBD, 'index.html') } }], 'tool_use')
@@ -1267,20 +1269,106 @@ try {
   await sleep(400) // 面板淡入完再截图
   await shot('8-styles')
   const warmCard = `[...document.querySelectorAll('.ddp-sc')].find((x) => x.querySelector('.nm')?.textContent === '温暖手作')`
+  // 预览页面在 iframe 里（本机另一个端口，同一个进程）：开个隔离环境读它的 DOM 和样式
+  let frameErr = ''
+  const frameEval = async (urlPart, expression) => {
+    try {
+      // urlPart 为空：画面上正在看的那屏（这时停在单看「菜单」，别的屏没挂）
+      const { result } = await chrome.cdp('Runtime.evaluate', { expression: `((l) => l.find((f) => f.classList.contains('cur')) || l.pop())([...document.querySelectorAll('.ddp iframe.ddp-frame')].filter((f) => f.src.includes(${JSON.stringify(urlPart)}) && !/__ddp_comp=|__dsh_design__/.test(f.src) && f.getBoundingClientRect().width > 0))` }, sessionId)
+      if (!result || !result.objectId) { frameErr = 'no iframe: ' + await page(`[...document.querySelectorAll('iframe')].map((f) => f.className + ' ' + f.getAttribute('src') + ' ' + Math.round(f.getBoundingClientRect().width)).join(' | ')`); return null }
+      const { node } = await chrome.cdp('DOM.describeNode', { objectId: result.objectId }, sessionId)
+      const w = await chrome.cdp('Page.createIsolatedWorld', { frameId: node.frameId, worldName: 'e2e' }, sessionId)
+      const r = await chrome.cdp('Runtime.evaluate', { expression, contextId: w.executionContextId, returnByValue: true }, sessionId)
+      if (r.exceptionDetails) frameErr = 'eval: ' + JSON.stringify(r.exceptionDetails).slice(0, 200)
+      return r.exceptionDetails ? null : r.result.value
+    } catch (e) { frameErr = 'cdp: ' + (e && e.message); return null }
+  }
+  const frameBg = () => frameEval('', `getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toLowerCase()`)
+  const bg0 = await frameBg()
   await page(`${warmCard}.click()`)
   const stPicked = await until(`document.querySelector('.ddp-sc.on .nm')?.textContent === '温暖手作' && document.querySelector('.dd-sheet .dd-sf .note b')?.textContent`, 3000)
+  // 2.0 试穿：点一张卡，页面当场换上它的底色（tokens.css 没动），底栏写着「试穿「温暖手作」」
+  let bgTry = null
+  for (let i = 0; i < 20 && bgTry !== '#f6efe6'; i++) { bgTry = await frameBg(); if (bgTry !== '#f6efe6') await sleep(250) }
+  check('试穿风格：点「温暖手作」→ 页面当场换上它的底色，文件没动，底栏写着试穿', bg0 === '#fffaf3' && bgTry === '#f6efe6' && /温暖手作/.test(stPicked || '') && /试穿/.test(stPicked || '') && fs.readFileSync(path.join(DESIGN, 'tokens.css'), 'utf8').includes('#fffaf3'), `${bg0} → ${bgTry} · ${stPicked} · ${frameErr}`)
   await page(`${warmCard}.click()`)
   const sam = await until(`document.querySelector('.ddp-samview .meta b')?.textContent`, 3000)
   await sleep(300)
   await shot('8b-sample')
-  check('换风格：推荐 5 张；点卡片先选中（底栏写着它），再点看原大样板，输入框还没动', recN === 5 && stPicked === '温暖手作' && sam === '温暖手作' && !/〔风格〕/.test(await page(composerText)), `${recN} / ${stPicked} / ${sam}`)
-  await page(`document.querySelector('.dd-sheet[data-sheet="look"] .dd-sf .dd-bt.pri').click()`)
+  check('换风格：推荐 5 张；点卡片先选中（底栏写着它），再点看原大样板，输入框还没动', recN === 5 && /温暖手作/.test(stPicked || '') && sam === '温暖手作' && !/〔风格〕/.test(await page(composerText)), `${recN} / ${stPicked} / ${sam}`)
+  // 「让 AI 整体换」：照旧把〔风格〕整段放进输入框、面板收起；试穿跟着脱下
+  await page(`[...document.querySelectorAll('.dd-sheet[data-sheet="look"] .dd-sf .dd-bt')].find((b) => /让 AI 整体换/.test(b.textContent)).click()`)
   await sleep(500)
   const styTxt = await page(composerText)
   check('换风格：全部二十张风格卡，底栏点「换成这个风格」→ 输入框里是〔风格〕、整套配色和换风格的要求', cards === 20 && /〔风格〕温暖手作/.test(styTxt) && styTxt.includes('#F6EFE6') && /把现在的设计换成这个风格/.test(styTxt) && !(await page(`!!document.querySelector('.ddp-styles')`)),
     `${cards} 张；${styTxt.slice(-300)}`)
   const lookChip = await asChip('look', '风格 · 温暖手作', /〔风格〕/)
   check('风格在输入框里是一个标签「风格 · 温暖手作」', lookChip.ok, lookChip.why)
+  let bgOff = null
+  for (let i = 0; i < 20 && bgOff !== '#fffaf3'; i++) { bgOff = await frameBg(); if (bgOff !== '#fffaf3') await sleep(250) }
+  check('试穿风格：面板一收起，试穿就脱下（页面回到文件里的底色）', bgOff === '#fffaf3', String(bgOff) + ' ' + frameErr)
+  // 「保存这个风格」：顶上的「风格」按钮打开风格页 → 点卡 → 写进 tokens.css；提示换好了、还有几处写死的颜色，能一键交给 AI
+  const tokens0 = fs.readFileSync(path.join(DESIGN, 'tokens.css'), 'utf8')
+  await page(`document.querySelector('.ddp-top .dd-stpill').click()`)
+  await until(`document.querySelectorAll('.ddp-styles .ddp-sc').length > 0`, 5000)
+  await page(`[...document.querySelectorAll('.dd-lkbar .dd-seg button')].find((x) => /^全部/.test(x.textContent)).click()`)
+  await until(`!!(${warmCard})`, 3000)
+  await page(`${warmCard}.click()`)
+  await until(`[...document.querySelectorAll('.dd-sheet[data-sheet="look"] .dd-sf .dd-bt.pri')].some((b) => /保存这个风格/.test(b.textContent) && !b.disabled)`, 3000)
+  await shot('8a-try-on')
+  await page(`[...document.querySelectorAll('.dd-sheet[data-sheet="look"] .dd-sf .dd-bt.pri')].find((b) => /保存这个风格/.test(b.textContent)).click()`)
+  const left = await until(`document.querySelector('.dd-tryleft')?.innerText`, 8000)
+  const tokens1 = fs.readFileSync(path.join(DESIGN, 'tokens.css'), 'utf8')
+  check('试穿风格：「保存这个风格」→ tokens.css 换成温暖手作的底色、文字、主色，提示「已换成「温暖手作」」', /--bg:\s*#F6EFE6/i.test(tokens1) && /--fg:\s*#2B1D14/i.test(tokens1) && /--brand:\s*#A9542A/i.test(tokens1) && /已换成「温暖手作」/.test(left || ''), `${tokens1.trim()} · ${left}`)
+  await shot('8a-try-applied')
+  let bgSaved = null
+  for (let i = 0; i < 20 && bgSaved !== '#f6efe6'; i++) { await sleep(250); bgSaved = await frameBg() }
+  check('试穿风格：存下以后页面照文件就是新底色', bgSaved === '#f6efe6', String(bgSaved))
+  const fixBtn = await page(`!![...document.querySelectorAll('.dd-tryleft .dd-bt')].find((b) => /交给 AI 补齐/.test(b.textContent))`)
+  if (fixBtn) {
+    await page(`[...document.querySelectorAll('.dd-tryleft .dd-bt')].find((b) => /交给 AI 补齐/.test(b.textContent)).click()`)
+    await sleep(500)
+    const fixChip = await asChip('look', '换风格补齐', /〔换风格补齐〕/)
+    check('试穿风格：页面里还有写死的颜色 →「交给 AI 补齐」放进输入框，是一个标签', fixChip.ok && /写死的颜色/.test(await page(composerText)), fixChip.why)
+    } else check('试穿风格：页面里还有写死的颜色 → 提示带「交给 AI 补齐」', false, String(left))
+  if (await page(`!!document.querySelector('.dd-sheet[data-sheet="look"]')`)) await page(`document.querySelector('.ddp-top .dd-stpill').click()`)
+  fs.writeFileSync(path.join(DESIGN, 'tokens.css'), tokens0)
+  await sleep(1000)
+
+  // ⑧a2 规范与组件（2.0）：主题 →「规范与组件」：勾一条常用规矩 → 存下 → rules.md 写出来、下一轮模型收到〔项目规矩〕；
+  // 组件墙：components/ 里的组件单独渲染一张卡（没有屏在用就借第一屏的样式）、「用到对话里」是一个标签
+  fs.mkdirSync(path.join(DESIGN, 'components'), { recursive: true })
+  fs.writeFileSync(path.join(DESIGN, 'components', 'promo-pill.html'), '<span class="promo-pill" style="display:inline-block;padding:6px 14px;border-radius:99px;background:var(--brand);color:#fff">{{text | 新品上市}}</span>')
+  await page(`document.querySelector('.ddp-dock button[data-tip="主题"]').click()`)
+  await until(`!!document.querySelector('.dd-sheet[data-sheet="look"] .dd-tabs')`, 5000)
+  await page(`[...document.querySelectorAll('.dd-sheet[data-sheet="look"] .dd-tabs [role=tab]')].find((x) => /^规范与组件/.test(x.textContent.trim())).click()`)
+  const rulesUp = await until(`!!document.querySelector('.dd-rulesf textarea') && document.querySelectorAll('.dd-rp').length`, 5000)
+  const cardUp = await until(`document.querySelector('.dd-cpc code')?.textContent`, 8000)
+  await page(`[...document.querySelectorAll('.dd-rp')].find((b) => /主按钮文字不超过 4 个字/.test(b.textContent)).click()`)
+  await sleep(200)
+  const ta = await page(`document.querySelector('.dd-rulesf textarea').value`)
+  await page(`[...document.querySelectorAll('.dd-rulesf .dd-bt.pri')].find((b) => /^保存$/.test(b.textContent)).click()`)
+  let rulesFile = ''
+  for (let i = 0; i < 20 && !rulesFile; i++) { await sleep(250); try { rulesFile = fs.readFileSync(path.join(DESIGN, 'rules.md'), 'utf8') } catch {} }
+  check('规范与组件：6 条常用规矩，点一条加进框里，存下写进设计目录的 rules.md', rulesUp === 6 && /- 主按钮文字不超过 4 个字/.test(ta || '') && rulesFile.includes('- 主按钮文字不超过 4 个字'), `${rulesUp} / ${ta} / ${rulesFile}`)
+  check('规范与组件：点过的常用规矩显示「已加上」（再点能去掉）', await page(`[...document.querySelectorAll('.dd-rp')].find((b) => /主按钮文字不超过 4 个字/.test(b.textContent))?.getAttribute('aria-pressed') === 'true'`))
+  const pv = await until(`(() => { const f = document.querySelector('.dd-cpc .pv iframe'); return f && f.getAttribute('src') })()`, 5000)
+  // 卡片里的小页面不跑脚本（沙盒）：直接向预览端口要这一页，看组件展开了、页面别的块没跟来
+  const pvTxt = pv ? await fetch(pv).then((r) => r.text()).then((t) => (/<span class="promo-pill"[^>]*>新品上市<\/span>/.test(t) && !/<h1/i.test(t) ? '新品上市' : t.slice(0, 300))).catch((e) => String(e)) : null
+  await shot('8c-rules')
+  check('规范与组件：组件墙一张卡「<c-promo-pill>」，写着没有屏在用，单独渲染出默认的字', cardUp === '<c-promo-pill>' && /还没有屏在用/.test(await page(`document.querySelector('.dd-cpc .mt')?.textContent || ''`)) && /__ddp_comp=promo-pill/.test(pv || '') && pvTxt === '新品上市', `${cardUp} / ${pv} / ${pvTxt}`)
+  await page(`[...document.querySelectorAll('.dd-cpc .dd-bt')].find((b) => /用到对话里/.test(b.textContent)).click()`)
+  await sleep(500)
+  // 输入框里前面几步留下的标签还在（「选定方向」也是同一种图标）：只看有没有一个「组件」标签，整段里带着写法
+  const compLabels = chipDsh ? await page(`[...document.querySelectorAll('[data-composer-chip="dsh-design-studio-layers"]')].map((c) => { const ic = c.querySelector('[aria-hidden]'); return (ic ? c.innerText.replace(ic.textContent, '') : c.innerText).trim() })`) : ['组件']
+  const compAll = await page(composerText)
+  check('规范与组件：「用到对话里」→ 输入框里是一个「组件」标签，带写法', (compLabels || []).includes('组件') && /〔组件 promo-pill〕写法：<c-promo-pill text="新品上市" \/>/.test(compAll) && (!chipDsh || !/〔组件 promo-pill〕/.test(await page(composerVisible))), JSON.stringify(compLabels))
+  await say('RULES-PING 下一步')
+  for (let i = 0; i < 40 && !rulesPing; i++) await sleep(250)
+  check('规范与组件：存下以后，模型下一轮收到〔项目规矩〕和那条规矩', rulesPing.includes('〔项目规矩〕') && rulesPing.includes('主按钮文字不超过 4 个字'), rulesPing ? rulesPing.slice(0, 200) : '没等到')
+  fs.rmSync(path.join(DESIGN, 'components'), { recursive: true, force: true })
+  fs.rmSync(path.join(DESIGN, 'rules.md'), { force: true })
+  await sleep(1000)
 
   // ⑧b 画笔标注：真鼠标在台面上画（CDP 的鼠标事件，和人点的一样走 pointer 事件）
   const mouse = (type, x, y) => chrome.cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 }, sessionId)
