@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>波浪方块阵</title>
+<script type="application/json" id="meta">{"id":"cube-grid","zh":"波浪方块阵","en":"Wave Cube Grid","cat":"loading","desc":"3×3 小方块按对角线波浪依次缩放起伏","desc_en":"A 3×3 grid of cubes scales up and down in a diagonal wave","needs":"css","play":"auto","hint":"点一下换波","hint_en":"Tap for a new wave","source":{"name":"SpinKit · Grid","url":"https://github.com/tobiasahlin/SpinKit/blob/master/spinkit.css","license":"MIT","author":"2020 Tobias Ahlin"},"prompt":"波浪方块阵加载器：98×98 圆角底座（--color-surface + 0.5px 边 + 双层影）内嵌 3×3 网格圆角方块（18×18、间距 6px），带顶边高光与柔晕。按左下到右上五层对角延迟（0s–0.4s，周期 1.3s ease-in-out）依次缩小再弹满，呈现丝滑波浪；纯 CSS（checkbox + :checked），按下压扁回弹，点击切换为中心向外扩散涟漪与暖色点亮。颜色读 --color-surface / --color-primary / --color-warning / --color-line，减少动效定格为对角阶梯缩放态。","prompt_en":"Wave cube grid: 98×98 rounded pad (0.5px edge, two shadows), 3×3 grid of 18×18 cubes, 6px gap. Diagonal delays bottom-left to top-right (0s–0.4s; 1.3s ease-in-out) shrink and refill them in a wave. Pure CSS (checkbox + :checked): press .92; tap switches to a center-out ripple in --color-warning. Reads --color-surface / --color-primary / --color-warning / --color-line; reduced motion: static diagonal staircase."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ff9f0a;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.12);--color-primary:#3898ff}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 波浪方块阵 · 纯 CSS 3×3 对角波浪缩放。颜色读设计变量：--color-surface / --color-primary / --color-warning / --color-line
+   改写自 SpinKit 的 Grid（MIT，© 2020 Tobias Ahlin，https://github.com/tobiasahlin/SpinKit/blob/master/spinkit.css） */
+.c-cube-grid{--cg-acc:var(--color-primary,#0a84ff);--cg-spring:linear(0,.05,.18,.36,.56,.75,.91,1.03,1.1,1.12,1.1,1.07,1.03,.99,.97,.96,.97,.98,1,1.01,1.01,1,1,1);position:relative;display:inline-grid;place-items:center;width:98px;height:98px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.c-cube-grid input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer;z-index:4}
+.c-cube-grid .cg-pad{position:relative;width:98px;height:98px;padding:16px;box-sizing:border-box;border-radius:26px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:radial-gradient(circle at 50% 18%,color-mix(in srgb,var(--color-surface,#fff) 92%,#fff),var(--color-surface,#fff) 72%);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 5px rgba(0,0,0,.06),0 16px 34px -12px rgba(0,0,0,.3);transition:transform .56s var(--cg-spring),box-shadow .35s ease}
+.c-cube-grid input:active+.cg-pad,.c-cube-grid.is-press .cg-pad{transform:scale(.92);transition:transform .1s cubic-bezier(.3,0,.5,1)}
+.c-cube-grid input:focus-visible+.cg-pad{outline:2px solid var(--cg-acc);outline-offset:4px}
+.c-cube-grid .cg-c{display:block;border-radius:5.5px;background:linear-gradient(155deg,color-mix(in srgb,#fff 22%,var(--cg-acc)),var(--cg-acc));box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 2px 6px -1px color-mix(in srgb,var(--cg-acc) 45%,transparent);animation:cg-wave 1.3s ease-in-out infinite;will-change:transform,opacity;transition:background .3s ease}
+.c-cube-grid .cg-c:nth-child(1){animation-delay:.2s}
+.c-cube-grid .cg-c:nth-child(2){animation-delay:.3s}
+.c-cube-grid .cg-c:nth-child(3){animation-delay:.4s}
+.c-cube-grid .cg-c:nth-child(4){animation-delay:.1s}
+.c-cube-grid .cg-c:nth-child(5){animation-delay:.2s}
+.c-cube-grid .cg-c:nth-child(6){animation-delay:.3s}
+.c-cube-grid .cg-c:nth-child(7){animation-delay:0s}
+.c-cube-grid .cg-c:nth-child(8){animation-delay:.1s}
+.c-cube-grid .cg-c:nth-child(9){animation-delay:.2s}
+.c-cube-grid input:checked+.cg-pad{--cg-acc:var(--color-warning,#ff9f0a);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 .5px color-mix(in srgb,var(--cg-acc) 40%,var(--color-line,rgba(0,0,0,.1))),0 2px 5px rgba(0,0,0,.06),0 18px 36px -12px color-mix(in srgb,var(--cg-acc) 40%,rgba(0,0,0,.28))}
+.c-cube-grid input:checked+.cg-pad .cg-c{animation-name:cg-ripple}
+.c-cube-grid input:checked+.cg-pad .cg-c:nth-child(5){animation-delay:0s}
+.c-cube-grid input:checked+.cg-pad .cg-c:nth-child(2),.c-cube-grid input:checked+.cg-pad .cg-c:nth-child(4),.c-cube-grid input:checked+.cg-pad .cg-c:nth-child(6),.c-cube-grid input:checked+.cg-pad .cg-c:nth-child(8){animation-delay:.14s}
+.c-cube-grid input:checked+.cg-pad .cg-c:nth-child(1),.c-cube-grid input:checked+.cg-pad .cg-c:nth-child(3),.c-cube-grid input:checked+.cg-pad .cg-c:nth-child(7),.c-cube-grid input:checked+.cg-pad .cg-c:nth-child(9){animation-delay:.28s}
+@keyframes cg-wave{0%,70%,100%{transform:scale3d(1,1,1);opacity:1}35%{transform:scale3d(.18,.18,1);opacity:.32}}
+@keyframes cg-ripple{0%,70%,100%{transform:scale3d(1,1,1);opacity:1;border-radius:5.5px}35%{transform:scale3d(.24,.24,1) rotate(12deg);opacity:.38;border-radius:50%}}
+@media (prefers-reduced-motion:reduce){
+  .c-cube-grid *{animation:none!important;transition-duration:.01ms!important}
+  .c-cube-grid .cg-c:nth-child(7){transform:scale(1);opacity:1}
+  .c-cube-grid .cg-c:nth-child(4),.c-cube-grid .cg-c:nth-child(8){transform:scale(.82);opacity:.85}
+  .c-cube-grid .cg-c:nth-child(1),.c-cube-grid .cg-c:nth-child(5),.c-cube-grid .cg-c:nth-child(9){transform:scale(.52);opacity:.55}
+  .c-cube-grid .cg-c:nth-child(2),.c-cube-grid .cg-c:nth-child(6){transform:scale(.82);opacity:.85}
+  .c-cube-grid .cg-c:nth-child(3){transform:scale(1);opacity:1}
+}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<label class="c-cube-grid" data-comp="cube-grid">
+  <input type="checkbox" aria-label="切换方块阵波浪方向">
+  <span class="cg-pad" aria-hidden="true">
+    <i class="cg-c"></i><i class="cg-c"></i><i class="cg-c"></i>
+    <i class="cg-c"></i><i class="cg-c"></i><i class="cg-c"></i>
+    <i class="cg-c"></i><i class="cg-c"></i><i class="cg-c"></i>
+  </span>
+</label>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const box = el.querySelector('input')
+  const DEMO = {
+    settle () { box.checked = false }, // 落定状态：对角波浪阶梯
+    loop (later) {
+      later(() => {
+        el.classList.add('is-press')
+        later(() => {
+          el.classList.remove('is-press'); box.checked = !box.checked
+          later(() => DEMO.loop(later), 2200)
+        }, 120)
+      }, 2100)
+    },
+    stop () { el.classList.remove('is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

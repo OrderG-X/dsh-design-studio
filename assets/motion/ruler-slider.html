@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>惯性刻度尺</title>
+<script type="application/json" id="meta">{"zh":"惯性刻度尺","en":"Inertia Ruler","cat":"slider","desc":"左右甩刻度尺，带惯性滑行，松手吸到最近一格","desc_en":"Fling the ruler; it glides with inertia and snaps to the nearest tick","needs":"js","play":"drag","hint":"左右拖","hint_en":"Drag sideways","source":null,"prompt":"刻度尺：上面 46px 大数字加单位，下面 280×68 圆角 18px 的尺窗，两边用遮罩渐隐。一格 8px，每 5 格中刻度、每 10 格长刻度加小数字，刻度用三层渐变画在一条长带上，只平移这条带。按住拖跟手（按卡片缩放换算），越界有橡皮筋阻力；松手按最后 80ms 的速度往前投 0.22 秒、吸到最近一格，再用小步积分弹簧带着初速度落位。中间一根 3px 主色指针。数字变化时上下滚一下。方向键 ±1、Shift ±10。颜色读 --color-surface / --color-text / --color-muted / --color-line / --color-primary。减少动效时直接跳到格上。","prompt_en":"Ruler: 46px number above a 280×68 window (18px radius, faded edges). 8px ticks, mid every 5, long + label every 10: three gradients on one translated strip. Drag, rubber-band ends; release projects last-80ms velocity 0.22s, snaps, lands on a substepped spring. 3px pointer. Arrows ±1, Shift ±10. Reads --color-surface / --color-text / --color-muted / --color-line / --color-primary; reduced motion jumps.","id":"ruler-slider"}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 惯性刻度尺 · 刻度画在一条长带上，脚本只平移它。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary */
+.c-ruler-slider{--rs-u:8px;--rs-acc:var(--color-primary,#0a84ff);--rs-t:color-mix(in srgb,var(--color-text,#141413) 28%,transparent);--rs-T:color-mix(in srgb,var(--color-text,#141413) 62%,transparent);display:grid;justify-items:center;gap:14px;width:280px;font-family:var(--font-sans,system-ui);outline:none;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent}
+.c-ruler-slider.drag{cursor:grabbing}
+.c-ruler-slider .rs-val{display:flex;align-items:baseline;gap:5px;color:var(--color-text,#141413)}
+.c-ruler-slider .rs-num{height:50px;overflow:hidden;font:600 46px/50px var(--font-sans,system-ui);font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.c-ruler-slider .rs-num b{display:block;font-weight:inherit}
+.c-ruler-slider .rs-num.up b{animation:rs-up .2s cubic-bezier(.2,.8,.2,1)}
+.c-ruler-slider .rs-num.dn b{animation:rs-dn .2s cubic-bezier(.2,.8,.2,1)}
+.c-ruler-slider .rs-unit{font-size:15px;font-weight:600;color:var(--color-muted,#76756f)}
+.c-ruler-slider .rs-win{position:relative;width:100%;height:68px;border-radius:18px;background:var(--color-surface,#fff);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--color-surface,#fff) 72%,#fff),0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 1px 2px rgba(0,0,0,.06),0 14px 30px -12px rgba(0,0,0,.3);overflow:hidden}
+.c-ruler-slider:focus-visible .rs-win{box-shadow:0 0 0 2px var(--rs-acc),0 14px 30px -12px rgba(0,0,0,.3)}
+.c-ruler-slider .rs-mask{position:absolute;inset:0;-webkit-mask:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
+.c-ruler-slider .rs-strip{position:absolute;left:50%;top:0;height:100%;margin-left:-1px;background:linear-gradient(90deg,var(--rs-T) 2px,transparent 0) 0 0/calc(var(--rs-u)*10) 30px repeat-x,linear-gradient(90deg,var(--rs-t) 2px,transparent 0) calc(var(--rs-u)*5) 0/calc(var(--rs-u)*10) 21px repeat-x,linear-gradient(90deg,var(--rs-t) 1.5px,transparent 0) 0 0/var(--rs-u) 14px repeat-x;will-change:transform}
+.c-ruler-slider .rs-strip i{position:absolute;top:38px;width:40px;margin-left:-19px;text-align:center;font:600 11px/1 var(--font-sans,system-ui);font-style:normal;font-variant-numeric:tabular-nums;color:var(--color-muted,#76756f)}
+.c-ruler-slider .rs-pin{position:absolute;left:50%;top:0;width:3px;height:40px;margin-left:-1.5px;border-radius:0 0 3px 3px;background:var(--rs-acc);box-shadow:0 0 10px color-mix(in srgb,var(--rs-acc) 55%,transparent);transition:scale .4s cubic-bezier(.3,1.6,.5,1);transform-origin:top}
+.c-ruler-slider.drag .rs-pin{scale:1 1.12}
+@keyframes rs-up{from{transform:translateY(28%);opacity:.4}}
+@keyframes rs-dn{from{transform:translateY(-28%);opacity:.4}}
+@media (prefers-reduced-motion:reduce){.c-ruler-slider *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-ruler-slider" data-comp="ruler-slider" role="slider" tabindex="0" aria-label="体重" data-min="30" data-max="150" data-value="64" aria-valuemin="30" aria-valuemax="150" aria-valuenow="64">
+  <div class="rs-val"><div class="rs-num"><b>64</b></div><span class="rs-unit">kg</span></div>
+  <div class="rs-win"><div class="rs-mask"><div class="rs-strip"></div></div><span class="rs-pin"></span></div>
+</div>
+</div>
+<script data-comp>
+/* 刻度尺逻辑：拖 → 跟手（越界橡皮筋）；松手 → 按速度投射、吸格，弹簧带初速度落位（小步积分）。一页可放多个。 */
+(() => {
+  const U = 8, K = 150, C = 21
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.querySelectorAll('.c-ruler-slider').forEach((el) => {
+    const min = +el.dataset.min || 0, max = +el.dataset.max || 100, hi = (max - min) * U
+    const strip = el.querySelector('.rs-strip'), num = el.querySelector('.rs-num')
+    strip.style.width = hi + 2 + 'px'
+    for (let v = Math.ceil(min / 10) * 10; v <= max; v += 10) strip.insertAdjacentHTML('beforeend', `<i style="left:${(v - min) * U + 1}px">${v}</i>`)
+    let val = +el.dataset.value, pos = (val - min) * U, vel = 0, goal = pos, raf = 0, last = 0, drag = null, drag0 = 0
+    const clamp = (x) => Math.max(0, Math.min(hi, x))
+    const snap = (x) => Math.round(clamp(x) / U) * U
+    const paint = () => {
+      strip.style.transform = `translateX(${(-pos).toFixed(2)}px)`
+      const v = Math.round(clamp(pos) / U) + min
+      if (v === val) return
+      num.classList.remove('up', 'dn'); void num.offsetWidth; num.classList.add(v > val ? 'up' : 'dn')
+      num.firstChild.textContent = v; val = v; el.dataset.value = v; el.setAttribute('aria-valuenow', v)
+    }
+    const tick = (t) => {
+      const dt = Math.min(0.032, (t - (last || t)) / 1000) || 0.016; last = t
+      for (let s = 0, n = Math.ceil(dt / 0.002), h = dt / n; s < n; s++) { vel += (-K * (pos - goal) - C * vel) * h; pos += vel * h }
+      if (Math.abs(pos - goal) < 0.05 && Math.abs(vel) < 2) { pos = goal; vel = 0; raf = 0; last = 0 } else raf = requestAnimationFrame(tick)
+      paint()
+    }
+    const run = () => { if (reduced) { pos = goal; vel = 0; paint() } else if (!raf) raf = requestAnimationFrame(tick) }
+    const fling = (v) => { vel = v; goal = snap(pos + v * 0.22); run() } // 按速度往前投一段再吸格
+    const pull = (x) => { const o = x - clamp(x); pos = clamp(x) + o * 0.32; paint() } // 越界 → 橡皮筋
+    el.addEventListener('pointerdown', (e) => {
+      cancelAnimationFrame(raf); raf = 0; last = 0; el.setPointerCapture(e.pointerId); el.classList.add('drag')
+      const r = el.getBoundingClientRect(); drag = { x: e.clientX, p: pos, k: r.width / el.offsetWidth || 1, s: [[e.timeStamp, pos]] }
+    })
+    el.addEventListener('pointermove', (e) => {
+      if (!drag) return
+      pull(drag.p - (e.clientX - drag.x) / drag.k); drag.s.push([e.timeStamp, drag.p - (e.clientX - drag.x) / drag.k])
+      while (drag.s.length > 2 && e.timeStamp - drag.s[0][0] > 80) drag.s.shift()
+    })
+    const end = (e) => {
+      if (!drag) return; const s = drag.s, a = s[0], b = s[s.length - 1]; drag = null; el.classList.remove('drag')
+      const v = b[0] - a[0] > 8 && e.timeStamp - b[0] < 60 ? (b[1] - a[1]) / (b[0] - a[0]) * 1000 : 0
+      fling(Math.max(-3000, Math.min(3000, v)))
+    }
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end)
+    el.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!d) return; e.preventDefault(); goal = snap(goal + d * (e.shiftKey ? 10 : 1) * U); run() })
+    el.rsTo = (v) => { goal = snap((v - min) * U); run() } // 给演示舞台用
+    el.rsGrab = () => { cancelAnimationFrame(raf); raf = 0; last = 0; vel = 0; drag0 = pos } // 演示：从当前位置按住
+    el.rsPull = (dx) => pull(drag0 + dx)
+    el.rsFling = fling
+    paint()
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  let raf = 0
+  const glide = (to, ms) => { // 假手指：从当前位置按住拖一段（先慢后快），松手带着速度甩出去，滑行后正好吸到 to
+    const dx = (to - +el.dataset.value) * 8 / (1 + 440 / ms); const t0 = performance.now(); el.rsGrab()
+    const f = (t) => { const k = Math.min(1, (t - t0) / ms); el.rsPull(dx * k * k); el.classList.add('drag'); if (k < 1) raf = requestAnimationFrame(f); else { el.classList.remove('drag'); el.rsFling(dx * 2 / ms * 1000) } }
+    raf = requestAnimationFrame(f)
+  }
+  const DEMO = {
+    settle () {}, // 落定状态：64
+    loop (later) {
+      later(() => glide(86, 520), 250) // 往大甩
+      later(() => glide(64, 480), 2500) // 甩回来
+      later(() => DEMO.loop(later), 4800)
+    },
+    stop () { cancelAnimationFrame(raf); raf = 0; if (el.classList.contains('drag')) { el.classList.remove('drag'); el.rsFling(0) } },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

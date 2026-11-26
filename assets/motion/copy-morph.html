@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>变形复制</title>
+<script type="application/json" id="meta">{"id":"copy-morph","zh":"变形复制","en":"Morph Copy","cat":"button","desc":"叠放的两张纸合拢成对勾，文字滚成已复制，外圈散开一道细环","desc_en":"Two stacked sheets fold into a check, the label rolls to Copied, a thin ring ripples out","needs":"js","play":"press","hint":"点一下","hint_en":"Tap","source":null,"prompt":"变形复制按钮：高 52px 圆角 16px 按钮，浅色带双层柔影、深色带 0.5px 发丝边。按下轻微压扁（scale .94，100ms），松手触发：叠放的前后两张纸向中心对向收拢并旋融，中心一笔画成成功色对勾；右侧「复制」沿滚筒向上切换为「已复制」（弹簧 560ms）；外圈扩散一道成功色细环（660ms）；停 1.8s 自动复原。颜色读 --color-surface / --color-text / --color-line / --color-success，减少动效时定格在已复制态。","prompt_en":"Morph copy button: 52px tall, 16px radius, hairline and soft shadows. Press .94 (100ms); on release the two stacked sheets converge, rotate and fade as a --color-success check draws in one stroke; the label rolls from Copy to Copied (560ms spring); a thin success ring ripples out (660ms); resets after 1.8s. Reads --color-surface / --color-text / --color-line / --color-success; reduced motion freezes on copied."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.12);--color-success:#30d158}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 变形复制 · 两张纸合拢成对勾 + 文字滚动 + 细环扩散。颜色读设计变量：--color-surface / --color-text / --color-line / --color-success */
+.c-copy-morph{--cm-ok:var(--color-success,#2eb85c);--cm-spring:linear(0,.04,.14,.274,.421,.566,.699,.812,.905,.976,1.026,1.059,1.077,1.083,1.082,1.074,1.063,1.051,1.039,1.028,1.018,1.01,1.003,.999,.996,.994,.993,.993,.994,.994,.995,.996,1);position:relative;display:inline-grid;place-items:center;font-family:var(--font-sans,system-ui)}
+.c-copy-morph .cm-btn{position:relative;z-index:2;height:52px;min-width:132px;padding:0 20px 0 18px;border:0;border-radius:16px;display:inline-flex;align-items:center;justify-content:center;gap:9px;color:var(--color-text,#141413);background:var(--color-surface,#fff);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.06),0 14px 30px -10px rgba(0,0,0,.26);cursor:pointer;transition:transform .58s var(--cm-spring),background-color .3s,box-shadow .35s,color .3s;-webkit-tap-highlight-color:transparent}
+.c-copy-morph .cm-btn:hover{transform:translateY(-1px)}
+.c-copy-morph .cm-btn:active,.c-copy-morph.is-press .cm-btn{transform:scale(.94);transition:transform .1s cubic-bezier(.3,0,.5,1)}
+.c-copy-morph .cm-btn:focus-visible{outline:2px solid var(--cm-ok);outline-offset:4px}
+.c-copy-morph.is-done .cm-btn{background:color-mix(in srgb,var(--cm-ok) 11%,var(--color-surface,#fff));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 0 0 1px color-mix(in srgb,var(--cm-ok) 48%,transparent),0 2px 5px rgba(0,0,0,.06),0 14px 30px -10px color-mix(in srgb,var(--cm-ok) 36%,transparent)}
+.c-copy-morph .cm-ico{position:relative;width:22px;height:22px;flex:none;display:grid;place-items:center}
+.c-copy-morph .cm-ico svg{width:22px;height:22px;overflow:visible}
+.c-copy-morph .cm-back,.c-copy-morph .cm-front{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;transform-box:fill-box;transform-origin:center;transition:transform .34s cubic-bezier(.4,0,.2,1),opacity .24s ease}
+.c-copy-morph .cm-back{opacity:.52}
+.c-copy-morph .cm-front{fill:var(--color-surface,#fff)}
+.c-copy-morph .cm-check{fill:none;stroke:var(--cm-ok);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:26;stroke-dashoffset:26;opacity:0;transform-box:fill-box;transform-origin:center;transform:scale(.68);transition:opacity .16s,transform .52s var(--cm-spring)}
+.c-copy-morph.is-done .cm-back{transform:translate(3px,3px) scale(.55) rotate(14deg);opacity:0}
+.c-copy-morph.is-done .cm-front{transform:translate(-3px,-3px) scale(.55) rotate(-14deg);opacity:0}
+.c-copy-morph.is-done .cm-check{opacity:1;transform:scale(1);stroke-dashoffset:0;transition:opacity .16s .08s,transform .56s var(--cm-spring) .08s,stroke-dashoffset .34s cubic-bezier(.25,.9,.3,1) .1s}
+.c-copy-morph .cm-slot{position:relative;height:20px;min-width:46px;overflow:hidden;text-align:center;font:600 15px/20px var(--font-sans,system-ui);letter-spacing:.01em}
+.c-copy-morph .cm-reel{display:block;transition:transform .56s var(--cm-spring)}
+.c-copy-morph .cm-reel span{display:block;height:20px;transition:opacity .26s ease,color .26s ease}
+.c-copy-morph .cm-reel span:last-child{color:var(--cm-ok);opacity:0}
+.c-copy-morph.is-done .cm-reel{transform:translateY(-20px)}
+.c-copy-morph.is-done .cm-reel span:first-child{opacity:0}
+.c-copy-morph.is-done .cm-reel span:last-child{opacity:1}
+.c-copy-morph .cm-ring{position:absolute;inset:0;border-radius:16px;border:1.5px solid var(--cm-ok);opacity:0;pointer-events:none;z-index:1}
+.c-copy-morph.is-done .cm-ring{animation:cm-wave .66s cubic-bezier(.16,.84,.28,1) forwards}
+@keyframes cm-wave{0%{opacity:.82;transform:scale(.96)}100%{opacity:0;transform:scale(1.22,1.42)}}
+@media (prefers-reduced-motion:reduce){.c-copy-morph *{animation:none!important;transition-duration:.01ms!important;transition-delay:0s!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-copy-morph" data-comp="copy-morph">
+  <button class="cm-btn" type="button" aria-label="复制">
+    <span class="cm-ico" aria-hidden="true">
+      <svg viewBox="0 0 24 24">
+        <rect class="cm-back" x="4" y="4" width="11" height="11" rx="2.6"/>
+        <rect class="cm-front" x="9" y="9" width="11" height="11" rx="2.6"/>
+        <path class="cm-check" d="M5 12.6 9.8 17.2 19 7.5"/>
+      </svg>
+    </span>
+    <span class="cm-slot"><span class="cm-reel"><span>复制</span><span>已复制</span></span></span>
+  </button>
+  <span class="cm-ring" aria-hidden="true"></span>
+</div>
+</div>
+<script data-comp>
+/* 变形复制逻辑：点击切入已复制态并定时复位，支持一页多个实例。 */
+(() => {
+  document.querySelectorAll('.c-copy-morph').forEach((el) => {
+    const btn = el.querySelector('.cm-btn'); let timer = 0
+    const clear = () => { clearTimeout(timer); timer = 0 }
+    el.cmReset = () => { clear(); el.classList.remove('is-press', 'is-done'); btn.setAttribute('aria-label', '复制') }
+    el.cmTrigger = (hold = 1800, onReset) => {
+      clear(); el.classList.remove('is-done'); void el.offsetWidth
+      el.classList.add('is-done'); btn.setAttribute('aria-label', '已复制')
+      el.dispatchEvent(new CustomEvent('copy-morph'))
+      if (hold > 0) timer = setTimeout(() => { el.cmReset(); onReset && onReset() }, hold)
+    }
+    btn.addEventListener('click', () => el.cmTrigger())
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.cmTrigger(0) }, // 落定状态：已复制 + 对勾
+    loop (later) {
+      later(() => {
+        el.classList.add('is-press')
+        later(() => { el.classList.remove('is-press'); el.cmTrigger(1450, () => later(() => DEMO.loop(later), 600)) }, 130)
+      }, 820)
+    },
+    stop () { el.classList.remove('is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

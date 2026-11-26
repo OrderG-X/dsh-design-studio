@@ -55,7 +55,7 @@
     "README.md",
     "README.en.md",
     "assets/hero-sm.jpg",
-    "assets/demo.gif", "assets/showcase",
+    "assets/demo.gif", "assets/showcase", "assets/motion", "THIRD_PARTY_NOTICES.md",
     "gallery-seed"
   ],
   "icon": "./icon.svg",

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>流光骨架屏</title>
+<script type="application/json" id="meta">{"id":"skeleton-shine","zh":"流光骨架屏","en":"Shimmer Skeleton","cat":"loading","desc":"头像、两行字与大图灰块被斜向柔光扫过，再淡出成真内容","desc_en":"Gray placeholders get a diagonal shimmer, then fade into real content","needs":"css","play":"auto","hint":"点一下切换","hint_en":"Tap to switch","source":null,"prompt":"流光骨架屏卡片：246×156 圆角卡片（--color-surface + 0.5px 发丝边 + 双层柔影），上层放圆形头像、两行短字与圆角封面灰块，一道 108° 斜向柔光用纯 transform 平滑扫过（1.45s）；完整循环 5.4s，扫光两轮后骨架淡出，内联矢量风景封面与虚构标题带轻模糊消散浮现。纯 CSS（checkbox + :checked），点击可在骨架与真内容间即时切换，按下微缩回弹。颜色读 --color-surface / --color-text / --color-muted / --color-line / --color-primary，减少动效定格在斜光骨架态。","prompt_en":"Shimmer skeleton: 246×156 card (20px radius, hairline): avatar, two bars, rounded cover, swept by a 108° glint via transform (1.45s). In a 5.4s loop the skeleton fades and real content (vector landscape, made-up title) unblurs in. Pure CSS (checkbox + :checked) flips instantly; press .96. Reads --color-surface / --color-text / --color-muted / --color-line / --color-primary; reduced motion: static skeleton."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.12);--color-primary:#3898ff}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 流光骨架屏 · 纯 CSS 斜向扫光骨架 + 淡出成真实内容。颜色读设计变量：--color-surface / --color-text / --color-muted / --color-line / --color-primary */
+.c-skeleton-shine{--sk-bone:color-mix(in srgb,var(--color-text,#141413) 10%,transparent);--sk-glint:color-mix(in srgb,var(--color-surface,#fff) 76%,#fff);--sk-spring:linear(0,.05,.18,.36,.56,.75,.91,1.03,1.1,1.12,1.1,1.07,1.03,.99,.97,.96,.97,.98,1,1.01,1.01,1,1,1);position:relative;display:inline-grid;place-items:center;width:246px;height:156px;cursor:pointer;-webkit-tap-highlight-color:transparent;font-family:var(--font-sans,system-ui)}
+.c-skeleton-shine input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer;z-index:4}
+.c-skeleton-shine .sk-card{position:relative;width:246px;height:156px;padding:13px;box-sizing:border-box;border-radius:20px;overflow:hidden;background:var(--color-surface,#fff);box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 5px rgba(0,0,0,.06),0 16px 34px -12px rgba(0,0,0,.28);transition:transform .56s var(--sk-spring),box-shadow .35s ease}
+.c-skeleton-shine input:active+.sk-card,.c-skeleton-shine.is-press .sk-card{transform:scale(.96);transition:transform .1s cubic-bezier(.3,0,.5,1)}
+.c-skeleton-shine input:focus-visible+.sk-card{outline:2px solid var(--color-primary,#0a84ff);outline-offset:4px}
+.c-skeleton-shine .sk-ghost,.c-skeleton-shine .sk-real{position:absolute;inset:13px;display:flex;flex-direction:column;gap:11px;transition:opacity .42s ease,transform .46s cubic-bezier(.2,.8,.2,1),filter .42s ease}
+.c-skeleton-shine .sk-head{display:flex;align-items:center;gap:10px}
+.c-skeleton-shine .sk-av{width:34px;height:34px;border-radius:50%;flex:none;background:var(--sk-bone);overflow:hidden}
+.c-skeleton-shine .sk-lines{display:flex;flex-direction:column;gap:6px;flex:1;min-width:0}
+.c-skeleton-shine .sk-bar{display:block;height:10px;border-radius:5px;background:var(--sk-bone)}
+.c-skeleton-shine .sk-bar.w1{width:58%}
+.c-skeleton-shine .sk-bar.w2{width:36%;height:8px;opacity:.75}
+.c-skeleton-shine .sk-pic{flex:1;border-radius:12px;background:var(--sk-bone);overflow:hidden}
+.c-skeleton-shine .sk-av,.c-skeleton-shine .sk-bar,.c-skeleton-shine .sk-pic{position:relative;overflow:hidden}
+.c-skeleton-shine .sk-ghost .sk-av::after,.c-skeleton-shine .sk-ghost .sk-bar::after,.c-skeleton-shine .sk-ghost .sk-pic::after{content:"";position:absolute;inset:-10px -80px;background:linear-gradient(108deg,transparent 24%,var(--sk-glint) 50%,transparent 76%);opacity:.85;transform:translateX(-110%);animation:sk-sweep 1.45s cubic-bezier(.4,0,.2,1) infinite;will-change:transform}
+.c-skeleton-shine .sk-sheen{display:none}
+.c-skeleton-shine .sk-ghost{animation:sk-ghost-cyc 5.4s ease-in-out infinite}
+.c-skeleton-shine .sk-real{opacity:0;transform:translateY(5px);filter:blur(3px);animation:sk-real-cyc 5.4s ease-in-out infinite}
+.c-skeleton-shine .sk-real .sk-av{background:linear-gradient(145deg,#ffd166,#ff7b54);display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
+.c-skeleton-shine .sk-real .sk-av svg{width:20px;height:20px}
+.c-skeleton-shine .sk-name{font-size:13.5px;font-weight:650;line-height:1.15;letter-spacing:-.01em;color:var(--color-text,#141413)}
+.c-skeleton-shine .sk-sub{font-size:11px;font-weight:500;line-height:1.15;color:var(--color-muted,#76756f)}
+.c-skeleton-shine .sk-real .sk-pic{position:relative;background:linear-gradient(180deg,#ffbe7b 0%,#ff8c7a 48%,#6d68a8 100%);box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.08))}
+.c-skeleton-shine .sk-real .sk-pic svg{width:100%;height:100%;display:block}
+.c-skeleton-shine input:checked+.sk-card .sk-ghost{animation:none;opacity:0;transform:scale(.98);pointer-events:none}
+.c-skeleton-shine input:checked+.sk-card .sk-sheen{animation:none;opacity:0}
+.c-skeleton-shine input:checked+.sk-card .sk-real{animation:none;opacity:1;transform:none;filter:none}
+@keyframes sk-sweep{0%{transform:translateX(-105%)}100%{transform:translateX(105%)}}
+@keyframes sk-ghost-cyc{0%,46%{opacity:1;transform:none}56%,88%{opacity:0;transform:scale(.985)}96%,100%{opacity:1;transform:none}}
+@keyframes sk-real-cyc{0%,48%{opacity:0;transform:translateY(5px);filter:blur(3px)}58%,86%{opacity:1;transform:none;filter:none}95%,100%{opacity:0;transform:translateY(4px);filter:blur(2px)}}
+@media (prefers-reduced-motion:reduce){
+  .c-skeleton-shine *{animation:none!important;transition-duration:.01ms!important}
+  .c-skeleton-shine .sk-ghost{opacity:1;transform:none}
+  .c-skeleton-shine .sk-ghost .sk-av::after,.c-skeleton-shine .sk-ghost .sk-bar::after,.c-skeleton-shine .sk-ghost .sk-pic::after{animation:none!important;transform:translateX(-4%);opacity:.78}
+  .c-skeleton-shine .sk-real{opacity:0;filter:none;transform:none}
+  .c-skeleton-shine input:checked+.sk-card .sk-ghost{opacity:0}
+  .c-skeleton-shine input:checked+.sk-card .sk-real{opacity:1}
+}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<label class="c-skeleton-shine" data-comp="skeleton-shine">
+  <input type="checkbox" aria-label="切换骨架屏与内容">
+  <span class="sk-card">
+    <span class="sk-ghost" aria-hidden="true">
+      <span class="sk-head">
+        <span class="sk-av"></span>
+        <span class="sk-lines"><span class="sk-bar w1"></span><span class="sk-bar w2"></span></span>
+      </span>
+      <span class="sk-pic"></span>
+      <span class="sk-sheen"></span>
+    </span>
+    <span class="sk-real">
+      <span class="sk-head">
+        <span class="sk-av" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="11" r="4.2" fill="#fff" opacity=".92"/><path d="M5 18.5c2.2-3 4.6-4.5 7-4.5s4.8 1.5 7 4.5" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></span>
+        <span class="sk-lines"><span class="sk-name">松林营地</span><span class="sk-sub">北岭 · 18°C</span></span>
+      </span>
+      <span class="sk-pic" aria-hidden="true">
+        <svg viewBox="0 0 220 76" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="skSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f7b267"/><stop offset="55%" stop-color="#f4845f"/><stop offset="100%" stop-color="#5c548a"/></linearGradient>
+          </defs>
+          <rect width="220" height="76" fill="url(#skSky)"/>
+          <circle cx="164" cy="24" r="11" fill="#fff2cc" opacity=".92"/>
+          <path d="M0 54 Q46 30 96 48 T220 42 L220 76 L0 76Z" fill="#463f70" opacity=".82"/>
+          <path d="M0 64 Q64 42 132 58 T220 54 L220 76 L0 76Z" fill="#282346"/>
+        </svg>
+      </span>
+    </span>
+  </span>
+</label>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const box = el.querySelector('input')
+  const DEMO = {
+    settle () { box.checked = false }, // 落定状态：带斜向柔光的骨架屏
+    loop () {}, // 纯 CSS 5.4s 自动循环（骨架扫光 → 淡出成真实内容）
+    stop () { el.classList.remove('is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

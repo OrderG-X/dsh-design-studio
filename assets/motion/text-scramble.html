@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>解码标题</title>
+<script type="application/json" id="meta">{"id":"text-scramble","zh":"解码标题","en":"Text Scramble","cat":"text","desc":"一行字符先乱跳成符号，再从左到右逐个落定成清晰标题","desc_en":"Characters scramble into symbols, then settle left to right into the title","needs":"js","play":"auto","hint":"点一下解码","hint_en":"Tap to decode","source":null,"prompt":"解码标题：圆角质感铭牌内一行等宽大字（12 个固定宽度字符槽，避免解码时横向抖动）。触发后未解码位以 42ms 节奏高频跳变几何与机械符号，约 240ms 后解码前沿从左到右每 105ms 落定一字：前沿位闪主色柔光并轻弹定格，左侧已落定字符呈清晰正文色，下方 2px 细光丝随进度横扫后淡出。按下微缩（scale .96，90ms），点击循环切换短词重播。颜色读 --color-surface / --color-text / --color-muted / --color-line / --color-primary，减少动效直接显示已解码标题。","prompt_en":"Text scramble: a rounded plate, one line of 20px monospace in 12 fixed-width slots. Unsettled slots flip symbols every 42ms; after a 240ms lead the front settles a character every 105ms left to right with a --color-primary glow; a 2px bar tracks progress. Press .96 (90ms); tap plays the next word. Reads --color-surface / --color-text / --color-muted / --color-line / --color-primary; reduced motion: final title."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#8a8984;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.14);--color-primary:#38bdf8}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 解码标题 · 等宽字符槽逐个从乱码符号落定为真文字。颜色读设计变量：--color-surface / --color-text / --color-muted / --color-line / --color-primary */
+.c-text-scramble{--tx-acc:var(--color-primary,#0a84ff);--tx-p:1;--tx-spring:linear(0,.05,.18,.36,.56,.75,.91,1.03,1.1,1.12,1.11,1.08,1.04,1.01,.98,.97,.97,.98,.99,1,1.01,1.01,1.01,1,1);position:relative;padding:0;border:0;border-radius:18px;background:var(--color-surface,#fff);box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 5px rgba(0,0,0,.06),0 16px 34px -12px rgba(0,0,0,.28);cursor:pointer;outline:none;transition:transform .54s var(--tx-spring),box-shadow .35s ease;-webkit-tap-highlight-color:transparent;font-family:var(--font-sans,system-ui)}
+.c-text-scramble:hover{transform:translateY(-1px)}
+.c-text-scramble:active,.c-text-scramble.is-press{transform:scale(.96);transition:transform .09s cubic-bezier(.3,0,.5,1)}
+.c-text-scramble:focus-visible{outline:2px solid var(--tx-acc);outline-offset:4px}
+.c-text-scramble .tx-body{position:relative;display:flex;align-items:center;gap:11px;padding:18px 22px 20px;overflow:hidden;border-radius:inherit}
+.c-text-scramble .tx-dot{width:7px;height:7px;flex:none;border-radius:50%;background:var(--color-success,#2eb85c);box-shadow:0 0 0 3px color-mix(in srgb,var(--color-success,#2eb85c) 22%,transparent);transition:background-color .24s ease,box-shadow .24s ease}
+.c-text-scramble.is-run .tx-dot{background:var(--tx-acc);box-shadow:0 0 8px 1px color-mix(in srgb,var(--tx-acc) 72%,transparent);animation:tx-blink .42s ease-in-out infinite}
+.c-text-scramble .tx-line{display:inline-flex;align-items:center;font:700 20px/1 ui-monospace,"SF Mono",SFMono-Regular,Menlo,Monaco,Consolas,monospace;letter-spacing:.04em;color:var(--color-text,#141413)}
+.c-text-scramble .tx-ch{display:inline-grid;place-items:center;width:1.06ch;height:1.25em;transition:color .18s ease,opacity .18s ease}
+.c-text-scramble .tx-ch.is-sp{width:.62ch}
+.c-text-scramble .tx-ch.is-noise{color:var(--color-muted,#8a8984);opacity:.68}
+.c-text-scramble .tx-ch.is-edge{color:var(--tx-acc);opacity:1;text-shadow:0 0 10px color-mix(in srgb,var(--tx-acc) 65%,transparent)}
+.c-text-scramble .tx-ch.is-hit{animation:tx-snap .32s var(--tx-spring)}
+.c-text-scramble .tx-bar{position:absolute;left:18px;right:18px;bottom:8px;height:2px;border-radius:2px;background:color-mix(in srgb,var(--color-text,#141413) 7%,transparent);overflow:hidden;opacity:0;transition:opacity .32s ease}
+.c-text-scramble.is-run .tx-bar{opacity:1}
+.c-text-scramble .tx-fill{display:block;width:100%;height:100%;border-radius:inherit;background:linear-gradient(90deg,color-mix(in srgb,var(--tx-acc) 35%,transparent),var(--tx-acc));transform-origin:0 50%;transform:scaleX(var(--tx-p))}
+@keyframes tx-snap{0%{transform:translateY(-2px) scale(1.16);color:var(--tx-acc)}100%{transform:none;color:var(--color-text,#141413)}}
+@keyframes tx-blink{50%{opacity:.35;transform:scale(.82)}}
+@media (prefers-reduced-motion:reduce){.c-text-scramble *{animation:none!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<button class="c-text-scramble" data-comp="text-scramble" type="button" aria-label="点击重新解码标题" data-words="MOTION CRAFT|SPRING LOGIC|FLUID SIGNAL">
+  <span class="tx-body">
+    <span class="tx-dot" aria-hidden="true"></span>
+    <span class="tx-line" aria-live="polite"></span>
+    <span class="tx-bar" aria-hidden="true"><span class="tx-fill"></span></span>
+  </span>
+</button>
+</div>
+<script data-comp>
+/* 解码标题逻辑：每字符固定宽度槽位，乱码高频跳变，从左到右逐个落定。支持一页多个实例。 */
+(() => {
+  const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/#*+=<>[]'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.querySelectorAll('.c-text-scramble').forEach((el) => {
+    const line = el.querySelector('.tx-line')
+    const words = (el.dataset.words || 'MOTION CRAFT').split('|')
+    let idx = 0, raf = 0, lastSwap = 0, spans = []
+
+    const mount = (word) => {
+      line.innerHTML = ''
+      spans = [...word].map((ch) => {
+        const s = document.createElement('span')
+        s.className = 'tx-ch' + (ch === ' ' ? ' is-sp' : '')
+        s.textContent = ch
+        line.append(s)
+        return s
+      })
+    }
+
+    el.txSettle = (i = 0) => {
+      cancelAnimationFrame(raf); raf = 0
+      idx = i % words.length
+      mount(words[idx])
+      el.classList.remove('is-run')
+      el.style.setProperty('--tx-p', '1')
+    }
+
+    el.txPlay = (nextWord = false, onDone) => {
+      cancelAnimationFrame(raf); raf = 0
+      if (nextWord) idx = (idx + 1) % words.length
+      const target = words[idx]
+      mount(target)
+      if (reduced) { el.classList.remove('is-run'); el.style.setProperty('--tx-p', '1'); onDone && onDone(); return }
+
+      el.classList.add('is-run')
+      el.style.setProperty('--tx-p', '0')
+      const len = target.length
+      const lead = 240, stepMs = 105
+      const t0 = performance.now()
+      let locked = -1
+      lastSwap = 0
+
+      const frame = (now) => {
+        if (document.documentElement.classList.contains('paused')) { raf = requestAnimationFrame(frame); return }
+        const elapsed = now - t0
+        const cur = Math.min(len, Math.floor((elapsed - lead) / stepMs))
+        const swap = now - lastSwap >= 42
+        if (swap) lastSwap = now
+
+        for (let i = 0; i < len; i++) {
+          const s = spans[i]
+          if (target[i] === ' ') { s.textContent = ' '; continue }
+          if (i < cur) {
+            if (i >= locked) {
+              s.textContent = target[i]
+              s.classList.remove('is-noise', 'is-edge')
+              s.classList.add('is-hit')
+            }
+          } else {
+            if (swap || i === cur) {
+              s.textContent = GLYPHS[(Math.random() * GLYPHS.length) | 0]
+            }
+            s.classList.toggle('is-edge', i === cur || i === cur + 1)
+            s.classList.toggle('is-noise', i > cur + 1)
+          }
+        }
+        if (cur > locked) locked = cur
+        el.style.setProperty('--tx-p', Math.max(0, Math.min(1, cur / len)).toFixed(3))
+
+        if (cur >= len) {
+          raf = 0
+          el.classList.remove('is-run')
+          onDone && onDone()
+        } else {
+          raf = requestAnimationFrame(frame)
+        }
+      }
+      raf = requestAnimationFrame(frame)
+    }
+
+    el.txStop = () => { cancelAnimationFrame(raf); raf = 0 }
+    el.addEventListener('click', () => el.txPlay(true))
+    el.txSettle(0)
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  let first = true
+  const DEMO = {
+    settle () { el.txSettle(0) }, // 落定状态：完整清晰标题
+    loop (later) {
+      const next = !first; first = false
+      el.txPlay(next, () => later(() => DEMO.loop(later), 1100))
+    },
+    stop () { el.classList.remove('is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

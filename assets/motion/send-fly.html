@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>纸飞机发送</title>
+<script type="application/json" id="meta">{"id":"send-fly","zh":"纸飞机发送","en":"Paper Plane Send","cat":"button","desc":"按下纸飞机斜飞出画面，按钮收成圆转对勾再弹回","desc_en":"The paper plane flies off; the button shrinks to a circle, shows a check, and springs back","needs":"js","play":"press","hint":"点一下","hint_en":"Tap","source":null,"prompt":"纸飞机发送按钮：146×52 圆角胶囊，内置纸飞机图标与「发送」。按下时压扁（scale .94,.91，100ms）且纸飞机微向后蓄力；松手触发后纸飞机沿弧线向右上方飞出并带两条淡出尾迹（约 620ms），文字淡出，胶囊用弹簧曲线收缩成 52×52 圆形并渐变为成功色，一笔画成对勾并扩散细环；停约 1.3s 后弹簧舒展回胶囊，纸飞机由左下复位。颜色读 --color-primary / --color-success / --color-line，开启减少动效时停在待发胶囊态。","prompt_en":"Paper plane send: a 146×52 pill, plane icon + Send label. Press: scale .94, .91 (100ms), plane pulls back. Release: the plane arcs off up-right with two fading dashed trails (~620ms), the label fades, the pill springs into a 52×52 --color-success circle, draws a check and ripples a ring; ~1.3s later it springs back. Reads --color-primary / --color-success / --color-line; reduced motion rests on the ready pill."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1);--color-success:#30d158}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 纸飞机发送 · 胶囊按钮点击放飞并收成成功圆。颜色读设计变量：--color-primary / --color-success / --color-line */
+.c-send-fly{--sf-acc:var(--color-primary,#0a84ff);--sf-ok:var(--color-success,#2eb85c);--sf-w:146px;--sf-h:52px;--sf-spring:linear(0,.04,.14,.274,.421,.566,.699,.812,.905,.976,1.026,1.059,1.077,1.083,1.082,1.074,1.063,1.051,1.039,1.028,1.018,1.01,1.003,.999,.996,.994,.993,.993,.994,.994,.995,.996,1);position:relative;width:var(--sf-w);height:var(--sf-h);display:grid;place-items:center;font-family:var(--font-sans,system-ui)}
+.c-send-fly .sf-btn{position:relative;width:var(--sf-w);height:var(--sf-h);padding:0;border:0;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:8px;color:#fff;cursor:pointer;background:linear-gradient(180deg,color-mix(in srgb,#fff 14%,var(--sf-acc)),var(--sf-acc));box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(0,0,0,.12),0 0 0 .5px color-mix(in srgb,var(--sf-acc) 50%,var(--color-line,rgba(0,0,0,.1))),0 2px 5px rgba(0,0,0,.08),0 14px 30px -10px color-mix(in srgb,var(--sf-acc) 68%,transparent);transition:width .62s var(--sf-spring),transform .62s var(--sf-spring),background-color .35s,box-shadow .35s;-webkit-tap-highlight-color:transparent;overflow:visible}
+.c-send-fly .sf-btn::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,color-mix(in srgb,#fff 16%,var(--sf-ok)),var(--sf-ok));box-shadow:inset 0 1px 0 rgba(255,255,255,.36),inset 0 -1px 0 rgba(0,0,0,.1);opacity:0;transition:opacity .32s ease;pointer-events:none}
+.c-send-fly .sf-btn:hover{transform:translateY(-1px)}
+.c-send-fly .sf-btn:active,.c-send-fly.is-press .sf-btn{transform:scale(.94,.91);transition:transform .1s cubic-bezier(.3,0,.5,1),width .62s var(--sf-spring)}
+.c-send-fly .sf-btn:focus-visible{outline:2px solid var(--sf-acc);outline-offset:4px}
+.c-send-fly .sf-plane{position:relative;z-index:2;width:20px;height:20px;flex:none;overflow:visible;transition:transform .48s var(--sf-spring),opacity .25s}
+.c-send-fly .sf-btn:hover .sf-plane{transform:translate(2px,-1.5px) rotate(-6deg)}
+.c-send-fly .sf-btn:active .sf-plane,.c-send-fly.is-press .sf-plane{transform:translate(-3px,2px) rotate(8deg) scale(.92);transition:transform .1s cubic-bezier(.3,0,.5,1)}
+.c-send-fly .sf-txt{position:relative;z-index:2;font:600 15px/1 var(--font-sans,system-ui);letter-spacing:.02em;white-space:nowrap;transition:opacity .18s ease,transform .24s cubic-bezier(.2,.8,.2,1)}
+.c-send-fly .sf-trail{position:absolute;left:50%;top:50%;width:128px;height:86px;margin:-76px 0 0 -18px;overflow:visible;pointer-events:none;z-index:1;opacity:0}
+.c-send-fly .sf-trail path{fill:none;stroke:var(--sf-acc);stroke-width:2;stroke-linecap:round;stroke-dasharray:5 7;stroke-dashoffset:0;opacity:.62}
+.c-send-fly .sf-check{position:absolute;left:50%;top:50%;z-index:3;width:24px;height:24px;margin:-12px 0 0 -12px;pointer-events:none;opacity:0;transform:scale(.7)}
+.c-send-fly .sf-check path{fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:28;stroke-dashoffset:28}
+.c-send-fly .sf-ring{position:absolute;left:50%;top:50%;width:var(--sf-h);height:var(--sf-h);margin:calc(var(--sf-h)/-2) 0 0 calc(var(--sf-h)/-2);border-radius:50%;border:2px solid var(--sf-ok);opacity:0;pointer-events:none}
+.c-send-fly.is-fly .sf-txt,.c-send-fly.is-done .sf-txt{opacity:0;transform:translateX(-12px);pointer-events:none}
+.c-send-fly.is-fly .sf-plane{animation:sf-soar .64s cubic-bezier(.22,.68,.24,1) forwards}
+.c-send-fly.is-fly .sf-trail{animation:sf-wake .62s cubic-bezier(.2,.7,.3,1) forwards}
+.c-send-fly.is-fly .sf-trail path{animation:sf-dash .62s ease-out forwards}
+.c-send-fly.is-shrink .sf-btn,.c-send-fly.is-done .sf-btn{width:var(--sf-h);gap:0}
+.c-send-fly.is-done .sf-btn{box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 2px 5px rgba(0,0,0,.08),0 14px 32px -10px color-mix(in srgb,var(--sf-ok) 72%,transparent);animation:sf-pop .56s var(--sf-spring)}
+.c-send-fly.is-done .sf-btn::before{opacity:1}
+.c-send-fly.is-done .sf-plane{opacity:0;transform:translate(-14px,10px) scale(.6);transition:none}
+.c-send-fly.is-done .sf-check{opacity:1;transform:scale(1);transition:opacity .16s,transform .5s var(--sf-spring)}
+.c-send-fly.is-done .sf-check path{animation:sf-draw .36s cubic-bezier(.25,.9,.3,1) .06s forwards}
+.c-send-fly.is-done .sf-ring{animation:sf-halo .62s cubic-bezier(.2,.8,.2,1)}
+@keyframes sf-soar{0%{transform:translate(0,0) rotate(0deg) scale(1);color:#fff;opacity:1;filter:none}16%{transform:translate(-5px,3px) rotate(10deg) scale(.94);color:#fff;opacity:1;filter:none}42%{color:var(--sf-acc);filter:drop-shadow(0 3px 8px color-mix(in srgb,var(--sf-acc) 40%,transparent))}78%{transform:translate(94px,-58px) rotate(-14deg) scale(.94);color:var(--sf-acc);opacity:1;filter:drop-shadow(0 3px 8px color-mix(in srgb,var(--sf-acc) 35%,transparent))}100%{transform:translate(128px,-78px) rotate(-18deg) scale(.76);color:var(--sf-acc);opacity:0}}
+@keyframes sf-wake{0%{opacity:0}22%{opacity:.9}75%{opacity:.45}100%{opacity:0}}
+@keyframes sf-dash{0%{stroke-dashoffset:48}100%{stroke-dashoffset:-26}}
+@keyframes sf-draw{to{stroke-dashoffset:0}}
+@keyframes sf-pop{0%{transform:scale(.92)}100%{transform:scale(1)}}
+@keyframes sf-halo{0%{opacity:.85;transform:scale(.92)}100%{opacity:0;transform:scale(1.62)}}
+@media (prefers-reduced-motion:reduce){.c-send-fly *{animation:none!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-send-fly" data-comp="send-fly">
+  <svg class="sf-trail" viewBox="0 0 128 86" aria-hidden="true"><path d="M8 76 Q46 52 104 14"/><path d="M18 82 Q56 60 92 34" opacity=".32"/></svg>
+  <button class="sf-btn" type="button" aria-label="发送">
+    <svg class="sf-plane" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.4 3.2a.8.8 0 0 0-.86-.14L3.1 10.6a.8.8 0 0 0 .06 1.48l6.4 2.15 2.16 6.4a.8.8 0 0 0 1.48.06l8.34-16.6a.8.8 0 0 0-.14-.89z"/><path fill="rgba(0,0,0,.18)" d="M9.56 14.23 20.6 3.7 12.1 19.8z"/></svg>
+    <span class="sf-txt">发送</span>
+    <svg class="sf-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.6 10 17l8.5-9.2"/></svg>
+  </button>
+  <span class="sf-ring" aria-hidden="true"></span>
+</div>
+</div>
+<script data-comp>
+/* 纸飞机发送逻辑：点击放飞 → 收成圆并画对勾 → 停一下弹回。支持一页多个实例。 */
+(() => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.querySelectorAll('.c-send-fly').forEach((el) => {
+    const btn = el.querySelector('.sf-btn'); let busy = false; let ts = []
+    const clear = () => { ts.forEach(clearTimeout); ts = [] }
+    const reset = () => { clear(); busy = false; el.classList.remove('is-press', 'is-fly', 'is-shrink', 'is-done'); btn.setAttribute('aria-label', '发送') }
+    el.sfSend = (onReset) => {
+      if (busy) return; busy = true; clear()
+      if (reduced) { el.classList.add('is-shrink', 'is-done'); btn.setAttribute('aria-label', '已发送'); ts.push(setTimeout(() => { reset(); onReset && onReset() }, 1200)); return }
+      el.classList.add('is-fly')
+      ts.push(setTimeout(() => el.classList.add('is-shrink'), 160))
+      ts.push(setTimeout(() => { el.classList.remove('is-fly'); el.classList.add('is-done'); btn.setAttribute('aria-label', '已发送') }, 540))
+      ts.push(setTimeout(() => { reset(); onReset && onReset() }, 1820))
+    }
+    el.sfReset = reset
+    btn.addEventListener('click', () => el.sfSend())
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.sfReset() }, // 落定状态：待发胶囊
+    loop (later) {
+      el.classList.add('is-press')
+      later(() => { el.classList.remove('is-press'); el.sfSend(() => later(() => DEMO.loop(later), 680)) }, 130)
+    },
+    stop () { el.classList.remove('is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

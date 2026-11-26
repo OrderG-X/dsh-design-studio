@@ -13,6 +13,8 @@
   --color-success: oklch(62% 0.14 150);
   --color-warning: oklch(75% 0.15 75);
   --color-danger: oklch(58% 0.2 25);
+  --color-primary-soft: color-mix(in oklch, var(--color-primary) 11%, transparent);  /* 主色浅染底：标签、图标底、选中行 */
+  --color-line-subtle: oklch(30% 0.02 60 / 0.07);  /* 若有若无的细边、分组里的分隔线 */
 
   /* 字体 */
   --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei", system-ui, sans-serif;
@@ -46,13 +48,19 @@
   --radius-xl: 24px;
   --radius-full: 999px;
 
-  /* 阴影（低透明度、大模糊、带一点主色调） */
+  /* 阴影：贴地的小影 + 大模糊的环境影两层，低透明度、带一点主色调 */
   --shadow-sm: 0 1px 2px oklch(30% 0.03 60 / 0.06), 0 2px 6px oklch(30% 0.03 60 / 0.05);
   --shadow-md: 0 4px 12px oklch(30% 0.03 60 / 0.08), 0 12px 32px oklch(30% 0.03 60 / 0.08);
+  --shadow-lg: 0 2px 6px oklch(30% 0.03 60 / 0.06), 0 24px 56px -12px oklch(30% 0.03 60 / 0.22);  /* 弹层、底部弹窗 */
+  --highlight: inset 0 1px 0 oklch(100% 0 0 / 0.5);  /* 表面顶部一道微光，配卡片阴影用 */
 
-  /* 动效 */
-  --ease: cubic-bezier(.2, .8, .2, 1);
-  --dur: 200ms;
+  /* 动效三档：按下 / 切换 / 弹层（见 SKILL.md「动效与手感」） */
+  --dur-fast: 120ms;                            /* 按下、松手 */
+  --dur: 200ms;                                 /* 标签、开关、展开收起 */
+  --dur-sheet: 320ms;                           /* 底部弹窗、对话框、下拉 */
+  --ease: cubic-bezier(.22, 1, .36, 1);         /* 切换：快起慢停 */
+  --ease-sheet: cubic-bezier(.32, .72, 0, 1);   /* 弹层：像 iOS 抽屉 */
+  --ease-spring: cubic-bezier(.34, 1.4, .64, 1); /* 小东西的轻回弹：开关圆点、点赞；大卡片别用 */
 }
 
 /* 深色版：<html data-theme="dark">。网页要跟随系统时，把选择器换成 @media (prefers-color-scheme: dark) { :root { … } } */
@@ -63,8 +71,14 @@
   --color-text: oklch(95% 0.005 85);
   --color-muted: oklch(72% 0.01 85);
   --color-line: oklch(32% 0.012 60);
+  --color-line-subtle: oklch(100% 0 0 / 0.08);  /* 深色用白色细边 */
+  --color-primary-soft: color-mix(in oklch, var(--color-primary) 18%, transparent);
+  --shadow-sm: 0 1px 2px oklch(0% 0 0 / 0.3);
+  --shadow-md: 0 4px 12px oklch(0% 0 0 / 0.28), 0 12px 32px oklch(0% 0 0 / 0.3);
+  --shadow-lg: 0 2px 6px oklch(0% 0 0 / 0.3), 0 24px 56px -12px oklch(0% 0 0 / 0.55);
+  --highlight: inset 0 1px 0 oklch(100% 0 0 / 0.06);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --dur: 0ms; }
+  :root { --dur-fast: 0ms; --dur: 0ms; --dur-sheet: 0ms; }
 }

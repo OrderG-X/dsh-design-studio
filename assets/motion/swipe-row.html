@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>滑动操作行</title>
+<script type="application/json" id="meta">{"id":"swipe-row","zh":"滑动操作行","en":"Swipe Action Row","cat":"gesture","desc":"左右拖拽卡片露出彩色操作块，越界带橡皮筋阻尼与松手回弹","desc_en":"Swipe to reveal colored actions, with rubber-band resistance and a spring back","needs":"js","play":"drag","hint":"左右拖一拖","hint_en":"Swipe","source":null,"prompt":"双向滑动操作行：276×68 凹槽托盘内嵌极简圆角行卡，支持横向拖拽与越界橡皮筋阻尼，松手弹簧吸附：左滑 -102px 露出蓝色置顶与红色删除两枚缩放弹出的操作块，卡内文字自动右补不裁切；右滑 +62px 露出琥珀星标块，均可点击触发反馈。颜色读 --color-surface / --color-text / --color-primary / --color-danger / --color-warning / --color-line，减少动效定格左滑态。","prompt_en":"Swipe row: 276×68 recessed tray with a rounded row card. Sideways drag, rubber-band past limits, spring snap on release. Left to -102px: blue pin and red delete scale in, row text shifts right so nothing clips; right to +62px: amber star. Actions are tappable. Reads --color-surface / --color-text / --color-muted / --color-primary / --color-danger / --color-warning / --color-line; reduced motion: swiped left."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ff9f0a;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.12);--color-primary:#3898ff}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 滑动操作行 · 双向橡皮筋拖拽。颜色读：--color-surface / --color-text / --color-muted / --color-primary / --color-danger / --color-warning / --color-line */
+.c-swipe-row{--sr-sp:linear(0,.07,.24,.48,.74,.96,1.08,1.12,1.08,1.02,.98,.97,.99,1.01,1);position:relative;width:276px;height:68px;padding:4px;box-sizing:border-box;border-radius:22px;overflow:hidden;background:color-mix(in srgb,var(--color-text,#141413) 6%,var(--color-surface,#fff));box-shadow:inset 0 1.5px 4px rgba(0,0,0,.12),0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 14px 32px -14px rgba(0,0,0,.26);font-family:var(--font-sans,system-ui);touch-action:none}
+.c-swipe-row .sr-left,.c-swipe-row .sr-right{position:absolute;top:5px;bottom:5px;display:flex;gap:5px}
+.c-swipe-row .sr-left{left:5px}
+.c-swipe-row .sr-right{right:5px}
+.c-swipe-row .sr-act{width:46px;border:0;border-radius:15px;color:#fff;display:grid;place-items:center;cursor:pointer;outline:0;padding:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 4px 12px -2px rgba(0,0,0,.22);opacity:0;transform:scale(.76);transition:transform .42s var(--sr-sp),opacity .22s;-webkit-tap-highlight-color:transparent}
+.c-swipe-row .sr-act svg{width:18px;height:18px;pointer-events:none}
+.c-swipe-row .sr-act:active{transform:scale(.88)!important}
+.c-swipe-row .sr-act.star{width:54px;background:linear-gradient(160deg,color-mix(in srgb,#fff 14%,var(--color-warning,#ff9f0a)),var(--color-warning,#ff9f0a))}
+.c-swipe-row .sr-act.pin{background:linear-gradient(160deg,color-mix(in srgb,#fff 14%,var(--color-primary,#0a84ff)),var(--color-primary,#0a84ff))}
+.c-swipe-row .sr-act.del{background:linear-gradient(160deg,color-mix(in srgb,#fff 14%,var(--color-danger,#ff375f)),var(--color-danger,#ff375f))}
+.c-swipe-row .sr-card{position:relative;z-index:2;width:100%;height:100%;padding:0 14px 0 11px;box-sizing:border-box;border-radius:18px;overflow:hidden;display:flex;align-items:center;background:var(--color-surface,#fff);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 0 .5px var(--color-line,rgba(0,0,0,.09)),0 2px 6px rgba(0,0,0,.08),0 10px 22px -10px rgba(0,0,0,.26);cursor:grab;will-change:transform;transition:transform .48s var(--sr-sp)}
+.c-swipe-row .sr-inner{width:100%;display:flex;align-items:center;gap:11px;will-change:transform;transition:transform .48s var(--sr-sp)}
+.c-swipe-row.is-drag .sr-card,.c-swipe-row.is-drag .sr-inner,.c-swipe-row.is-drag .sr-act{transition:none}
+.c-swipe-row.is-drag .sr-card{cursor:grabbing}
+.c-swipe-row .sr-ico{width:36px;height:36px;flex:none;border-radius:11px;display:grid;place-items:center;color:var(--color-primary,#0a84ff);background:color-mix(in srgb,var(--color-primary,#0a84ff) 14%,transparent);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--color-primary,#0a84ff) 24%,transparent);transition:opacity .25s}
+.c-swipe-row .sr-ico svg{width:18px;height:18px}
+.c-swipe-row .sr-title{flex:1;min-width:0;font:650 14px/1.2 var(--font-sans,system-ui);letter-spacing:-.01em;color:var(--color-text,#141413);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.c-swipe-row .sr-badge{width:7px;height:7px;border-radius:50%;background:var(--color-warning,#ff9f0a);opacity:0;transform:scale(.2);transition:opacity .22s,transform .42s var(--sr-sp)}
+.c-swipe-row[data-mark="star"] .sr-badge{opacity:1;transform:scale(1);background:var(--color-warning,#ff9f0a)}
+.c-swipe-row[data-mark="pin"] .sr-badge{opacity:1;transform:scale(1);background:var(--color-primary,#0a84ff)}
+.c-swipe-row .sr-grip{display:flex;align-items:center;gap:3px;color:var(--color-muted,#76756f);opacity:.48;flex:none;transition:opacity .25s}
+.c-swipe-row .sr-grip i{width:3.5px;height:3.5px;border-radius:50%;background:currentColor}
+.c-swipe-row.is-shake .sr-card{animation:sr-nudge .38s ease}
+@keyframes sr-nudge{0%,100%{transform:translateX(0)}30%{transform:translateX(-14px)}65%{transform:translateX(5px)}}
+@media (prefers-reduced-motion:reduce){.c-swipe-row *{animation:none!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-swipe-row" data-comp="swipe-row" data-pos="0">
+  <div class="sr-left"><button class="sr-act star" type="button" aria-label="星标"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M10 2.4 12.3 7l5 .7-3.6 3.5.9 5L10 13.8 5.4 16.2l.9-5L2.7 7.7l5-.7z"/></svg></button></div>
+  <div class="sr-right">
+    <button class="sr-act pin" type="button" aria-label="置顶"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 3.5h6.4l-.9 4.8 2.6 2.4v1.3H5.1v-1.3l2.6-2.4zM10 12v4.6"/></svg></button>
+    <button class="sr-act del" type="button" aria-label="删除"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 5.8h11.6M7.8 5.8V4.3c0-.5.4-.9.9-.9h2.6c.5 0 .9.4.9.9v1.5M5.8 5.8l.8 9.8c.1.6.5 1 1.1 1h4.6c.6 0 1-.4 1.1-1l.8-9.8"/></svg></button>
+  </div>
+  <div class="sr-card" role="group" aria-label="滑动卡片">
+    <div class="sr-inner">
+      <span class="sr-ico" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="3.2" width="12" height="13.6" rx="2.6"/><path d="M7.2 7.5h5.6M7.2 11h3.6"/></svg></span>
+      <span class="sr-title">设计手记<i class="sr-badge" aria-hidden="true"></i></span>
+      <span class="sr-grip" aria-hidden="true"><i></i><i></i><i></i></span>
+    </div>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 滑动操作行逻辑：双向橡皮筋拖拽与弹性吸附，左滑文字右补。 */
+(() => {
+  const L = -102, R = 62
+  document.querySelectorAll('.c-swipe-row').forEach((el) => {
+    const card = el.querySelector('.sr-card'), inner = el.querySelector('.sr-inner'), ico = el.querySelector('.sr-ico'), grip = el.querySelector('.sr-grip')
+    const star = el.querySelector('.star'), pin = el.querySelector('.pin'), del = el.querySelector('.del')
+    let x = 0, drag = null
+    const paint = (nx) => {
+      x = nx; el.dataset.pos = String(Math.round(nx)); card.style.transform = `translateX(${nx.toFixed(1)}px)`
+      const rl = Math.max(0, Math.min(1, -nx / -L)), rr = Math.max(0, Math.min(1, nx / R))
+      inner.style.transform = `translateX(${(rl * 58).toFixed(1)}px)`
+      ico.style.opacity = Math.max(0, 1 - rl * 1.45).toFixed(2); grip.style.opacity = Math.max(0, 0.48 - rl * 0.48).toFixed(2)
+      pin.style.opacity = Math.min(1, rl * 1.25).toFixed(2); pin.style.transform = `scale(${(0.74 + 0.26 * rl).toFixed(3)}) translateX(${((1 - rl) * 14).toFixed(1)}px)`
+      del.style.opacity = Math.min(1, rl * 1.15).toFixed(2); del.style.transform = `scale(${(0.7 + 0.3 * rl).toFixed(3)}) translateX(${((1 - rl) * 9).toFixed(1)}px)`
+      star.style.opacity = Math.min(1, rr * 1.25).toFixed(2); star.style.transform = `scale(${(0.74 + 0.26 * rr).toFixed(3)}) translateX(${((rr - 1) * 12).toFixed(1)}px)`
+    }
+    el.srMove = (nx, imm = false) => { el.classList.toggle('is-drag', imm); paint(nx); if (imm) requestAnimationFrame(() => el.classList.remove('is-drag')) }
+    card.addEventListener('pointerdown', (e) => { card.setPointerCapture(e.pointerId); el.classList.add('is-drag'); drag = { x0: e.clientX, base: x, moved: false } })
+    card.addEventListener('pointermove', (e) => {
+      if (!drag) return; const dx = e.clientX - drag.x0; if (Math.abs(dx) > 4) drag.moved = true
+      let raw = drag.base + dx; if (raw < L) raw = L + (raw - L) * 0.24; else if (raw > R) raw = R + (raw - R) * 0.24; paint(raw)
+    })
+    const end = () => { if (!drag) return; const m = drag.moved; drag = null; el.classList.remove('is-drag'); paint(!m ? (x < -30 || x > 24 ? 0 : L) : x < L * 0.4 ? L : x > R * 0.42 ? R : 0) }
+    card.addEventListener('pointerup', end); card.addEventListener('pointercancel', end)
+    star.addEventListener('click', () => { el.dataset.mark = el.dataset.mark === 'star' ? '' : 'star'; paint(0) })
+    pin.addEventListener('click', () => { el.dataset.mark = el.dataset.mark === 'pin' ? '' : 'pin'; paint(0) })
+    del.addEventListener('click', () => { paint(0); el.classList.remove('is-shake'); void el.offsetWidth; el.classList.add('is-shake'); setTimeout(() => el.classList.remove('is-shake'), 400) })
+    paint(0)
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.srMove(-102, true) },
+    loop (later) { el.srMove(-102); later(() => { el.srMove(0); later(() => { el.srMove(62); later(() => { el.srMove(0); later(() => DEMO.loop(later), 900) }, 1450) }, 700) }, 1500) },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

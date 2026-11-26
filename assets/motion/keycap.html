@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>机械键帽</title>
+<script type="application/json" id="meta">{"id":"keycap","zh":"机械键帽","en":"Tactile Keycap","cat":"button","desc":"带厚度的实体键，按下键程下沉、侧面变薄、底部透出柔光，松手弹起","desc_en":"A thick physical key: it sinks on press, glows underneath, and pops back up","needs":"css","play":"press","hint":"按下去试试","hint_en":"Press it","source":null,"prompt":"机械键帽：94×94 凹槽底座内嵌 78×78 带 8px 侧壁厚度的弧面键帽，纯 CSS 实现。顶面带微凹球面高光与极简图标，左上角有微小状态光点。按下时（:active，90ms）顶面下沉 13px（静止 −10px、按下 +3px），侧壁压扁（scaleY .88）明显变薄，槽底透出一圈主色柔光并点亮字符与光点；松手以弹簧曲线（520ms）回弹归位。颜色读 --color-surface / --color-text / --color-line / --color-primary，开启减少动效时定格在立体抬起态。","prompt_en":"Mechanical keycap, pure CSS: a 94×94 well holding a 78×78 cap with side walls, dished top, minimal glyph, tiny LED. On :active (90ms) the top sinks 13px, walls compress (scaleY .88), a --color-primary glow rises and lights glyph and LED; release springs back (520ms linear() spring). Reads --color-surface / --color-text / --color-line / --color-primary; reduced motion stays raised."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.12);--color-primary:#ff6b2b;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#323237;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.14);--color-primary:#ff7b3d}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 机械键帽 · 纯 CSS 实体键程 + 侧壁压缩 + 底部柔光。颜色读设计变量：--color-surface / --color-text / --color-line / --color-primary */
+.c-keycap{--kc-acc:var(--color-primary,#ff6b2b);--kc-spring:linear(0,.06,.21,.415,.635,.838,.998,1.106,1.159,1.166,1.14,1.096,1.045,.999,.965,.948,.946,.955,.97,.986,.999,1.008,1.012,1.012,1.009,1.005,1.001,.998,.997,.997,.998,1);position:relative;width:96px;height:96px;padding:0;border:0;border-radius:24px;background:transparent;display:grid;place-items:center;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent;font-family:var(--font-sans,system-ui)}
+.c-keycap:focus-visible .kc-well{outline:2px solid var(--kc-acc);outline-offset:4px}
+.c-keycap .kc-aura{position:absolute;inset:-6px;border-radius:28px;background:radial-gradient(circle,color-mix(in srgb,var(--kc-acc) 55%,transparent) 20%,transparent 72%);filter:blur(12px);opacity:.12;transform:scale(.9);transition:opacity .42s ease,transform .48s var(--kc-spring);pointer-events:none}
+.c-keycap .kc-well{position:relative;width:94px;height:94px;border-radius:23px;background:color-mix(in srgb,var(--color-surface,#fff) 80%,#000);box-shadow:inset 0 3px 9px rgba(0,0,0,.32),inset 0 1px 2px rgba(0,0,0,.22),0 0 0 .5px var(--color-line,rgba(0,0,0,.12)),0 1px 0 rgba(255,255,255,.35),0 14px 30px -12px rgba(0,0,0,.36);display:grid;place-items:center;transition:box-shadow .35s ease}
+.c-keycap .kc-seam{position:absolute;inset:5px;border-radius:18px;box-shadow:0 0 0 1px color-mix(in srgb,var(--kc-acc) 55%,transparent),0 0 18px 3px color-mix(in srgb,var(--kc-acc) 68%,transparent);opacity:0;transition:opacity .32s ease;pointer-events:none}
+.c-keycap .kc-stack{position:relative;width:78px;height:78px;display:block}
+.c-keycap .kc-skirt{position:absolute;left:0;right:0;bottom:1px;height:74px;border-radius:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--color-surface,#fff) 78%,#000) 0%,color-mix(in srgb,var(--color-surface,#fff) 66%,#000) 100%);box-shadow:inset 0 -1px 0 rgba(0,0,0,.22),0 0 0 .5px rgba(0,0,0,.14),0 6px 12px -2px rgba(0,0,0,.34);transform-origin:50% 100%;transition:transform .5s var(--kc-spring),box-shadow .35s ease}
+.c-keycap .kc-top{position:absolute;left:0;right:0;top:4px;height:66px;border-radius:15px;display:grid;place-items:center;color:var(--color-text,#141413);background:radial-gradient(ellipse 84% 72% at 50% 44%,color-mix(in srgb,var(--color-surface,#fff) 94%,#000) 0%,var(--color-surface,#fff) 74%,color-mix(in srgb,var(--color-surface,#fff) 92%,#fff) 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.32),inset 0 -1px 2px rgba(0,0,0,.1),0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 3px rgba(0,0,0,.1);transform:translateY(-10px);transition:transform .52s var(--kc-spring),color .25s ease,box-shadow .35s ease}
+.c-keycap .kc-led{position:absolute;left:11px;top:11px;width:5px;height:5px;border-radius:50%;background:color-mix(in srgb,var(--color-text,#141413) 20%,transparent);box-shadow:inset 0 .5px 1px rgba(0,0,0,.25);transition:background-color .22s,box-shadow .28s}
+.c-keycap .kc-glyph{width:24px;height:24px;opacity:.82;transition:color .2s,opacity .2s,filter .25s}
+.c-keycap .kc-glyph path{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.c-keycap:hover .kc-top{transform:translateY(-11px)}
+.c-keycap:active .kc-aura,.c-keycap.is-press .kc-aura{opacity:1;transform:scale(1.12);transition:opacity .1s ease,transform .12s ease}
+.c-keycap:active .kc-seam,.c-keycap.is-press .kc-seam{opacity:1;transition:opacity .09s ease}
+.c-keycap:active .kc-skirt,.c-keycap.is-press .kc-skirt{transform:scaleY(.88);box-shadow:inset 0 -1px 0 rgba(0,0,0,.25),0 0 0 .5px color-mix(in srgb,var(--kc-acc) 45%,transparent),0 1px 4px rgba(0,0,0,.25);transition:transform .09s cubic-bezier(.25,.8,.4,1),box-shadow .1s}
+.c-keycap:active .kc-top,.c-keycap.is-press .kc-top{transform:translateY(3px);color:var(--kc-acc);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 3px rgba(0,0,0,.14),0 0 0 .5px color-mix(in srgb,var(--kc-acc) 40%,var(--color-line,rgba(0,0,0,.1)));transition:transform .09s cubic-bezier(.25,.8,.4,1),color .1s,box-shadow .1s}
+.c-keycap:active .kc-led,.c-keycap.is-press .kc-led{background:var(--kc-acc);box-shadow:0 0 7px 1px var(--kc-acc)}
+.c-keycap:active .kc-glyph,.c-keycap.is-press .kc-glyph{opacity:1;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--kc-acc) 65%,transparent))}
+@media (prefers-reduced-motion:reduce){.c-keycap *{animation:none!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<button class="c-keycap" data-comp="keycap" type="button" aria-label="按键">
+  <span class="kc-aura" aria-hidden="true"></span>
+  <span class="kc-well" aria-hidden="true">
+    <span class="kc-seam"></span>
+    <span class="kc-stack">
+      <span class="kc-skirt"></span>
+      <span class="kc-top">
+        <span class="kc-led"></span>
+        <svg class="kc-glyph" viewBox="0 0 24 24"><path d="M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3H6a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/></svg>
+      </span>
+    </span>
+  </span>
+</button>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.classList.remove('is-press') }, // 落定状态：立体抬起键帽
+    loop (later) {
+      later(() => {
+        el.classList.add('is-press')
+        later(() => { el.classList.remove('is-press'); later(() => DEMO.loop(later), 400) }, 650)
+      }, 700)
+    },
+    stop () { el.classList.remove('is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

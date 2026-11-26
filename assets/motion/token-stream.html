@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>逐字回复</title>
+<script type="application/json" id="meta">{"id": "token-stream", "zh": "逐字回复", "en": "Streaming Reply", "cat": "ai", "desc": "先闪一道光在想，再一个词一个词浮出来","desc_en":"A shimmer while thinking, then words float in one by one", "needs": "js", "play": "auto", "hint": "点一下重来","hint_en":"Tap to replay", "source": null, "prompt": "逐字回复：一张对话气泡卡。先显示一行「在想…」，文字上有一道斜向流光扫过（background-clip:text）；随后回答按词出现，每个词从 4px 模糊 + 下移 4px + 透明淡入成清晰（260ms），后面跟一个呼吸的竖线光标；写完光标淡出，底部淡入两个小图标按钮（复制、重写）。点卡片重播。颜色读 --color-surface / --color-text / --color-muted / --color-primary，开了减少动效就直接显示全文。", "prompt_en": "Streaming reply in a chat bubble. First a thinking line with a diagonal shimmer (background-clip:text); then the answer appears word by word, each fading from 4px blur and 4px lower to sharp (260ms), followed by a blinking caret. When done the caret fades and two icon buttons (copy, rewrite) fade in. Tap to replay. Reads --color-surface / --color-text / --color-muted / --color-primary; reduced motion: full text."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#8a8984;--color-line:rgba(20,20,19,.1);--color-primary:#6d5dfc;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1);--color-primary:#9d8cff}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 逐字回复。颜色读设计变量：--color-surface / --color-text / --color-muted / --color-primary */
+.c-token-stream{--ts-acc:var(--color-primary,#6d5dfc);position:relative;width:264px;max-width:100%;min-height:118px;box-sizing:border-box;padding:14px 16px 12px;border-radius:20px 20px 20px 6px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 16px 34px -14px rgba(0,0,0,.3);font:400 14px/1.6 var(--font-sans,system-ui);color:var(--color-text,#141413);cursor:pointer}
+.c-token-stream .ts-who{display:flex;align-items:center;gap:7px;margin-bottom:6px;font-size:12px;font-weight:600;color:var(--color-muted,#8a8984)}
+.c-token-stream .ts-orb{width:16px;height:16px;border-radius:50%;background:conic-gradient(from 0deg,#ff8a5b,var(--ts-acc),#45c4ff,#ff8a5b);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.45)}
+.c-token-stream.think .ts-orb{animation:ts-spin 1.6s linear infinite}
+.c-token-stream .ts-think{display:none;font-weight:500;background:linear-gradient(100deg,var(--color-muted,#8a8984) 0 35%,var(--color-text,#141413) 50%,var(--color-muted,#8a8984) 65% 100%) 0 0/250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:ts-shine 1.4s linear infinite}
+.c-token-stream.think .ts-think{display:block}
+.c-token-stream .ts-out{min-height:44px}
+.c-token-stream .ts-out span{display:inline;animation:ts-in .26s cubic-bezier(.2,.8,.2,1) both}
+.c-token-stream .ts-caret{display:inline-block;width:2px;height:1.05em;margin-left:2px;vertical-align:-.15em;border-radius:1px;background:var(--ts-acc);animation:ts-blink 1s ease-in-out infinite}
+.c-token-stream.done .ts-caret{opacity:0;transition:opacity .3s;animation:none}
+.c-token-stream .ts-acts{display:flex;gap:2px;margin:6px 0 0 -6px;opacity:0;transform:translateY(4px);transition:opacity .3s,transform .35s cubic-bezier(.2,.8,.2,1)}
+.c-token-stream.done .ts-acts{opacity:1;transform:none}
+.c-token-stream .ts-acts button{width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:var(--color-muted,#8a8984);display:grid;place-items:center;cursor:pointer}
+.c-token-stream .ts-acts button:hover{background:color-mix(in srgb,var(--color-text,#141413) 7%,transparent);color:var(--color-text,#141413)}
+.c-token-stream .ts-acts svg{width:16px;height:16px}
+@keyframes ts-in{from{opacity:0;filter:blur(4px);transform:translateY(4px)}}
+@keyframes ts-blink{50%{opacity:.15}}
+@keyframes ts-shine{from{background-position:100% 0}to{background-position:-50% 0}}
+@keyframes ts-spin{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.c-token-stream *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-token-stream" data-comp="token-stream" role="status" aria-live="polite" data-text="周三上新：手擀|牛肉面，|汤底|熬了|八小时。|第一批|只做|五十碗，|建议|中午|前来。">
+  <div class="ts-who"><span class="ts-orb"></span><span>助手</span></div>
+  <div class="ts-think">在想…</div>
+  <div class="ts-out"></div>
+  <div class="ts-acts"><button aria-label="复制"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button><button aria-label="重写"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></svg></button></div>
+</div>
+</div>
+<script data-comp>
+/* 逐字回复逻辑：data-text 里用 | 分词；el.tsPlay() 重播。接真流式时，把每个新词 append 成 <span> 即可。 */
+(() => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.querySelectorAll('.c-token-stream').forEach((el) => {
+    const out = el.querySelector('.ts-out'); const words = (el.dataset.text || '').split('|')
+    let timers = []
+    const later = (fn, ms) => timers.push(setTimeout(fn, ms))
+    const caret = () => { const c = document.createElement('i'); c.className = 'ts-caret'; return c }
+    el.tsPlay = (onDone) => {
+      timers.forEach(clearTimeout); timers = []; out.textContent = ''; el.classList.remove('done')
+      if (reduced) { out.textContent = words.join(''); el.classList.add('done'); onDone && onDone(); return }
+      el.classList.add('think')
+      later(() => {
+        el.classList.remove('think'); const c = caret(); out.append(c)
+        let t = 0
+        words.forEach((w, i) => { t += 70 + w.length * 26 + (/[，。！？]$/.test(words[i - 1] || '') ? 140 : 0); later(() => { const s = document.createElement('span'); s.textContent = w; out.insertBefore(s, c) }, t) })
+        later(() => { el.classList.add('done'); onDone && onDone() }, t + 380)
+      }, 1300)
+    }
+    el.tsStop = () => { timers.forEach(clearTimeout); timers = [] }
+    el.addEventListener('click', (e) => { if (!e.target.closest('.ts-acts')) el.tsPlay() })
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.tsStop(); el.querySelector('.ts-out').textContent = el.dataset.text.split('|').join(''); el.classList.remove('think'); el.classList.add('done') }, // 落定状态：整段写完
+    loop (later) { el.tsPlay(() => later(() => DEMO.loop(later), 2600)) }, // 写完停一会儿再重写
+    stop () {}, // 写到一半用户来了：让它写完，不再重来
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

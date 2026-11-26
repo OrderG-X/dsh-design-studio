@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>验证码输入</title>
+<script type="application/json" id="meta">{"zh":"验证码输入","en":"OTP Input","cat":"input","desc":"光标在格间跳，数字从下面弹上来，输满四格依次一跳变绿","desc_en":"The caret hops between cells, digits rise in, and the filled cells turn green in turn","needs":"js","play":"press","hint":"输入数字","hint_en":"Type digits","source":null,"prompt":"4 位验证码：四个 52×62 圆角 15px 的格子，间距 10px；一个透明的真输入框盖在上面（maxlength 4、inputmode numeric、one-time-code），粘贴和退格自然可用。聚焦时一圈主色描边加淡光晕带着闪烁光标，用弹簧曲线滑到下一个空格；每输一位，数字从格子下方弹上来（0.6s 弹簧），删除时向上淡出。输满后四格间隔 70ms 依次跳一下，描边和底色换成功色。颜色读 --color-surface / --color-text / --color-line / --color-primary / --color-success；减少动效时不跳不弹，直接显示结果。","prompt_en":"OTP: four 52×62 cells (15px radius, 10px gap) under a transparent input (maxlength 4, inputmode numeric, one-time-code). A --color-primary focus ring with blinking caret springs to the next empty cell; digits rise in (0.6s spring), deletions fade up. Full: cells hop 70ms apart, go --color-success. Reads --color-surface / --color-text / --color-line / --color-primary / --color-success; reduced motion: instant.","id":"otp-code"}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 验证码输入 · 一个透明真输入框盖在四格上，格子和光标框由脚本生成。读 --color-surface / --color-text / --color-line / --color-primary / --color-success */
+.c-otp-code{--oc-w:52px;--oc-h:62px;--oc-gap:10px;--oc-acc:var(--color-primary,#0a84ff);--oc-ok:var(--color-success,#30c25a);--oc-spring:linear(0,.07,.245,.475,.716,.931,1.1,1.212,1.267,1.272,1.239,1.184,1.118,1.054,.999,.958,.934,.925,.928,.94,.956,.975,.992,1.005,1.015,1.02,1.021,1.019,1.015,1.01,1.005,1.001,.997,.995,.994,.994,.995,.996,.998,.999,1);position:relative;display:flex;gap:var(--oc-gap);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent}
+.c-otp-code .oc-in{position:absolute;left:-6px;top:-6px;width:calc(100% + 12px);height:calc(100% + 12px);margin:0;padding:0;border:0;background:none;opacity:0;color:transparent;caret-color:transparent;font-size:16px;cursor:text;z-index:3;outline:none}
+.c-otp-code .oc-cell{position:relative;width:var(--oc-w);height:var(--oc-h);border-radius:15px;display:grid;place-items:center;overflow:hidden;background:var(--color-surface,#fff);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--color-surface,#fff) 72%,#fff),0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 1px 2px rgba(0,0,0,.06),0 10px 22px -10px rgba(0,0,0,.28);transition:box-shadow .35s calc(var(--i)*70ms),background-color .35s calc(var(--i)*70ms)}
+.c-otp-code .oc-cell b{grid-area:1/1;font:600 28px/1 var(--font-sans,system-ui);font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:var(--color-text,#141413);animation:oc-up .62s var(--oc-spring) both}
+.c-otp-code .oc-cell b.out{animation:oc-out .2s cubic-bezier(.4,0,1,1) forwards}
+.c-otp-code .oc-ring{position:absolute;left:0;top:0;width:var(--oc-w);height:var(--oc-h);border-radius:15px;box-shadow:0 0 0 1.5px var(--oc-acc),0 0 0 5px color-mix(in srgb,var(--oc-acc) 16%,transparent);transform:translateX(calc(var(--oc-i,0)*(var(--oc-w) + var(--oc-gap))));opacity:0;pointer-events:none;z-index:2;transition:transform .55s var(--oc-spring),scale .6s var(--oc-spring),opacity .25s}
+.c-otp-code .oc-ring::after{content:"";position:absolute;left:50%;top:50%;width:2px;height:26px;margin:-13px 0 0 -1px;border-radius:2px;background:var(--oc-acc);animation:oc-blink 1.05s steps(1) infinite}
+.c-otp-code.is-focus .oc-ring{opacity:1}
+.c-otp-code.is-press .oc-ring{scale:.92;transition:transform .55s var(--oc-spring),scale .12s,opacity .25s}
+.c-otp-code.is-ok .oc-ring{opacity:0}
+.c-otp-code.is-ok .oc-cell{background:color-mix(in srgb,var(--oc-ok) 9%,var(--color-surface,#fff));box-shadow:inset 0 1px 0 color-mix(in srgb,var(--color-surface,#fff) 72%,#fff),0 0 0 1.5px var(--oc-ok),0 1px 2px rgba(0,0,0,.06),0 12px 24px -12px color-mix(in srgb,var(--oc-ok) 60%,transparent);animation:oc-hop .5s cubic-bezier(.3,1.6,.5,1) calc(var(--i)*70ms) both}
+@keyframes oc-up{from{transform:translateY(40px);opacity:0}}
+@keyframes oc-out{to{transform:translateY(-16px) scale(.8);opacity:0}}
+@keyframes oc-blink{50%{opacity:0}}
+@keyframes oc-hop{0%,100%{transform:none}38%{transform:translateY(-10px)}}
+@media (prefers-reduced-motion:reduce){.c-otp-code *,.c-otp-code .oc-ring::after{animation:none!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-otp-code" data-comp="otp-code" data-len="4"><input class="oc-in" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="4" aria-label="验证码"></div>
+</div>
+<script data-comp>
+/* 验证码输入逻辑：输入框的值 → 四格数字（新数字弹上来、删掉的淡出）、光标框位置、输满变绿。一页可放多个。 */
+(() => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.querySelectorAll('.c-otp-code').forEach((el) => {
+    const n = +el.dataset.len || 4, inp = el.querySelector('.oc-in')
+    el.insertAdjacentHTML('beforeend', Array.from({ length: n }, (_, i) => `<span class="oc-cell" style="--i:${i}"></span>`).join('') + '<span class="oc-ring"></span>')
+    const cells = [...el.querySelectorAll('.oc-cell')]
+    let shown = ''
+    const set = (raw) => {
+      const v = String(raw).replace(/\D/g, '').slice(0, n)
+      for (let i = 0; i < n; i++) {
+        if (v[i] === shown[i]) continue
+        const old = cells[i].querySelector('b:not(.out)')
+        if (old) { if (reduced) old.remove(); else { old.classList.add('out'); old.addEventListener('animationend', () => old.remove(), { once: true }) } }
+        if (v[i]) { const b = document.createElement('b'); b.textContent = v[i]; cells[i].append(b) }
+      }
+      shown = v; el.style.setProperty('--oc-i', Math.min(v.length, n - 1)); el.classList.toggle('is-ok', v.length === n)
+      if (inp.value !== v) inp.value = v
+    }
+    const end = () => { const k = inp.value.length; inp.setSelectionRange(k, k) } // 光标永远在最后，格子才对得上
+    inp.addEventListener('input', () => { el.ocDemo = false; set(inp.value); end() })
+    inp.addEventListener('focus', () => { el.classList.add('is-focus'); end() })
+    inp.addEventListener('blur', () => el.classList.remove('is-focus'))
+    inp.addEventListener('pointerdown', () => el.classList.add('is-press'))
+    const up = () => { el.classList.remove('is-press'); requestAnimationFrame(end) }
+    addEventListener('pointerup', up); addEventListener('pointercancel', up)
+    el.ocSet = (v) => { el.ocDemo = true; set(v) } // 给演示舞台用
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const inp = el.querySelector('.oc-in'); const CODE = '4821'
+  const real = () => document.hasFocus() && document.activeElement === inp // 用户点进来了：不抢
+  const DEMO = {
+    settle () { el.ocSet('482'); el.classList.add('is-focus') }, // 落定状态：输了三位，光标在第四格
+    loop (later) {
+      if (real()) return later(() => DEMO.loop(later), 2000)
+      el.ocSet(''); el.classList.add('is-focus')
+      ;[300, 620, 920, 1300].forEach((t, i) => later(() => el.ocSet(CODE.slice(0, i + 1)), t)) // 自己打字
+      ;[3300, 3420, 3540, 3660].forEach((t, i) => later(() => el.ocSet(CODE.slice(0, 3 - i)), t)) // 一位位退掉
+      later(() => { el.classList.remove('is-focus'); later(() => DEMO.loop(later), 1000) }, 3900)
+    },
+    stop () { if (el.ocDemo) { el.ocSet(''); if (document.activeElement !== inp) el.classList.remove('is-focus') } },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

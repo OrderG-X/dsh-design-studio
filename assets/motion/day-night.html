@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>日夜开关</title>
+<script type="application/json" id="meta">{"id":"day-night","zh":"日夜开关","en":"Day Night Toggle","cat":"input","desc":"拨动时太阳沉下、月亮升起，晴天转夜空并依次亮起小星星","desc_en":"Flip it: the sun sets, the moon rises, and stars light up one by one","needs":"css","play":"press","hint":"拨一下","hint_en":"Flip it","source":null,"prompt":"日夜开关：124×64 圆角槽体内置 52×52 圆形滑钮，纯 CSS（checkbox + :checked）。按下时滑钮沿滑动方向轻微拉长蓄力（scale 1.14, .92，110ms），松手后以弹簧曲线滑到另一侧（680ms）；钮内太阳沿左下沉没、带环形山的月亮自另一侧升起，槽体由晴天蓝云渐变为深蓝夜空，五颗小星星按阶梯延迟依次弹出微闪。颜色读 --color-primary / --color-warning / --color-line，开启减少动效时定格在静谧夜空态。","prompt_en":"Day/night switch: 124×64 track, 52×52 round knob, pure CSS (checkbox + :checked). Press stretches the knob (scale 1.14, .92, 110ms); release springs it across (680ms). The sun sinks down-left, a cratered moon rises from the other side, the sky turns deep navy, clouds drop and five stars pop in with staggered delays, then twinkle. Reads --color-primary / --color-warning / --color-line; reduced motion freezes on night."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#2b8cff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.14)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 日夜开关 · 纯 CSS。颜色读设计变量：--color-primary / --color-warning / --color-line / --color-surface */
+.c-day-night{--dn-w:124px;--dn-h:64px;--dn-knob:52px;--dn-pad:6px;--dn-sky:var(--color-primary,#2b8cff);--dn-sun:var(--color-warning,#ffb340);--dn-spring:linear(0,.04,.14,.274,.421,.566,.699,.812,.905,.976,1.026,1.059,1.077,1.083,1.082,1.074,1.063,1.051,1.039,1.028,1.018,1.01,1.003,.999,.996,.994,.993,.993,.994,.994,.995,.996,1);position:relative;display:inline-grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.c-day-night input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer;z-index:4}
+.c-day-night .dn-track{position:relative;display:block;width:var(--dn-w);height:var(--dn-h);border-radius:999px;overflow:hidden;background:linear-gradient(180deg,color-mix(in srgb,var(--dn-sky) 86%,#1e6bd6),color-mix(in srgb,var(--dn-sky) 46%,#9be0ff));box-shadow:inset 0 2px 6px rgba(14,42,88,.24),inset 0 -1px 1px rgba(255,255,255,.35),0 0 0 .5px var(--color-line,rgba(0,0,0,.12)),0 2px 5px rgba(0,0,0,.07),0 16px 32px -12px rgba(15,40,80,.35);transition:transform .5s var(--dn-spring),box-shadow .45s}
+.c-day-night input:active+.dn-track,.c-day-night.is-press .dn-track{transform:scale(.97);transition:transform .11s cubic-bezier(.3,0,.5,1)}
+.c-day-night input:focus-visible+.dn-track{outline:2px solid var(--dn-sky);outline-offset:4px}
+.c-day-night .dn-night{position:absolute;inset:0;background:linear-gradient(180deg,#121933 0%,#232d56 100%);opacity:0;transition:opacity .52s ease}
+.c-day-night input:checked+.dn-track{box-shadow:inset 0 2px 7px rgba(0,0,0,.5),inset 0 -1px 1px rgba(255,255,255,.16),0 0 0 .5px var(--color-line,rgba(255,255,255,.16)),0 2px 6px rgba(0,0,0,.16),0 16px 34px -12px rgba(12,18,44,.6)}
+.c-day-night input:checked+.dn-track .dn-night{opacity:1}
+.c-day-night .dn-clouds{position:absolute;inset:0;pointer-events:none;transition:transform .58s cubic-bezier(.3,.1,.2,1),opacity .4s}
+.c-day-night .dn-clouds svg{position:absolute;right:-4px;bottom:-4px;width:82px;height:44px}
+.c-day-night input:checked+.dn-track .dn-clouds{transform:translateY(24px) scale(.9);opacity:0}
+.c-day-night .dn-stars{position:absolute;inset:0;pointer-events:none}
+.c-day-night .dn-star{position:absolute;color:#eef4ff;opacity:0;transform:scale(0) rotate(-20deg);transition:transform .42s var(--dn-spring),opacity .3s ease}
+.c-day-night .dn-star.s1{left:18px;top:14px;width:12px;height:12px;transition-delay:0s}
+.c-day-night .dn-star.s2{left:36px;top:24px;width:7px;height:7px;transition-delay:0s}
+.c-day-night .dn-star.s3{left:14px;top:38px;width:6px;height:6px;transition-delay:0s}
+.c-day-night .dn-star.s4{left:47px;top:12px;width:9px;height:9px;transition-delay:0s}
+.c-day-night .dn-star.s5{left:31px;top:43px;width:10px;height:10px;transition-delay:0s}
+.c-day-night input:checked+.dn-track .dn-star{opacity:1;transform:scale(1) rotate(0deg);animation:dn-twinkle 2.6s ease-in-out infinite}
+.c-day-night input:checked+.dn-track .dn-star.s1{transition-delay:.12s;animation-delay:.4s}
+.c-day-night input:checked+.dn-track .dn-star.s2{transition-delay:.2s;animation-delay:1.1s}
+.c-day-night input:checked+.dn-track .dn-star.s3{transition-delay:.28s;animation-delay:1.7s}
+.c-day-night input:checked+.dn-track .dn-star.s4{transition-delay:.35s;animation-delay:.8s}
+.c-day-night input:checked+.dn-track .dn-star.s5{transition-delay:.42s;animation-delay:1.4s}
+.c-day-night .dn-mover{position:absolute;left:var(--dn-pad);top:var(--dn-pad);width:var(--dn-knob);height:var(--dn-knob);transition:transform .68s var(--dn-spring);pointer-events:none}
+.c-day-night input:checked+.dn-track .dn-mover{transform:translateX(calc(var(--dn-w) - var(--dn-knob) - var(--dn-pad)*2))}
+.c-day-night .dn-halo{position:absolute;inset:-14px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.26) 0 42%,rgba(255,255,255,.11) 42% 68%,transparent 70%);transition:opacity .45s,transform .5s}
+.c-day-night input:checked+.dn-track .dn-halo{background:radial-gradient(circle,rgba(195,216,255,.18) 0 42%,rgba(195,216,255,.07) 42% 68%,transparent 70%)}
+.c-day-night .dn-orb{position:relative;display:block;width:100%;height:100%;border-radius:50%;overflow:hidden;transform-origin:24% 50%;background:color-mix(in srgb,var(--dn-sky) 55%,#7cc8ff);box-shadow:inset 0 2px 3px rgba(255,255,255,.72),inset 0 -2px 4px rgba(176,84,0,.28),0 2px 6px rgba(0,0,0,.22),0 0 18px rgba(255,190,64,.48);transition:transform .5s var(--dn-spring),background-color .45s ease,box-shadow .45s}
+.c-day-night input:checked+.dn-track .dn-orb{transform-origin:76% 50%;background:#1f294d;box-shadow:inset 0 1.5px 2.5px rgba(255,255,255,.55),inset 0 -2px 4px rgba(18,26,52,.42),0 2px 8px rgba(0,0,0,.42),0 0 18px rgba(180,205,255,.28)}
+.c-day-night input:active+.dn-track .dn-orb,.c-day-night.is-press .dn-orb{transform:scale(1.14,.92);transition:transform .11s cubic-bezier(.3,0,.5,1)}
+.c-day-night .dn-sun-face{position:absolute;inset:0;display:block;border-radius:50%;background:radial-gradient(circle at 34% 30%,#fff6c8 0%,#ffd04f 48%,var(--dn-sun) 100%);box-shadow:inset 0 2px 3px rgba(255,255,255,.7),inset 0 -2px 5px rgba(186,88,0,.3);transition:transform .54s cubic-bezier(.45,.05,.55,.95),opacity .36s ease}
+.c-day-night input:checked+.dn-track .dn-sun-face{transform:translate(-18px,34px) scale(.62);opacity:0}
+.c-day-night .dn-moon-face{position:absolute;inset:0;display:block;border-radius:50%;background:radial-gradient(circle at 32% 28%,#f7f9ff 0%,#dce4f4 56%,#b7c4dc 100%);box-shadow:inset 0 1.5px 2.5px rgba(255,255,255,.8),inset -4px -4px 8px rgba(42,56,92,.28);transform:translate(18px,34px) scale(.62) rotate(-25deg);opacity:0;transition:transform .6s var(--dn-spring),opacity .36s ease}
+.c-day-night input:checked+.dn-track .dn-moon-face{transform:translate(0,0) scale(1) rotate(0deg);opacity:1}
+.c-day-night .dn-moon-face svg{width:100%;height:100%;display:block}
+@keyframes dn-twinkle{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(.82)}}
+@media (prefers-reduced-motion:reduce){.c-day-night *{animation:none!important;transition-duration:.01ms!important;transition-delay:0s!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<label class="c-day-night" data-comp="day-night">
+  <input type="checkbox" aria-label="切换日夜模式">
+  <span class="dn-track">
+    <span class="dn-night" aria-hidden="true"></span>
+    <span class="dn-clouds" aria-hidden="true">
+      <svg viewBox="0 0 82 44"><path fill="rgba(255,255,255,.45)" d="M12 44a12 12 0 0 1 11-12 14 14 0 0 1 25-5 11 11 0 0 1 18 4 10 10 0 0 1 16 13z"/><path fill="rgba(255,255,255,.88)" d="M22 44a9 9 0 0 1 8-9 11 11 0 0 1 20-3 9 9 0 0 1 15 3 8 8 0 0 1 13 9z"/></svg>
+    </span>
+    <span class="dn-stars" aria-hidden="true">
+      <svg class="dn-star s1" viewBox="0 0 12 12"><path fill="currentColor" d="M6 0 7.4 4.6 12 6 7.4 7.4 6 12 4.6 7.4 0 6 4.6 4.6z"/></svg>
+      <svg class="dn-star s2" viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.4" fill="currentColor"/></svg>
+      <svg class="dn-star s3" viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.2" fill="currentColor"/></svg>
+      <svg class="dn-star s4" viewBox="0 0 12 12"><path fill="currentColor" d="M6 0 7.3 4.7 12 6 7.3 7.3 6 12 4.7 7.3 0 6 4.7 4.7z"/></svg>
+      <svg class="dn-star s5" viewBox="0 0 12 12"><path fill="currentColor" d="M6 0 7.2 4.8 12 6 7.2 7.2 6 12 4.8 7.2 0 6 4.8 4.8z"/></svg>
+    </span>
+    <span class="dn-mover" aria-hidden="true">
+      <span class="dn-halo"></span>
+      <span class="dn-orb">
+        <span class="dn-sun-face"></span>
+        <span class="dn-moon-face">
+          <svg viewBox="0 0 52 52"><circle cx="20" cy="31" r="6.5" fill="rgba(120,136,168,.36)"/><circle cx="33" cy="18" r="4.2" fill="rgba(120,136,168,.3)"/><circle cx="34" cy="34" r="3.2" fill="rgba(120,136,168,.26)"/></svg>
+        </span>
+      </span>
+    </span>
+  </span>
+</label>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const box = el.querySelector('input')
+  const toggle = (later, then) => { el.classList.add('is-press'); later(() => { el.classList.remove('is-press'); box.checked = !box.checked; then() }, 140) }
+  const DEMO = {
+    settle () { box.checked = true }, // 落定状态：夜空 + 月亮与星星
+    loop (later) { toggle(later, () => later(() => toggle(later, () => later(() => DEMO.loop(later), 1500)), 1650)) },
+    stop () { el.classList.remove('is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

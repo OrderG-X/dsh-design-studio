@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>弹跳评分</title>
+<script type="application/json" id="meta">{"zh": "弹跳评分", "en": "Bouncy Stars", "cat": "input", "desc": "划过预览亮到哪颗，点下星星依次弹一下，最后一颗泛一圈光","desc_en":"Hover previews the rating; on tap the stars bounce in turn and the last one glows", "needs": "css", "play": "press", "hint": "点星星","hint_en":"Tap a star", "source": null, "prompt": "五星评分，纯 CSS：五个 radio 按自然顺序排在一块 72px 高的圆角底板上，每颗星 48px 格、38px 圆角星形。划过时用 :has + 兄弟选择器把它和左边的星预览成 --color-warning 混 30% 底色的浅金，被指的那颗放大到 1.14；按下缩到 .82。选中后亮到那一颗，亮着的星按 65ms 间隔从左到右用弹簧放大回弹（animation-name 跟着分数换，所以每次改分都会重弹），最后一颗外面扩散一圈光环。星色读 --color-warning，未亮读 --color-text 12%，底板读 --color-surface。方向键可以改分。减少动效时不弹。一页放多个时单选的 name 要改成不同的。", "prompt_en": "Star rating, pure CSS: five radios on a 72px rounded --color-surface base; 48px cells, 38px stars. Hover (:has + siblings) previews up to that star in --color-warning mixed 30% with surface, hovered 1.14; press .82. Lit stars spring-pop 65ms apart (animation-name follows the score, so changes replay); a ring glows on the last. Unlit: --color-text 12%. Reduced motion: no bounce. Use unique radio names.", "id": "star-rate"}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 弹跳评分 · 纯 CSS：radio + :has()，自然顺序（方向键右 = 加分）。读 --color-surface / --color-text / --color-line / --color-warning */
+.c-star-rate{--sr-on:var(--color-warning,#ffb340);--sr-off:color-mix(in srgb,var(--color-text,#141413) 12%,var(--color-surface,#fff));--sr-sp:linear(0,.25,.62,.95,1.16,1.23,1.2,1.12,1.04,.98,.95,.95,.97,.99,1.01,1.01,1);position:relative;display:flex;padding:12px 14px;border-radius:36px;background:var(--color-surface,#fff);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--color-surface,#fff) 72%,#fff),0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 1px 2px rgba(0,0,0,.06),0 14px 30px -12px rgba(0,0,0,.3)}
+.c-star-rate .sr-s{position:relative;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;color:var(--sr-off);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.c-star-rate input{position:absolute;width:0;height:0;margin:0;opacity:0}
+.c-star-rate .sr-s svg{width:38px;height:38px;fill:currentColor;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;overflow:visible;transition:color .25s,scale .5s var(--sr-sp);animation:none .6s var(--sr-sp) calc(var(--i)*65ms) both}
+.c-star-rate .sr-ring{position:absolute;inset:2px;border-radius:50%;box-shadow:0 0 0 2px var(--sr-on),0 0 18px 2px color-mix(in srgb,var(--sr-on) 60%,transparent);opacity:0;pointer-events:none}
+.c-star-rate:has(input:checked) .sr-s{color:var(--sr-on)}
+.c-star-rate .sr-s:has(input:checked)~.sr-s{color:var(--sr-off)}
+.c-star-rate:has(.sr-s:hover) .sr-s.sr-s,.c-star-rate:has(.is-hover) .sr-s.sr-s{color:color-mix(in srgb,var(--sr-on) 70%,var(--color-surface,#fff))}
+.c-star-rate .sr-s:hover~.sr-s.sr-s,.c-star-rate .is-hover~.sr-s.sr-s{color:var(--sr-off)}
+.c-star-rate .sr-s:hover svg,.c-star-rate .is-hover svg{scale:1.14}
+.c-star-rate .sr-s:active svg,.c-star-rate .is-press svg{scale:.82;transition:color .25s,scale .1s}
+.c-star-rate .sr-s:has(input:focus-visible){box-shadow:0 0 0 2px color-mix(in srgb,var(--sr-on) 70%,transparent)}
+.c-star-rate:has(.sr-s:nth-child(1) input:checked) .sr-s svg{animation-name:sr-p1}
+.c-star-rate:has(.sr-s:nth-child(2) input:checked) .sr-s svg{animation-name:sr-p2}
+.c-star-rate:has(.sr-s:nth-child(3) input:checked) .sr-s svg{animation-name:sr-p3}
+.c-star-rate:has(.sr-s:nth-child(4) input:checked) .sr-s svg{animation-name:sr-p4}
+.c-star-rate:has(.sr-s:nth-child(5) input:checked) .sr-s svg{animation-name:sr-p5}
+.c-star-rate .sr-s:has(input:checked)~.sr-s.sr-s svg{animation-name:none}
+.c-star-rate .sr-s:has(input:checked) .sr-ring{animation:sr-ring .8s cubic-bezier(.2,.8,.2,1) calc(var(--i)*65ms + 200ms) both}
+@keyframes sr-p1{from{transform:scale(.55) rotate(-14deg)}}
+@keyframes sr-p2{from{transform:scale(.55) rotate(-14deg)}}
+@keyframes sr-p3{from{transform:scale(.55) rotate(-14deg)}}
+@keyframes sr-p4{from{transform:scale(.55) rotate(-14deg)}}
+@keyframes sr-p5{from{transform:scale(.55) rotate(-14deg)}}
+@keyframes sr-ring{0%{opacity:0;transform:scale(.5)}20%{opacity:1}100%{opacity:0;transform:scale(1.55)}}
+@media (prefers-reduced-motion:reduce){.c-star-rate *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-star-rate" data-comp="star-rate" role="radiogroup" aria-label="评分">
+  <label class="sr-s" style="--i:0"><input type="radio" name="sr-rate" value="1" aria-label="1 星"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sr-star"/></svg><span class="sr-ring"></span></label>
+  <label class="sr-s" style="--i:1"><input type="radio" name="sr-rate" value="2" aria-label="2 星"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sr-star"/></svg><span class="sr-ring"></span></label>
+  <label class="sr-s" style="--i:2"><input type="radio" name="sr-rate" value="3" aria-label="3 星"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sr-star"/></svg><span class="sr-ring"></span></label>
+  <label class="sr-s" style="--i:3"><input type="radio" name="sr-rate" value="4" aria-label="4 星"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sr-star"/></svg><span class="sr-ring"></span></label>
+  <label class="sr-s" style="--i:4"><input type="radio" name="sr-rate" value="5" aria-label="5 星"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sr-star"/></svg><span class="sr-ring"></span></label>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><path id="sr-star" d="M12 2.8l2.75 5.57 6.15.9-4.45 4.33 1.05 6.12L12 16.83l-5.5 2.89 1.05-6.12L3.1 9.27l6.15-.9z"/></svg>
+</div>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const stars = [...el.querySelectorAll('.sr-s')]; const r = (n) => stars[n - 1].querySelector('input')
+  const hov = (n) => stars.forEach((s, i) => s.classList.toggle('is-hover', i === n - 1))
+  const sweep = (later, list, t0) => list.forEach((n, k) => later(() => hov(n), t0 + k * 140)) // 假手指划过
+  const pick = (later, n, t) => { later(() => stars[n - 1].classList.add('is-press'), t); later(() => { stars[n - 1].classList.remove('is-press'); r(n).checked = true; hov(0) }, t + 120) }
+  const DEMO = {
+    settle () { r(4).checked = true }, // 落定状态：四星
+    loop (later) {
+      stars.forEach((s, i) => { r(i + 1).checked = false })
+      sweep(later, [1, 2, 3, 4, 5, 4], 450); pick(later, 4, 1450)
+      sweep(later, [5], 3700); pick(later, 5, 3950)
+      later(() => DEMO.loop(later), 6000)
+    },
+    stop () { hov(0); stars.forEach((s) => s.classList.remove('is-press')) },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

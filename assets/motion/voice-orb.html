@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>语音光球</title>
+<script type="application/json" id="meta">{"id":"voice-orb","zh":"语音光球","en":"Voice Orb","cat":"ai","desc":"柔和彩光在圆球内流动，点一下进入在听态并随音量鼓动起伏","desc_en":"Soft light swirls in the orb; tap to listen and it pulses with your voice","needs":"js","play":"press","hint":"点一下说话","hint_en":"Tap to talk","source":null,"prompt":"语音光球：108×108 液态玻璃圆球，内嵌高分屏 Canvas 渲染柔光云慢速旋流与球面高光。按下压扁蓄力（scale .91，100ms），松手弹簧回弹切入「在听」态：轮廓随模拟语流音量有机起伏、外圈扩散双层声波环，中心麦克风平滑切为五根跳动声柱。颜色读 --color-primary / --color-danger / --color-warning，减少动效定格在在听态。","prompt_en":"Voice orb: a 108×108 liquid-glass orb whose hi-DPI Canvas renders slowly swirling soft light and a sphere highlight. Press squashes it to .91 (100ms); release springs back into listening: the outline wobbles with simulated speech volume, two sound rings ripple out, and the mic morphs into five bouncing bars. Reads --color-primary / --color-danger / --color-warning; reduced motion freezes in the listening state."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#3b82f6;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.14);--color-primary:#60a5fa}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 语音光球 · 液态柔光旋流 + 在听态音量鼓动与轮廓起伏。颜色读设计变量：--color-primary / --color-danger / --color-warning */
+.c-voice-orb{--vo-s:108px;--vo-a:var(--color-primary,#3b82f6);--vo-sp:linear(0,.05,.18,.36,.56,.75,.91,1.03,1.1,1.12,1.11,1.08,1.04,1.01,.98,.97,.98,1,1.01,1);position:relative;width:168px;height:168px;display:grid;place-items:center}
+.c-voice-orb .vo-a{position:absolute;width:134px;height:134px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--vo-a) 50%,transparent) 8%,color-mix(in srgb,#a855f7 32%,transparent) 42%,transparent 72%);filter:blur(18px);opacity:.44;transform:scale(.92);transition:opacity .45s,transform .6s var(--vo-sp);pointer-events:none}
+.c-voice-orb.on .vo-a{opacity:.86;transform:scale(1.12);animation:vo-br 1.65s ease-in-out infinite}
+.c-voice-orb .vo-w{position:absolute;width:var(--vo-s);height:var(--vo-s);border-radius:50%;border:1.5px solid color-mix(in srgb,var(--vo-a) 62%,transparent);opacity:0;transform:scale(.95);pointer-events:none}
+.c-voice-orb.on .vo-w{animation:vo-rp 2s cubic-bezier(.16,.76,.32,1) infinite}
+.c-voice-orb.on .vo-w.w2{animation-delay:1s}
+.c-voice-orb .vo-b{position:relative;width:var(--vo-s);height:var(--vo-s);padding:0;border:0;border-radius:50%;background:0;display:grid;place-items:center;cursor:pointer;outline:none;transition:transform .62s var(--vo-sp);-webkit-tap-highlight-color:transparent;filter:drop-shadow(0 12px 22px color-mix(in srgb,var(--vo-a) 32%,rgba(0,0,0,.22)))}
+.c-voice-orb .vo-b:hover{transform:scale(1.035)}
+.c-voice-orb .vo-b:active,.c-voice-orb.pr .vo-b{transform:scale(.91);transition:transform .1s cubic-bezier(.3,0,.5,1)}
+.c-voice-orb .vo-b:focus-visible{outline:2px solid var(--vo-a);outline-offset:6px}
+.c-voice-orb .vo-cv{position:absolute;left:50%;top:50%;width:154px;height:154px;margin:-77px 0 0 -77px;pointer-events:none}
+.c-voice-orb .vo-g{position:relative;z-index:2;width:34px;height:34px;display:grid;place-items:center;pointer-events:none;color:#fff;filter:drop-shadow(0 2px 6px rgba(15,23,42,.26))}
+.c-voice-orb .vo-m{position:absolute;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;transition:opacity .25s,transform .45s var(--vo-sp)}
+.c-voice-orb.on .vo-m{opacity:0;transform:scale(.55)}
+.c-voice-orb .vo-s{position:absolute;display:flex;align-items:center;gap:3.5px;height:26px;opacity:0;transform:scale(.6);transition:opacity .25s,transform .48s var(--vo-sp)}
+.c-voice-orb.on .vo-s{opacity:1;transform:scale(1)}
+.c-voice-orb .vo-s i{display:block;width:3.2px;height:20px;border-radius:99px;background:#fff;transform:scaleY(.35)}
+.c-voice-orb .vo-s i:first-child,.c-voice-orb .vo-s i:last-child{height:13px}
+.c-voice-orb .vo-s i:nth-child(3){height:26px}
+.c-voice-orb.on .vo-s i{animation:vo-bar var(--d,.64s) ease-in-out var(--dl,0s) infinite}
+@keyframes vo-br{0%,100%{transform:scale(1.06);opacity:.68}50%{transform:scale(1.22);opacity:.94}}
+@keyframes vo-rp{0%{opacity:.66;transform:scale(.96)}100%{opacity:0;transform:scale(1.52)}}
+@keyframes vo-bar{0%,100%{transform:scaleY(.32)}45%{transform:scaleY(1)}72%{transform:scaleY(.52)}}
+@media (prefers-reduced-motion:reduce){.c-voice-orb *{animation:none!important;transition-duration:.01ms!important}.c-voice-orb.on .vo-s i{transform:scaleY(.84)}.c-voice-orb.on .vo-s i:first-child,.c-voice-orb.on .vo-s i:last-child{transform:scaleY(.62)}.c-voice-orb.on .vo-s i:nth-child(3){transform:scaleY(1)}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-voice-orb" data-comp="voice-orb">
+  <span class="vo-a" aria-hidden="true"></span>
+  <span class="vo-w" aria-hidden="true"></span>
+  <span class="vo-w w2" aria-hidden="true"></span>
+  <button class="vo-b" type="button" aria-label="开始语音" aria-pressed="false">
+    <canvas class="vo-cv" width="308" height="308" aria-hidden="true"></canvas>
+    <span class="vo-g" aria-hidden="true">
+      <svg class="vo-m" viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"/></svg>
+      <span class="vo-s"><i style="--d:.78s;--dl:-.52s"></i><i style="--d:.62s;--dl:-.2s"></i><i style="--d:.56s"></i><i style="--d:.66s;--dl:-.34s"></i><i style="--d:.8s;--dl:-.46s"></i></span>
+    </span>
+  </button>
+</div>
+</div>
+<script data-comp>
+/* 语音光球逻辑：Canvas 柔光旋流 + 球面高光 + 弹簧模拟语流起伏。 */
+(() => {
+  const rm = matchMedia('(prefers-reduced-motion: reduce)').matches, T = Math.PI * 2
+  document.querySelectorAll('.c-voice-orb').forEach((el) => {
+    const btn = el.querySelector('.vo-b'), cv = el.querySelector('.vo-cv'), ctx = cv.getContext('2d')
+    const W = cv.width, C = W / 2, R = 104
+    let live = false, t = 1.4, eL = 0, ev = 0, vL = 0, vv = 0, last = 0
+    const rg = (x, y, r0, X, Y, r1, st) => { const g = ctx.createRadialGradient(x, y, r0, X, Y, r1); for (const [p, c] of st) g.addColorStop(p, c); return g }
+    const path = (ts, e, v) => {
+      const rM = R * (1 + v * .075), wob = .006 + e * (.034 + v * .048)
+      ctx.beginPath()
+      for (let i = 0; i <= 64; i++) {
+        const a = i / 64 * T, w = Math.sin(a * 3 + ts * 2.6) * .5 + Math.cos(a * 4 - ts * 3.3) * .32 + Math.sin(a * 2 + ts * 1.8 + 1.2) * .36
+        const r = rM * (1 + wob * w), x = C + Math.cos(a) * r, y = C + Math.sin(a) * r
+        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)
+      }
+      ctx.closePath()
+    }
+    const draw = (ts, e, v) => {
+      const cs = getComputedStyle(el), pv = (k, d) => cs.getPropertyValue(k).trim() || d
+      const c1 = pv('--color-primary', '#3b82f6'), c4 = pv('--color-danger', '#ff375f'), c5 = pv('--color-warning', '#ffb340')
+      ctx.clearRect(0, 0, W, W); ctx.save(); path(ts, e, v); ctx.clip()
+      ctx.fillStyle = rg(C - 30, C - 34, 14, C, C, R * 1.2, [[0, '#72c2ff'], [.52, '#3b52e8'], [1, '#1d1c58']])
+      ctx.fillRect(0, 0, W, W)
+      const sp = .72 + e * 1.25
+      ctx.globalCompositeOperation = 'screen'
+      for (const [ang, d, rad, col, al] of [[ts * .9 * sp, 38 + v * 12, 86, '#38bdf8', .94], [-ts * .76 * sp + 2.1, 42 + v * 10, 90, '#b56bff', .92], [ts * 1.08 * sp + 4.2, 36 + v * 14, 78, c4, .82], [-ts * .64 * sp + 5.1, 32 + v * 9, 72, c5, .52 + e * .24], [ts * .52 * sp + 1, 18, 82, c1, .76]]) {
+        const bx = C + Math.cos(ang) * d, by = C + Math.sin(ang * 1.15) * d
+        ctx.globalAlpha = al; ctx.fillStyle = rg(bx, by, 4, bx, by, rad, [[0, col], [1, '#0000']])
+        ctx.beginPath(); ctx.arc(bx, by, rad, 0, T); ctx.fill()
+      }
+      ctx.globalAlpha = .26 + v * .34
+      ctx.fillStyle = rg(C, C - 6, 2, C, C, 64 + v * 22, [[0, '#fff'], [1, '#fff0']]); ctx.fillRect(0, 0, W, W)
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1
+      ctx.fillStyle = rg(C - 34, C - 48, 4, C - 24, C - 32, 84, [[0, '#fff8'], [.55, '#fff1'], [1, '#fff0']]); ctx.fillRect(0, 0, W, W)
+      ctx.fillStyle = rg(C, C - 12, R * .55, C, C, R * 1.12, [[0, '#0f172a00'], [.82, '#0f172a1a'], [1, '#0f172a5c']]); ctx.fillRect(0, 0, W, W); ctx.restore()
+      ctx.save(); path(ts, e, v); ctx.strokeStyle = '#fff6'; ctx.lineWidth = 2.2; ctx.stroke(); ctx.restore()
+    }
+    const tick = (now) => {
+      if (document.documentElement.classList.contains('paused')) { last = now; return requestAnimationFrame(tick) }
+      const dt = Math.min(.032, (now - (last || now)) / 1000) || .016; last = now; t += dt
+      const tE = live ? 1 : 0, sp = live ? Math.max(0, .42 + .34 * Math.sin(t * 7.2) + .24 * Math.sin(t * 13.5 + 1.1) + .16 * Math.cos(t * 4.3)) : 0
+      for (let i = 0, n = Math.ceil(dt / .004), h = dt / n; i < n; i++) { ev += (-120 * (eL - tE) - 16 * ev) * h; eL += ev * h; vv += (-180 * (vL - sp) - 18 * vv) * h; vL += vv * h }
+      draw(t, Math.max(0, eL), Math.max(0, vL)); requestAnimationFrame(tick)
+    }
+    el.voSet = (on) => { live = !!on; el.classList.toggle('on', live); btn.setAttribute('aria-pressed', live); btn.setAttribute('aria-label', live ? '在听，点一下停' : '开始语音'); if (rm) draw(2.2, live ? 1 : 0, live ? .55 : 0) }
+    btn.addEventListener('click', () => el.voSet(!live))
+    if (rm) draw(2.2, 1, .55); else requestAnimationFrame(tick)
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const press = (later, on, then) => { el.classList.add('pr'); later(() => { el.classList.remove('pr'); el.voSet(on); then() }, 130) }
+  const DEMO = {
+    settle () { el.voSet(true) },
+    loop (later) { press(later, true, () => later(() => press(later, false, () => later(() => DEMO.loop(later), 1500)), 2150)) },
+    stop () { el.classList.remove('pr') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>
