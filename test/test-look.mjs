@@ -487,6 +487,12 @@ li{padding:14px 0;list-style:none}.tab{position:absolute;left:0;right:0;bottom:0
   fs.writeFileSync(path.join(site, 'clean.html'), `<!doctype html><html><head><meta charset="utf-8"><title>干净</title>
 <style>body{margin:0;font:15px/1.4 sans-serif}main{padding:16px 16px 120px}nav{position:fixed;bottom:0;left:0;right:0;height:83px;background:#fafafa}nav a{display:inline-block;width:60px;height:48px}</style></head>
 <body><main>${Array.from({ length: 20 }, (_, i) => `<p>段落 ${i + 1}</p>`).join('')}<p>最后一段离底栏够远</p></main><nav><a href="home.html">首页</a></nav></body></html>`)
+  // 底栏中间凸出一个「+」圆钮：栏本身没压住最后一行，凸出来的圆钮压住了；栏里「记一笔」也被圆钮盖住一截
+  fs.writeFileSync(path.join(site, 'fab.html'), `<!doctype html><html><head><meta charset="utf-8"><title>圆钮</title>
+<style>body{margin:0;font:15px/1.4 sans-serif}main{padding:16px 16px 96px}p{margin:0;padding:12px 0;text-align:center}p:last-child{padding:0}
+nav{position:fixed;bottom:0;left:0;right:0;height:83px;background:#fafafa}.add{position:absolute;left:50%;top:-24px;width:56px;height:56px;margin-left:-28px;border-radius:50%;background:#222}
+.lb{position:absolute;left:0;right:0;top:28px;text-align:center;font-size:12px}</style></head>
+<body><main>${Array.from({ length: 20 }, (_, i) => `<p>段落 ${i + 1}</p>`).join('')}<p>圆钮下面这一行</p></main><nav><span class="lb">记一笔</span><a class="add" href="home.html"></a></nav></body></html>`)
   fs.writeFileSync(path.join(site, 'neg.css'), '/* 价格行 */\n.row { display: flex; gap: 8px }\n.row {\n  margin-top: -24px;\n}\n')
   fs.writeFileSync(path.join(site, 'neg.html'), `<!doctype html><html><head><meta charset="utf-8"><title>负边距</title><link rel="stylesheet" href="neg.css">
 <style>body{margin:0;padding:24px;font:16px/1.4 sans-serif}.author{margin:0}</style></head><body><p class="author">石黑一雄 著 · 宋佥 译</p><div class="row"><span class="price">¥68</span><span>精装 392 页</span></div></body></html>`)
@@ -854,7 +860,7 @@ document.getElementById('f').src = q.get('src')
 </script></body></html>`)
   const hub = createHub({ parents: () => [] })
   const entry = await hub.open({ kind: 'file', root: site })
-  const screens = ['home.html', 'shell.html', 'clean.html'].map((key) => ({ key, url: `${entry.origin}/${key}`, label: key }))
+  const screens = ['home.html', 'shell.html', 'clean.html', 'fab.html'].map((key) => ({ key, url: `${entry.origin}/${key}`, label: key }))
   const b = createBrowser({ bin })
   try {
     const t0 = Date.now()
@@ -869,6 +875,7 @@ document.getElementById('f').src = q.get('src')
     check('真浏览器：App 壳（内容在能滚的 main 里、底栏绝对定位）滚到底也被压住', at('shell.html', 375).issues.some((x) => x.type === 'covered' && x.text.includes('壳里最后一行')) && at('shell.html', 375).metrics.areas === 1, JSON.stringify(at('shell.html', 375)))
     check('真浏览器：内容滚动时从底栏下面过不算文字叠在一起（只在滚到底还被压住时报 covered）', [375, 390].every((w) => !types(at('home.html', w)).includes('overlap')) && !types(at('clean.html', 375)).includes('overlap'), JSON.stringify([at('home.html', 375).issues, at('clean.html', 375).issues]))
     check('真浏览器：跳到不存在的页面（cart.html）报一次，存在的（home.html）不报；几种尺寸都算、不标尺寸', ['home.html'].every((k) => [390, 375].every((w) => at(k, w).issues.filter((x) => x.type === 'deadlink').map((x) => x.src).join() === 'cart.html')) && !types(at('clean.html', 375)).includes('deadlink'), JSON.stringify(at('home.html', 390).issues.filter((x) => x.type === 'deadlink')))
+    check('真浏览器：底栏凸出来的圆钮压住最后一行报压住、盖住栏里「记一笔」报叠字；没凸块的干净页不报', at('fab.html', 375).issues.some((x) => x.type === 'covered' && x.text.includes('圆钮下面')) && at('fab.html', 375).issues.some((x) => x.type === 'overlap' && x.text.includes('记一笔')) && !types(at('clean.html', 390)).includes('overlap'), JSON.stringify(at('fab.html', 375).issues))
     check('真浏览器：留够了底边距的页面不报压住', !types(at('clean.html', 375)).includes('covered') && !types(at('clean.html', 375)).includes('tight'), JSON.stringify(at('clean.html', 375).issues))
     console.log(`  （量 6 个页面用了 ${Date.now() - t0}ms）`)
 
