@@ -1,6 +1,7 @@
 // 首页风格墙的样板图：把设计市场里各风格的成品模板逐屏截成 webp，放进 assets/showcase/（随插件发，离线也能看）。
 // node tools/showcase-shots.mjs [市场仓库目录，默认 ../dsh-design-gallery]
-// 每套风格一行：风格 id → 模板目录；截图按模板 design.json 里的屏顺序，最多 3 屏，按类型的默认画幅、2 倍像素。
+// lib/showcase.json：每套风格几份样板（samples，每份是市场里的一个模板）；截图按 samples[].screens 的个数、模板 design.json 里的屏顺序，
+// 按模板的画幅；手机竖屏宽 540、方的 760、横的 1100 像素封顶（最多 2 倍），文件名 <模板名>-<第几屏>.webp。
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -27,21 +28,22 @@ try {
   const { targetId } = await cdp('Target.createTarget', { url: 'about:blank' })
   const { sessionId } = await cdp('Target.attachToTarget', { targetId, flatten: true })
   await cdp('Page.enable', {}, sessionId)
-  for (const x of LIST) {
+  for (const x of LIST.flatMap((st) => st.samples)) {
     const dir = path.join(GALLERY, 'templates', x.tpl)
     const man = JSON.parse(fs.readFileSync(path.join(dir, 'design.json'), 'utf8'))
     const [w, h] = man.size || KIND_SIZE[man.kind] || [390, 844]
-    await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: true }, sessionId)
-    const screens = (man.screens || []).slice(0, 3)
+    const cap = h > w * 1.3 ? 540 : h >= w ? 760 : 1100
+    await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: Math.min(2, cap / w), mobile: true }, sessionId)
+    const screens = (man.screens || []).slice(0, x.screens.length)
     for (const [i, s] of screens.entries()) {
       await cdp('Page.navigate', { url: 'file://' + path.join(dir, s.file) }, sessionId)
       await sleep(900)
       await cdp('Runtime.evaluate', { expression: 'document.fonts ? document.fonts.ready.then(() => 1) : 1', awaitPromise: true }, sessionId)
       const { data } = await cdp('Page.captureScreenshot', { format: 'webp', quality: 74, clip: { x: 0, y: 0, width: w, height: h, scale: 1 } }, sessionId)
-      const f = path.join(OUT, `${x.id}-${i + 1}.webp`)
+      const f = path.join(OUT, `${x.tpl.replace(/^orderg-x__/, '')}-${i + 1}.webp`)
       fs.writeFileSync(f, Buffer.from(data, 'base64'))
       total += fs.statSync(f).size
-      console.log(`${x.id}-${i + 1}.webp  ${s.file}  ${(fs.statSync(f).size / 1024).toFixed(0)} KB`)
+      console.log(`${path.basename(f)}  ${s.file}  ${(fs.statSync(f).size / 1024).toFixed(0)} KB`)
     }
   }
   console.log(`共 ${(total / 1024).toFixed(0)} KB → ${OUT}`)

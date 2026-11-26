@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>底部抽屉</title>
+<script type="application/json" id="meta">{"id":"bottom-sheet","zh":"底部抽屉","en":"Snap Drawer","cat":"gesture","desc":"抓住抽屉上下拖，三档吸附；拉得越高背景越暗、后面那页微微缩小","desc_en":"Drag the drawer between three snap points; the higher it goes, the darker the page behind","needs":"js","play":"drag","hint":"上下拖","hint_en":"Drag up/down","source":{"name":"Vaul","url":"https://github.com/emilkowalski/vaul/blob/main/src/index.tsx","license":"MIT","author":"2023 Emil Kowalski"},"prompt":"底部抽屉：250×172 的小屏幕里，底层一页「地图」，上面一层暗幕，最上面是抽屉（--color-surface，顶部 20px 圆角、把手条）。三档吸附：露头 / 半开 / 全开。整个抽屉面都能拖（pointer capture），越过最高档和最低档按 Vaul 的对数阻尼 8×(ln(d+1)−2) 只走一点点。松手按 Vaul 规则：速度 >0.4px/ms 且没拖太远就往拖的方向跳一档，否则吸到最近一档；过渡用 Vaul 的 .5s cubic-bezier(.32,.72,0,1)。拉开程度 f 驱动：暗幕 0→.42，底层页缩到 (W−26)/W、下移 14px、变圆角。方向键也能换档。减少动效时直接到位。","prompt_en":"Bottom sheet in a 250×172 screen: map page, dim layer, --color-surface sheet (20px top radius, grip) snapping peek / half / full. Drag anywhere (pointer capture); past the ends, Vaul's damping 8×(ln(d+1)−2). Release per Vaul: >0.4px/ms and not far → one snap, else nearest; .5s cubic-bezier(.32,.72,0,1). Openness f: dim 0→.42, page scales to (W−26)/W, drops 14px, rounds. Arrow keys too; reduced motion instant."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 底部抽屉 · 改写自 Vaul（MIT，© 2023 Emil Kowalski，https://github.com/emilkowalski/vaul）
+   照 src/constants.ts 的过渡曲线和速度阈值、src/use-snap-points.ts 的松手吸附规则、src/helpers.ts 的 dampenValue、src/index.tsx 的背景缩放 (W−26)/W 与 14px 下移。
+   原版吸附模式下越过最高档不再跟手，这里两头都套了 dampenValue 阻尼。脚本只写 --bs-y（抽屉顶边 px）和 --bs-f（拉开程度 0–1）。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-warning / --color-danger */
+.c-bottom-sheet{--bs-y:78px;--bs-f:.5;--bs-ease:cubic-bezier(.32,.72,0,1);--bs-c:var(--color-primary,#0a84ff);position:relative;width:250px;height:172px;border-radius:24px;overflow:hidden;background:#09090b;box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.08),0 18px 36px -14px rgba(0,0,0,.4);font-family:var(--font-sans,system-ui);isolation:isolate;-webkit-tap-highlight-color:transparent}
+.c-bottom-sheet .bs-page,.c-bottom-sheet .bs-dim,.c-bottom-sheet .bs-sheet{transition:transform .5s var(--bs-ease),opacity .5s var(--bs-ease),border-radius .5s var(--bs-ease)}
+.c-bottom-sheet.is-drag .bs-page,.c-bottom-sheet.is-drag .bs-dim,.c-bottom-sheet.is-drag .bs-sheet{transition:none}
+.c-bottom-sheet .bs-page{position:absolute;inset:0;overflow:hidden;background:color-mix(in srgb,var(--bs-c) 7%,var(--color-surface,#fff));transform-origin:50% 0;transform:translateY(calc(var(--bs-f)*14px)) scale(calc(1 - var(--bs-f)*26/250));border-radius:calc(var(--bs-f)*14px)}
+.c-bottom-sheet .bs-page svg{position:absolute;inset:0;width:100%;height:100%}
+.c-bottom-sheet .bs-road{fill:none;stroke:color-mix(in srgb,var(--color-text,#141413) 11%,var(--color-surface,#fff));stroke-width:7;stroke-linecap:round}
+.c-bottom-sheet .bs-blk{fill:color-mix(in srgb,var(--color-text,#141413) 6%,transparent)}
+.c-bottom-sheet .bs-halo{fill:color-mix(in srgb,var(--bs-c) 22%,transparent)}
+.c-bottom-sheet .bs-park{fill:color-mix(in srgb,#3ccf7a 24%,transparent)}
+.c-bottom-sheet .bs-lake{fill:color-mix(in srgb,var(--bs-c) 22%,transparent)}
+.c-bottom-sheet .bs-pin{stroke:#fff;stroke-width:3;filter:drop-shadow(0 1.5px 2px rgba(0,0,0,.3))}
+.c-bottom-sheet .bs-dim{position:absolute;inset:0;background:#000;opacity:calc(var(--bs-f)*.42);pointer-events:none}
+.c-bottom-sheet .bs-sheet{position:absolute;left:0;right:0;top:0;height:200px;border-radius:20px 20px 0 0;background:var(--color-surface,#fff);box-shadow:inset 0 .5px 0 rgba(255,255,255,.5),0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 -6px 20px -6px rgba(0,0,0,.22);transform:translateY(var(--bs-y));touch-action:none;cursor:grab;outline:none}
+.c-bottom-sheet.is-drag .bs-sheet{cursor:grabbing}
+.c-bottom-sheet .bs-sheet:focus-visible{box-shadow:inset 0 0 0 2px var(--bs-c)}
+.c-bottom-sheet .bs-grip{display:block;width:36px;height:5px;margin:8px auto 0;border-radius:3px;background:color-mix(in srgb,var(--color-text,#141413) 22%,transparent);transition:transform .4s cubic-bezier(.3,1.6,.5,1),background-color .2s}
+.c-bottom-sheet.is-drag .bs-grip{transform:scaleX(1.3);background:color-mix(in srgb,var(--color-text,#141413) 40%,transparent)}
+.c-bottom-sheet .bs-hd{display:flex;align-items:baseline;gap:6px;padding:9px 16px 10px;font-size:15px;font-weight:700;color:var(--color-text,#141413)}
+.c-bottom-sheet .bs-hd small{font-size:12px;font-weight:500;color:var(--color-muted,#76756f)}
+.c-bottom-sheet .bs-row{display:flex;align-items:center;gap:10px;margin:0 12px;padding:8px 4px;border-top:.5px solid var(--color-line,rgba(0,0,0,.1))}
+.c-bottom-sheet .bs-row i{flex:none;width:28px;height:28px;border-radius:9px;background:var(--k);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.c-bottom-sheet .bs-row span{flex:1;display:grid;gap:5px}
+.c-bottom-sheet .bs-row span::before,.c-bottom-sheet .bs-row span::after{content:"";height:6px;border-radius:3px;background:color-mix(in srgb,var(--color-text,#141413) 16%,transparent);width:var(--w)}
+.c-bottom-sheet .bs-row span::after{width:calc(var(--w)*.6);background:color-mix(in srgb,var(--color-text,#141413) 8%,transparent)}
+@media (prefers-reduced-motion:reduce){.c-bottom-sheet *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-bottom-sheet" data-comp="bottom-sheet">
+  <div class="bs-page" aria-hidden="true"><svg viewBox="0 0 250 172" preserveAspectRatio="xMidYMid slice"><path class="bs-park" d="M150 0h100v62c-30 8-60 2-84-10-14-8-18-30-16-52z"/><path class="bs-lake" d="M0 104c26-10 50-4 64 10s10 40-8 58H0z"/><path class="bs-blk" d="M104 8h40v34h-40zM8 8h70v32H8zM110 92h36v40h-36zM200 92h46v50h-46z"/><path class="bs-road" d="M-10 54c60 10 120 0 170 24s80 20 100 16M92-10c-6 50 8 100 0 190M190 40l-30 140"/><circle class="bs-halo" cx="92" cy="58" r="17"/><circle class="bs-pin" cx="92" cy="58" r="8" fill="var(--color-primary,#0a84ff)"/><circle class="bs-pin" cx="214" cy="56" r="7" fill="var(--color-warning,#ffb340)"/><circle class="bs-pin" cx="40" cy="64" r="7" fill="var(--color-danger,#ff375f)"/></svg></div>
+  <div class="bs-dim"></div>
+  <div class="bs-sheet" tabindex="0" role="slider" aria-label="抽屉高度" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1">
+    <i class="bs-grip"></i>
+    <div class="bs-hd">附近<small>3 处</small></div>
+    <div class="bs-row" style="--k:var(--color-primary,#0a84ff);--w:70%"><i></i><span></span></div>
+    <div class="bs-row" style="--k:var(--color-warning,#ffb340);--w:54%"><i></i><span></span></div>
+    <div class="bs-row" style="--k:var(--color-danger,#ff375f);--w:62%"><i></i><span></span></div>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 底部抽屉逻辑：拖 → 跟手（两头阻尼）；松手按 Vaul 的速度/最近档规则吸附。一页可放多个。 */
+(() => {
+  const SNAP = [128, 78, 28] // 抽屉顶边：露头 / 半开 / 全开（px，按 250×172 的屏）
+  const VELOCITY_THRESHOLD = 0.4 // 来自 Vaul constants.ts
+  const dampen = (v) => 8 * (Math.log(v + 1) - 2) // 来自 Vaul helpers.ts
+  document.querySelectorAll('.c-bottom-sheet').forEach((el) => {
+    const sheet = el.querySelector('.bs-sheet')
+    let idx = 1, y = SNAP[1], drag = null
+    const paint = () => {
+      el.style.setProperty('--bs-y', y.toFixed(2) + 'px')
+      el.style.setProperty('--bs-f', Math.max(0, Math.min(1, (SNAP[0] - y) / (SNAP[0] - SNAP[2]))).toFixed(4))
+      sheet.setAttribute('aria-valuenow', idx)
+    }
+    const snapTo = (i) => { idx = Math.max(0, Math.min(2, i)); y = SNAP[idx]; el.classList.remove('is-drag'); paint() }
+    const follow = (raw) => { // 越过两头：Vaul 的对数阻尼，Math.min(…, 0) 防止开头几像素往回跳
+      if (raw < SNAP[2]) y = SNAP[2] + Math.min(-dampen(SNAP[2] - raw), 0)
+      else if (raw > SNAP[0]) y = SNAP[0] - Math.min(-dampen(raw - SNAP[0]), 0)
+      else y = raw
+      paint()
+    }
+    const release = (dist, ms) => { // dist：往上为正（px，已换算回 250×172），照 use-snap-points.ts onRelease
+      const v = Math.abs(dist) / Math.max(ms, 1)
+      if (v > 2) return snapTo(dist > 0 ? 2 : 0)
+      const near = SNAP.reduce((b, s, i) => Math.abs(s - y) < Math.abs(SNAP[b] - y) ? i : b, 0)
+      if (v > VELOCITY_THRESHOLD && Math.abs(dist) < 172 * 0.4) return snapTo(idx + (dist > 0 ? 1 : -1))
+      snapTo(near)
+    }
+    sheet.addEventListener('pointerdown', (e) => {
+      sheet.setPointerCapture(e.pointerId); el.classList.add('is-drag')
+      const r = el.getBoundingClientRect(); drag = { y0: e.clientY, top: y, k: 172 / (r.height || 172), t: performance.now() }
+    })
+    sheet.addEventListener('pointermove', (e) => { if (!drag) return; follow(drag.top + (e.clientY - drag.y0) * drag.k) })
+    const end = (e) => { if (!drag) return; const d = drag; drag = null; release((d.y0 - e.clientY) * d.k, performance.now() - d.t) }
+    sheet.addEventListener('pointerup', end); sheet.addEventListener('pointercancel', end)
+    sheet.addEventListener('keydown', (e) => { const d = { ArrowUp: 1, ArrowDown: -1, Home: 2, End: -2 }[e.key]; if (d) { e.preventDefault(); snapTo(idx + d) } })
+    el.bsDrag = (raw) => { el.classList.add('is-drag'); follow(raw) } // 给演示舞台用
+    el.bsRelease = (dist, ms) => release(dist, ms)
+    el.bsSnap = snapTo
+    paint()
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  let raf = 0; let dragging = false
+  const swipe = (from, to, ms, done) => { // 假手指：按住从抽屉顶边 from 拖到 to（缓入缓出），然后松手
+    const t0 = performance.now(); dragging = true
+    const f = (t) => { const k = Math.min(1, (t - t0) / ms); const e = k * k * (3 - 2 * k); el.bsDrag(from + (to - from) * e); if (k < 1) raf = requestAnimationFrame(f); else { dragging = false; el.bsRelease(from - to, ms); done && done() } }
+    raf = requestAnimationFrame(f)
+  }
+  const DEMO = {
+    settle () { el.bsSnap(1) }, // 落定：半开，背景微暗、后面那页略缩
+    loop (later) {
+      later(() => swipe(78, -6, 900), 450) // 慢慢拉过顶 → 阻尼 → 吸到全开
+      later(() => swipe(28, 104, 160), 2300) // 快速一甩 → 按速度跳一档到半开
+      later(() => swipe(78, 152, 700), 3500) // 慢慢拉过底 → 阻尼 → 吸到露头
+      later(() => el.bsSnap(1), 5000)
+      later(() => DEMO.loop(later), 6200)
+    },
+    stop () { cancelAnimationFrame(raf); raf = 0; if (dragging) { dragging = false; el.bsRelease(0, 1000) } },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

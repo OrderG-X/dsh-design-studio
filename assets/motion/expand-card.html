@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>展开详情卡</title>
+<script type="application/json" id="meta">{"id":"expand-card","zh":"展开详情卡","en":"Expandable Card","cat":"card","desc":"点一下小卡片，它原地长成详情卡，图和标题平滑挪到新位置","desc_en":"Tap the small card and it grows into a detail card in place","needs":"js","play":"press","hint":"点一下","hint_en":"Tap","source":null,"prompt":"原地展开卡片：同一张卡在两种排版间插值。小：200×68 横条，左侧 48px 方形缩略图、右侧标题和一行小字；大：260×172 详情卡，图铺满顶部 244×92、标题在图下、右下角「预订」按钮、图右上角关闭钮。卡片外形用 clip-path inset() 圆角裁出来，图用「等比缩放 + 两侧 inset 裁成方形」过渡，文字组平移加缩放，全部由一个 0–1 的进度驱动，进度用小步积分弹簧（略过冲）。按下整卡缩到 .97。颜色读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-warning。减少动效时直接切换。","prompt_en":"Expand card, two layouts: 200×68 strip (48px square thumb) to 260×172 detail (244×92 image, book and close buttons). clip-path inset() shapes it; the image scales uniformly, side insets crop it square; text moves and scales. One 0–1 progress on a substepped spring drives all; press .97. Reads --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-warning; reduced motion: instant."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 展开详情卡 · 脚本按进度 p（0 小 → 1 大）写各部分的 transform / clip-path。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-warning */
+.c-expand-card{--ec-c:var(--color-primary,#0a84ff);position:relative;width:260px;height:172px;outline:none;font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent}
+.c-expand-card .ec-wrap{position:absolute;inset:0;filter:drop-shadow(0 0 .5px var(--color-line,rgba(0,0,0,.2))) drop-shadow(0 1px 1.5px rgba(0,0,0,.08)) drop-shadow(0 12px 18px rgba(0,0,0,.16));will-change:transform}
+.c-expand-card .ec-card{position:absolute;inset:0;background:var(--color-surface,#fff);cursor:pointer;clip-path:inset(52px 30px 52px 30px round 18px)}
+.c-expand-card:focus-visible .ec-card{outline:2px solid var(--ec-c);outline-offset:-3px}
+.c-expand-card .ec-img{position:absolute;left:8px;top:8px;width:244px;height:92px;transform-origin:50% 50%}
+.c-expand-card .ec-img svg{display:block;width:100%;height:100%}
+.c-expand-card .ec-sky0{stop-color:color-mix(in srgb,var(--ec-c) 62%,#fff)}
+.c-expand-card .ec-sky1{stop-color:color-mix(in srgb,var(--color-warning,#ffb340) 70%,#fff)}
+.c-expand-card .ec-sun{fill:#fff;opacity:.85}
+.c-expand-card .ec-m1{fill:color-mix(in srgb,var(--ec-c) 45%,#9db4d8)}
+.c-expand-card .ec-m2{fill:color-mix(in srgb,var(--ec-c) 55%,#2c3e5c)}
+.c-expand-card .ec-m3{fill:color-mix(in srgb,var(--ec-c) 30%,#18222f)}
+.c-expand-card .ec-tent{fill:var(--color-warning,#ffb340)}
+.c-expand-card .ec-txt{position:absolute;left:18px;top:112px;transform-origin:0 0}
+.c-expand-card .ec-txt b{display:block;font-size:17px;line-height:22px;font-weight:700;color:var(--color-text,#141413)}
+.c-expand-card .ec-txt span{display:block;margin-top:3px;font-size:12px;color:var(--color-muted,#76756f)}
+.c-expand-card .ec-go{position:absolute;left:198px;top:78px;width:16px;height:16px;color:var(--color-muted,#76756f)}
+.c-expand-card .ec-btn{position:absolute;right:14px;top:120px;height:32px;padding:0 16px;border-radius:16px;display:grid;place-items:center;font-size:13px;font-weight:600;color:#fff;background:var(--ec-c);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 4px 12px -4px color-mix(in srgb,var(--ec-c) 70%,transparent)}
+.c-expand-card .ec-x{position:absolute;right:16px;top:16px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(0,0,0,.28);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.c-expand-card .ec-x svg{width:10px;height:10px}
+@media (prefers-reduced-motion:reduce){.c-expand-card *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-expand-card" data-comp="expand-card" role="button" tabindex="0" aria-expanded="false" aria-label="雾岭营地，展开详情">
+  <div class="ec-wrap"><div class="ec-card">
+    <div class="ec-img"><svg viewBox="0 0 244 92" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="ec-sky" x1="0" y1="0" x2="0" y2="1"><stop class="ec-sky0" offset="0"/><stop class="ec-sky1" offset="1"/></linearGradient></defs><rect width="244" height="92" fill="url(#ec-sky)"/><circle class="ec-sun" cx="160" cy="40" r="13"/><path class="ec-m1" d="M0 62 40 34l26 18 30-26 44 36 34-22 70 34v18H0z"/><path class="ec-m2" d="M0 76 54 50l36 22 34-18 52 26 30-12 38 14v10H0z"/><path class="ec-m3" d="M0 92V82l70-6 60 8 60-6 54 4v10z"/><path class="ec-tent" d="m112 80 10-16 10 16z"/></svg></div>
+    <div class="ec-txt"><b>雾岭营地</b><span>周六出发 · 2 晚</span></div>
+    <svg class="ec-go" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"/></svg>
+    <span class="ec-btn">预订</span>
+    <span class="ec-x" aria-hidden="true"><svg viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m1.5 1.5 7 7m0-7-7 7"/></svg></span>
+  </div></div>
+</div>
+</div>
+<script data-comp>
+/* 展开详情卡逻辑：一个进度 p 驱动所有部分（同一张卡两种排版插值）；p 和按压各用一根小步积分弹簧。一页可放多个。 */
+(() => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const L = (a, b, t) => a + (b - a) * t
+  const C01 = (x) => Math.max(0, Math.min(1, x))
+  document.querySelectorAll('.c-expand-card').forEach((el) => {
+    const $ = (s) => el.querySelector(s); const wrap = $('.ec-wrap'), card = $('.ec-card'), img = $('.ec-img'), txt = $('.ec-txt'), go = $('.ec-go'), btn = $('.ec-btn'), x = $('.ec-x')
+    let p = 0, pv = 0, goal = 0, s = 1, sv = 0, sGoal = 1, raf = 0, last = 0
+    const paint = () => {
+      const q = Math.max(p, -0.05)
+      card.style.clipPath = `inset(${L(52, 0, q).toFixed(2)}px ${L(30, 0, q).toFixed(2)}px ${L(52, 0, q).toFixed(2)}px ${L(30, 0, q).toFixed(2)}px round ${L(18, 22, C01(q)).toFixed(2)}px)`
+      const k = L(48 / 92, 1, q), ins = Math.max(0, L(76, 0, q)), r = L(12, 15, C01(q)) / k // 图：等比缩放 + 两侧裁成方形
+      img.style.transform = `translate(${L(-66, 0, q).toFixed(2)}px,${L(32, 0, q).toFixed(2)}px) scale(${k.toFixed(4)})`
+      img.style.clipPath = `inset(0 ${ins.toFixed(2)}px round ${r.toFixed(2)}px)`
+      txt.style.transform = `translate(${L(82, 0, q).toFixed(2)}px,${L(-46, 0, q).toFixed(2)}px) scale(${L(0.9, 1, q).toFixed(4)})`
+      go.style.opacity = C01(1 - q * 3).toFixed(3); go.style.transform = `translateX(${(q * 14).toFixed(2)}px)`
+      const d = C01((q - 0.5) / 0.4)
+      btn.style.opacity = x.style.opacity = d.toFixed(3)
+      btn.style.transform = `translateY(${((1 - d) * 10).toFixed(2)}px)`; x.style.transform = `scale(${L(0.5, 1, d).toFixed(3)})`
+      wrap.style.transform = s === 1 ? '' : `scale(${s.toFixed(4)})`
+      el.setAttribute('aria-expanded', goal > 0.5)
+    }
+    const tick = (t) => {
+      const dt = Math.min(0.032, (t - (last || t)) / 1000) || 0.016; last = t
+      for (let i = 0, n = Math.ceil(dt / 0.002), h = dt / n; i < n; i++) { pv += (-190 * (p - goal) - 21 * pv) * h; p += pv * h; sv += (-500 * (s - sGoal) - 26 * sv) * h; s += sv * h }
+      const rest = Math.abs(p - goal) < 0.0005 && Math.abs(pv) < 0.004 && Math.abs(s - sGoal) < 0.0005 && Math.abs(sv) < 0.004
+      if (rest) { p = goal; pv = 0; s = sGoal; sv = 0; raf = 0; last = 0 } else raf = requestAnimationFrame(tick)
+      paint()
+    }
+    const run = () => { if (reduced) { p = goal; s = sGoal; pv = sv = 0; paint() } else if (!raf) raf = requestAnimationFrame(tick) }
+    const inCard = (e) => { if (goal > 0.5) return true; const r = el.getBoundingClientRect(), f = r.width / 260, px = (e.clientX - r.left) / f, py = (e.clientY - r.top) / f; return px > 30 && px < 230 && py > 52 && py < 120 }
+    const toggle = (open = goal < 0.5) => { goal = open ? 1 : 0; run() }
+    let down = false
+    el.addEventListener('pointerdown', (e) => { if (!inCard(e)) return; down = true; sGoal = 0.97; run() })
+    el.addEventListener('pointerup', () => { if (!down) return; down = false; sGoal = 1; toggle() })
+    el.addEventListener('pointerleave', () => { if (down) { down = false; sGoal = 1; run() } })
+    el.addEventListener('pointercancel', () => { down = false; sGoal = 1; run() })
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle() } else if (e.key === 'Escape') toggle(false) })
+    el.ecPress = (on) => { sGoal = on ? 0.97 : 1; run() } // 给演示舞台用
+    el.ecToggle = toggle
+    el.ecSet = (open) => { goal = p = open ? 1 : 0; pv = 0; paint() }
+    paint()
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.ecSet(true) }, // 落定：展开后的详情卡
+    loop (later) {
+      later(() => el.ecPress(true), 500)
+      later(() => { el.ecPress(false); el.ecToggle(true) }, 640)
+      later(() => el.ecPress(true), 2500)
+      later(() => { el.ecPress(false); el.ecToggle(false) }, 2640)
+      later(() => DEMO.loop(later), 3900)
+    },
+    stop () { el.ecPress(false) },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

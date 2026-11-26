@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>彗星环</title>
+<script type="application/json" id="meta">{"id":"comet-ring","zh":"彗星环","en":"Comet Ring","cat":"loading","desc":"一道带渐隐尾巴的光沿圆环旋转，头部有个亮点","desc_en":"A comet with a fading tail circles the ring, a bright dot at its head","needs":"css","play":"auto","hint":"点一下变速","hint_en":"Tap for speed","source":null,"prompt":"彗星环加载器：102×102 精密圆盘底座（--color-surface + 0.5px 发丝边 + 双层柔影），内嵌凹槽轨道。一道由锥形渐变遮罩裁出的圆环光带（约 250° 渐隐尾迹）绕圆心顺时针旋转（1.28s 线性循环），头部嵌一颗白心高光亮点与同色柔晕；圆心有一颗微弱呼吸光点。纯 CSS（checkbox + :checked），按下底座压扁回弹（scale .93），点击可切入高速模式（0.54s），光带换成 --color-warning 并增强光晕。颜色读 --color-surface / --color-primary / --color-line / --color-warning，减少动效时定格在斜向彗星姿态。","prompt_en":"Comet ring: 102×102 puck (hairline, two shadows), recessed groove. A conic-masked ring with a ~255° fading tail spins clockwise (1.28s linear); white-core glowing head, faint breathing center dot. Pure CSS (checkbox + :checked): press .93; tap toggles fast mode (0.54s, --color-warning, more glow). Reads --color-surface / --color-primary / --color-line / --color-warning; reduced motion freezes at 42°."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.12);--color-primary:#3898ff}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 彗星环 · 纯 CSS 渐隐尾迹旋转圆环 + 高亮彗头。颜色读设计变量：--color-surface / --color-primary / --color-line / --color-warning */
+.c-comet-ring{--cr-size:102px;--cr-ring:68px;--cr-acc:var(--color-primary,#0a84ff);--cr-dur:1.28s;--cr-spring:linear(0,.05,.18,.36,.56,.75,.91,1.03,1.1,1.12,1.1,1.07,1.03,.99,.97,.96,.97,.98,1,1.01,1.01,1,1,1);position:relative;display:inline-grid;place-items:center;width:var(--cr-size);height:var(--cr-size);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.c-comet-ring input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer;z-index:4}
+.c-comet-ring .cr-puck{position:relative;width:var(--cr-size);height:var(--cr-size);border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 24%,color-mix(in srgb,var(--color-surface,#fff) 92%,#fff),var(--color-surface,#fff) 68%);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 5px rgba(0,0,0,.06),0 16px 34px -12px rgba(0,0,0,.3);transition:transform .58s var(--cr-spring),box-shadow .35s ease}
+.c-comet-ring input:active+.cr-puck,.c-comet-ring.is-press .cr-puck{transform:scale(.93);transition:transform .1s cubic-bezier(.3,0,.5,1)}
+.c-comet-ring input:focus-visible+.cr-puck{outline:2px solid var(--cr-acc);outline-offset:4px}
+.c-comet-ring .cr-track{position:relative;width:var(--cr-ring);height:var(--cr-ring);border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 4.5px color-mix(in srgb,var(--color-line,rgba(0,0,0,.1)) 75%,transparent)}
+.c-comet-ring .cr-orbit{position:absolute;inset:0;border-radius:50%;transform:rotate(42deg);animation:cr-spin var(--cr-dur) linear infinite;will-change:transform}
+.c-comet-ring .cr-glow{position:absolute;inset:-4px;border-radius:50%;background:conic-gradient(from 0deg,transparent 0deg 155deg,color-mix(in srgb,var(--cr-acc) 26%,transparent) 260deg,color-mix(in srgb,var(--cr-acc) 78%,transparent) 355deg,transparent 360deg);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 11px),#000 calc(100% - 7px),#000 calc(100% - 3px),transparent 100%);mask:radial-gradient(farthest-side,transparent calc(100% - 11px),#000 calc(100% - 7px),#000 calc(100% - 3px),transparent 100%);filter:blur(4px);opacity:.72;transition:opacity .3s ease}
+.c-comet-ring .cr-tail{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,transparent 0deg 105deg,color-mix(in srgb,var(--cr-acc) 18%,transparent) 185deg,color-mix(in srgb,var(--cr-acc) 66%,transparent) 285deg,var(--cr-acc) 354deg,color-mix(in srgb,#fff 55%,var(--cr-acc)) 360deg);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px))}
+.c-comet-ring .cr-head{position:absolute;left:50%;top:2.25px;width:8.5px;height:8.5px;margin:-4.25px 0 0 -4.25px;border-radius:50%;background:radial-gradient(circle at 42% 38%,#fff 0 46%,color-mix(in srgb,#fff 35%,var(--cr-acc)) 78%,var(--cr-acc) 100%);box-shadow:0 0 0 1.5px color-mix(in srgb,var(--cr-acc) 38%,transparent),0 0 10px 2px color-mix(in srgb,var(--cr-acc) 88%,transparent),0 0 20px 3px color-mix(in srgb,var(--cr-acc) 45%,transparent);transition:transform .3s var(--cr-spring),box-shadow .3s ease}
+.c-comet-ring .cr-core{width:7px;height:7px;border-radius:50%;background:color-mix(in srgb,var(--cr-acc) 42%,var(--color-line,rgba(0,0,0,.15)));box-shadow:0 0 8px color-mix(in srgb,var(--cr-acc) 26%,transparent);animation:cr-pulse 1.8s ease-in-out infinite;transition:background-color .3s,box-shadow .3s}
+.c-comet-ring input:checked+.cr-puck{--cr-dur:.54s;--cr-acc:var(--color-warning,#ffb340);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 .5px color-mix(in srgb,var(--cr-acc) 42%,var(--color-line,rgba(0,0,0,.1))),0 2px 5px rgba(0,0,0,.06),0 18px 36px -12px color-mix(in srgb,var(--cr-acc) 44%,rgba(0,0,0,.28))}
+.c-comet-ring input:checked+.cr-puck .cr-glow{opacity:.95}
+.c-comet-ring input:checked+.cr-puck .cr-head{transform:scale(1.16)}
+.c-comet-ring input:checked+.cr-puck .cr-core{background:var(--cr-acc);box-shadow:0 0 12px color-mix(in srgb,var(--cr-acc) 70%,transparent)}
+@keyframes cr-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes cr-pulse{0%,100%{transform:scale(.82);opacity:.48}50%{transform:scale(1.18);opacity:.92}}
+@media (prefers-reduced-motion:reduce){.c-comet-ring *{animation:none!important;transition-duration:.01ms!important}.c-comet-ring .cr-orbit{transform:rotate(42deg)}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<label class="c-comet-ring" data-comp="comet-ring">
+  <input type="checkbox" aria-label="切换彗星环速度">
+  <span class="cr-puck">
+    <span class="cr-track" aria-hidden="true">
+      <span class="cr-orbit">
+        <span class="cr-glow"></span>
+        <span class="cr-tail"></span>
+        <span class="cr-head"></span>
+      </span>
+      <span class="cr-core"></span>
+    </span>
+  </span>
+</label>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const box = el.querySelector('input')
+  const DEMO = {
+    settle () { box.checked = false }, // 落定状态：主色彗星斜停
+    loop (later) {
+      later(() => {
+        el.classList.add('is-press')
+        later(() => {
+          el.classList.remove('is-press'); box.checked = !box.checked
+          later(() => DEMO.loop(later), 2200)
+        }, 120)
+      }, 2100)
+    },
+    stop () { el.classList.remove('is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

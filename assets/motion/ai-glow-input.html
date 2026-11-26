@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>流光输入框</title>
+<script type="application/json" id="meta">{"id":"ai-glow-input","zh":"流光输入框","en":"AI Glow Input","cat":"ai","desc":"思考时彩色流光沿输入框边缘游走并透出淡内辉光，停下归于平静","desc_en":"Colored light travels around the input while it thinks, then settles","needs":"css","play":"press","hint":"点一下切换","hint_en":"Tap to switch","source":null,"prompt":"流光输入框：276×56 胶囊输入框，纯 CSS（checkbox + :checked 切换思考与平静态）。按下微压（scale .97，100ms），松手弹簧回弹。思考态时外框 2px 槽内旋转彩色锥形光束（2.4s 环绕），外侧漫开柔光晕，内侧边缘同步透出极淡同色辉光；左侧星芒呼吸，右侧发送箭头弹簧变形为停止方块；停下后 420ms 内平滑归于 0.5px 发丝边。颜色读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-danger / --color-warning，减少动效定格在流光态。","prompt_en":"Glow input: 276×56 pill, pure CSS (checkbox + :checked). Press: scale .97 (100ms). Thinking: a conic beam spins in the 2px rim (2.4s), outer halo, faint inner glow; sparkle breathes, send arrow springs into a stop square. Off: settles to the hairline in ~420ms. Reads --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-danger / --color-warning; reduced motion freezes mid-glow."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#3b82f6;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.14);--color-primary:#60a5fa}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 流光输入框 · 纯 CSS 环绕彩光描边 + 内侧同色微辉光 + 发送/停止变形。颜色读设计变量：--color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-danger / --color-warning */
+.c-ai-glow-input{--ag-acc:var(--color-primary,#3b82f6);--ag-sp:linear(0,.04,.14,.274,.421,.566,.699,.812,.905,.976,1.026,1.059,1.077,1.083,1.082,1.074,1.063,1.051,1.039,1.028,1.018,1.01,1.003,.999,.996,.994,.993,.993,.994,.994,.995,.996,1);position:relative;display:inline-grid;place-items:center;cursor:pointer;font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent}
+.c-ai-glow-input input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer;z-index:5}
+.c-ai-glow-input .ag-wrap{position:relative;display:block;width:276px;height:56px;transition:transform .56s var(--ag-sp)}
+.c-ai-glow-input input:active+.ag-wrap,.c-ai-glow-input.is-press .ag-wrap{transform:scale(.968);transition:transform .1s cubic-bezier(.3,0,.5,1)}
+.c-ai-glow-input input:focus-visible+.ag-wrap .ag-shell{outline:2px solid var(--ag-acc);outline-offset:4px}
+.c-ai-glow-input .ag-halo{position:absolute;display:block;inset:0;border-radius:28px;overflow:hidden;opacity:0;filter:blur(14px);transition:opacity .46s;pointer-events:none}
+.c-ai-glow-input .ag-halo::before{content:"";position:absolute;left:50%;top:50%;width:320px;height:320px;margin:-160px 0 0 -160px;background:conic-gradient(from 0deg,transparent 0 24%,var(--ag-acc) 48%,#a855f7 68%,var(--color-danger,#ff375f) 84%,var(--color-warning,#ffb340) 93%,transparent 100%);animation:ag-spin 2.4s linear infinite;animation-play-state:paused}
+.c-ai-glow-input input:checked+.ag-wrap .ag-halo{opacity:.52}
+.c-ai-glow-input input:checked+.ag-wrap .ag-halo::before{animation-play-state:running}
+.c-ai-glow-input .ag-shell{position:relative;display:block;width:100%;height:100%;padding:2px;box-sizing:border-box;border-radius:28px;overflow:hidden;background:var(--color-line,rgba(0,0,0,.1));box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 5px rgba(0,0,0,.06),0 16px 32px -12px rgba(0,0,0,.28);transition:box-shadow .42s,background-color .42s}
+.c-ai-glow-input input:checked+.ag-wrap .ag-shell{background:color-mix(in srgb,var(--ag-acc) 20%,var(--color-line,rgba(0,0,0,.1)));box-shadow:0 0 0 .5px color-mix(in srgb,var(--ag-acc) 36%,transparent),0 2px 6px rgba(0,0,0,.07),0 16px 34px -10px color-mix(in srgb,var(--ag-acc) 36%,rgba(0,0,0,.28))}
+.c-ai-glow-input .ag-beam{position:absolute;display:block;left:50%;top:50%;width:320px;height:320px;margin:-160px 0 0 -160px;background:conic-gradient(from 0deg,transparent 0 14%,color-mix(in srgb,var(--ag-acc) 42%,transparent) 28%,var(--ag-acc) 46%,#38bdf8 58%,#a855f7 72%,var(--color-danger,#ff375f) 84%,var(--color-warning,#ffb340) 93%,transparent 100%);opacity:0;transition:opacity .44s;animation:ag-spin 2.4s linear infinite;animation-play-state:paused;pointer-events:none}
+.c-ai-glow-input input:checked+.ag-wrap .ag-beam{opacity:1;animation-play-state:running}
+.c-ai-glow-input .ag-inner{position:relative;z-index:2;width:100%;height:100%;padding:0 9px 0 17px;box-sizing:border-box;border-radius:26px;display:flex;align-items:center;gap:10px;overflow:hidden;background:var(--color-surface,#fff);box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+.c-ai-glow-input .ag-wash{position:absolute;display:block;inset:0;border-radius:inherit;overflow:hidden;opacity:0;transition:opacity .46s;pointer-events:none;-webkit-mask-image:radial-gradient(ellipse 78% 54% at 50% 50%,transparent 34%,#000 100%);mask-image:radial-gradient(ellipse 78% 54% at 50% 50%,transparent 34%,#000 100%)}
+.c-ai-glow-input .ag-wash::before{content:"";position:absolute;left:50%;top:50%;width:320px;height:320px;margin:-160px 0 0 -160px;background:conic-gradient(from 0deg,transparent 0 20%,var(--ag-acc) 46%,#a855f7 70%,var(--color-danger,#ff375f) 86%,transparent 100%);filter:blur(10px);opacity:.26;animation:ag-spin 2.4s linear infinite;animation-play-state:paused}
+.c-ai-glow-input input:checked+.ag-wrap .ag-wash{opacity:1}
+.c-ai-glow-input input:checked+.ag-wrap .ag-wash::before{animation-play-state:running}
+.c-ai-glow-input .ag-spark{position:relative;z-index:2;width:18px;height:18px;flex:none;color:var(--color-muted,#76756f);transition:color .35s,transform .5s var(--ag-sp)}
+.c-ai-glow-input input:checked+.ag-wrap .ag-spark{color:var(--ag-acc);animation:ag-pulse 1.8s ease-in-out infinite}
+.c-ai-glow-input .ag-slot{position:relative;z-index:2;flex:1;height:20px;overflow:hidden;font:500 14px/20px var(--font-sans,system-ui)}
+.c-ai-glow-input .ag-reel{display:block;transition:transform .5s var(--ag-sp)}
+.c-ai-glow-input .ag-reel span{display:block;height:20px;color:var(--color-muted,#76756f);transition:opacity .26s}
+.c-ai-glow-input .ag-reel span:last-child{opacity:0;background:linear-gradient(100deg,var(--color-text,#141413) 0 32%,var(--ag-acc) 50%,var(--color-text,#141413) 68% 100%) 0 0/240% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
+.c-ai-glow-input input:checked+.ag-wrap .ag-reel{transform:translateY(-20px)}
+.c-ai-glow-input input:checked+.ag-wrap .ag-reel span:first-child{opacity:0}
+.c-ai-glow-input input:checked+.ag-wrap .ag-reel span:last-child{opacity:1;animation:ag-shimmer 1.8s linear infinite}
+.c-ai-glow-input .ag-act{position:relative;z-index:2;width:36px;height:36px;flex:none;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--ag-acc);box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 4px 12px -4px color-mix(in srgb,var(--ag-acc) 70%,transparent);transition:background-color .32s,transform .52s var(--ag-sp),box-shadow .32s}
+.c-ai-glow-input input:checked+.ag-wrap .ag-act{background:color-mix(in srgb,var(--color-text,#141413) 86%,var(--ag-acc));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 4px 12px -4px rgba(0,0,0,.3);transform:scale(.94)}
+.c-ai-glow-input .ag-up{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:opacity .22s,transform .44s var(--ag-sp)}
+.c-ai-glow-input .ag-stop{position:absolute;display:block;width:11px;height:11px;border-radius:3px;background:var(--color-surface,#fff);opacity:0;transform:scale(.4) rotate(-45deg);transition:opacity .22s,transform .48s var(--ag-sp)}
+.c-ai-glow-input input:checked+.ag-wrap .ag-up{opacity:0;transform:translateY(-6px) scale(.55)}
+.c-ai-glow-input input:checked+.ag-wrap .ag-stop{opacity:1;transform:scale(1) rotate(0deg)}
+@keyframes ag-spin{to{transform:rotate(1turn)}}
+@keyframes ag-pulse{0%,100%{transform:scale(1) rotate(0deg)}50%{transform:scale(1.16) rotate(22deg)}}
+@keyframes ag-shimmer{from{background-position:120% 0}to{background-position:-60% 0}}
+@media (prefers-reduced-motion:reduce){.c-ai-glow-input *,.c-ai-glow-input *::before{animation:none!important;transition-duration:.01ms!important}.c-ai-glow-input input:checked+.ag-wrap .ag-beam,.c-ai-glow-input input:checked+.ag-wrap .ag-halo::before,.c-ai-glow-input input:checked+.ag-wrap .ag-wash::before{transform:rotate(36deg)}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<label class="c-ai-glow-input" data-comp="ai-glow-input">
+  <input type="checkbox" aria-label="切换思考流光">
+  <span class="ag-wrap">
+    <span class="ag-halo" aria-hidden="true"></span>
+    <span class="ag-shell">
+      <span class="ag-beam" aria-hidden="true"></span>
+      <span class="ag-inner">
+        <span class="ag-wash" aria-hidden="true"></span>
+        <svg class="ag-spark" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5c.6 4.7 4.8 8.9 9.5 9.5-4.7.6-8.9 4.8-9.5 9.5-.6-4.7-4.8-8.9-9.5-9.5 4.7-.6 8.9-4.8 9.5-9.5z"/></svg>
+        <span class="ag-slot"><span class="ag-reel"><span>问点什么…</span><span>思考中…</span></span></span>
+        <span class="ag-act" aria-hidden="true">
+          <svg class="ag-up" viewBox="0 0 24 24"><path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/></svg>
+          <span class="ag-stop"></span>
+        </span>
+      </span>
+    </span>
+  </span>
+</label>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const box = el.querySelector('input')
+  const toggle = (later, val, then) => { el.classList.add('is-press'); later(() => { el.classList.remove('is-press'); box.checked = val; then() }, 130) }
+  const DEMO = {
+    settle () { box.checked = true },
+    loop (later) { toggle(later, true, () => later(() => toggle(later, false, () => later(() => DEMO.loop(later), 1500)), 2150)) },
+    stop () { el.classList.remove('is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

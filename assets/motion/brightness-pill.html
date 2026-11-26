@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>亮度胶囊</title>
+<script type="application/json" id="meta">{"zh":"亮度胶囊","en":"Brightness Pill","cat":"slider","desc":"按住上下拖亮度，拖过头胶囊被拉长再弹回，太阳跟着变亮","desc_en":"Drag up and down; past the end the pill stretches and springs back as the sun brightens","needs":"js","play":"drag","hint":"上下拖","hint_en":"Drag up/down","source":null,"prompt":"亮度胶囊：80×150 全圆角竖胶囊，底色读 --color-surface 加发丝边和两层阴影；里面一层 --color-warning 渐变填充，只用 translateY 按亮度升降。按住上下拖是相对拖动（按卡片缩放换算），按下整体放大到 1.04；拖过头时胶囊沿拖的方向拉长（最多 10%，同时略变窄），松手后用小步积分弹簧弹回，亮度本身也用弹簧落位。底部太阳：圆心随亮度放大，8 根光芒变长、变不透明并转一点，被填充盖住时变深琥珀色。胶囊外圈的暖色光晕随亮度变强。方向键 ±10%。减少动效时直接到位。","prompt_en":"Brightness pill: 80×150 round pill on --color-surface (hairline, two shadows); a --color-warning gradient fill moves by translateY only. Relative drag (card-scaled); press 1.04. Overdrag stretches it (max 10%, slightly narrower); substepped springs settle stretch and level. The sun grows, 8 rays lengthen, brighten and turn, dark amber under the fill; outer glow grows. Arrow keys ±10%. Reduced motion: instant.","id":"brightness-pill"}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 亮度胶囊 · 脚本只写 --bp-lv（0–1）和拉伸的 transform。读 --color-surface / --color-text / --color-muted / --color-line / --color-warning */
+.c-brightness-pill{--bp-lv:.62;--bp-c:var(--color-warning,#ffb340);position:relative;display:grid;place-items:center;width:80px;height:150px;outline:none;touch-action:none;cursor:grab;transition:scale .5s cubic-bezier(.3,1.5,.5,1);-webkit-tap-highlight-color:transparent}
+.c-brightness-pill.is-press{scale:1.04;cursor:grabbing;transition:scale .15s}
+.c-brightness-pill .bp-pill{position:absolute;inset:0;border-radius:40px;overflow:hidden;background:color-mix(in srgb,var(--color-text,#141413) 3%,var(--color-surface,#fff));box-shadow:inset 0 1px 0 color-mix(in srgb,var(--color-surface,#fff) 72%,#fff),inset 0 2px 6px rgba(0,0,0,.06),0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.06),0 16px 34px -12px rgba(0,0,0,.32),0 0 calc(var(--bp-lv)*44px) color-mix(in srgb,var(--bp-c) calc(var(--bp-lv)*42%),transparent);will-change:transform}
+.c-brightness-pill:focus-visible .bp-pill{outline:2px solid var(--bp-c);outline-offset:3px}
+.c-brightness-pill .bp-fill{position:absolute;inset:0;background:linear-gradient(to top,var(--bp-c),color-mix(in srgb,var(--bp-c) 72%,#fff));box-shadow:inset 0 1px 0 rgba(255,255,255,.5);transform:translateY(calc((1 - var(--bp-lv))*100%))}
+.c-brightness-pill .bp-sun{position:absolute;left:50%;bottom:20px;width:32px;height:32px;margin-left:-16px;color:var(--color-muted,#76756f);transform:rotate(calc(var(--bp-lv)*90deg));transition:color .25s}
+.c-brightness-pill.lit .bp-sun{color:color-mix(in srgb,var(--bp-c) 30%,#4a2a00)}
+.c-brightness-pill .bp-sun b{position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;background:currentColor;transform:scale(calc(.55 + var(--bp-lv)*.45))}
+.c-brightness-pill .bp-sun i{position:absolute;left:50%;top:50%;width:2.6px;height:6px;margin:-6px 0 0 -1.3px;border-radius:2px;background:currentColor;transform-origin:50% 100%;transform:rotate(var(--a)) translateY(calc(-5.5px - var(--bp-lv)*3px)) scaleY(calc(.35 + var(--bp-lv)*.65));opacity:calc(.3 + var(--bp-lv)*.7)}
+@media (prefers-reduced-motion:reduce){.c-brightness-pill,.c-brightness-pill *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-brightness-pill" data-comp="brightness-pill" role="slider" tabindex="0" aria-label="亮度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="62" data-value="62">
+  <div class="bp-pill"><div class="bp-fill"></div><div class="bp-sun" aria-hidden="true"><b></b><i style="--a:0deg"></i><i style="--a:45deg"></i><i style="--a:90deg"></i><i style="--a:135deg"></i><i style="--a:180deg"></i><i style="--a:225deg"></i><i style="--a:270deg"></i><i style="--a:315deg"></i></div></div>
+</div>
+</div>
+<script data-comp>
+/* 亮度胶囊逻辑：相对拖动 → 亮度；拖过头 → 拉长（有上限）；松手 → 亮度和拉伸各一根弹簧（小步积分）。一页可放多个。 */
+(() => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.querySelectorAll('.c-brightness-pill').forEach((el) => {
+    const pill = el.querySelector('.bp-pill')
+    let lv = (+el.dataset.value || 50) / 100, goal = lv, v = 0, st = 0, sv = 0, raf = 0, last = 0, drag = null
+    const paint = () => {
+      el.style.setProperty('--bp-lv', lv.toFixed(4)); el.classList.toggle('lit', lv > 0.24)
+      const a = Math.abs(st); pill.style.transformOrigin = st >= 0 ? '50% 100%' : '50% 0'
+      pill.style.transform = a > 0.0005 ? `scale(${(1 - a * 0.35).toFixed(4)},${(1 + a).toFixed(4)})` : ''
+      el.setAttribute('aria-valuenow', Math.round(lv * 100))
+    }
+    const band = (o) => Math.sign(o) * 0.1 * (1 - 1 / (Math.abs(o) * 2.5 + 1)) // 越界量 → 拉长量，最多 10%
+    const tick = (t) => {
+      const dt = Math.min(0.032, (t - (last || t)) / 1000) || 0.016; last = t
+      for (let s = 0, n = Math.ceil(dt / 0.002), h = dt / n; s < n; s++) { v += (-210 * (lv - goal) - 29 * v) * h; lv += v * h; sv += (-420 * st - 11 * sv) * h; st += sv * h }
+      if (Math.abs(lv - goal) < 0.0005 && Math.abs(v) < 0.005 && Math.abs(st) < 0.0005 && Math.abs(sv) < 0.005) { lv = goal; st = 0; raf = 0; last = 0 } else raf = requestAnimationFrame(tick)
+      paint()
+    }
+    const run = () => { if (reduced) { lv = goal; st = 0; v = sv = 0; paint() } else if (!raf) raf = requestAnimationFrame(tick) }
+    const set = (raw) => { cancelAnimationFrame(raf); raf = 0; last = 0; lv = goal = Math.max(0, Math.min(1, raw)); v = sv = 0; st = band(raw > 1 ? raw - 1 : Math.min(raw, 0)); paint() }
+    const release = () => { el.classList.remove('is-press'); goal = lv; run() }
+    el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); el.classList.add('is-press'); drag = { y: e.clientY, l: lv, h: el.getBoundingClientRect().height || 150 }; set(lv) })
+    el.addEventListener('pointermove', (e) => { if (drag) set(drag.l - (e.clientY - drag.y) / drag.h) })
+    const end = () => { if (drag) { drag = null; release() } }
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end)
+    el.addEventListener('keydown', (e) => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); goal = Math.max(0, Math.min(1, Math.round(goal * 10 + d) / 10)); run() })
+    el.bpSet = (raw) => { el.classList.add('is-press'); set(raw) } // 给演示舞台用
+    el.bpEnd = release
+    el.bpTo = (x) => { goal = x; run() }
+    paint()
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  let raf = 0; const cur = () => +el.getAttribute('aria-valuenow') / 100
+  const slide = (from, to, ms, done) => { // 假手指：按住从 from 拖到 to（缓入缓出），到了再松手
+    const t0 = performance.now()
+    const f = (t) => { const k = Math.min(1, (t - t0) / ms); const e = k * k * (3 - 2 * k); el.bpSet(from + (to - from) * e); if (k < 1) raf = requestAnimationFrame(f); else done() }
+    raf = requestAnimationFrame(f)
+  }
+  const DEMO = {
+    settle () {}, // 落定状态：62%
+    loop (later) {
+      later(() => slide(cur(), 1.3, 900, () => later(() => el.bpEnd(), 120)), 150) // 从当前亮度拖过头 → 拉长 → 弹回
+      later(() => slide(cur(), 0.12, 800, () => later(() => el.bpEnd(), 100)), 2100)
+      later(() => el.bpTo(0.62), 3700)
+      later(() => DEMO.loop(later), 5000)
+    },
+    stop () { cancelAnimationFrame(raf); raf = 0; if (el.classList.contains('is-press')) el.bpEnd() },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

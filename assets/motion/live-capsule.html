@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>灵动进度岛</title>
+<script type="application/json" id="meta">{"id":"live-capsule","zh":"灵动进度岛","en":"Live Island","cat":"loading","desc":"紧凑小胶囊与实时进度岛之间用弹簧顺滑变形展开","desc_en":"A compact pill springs open into a live progress island","needs":"js","play":"press","hint":"点一下展开","hint_en":"Tap to expand","source":null,"prompt":"灵动进度岛：单个外壳在紧凑胶囊（146×40，圆角 20px）与展开进度岛（246×104，圆角 26px）间以弹簧曲线（580ms）连续变形。紧凑态仅保留左侧三根律动声波与右侧等宽计时；展开态淡入缓慢旋转的极简唱片徽章、短标题、四根律动波形与底部发光进度轨。按下轻微压扁 0.95 回弹，点击切换展开或收起。颜色读 --color-surface / --color-text / --color-muted / --color-primary / --color-line，减少动效定格在展开态。","prompt_en":"Live island: one shell springs between a 146×40 pill (20px radius) and a 246×104 island (26px radius), 580ms linear(). Pill: pulsing dot, three bars, tabular timer; island: slowly spinning disc badge, short title, four bars, glowing progress rail. Press .95; tap toggles. Reads --color-surface / --color-text / --color-muted / --color-primary / --color-line; reduced motion freezes expanded."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#ff9500;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#28292e;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.12);--color-primary:#ff9f0a}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 灵动进度岛 · 单外壳弹簧变形展开实时岛。颜色读设计变量：--color-surface / --color-text / --color-muted / --color-primary / --color-line */
+.c-live-capsule{--lc-acc:var(--color-primary,#ff9500);--lc-spring:linear(0,.04,.14,.274,.421,.566,.699,.812,.905,.976,1.026,1.059,1.077,1.083,1.082,1.074,1.063,1.051,1.039,1.028,1.018,1.01,1.003,.999,.996,.994,.993,.993,.994,.994,.995,.996,1);position:relative;display:inline-grid;place-items:center;width:254px;height:112px;font-family:var(--font-sans,system-ui)}
+.c-live-capsule .lc-glow{position:absolute;width:190px;height:74px;border-radius:999px;background:radial-gradient(ellipse at 30% 50%,color-mix(in srgb,var(--lc-acc) 32%,transparent),transparent 72%);filter:blur(20px);opacity:.38;transform:scale(.85);transition:opacity .42s ease,transform .56s var(--lc-spring);pointer-events:none}
+.c-live-capsule.is-open .lc-glow{opacity:.9;transform:scale(1.12)}
+.c-live-capsule .lc-btn{position:relative;z-index:2;width:146px;height:40px;padding:0;border:0;border-radius:20px;overflow:hidden;cursor:pointer;outline:none;color:var(--color-text,#141413);background:var(--color-surface,#fff);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 5px rgba(0,0,0,.07),0 16px 34px -12px rgba(0,0,0,.32);transition:width .58s var(--lc-spring),height .58s var(--lc-spring),border-radius .52s var(--lc-spring),transform .5s var(--lc-spring),box-shadow .35s ease;-webkit-tap-highlight-color:transparent}
+.c-live-capsule .lc-btn:active,.c-live-capsule.is-press .lc-btn{transform:scale(.95);transition:transform .1s cubic-bezier(.3,0,.5,1),width .58s var(--lc-spring),height .58s var(--lc-spring)}
+.c-live-capsule .lc-btn:focus-visible{outline:2px solid var(--lc-acc);outline-offset:4px}
+.c-live-capsule.is-open .lc-btn{width:246px;height:104px;border-radius:26px;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 .5px color-mix(in srgb,var(--lc-acc) 26%,var(--color-line,rgba(0,0,0,.1))),0 4px 10px rgba(0,0,0,.08),0 20px 42px -14px rgba(0,0,0,.38)}
+.c-live-capsule .lc-mini{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 14px 0 12px;opacity:1;transform:scale(1);transition:opacity .2s ease .08s,transform .38s cubic-bezier(.2,.8,.2,1)}
+.c-live-capsule.is-open .lc-mini{opacity:0;transform:scale(1.12);transition:opacity .14s ease,transform .28s ease;pointer-events:none}
+.c-live-capsule .lc-mini-l{display:flex;align-items:center;gap:8px}
+.c-live-capsule .lc-dot{width:8px;height:8px;border-radius:50%;background:var(--lc-acc);box-shadow:0 0 8px color-mix(in srgb,var(--lc-acc) 65%,transparent);animation:lc-beat 1.4s ease-in-out infinite}
+.c-live-capsule .lc-eta{font:650 13px/1 var(--font-sans,system-ui);font-variant-numeric:tabular-nums;color:var(--lc-acc);letter-spacing:.01em}
+.c-live-capsule .lc-eq{display:inline-flex;align-items:center;gap:2.5px;height:14px}
+.c-live-capsule .lc-eq i{width:2.5px;height:12px;border-radius:2px;background:var(--lc-acc);transform-origin:center;animation:lc-wave .9s ease-in-out infinite}
+.c-live-capsule .lc-eq i:nth-child(2){height:14px;animation-delay:.16s}
+.c-live-capsule .lc-eq i:nth-child(3){height:9px;animation-delay:.32s}
+.c-live-capsule .lc-eq i:nth-child(4){height:13px;animation-delay:.48s}
+.c-live-capsule .lc-full{position:absolute;inset:0;padding:14px 16px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;opacity:0;transform:scale(.88);transition:opacity .16s ease,transform .3s ease;pointer-events:none}
+.c-live-capsule.is-open .lc-full{opacity:1;transform:scale(1);transition:opacity .26s ease .12s,transform .5s var(--lc-spring) .04s;pointer-events:auto}
+.c-live-capsule .lc-top{display:flex;align-items:center;gap:10px}
+.c-live-capsule .lc-disc{width:36px;height:36px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(from 0deg,color-mix(in srgb,var(--lc-acc) 88%,#fff),color-mix(in srgb,var(--lc-acc) 45%,#1a1b20),var(--lc-acc),color-mix(in srgb,var(--lc-acc) 55%,#1a1b20),color-mix(in srgb,var(--lc-acc) 88%,#fff));box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),0 3px 10px -2px color-mix(in srgb,var(--lc-acc) 45%,transparent);animation:lc-spin 7s linear infinite}
+.c-live-capsule .lc-disc::after{content:"";width:11px;height:11px;border-radius:50%;background:var(--color-surface,#fff);box-shadow:0 0 0 2px rgba(0,0,0,.18)}
+.c-live-capsule .lc-meta{flex:1;min-width:0;text-align:left}
+.c-live-capsule .lc-title{font:650 14px/1.2 var(--font-sans,system-ui);color:var(--color-text,#141413);letter-spacing:-.01em}
+.c-live-capsule .lc-bar-row{display:flex;align-items:center;gap:9px}
+.c-live-capsule .lc-tm{font:600 11px/1 var(--font-sans,system-ui);font-variant-numeric:tabular-nums;color:var(--color-muted,#76756f);flex:none}
+.c-live-capsule .lc-rail{position:relative;flex:1;height:5px;border-radius:999px;background:color-mix(in srgb,var(--color-text,#141413) 10%,transparent);overflow:hidden}
+.c-live-capsule .lc-fill{position:absolute;inset:0;border-radius:999px;background:linear-gradient(90deg,color-mix(in srgb,var(--lc-acc) 68%,#fff),var(--lc-acc));transform-origin:left center;transform:scaleX(.64);transition:transform .8s cubic-bezier(.22,1,.36,1)}
+@keyframes lc-wave{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+@keyframes lc-beat{0%,100%{transform:scale(.84);opacity:.65}50%{transform:scale(1.16);opacity:1}}
+@keyframes lc-spin{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.c-live-capsule *{animation:none!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-live-capsule is-open" data-comp="live-capsule">
+  <span class="lc-glow" aria-hidden="true"></span>
+  <button class="lc-btn" type="button" aria-expanded="true" aria-label="展开或收起灵动进度岛">
+    <span class="lc-mini">
+      <span class="lc-mini-l"><span class="lc-dot" aria-hidden="true"></span><span class="lc-eq" aria-hidden="true"><i></i><i></i><i></i></span></span>
+      <span class="lc-eta">04:28</span>
+    </span>
+    <span class="lc-full">
+      <span class="lc-top">
+        <span class="lc-disc" aria-hidden="true"></span>
+        <span class="lc-meta"><span class="lc-title">雨夜白噪</span></span>
+        <span class="lc-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      </span>
+      <span class="lc-bar-row">
+        <span class="lc-tm">04:28</span>
+        <span class="lc-rail" aria-hidden="true"><span class="lc-fill"></span></span>
+        <span class="lc-tm">15:00</span>
+      </span>
+    </span>
+  </button>
+</div>
+</div>
+<script data-comp>
+/* 灵动进度岛逻辑：点击在紧凑胶囊与展开实时岛间切换，并同步更新进度。支持一页多实例。 */
+(() => {
+  const STEPS = [{ p: 0.64, t: '04:28' }, { p: 0.82, t: '02:16' }, { p: 0.42, t: '08:40' }]
+  document.querySelectorAll('.c-live-capsule').forEach((el) => {
+    const btn = el.querySelector('.lc-btn')
+    const fill = el.querySelector('.lc-fill')
+    const tms = el.querySelectorAll('.lc-eta, .lc-bar-row .lc-tm:first-child')
+    let idx = 0
+    const apply = (i) => {
+      idx = ((i % STEPS.length) + STEPS.length) % STEPS.length
+      fill.style.transform = `scaleX(${STEPS[idx].p})`
+      tms.forEach((n) => { n.textContent = STEPS[idx].t })
+    }
+    el.lcSet = (open, step) => {
+      if (typeof step === 'number') apply(step)
+      el.classList.toggle('is-open', !!open)
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false')
+      el.dataset.open = open ? '1' : '0'
+    }
+    btn.addEventListener('click', () => {
+      const next = !el.classList.contains('is-open')
+      if (next) apply(idx + 1)
+      el.lcSet(next)
+    })
+    apply(0)
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  let step = 0
+  const toggle = (later, open, nextStep, wait, next) => {
+    el.classList.add('is-press')
+    later(() => { el.classList.remove('is-press'); el.lcSet(open, nextStep); later(next, wait) }, 120)
+  }
+  const DEMO = {
+    settle () { el.lcSet(true, 0) }, // 落定状态：展开的实时岛
+    loop (later) {
+      toggle(later, false, undefined, 1450, () => toggle(later, true, ++step, 1850, () => DEMO.loop(later)))
+    },
+    stop () { el.classList.remove('is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

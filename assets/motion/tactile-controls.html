@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>果冻开关</title>
+<script type="application/json" id="meta">{"id":"tactile-controls","zh":"果冻开关","en":"Squish Toggle","cat":"input","desc":"按住滑钮沿滑动方向弹性拉长，松手带过冲滑落并点亮柔光","desc_en":"The knob stretches as it slides, overshoots a little, and lights up","needs":"css","play":"press","hint":"点一下拨动","hint_en":"Tap to toggle","source":null,"prompt":"果冻弹性开关：122×66 凹槽开关轨内嵌 54×54 立体珠光滑钮，纯 CSS（checkbox + :checked），零文字。按下时滑钮以当前侧为锚点横向拉伸压扁（scaleX 1.24, scaleY .91，110ms），松手后以弹簧曲线（620ms）带着果冻过冲滑到另一端；开启态轨道渐变为成功色并透出柔光，滑钮中心凹点同步亮起微光指示灯。颜色读 --color-surface / --color-text / --color-success / --color-line，减少动效定格在开启态。","prompt_en":"Squish toggle: 122×66 recessed track, 54×54 pearly knob, pure CSS (checkbox + :checked), no text. Press stretches the knob from its side (scale 1.24, .91, 110ms); release springs it across with jelly overshoot (620ms). On: the track turns --color-success with a glow; the knob's center LED lights. Reads --color-surface / --color-text / --color-success / --color-line; reduced motion freezes on."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#30c45c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.12);--color-success:#30d158}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 果冻开关 · 纯 CSS 按压拉伸形变 + 弹簧过冲滑钮。颜色读设计变量：--color-surface / --color-text / --color-success / --color-line */
+.c-tactile-controls{--tc-w:122px;--tc-h:66px;--tc-k:54px;--tc-p:6px;--tc-ok:var(--color-success,#30c45c);--tc-spring:linear(0,.05,.18,.36,.56,.75,.91,1.03,1.1,1.12,1.1,1.07,1.03,.99,.97,.96,.97,.98,1,1.01,1.01,1,1,1);position:relative;display:inline-grid;place-items:center;width:var(--tc-w);height:var(--tc-h);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.c-tactile-controls input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer;z-index:4}
+.c-tactile-controls .tc-track{position:relative;display:block;width:var(--tc-w);height:var(--tc-h);border-radius:999px;background:color-mix(in srgb,var(--color-text,#141413) 11%,var(--color-surface,#fff));box-shadow:inset 0 2px 6px rgba(0,0,0,.16),inset 0 -1px 0 rgba(255,255,255,.35),0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 5px rgba(0,0,0,.05),0 16px 32px -14px rgba(0,0,0,.24);transition:background-color .36s ease,box-shadow .36s ease,transform .5s var(--tc-spring)}
+.c-tactile-controls input:active+.tc-track,.c-tactile-controls.is-press .tc-track{transform:scale(.97);transition:transform .1s cubic-bezier(.3,0,.5,1),background-color .36s ease}
+.c-tactile-controls input:focus-visible+.tc-track{outline:2px solid var(--tc-ok);outline-offset:4px}
+.c-tactile-controls input:checked+.tc-track{background:var(--tc-ok);box-shadow:inset 0 2px 6px rgba(0,0,0,.14),inset 0 -1px 0 rgba(255,255,255,.28),0 0 0 .5px color-mix(in srgb,var(--tc-ok) 55%,transparent),0 2px 5px rgba(0,0,0,.06),0 18px 36px -10px color-mix(in srgb,var(--tc-ok) 65%,transparent)}
+.c-tactile-controls .tc-i,.c-tactile-controls .tc-o{position:absolute;top:50%;pointer-events:none;transition:opacity .32s ease,transform .42s var(--tc-spring)}
+.c-tactile-controls .tc-i{left:25px;width:3px;height:14px;margin-top:-7px;border-radius:2px;background:#fff;opacity:0;transform:scaleY(.4)}
+.c-tactile-controls .tc-o{right:20px;width:13px;height:13px;margin-top:-6.5px;border-radius:50%;border:2.2px solid color-mix(in srgb,var(--color-text,#141413) 26%,transparent);box-sizing:border-box;opacity:.9;transform:scale(1)}
+.c-tactile-controls input:checked+.tc-track .tc-i{opacity:.85;transform:scaleY(1)}
+.c-tactile-controls input:checked+.tc-track .tc-o{opacity:0;transform:scale(.5)}
+.c-tactile-controls .tc-mover{position:absolute;left:var(--tc-p);top:var(--tc-p);width:var(--tc-k);height:var(--tc-k);transition:transform .62s var(--tc-spring);pointer-events:none}
+.c-tactile-controls input:checked+.tc-track .tc-mover{transform:translateX(calc(var(--tc-w) - var(--tc-k) - var(--tc-p) * 2))}
+.c-tactile-controls .tc-knob{position:relative;display:grid;place-items:center;width:100%;height:100%;border-radius:999px;transform-origin:22% 50%;background:radial-gradient(circle at 38% 26%,#fff 0%,#f4f4f6 68%,#e6e6ea 100%);box-shadow:inset 0 1.5px 1px #fff,inset 0 -2px 3px rgba(0,0,0,.09),0 2px 4px rgba(0,0,0,.16),0 8px 18px -4px rgba(0,0,0,.28);transition:transform .48s var(--tc-spring),box-shadow .3s ease}
+.c-tactile-controls input:checked+.tc-track .tc-knob{transform-origin:78% 50%}
+.c-tactile-controls input:active+.tc-track .tc-knob,.c-tactile-controls.is-press .tc-knob{transform:scale(1.24,.91);transition:transform .11s cubic-bezier(.3,0,.5,1)}
+.c-tactile-controls .tc-dimple{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 65%,#fff,#e4e4e8);box-shadow:inset 0 1.5px 3px rgba(0,0,0,.11),0 1px 0 rgba(255,255,255,.9)}
+.c-tactile-controls .tc-led{width:6px;height:6px;border-radius:50%;background:rgba(20,20,19,.16);transition:background-color .28s ease,box-shadow .32s ease,transform .42s var(--tc-spring)}
+.c-tactile-controls input:checked+.tc-track .tc-led{background:var(--tc-ok);box-shadow:0 0 8px color-mix(in srgb,var(--tc-ok) 80%,transparent);transform:scale(1.15)}
+@media (prefers-reduced-motion:reduce){.c-tactile-controls *{animation:none!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<label class="c-tactile-controls" data-comp="tactile-controls">
+  <input type="checkbox" checked aria-label="切换果冻开关">
+  <span class="tc-track" aria-hidden="true">
+    <span class="tc-i"></span>
+    <span class="tc-o"></span>
+    <span class="tc-mover">
+      <span class="tc-knob"><span class="tc-dimple"><span class="tc-led"></span></span></span>
+    </span>
+  </span>
+</label>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const box = el.querySelector('input')
+  const flip = (later, then) => { el.classList.add('is-press'); later(() => { el.classList.remove('is-press'); box.checked = !box.checked; then() }, 160) }
+  const DEMO = {
+    settle () { box.checked = true }, // 落定状态：开启绿光态
+    loop (later) {
+      later(() => flip(later, () => later(() => flip(later, () => DEMO.loop(later)), 1550)), 1100)
+    },
+    stop () { el.classList.remove('is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

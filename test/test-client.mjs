@@ -120,15 +120,19 @@ function text(el) {
   return text(el.props && el.props.children) + (el.children || []).map(text).join('')
 }
 const loading = text(body.comp({ ...body.opts.inject('sEmpty') }))
-check('还没拿到状态（DSH 刚启动）：先空着，不闪空状态', !loading.includes('想做点什么'), loading)
+check('还没拿到状态（DSH 刚启动）：先空着，不闪空状态', !loading.includes('风格：自动'), loading)
 mod._test.poller('sEmpty').state = { url: '' }
 const emptyView = body.comp({ ...body.opts.inject('sEmpty') })
 const emptyText = text(emptyView)
-check('首页：一句问话 + 大输入框（参考图、风格）+ 类型 + 收起的「打开 HTML」', emptyText.includes('想做点什么') && emptyText.includes('参考图') && emptyText.includes('风格：自动') && emptyText.includes('小程序') && emptyText.includes('打开 HTML'), emptyText)
-check('空状态：网页版（没有桌面版的桥）不显示「浏览…」，提示照旧', !emptyText.includes('浏览…') && emptyText.includes('输入文件路径，或本地端口'), emptyText)
+check('首页（2.0）：没有大标题，大输入框（风格、类型）+ 风格库；「打开 HTML」收在「＋」里', !emptyText.includes('想做点什么') && emptyText.includes('风格：自动') && emptyText.includes('小程序') && emptyText.includes('风格库') && !emptyText.includes('从模板开始') && !emptyText.includes('输入文件路径'), emptyText)
+// 「＋ → 打开 HTML…」那块小面板：网页版只能输路径 / 端口，桌面版多一个「浏览…」
+const { OpenHtmlPanel } = mod._test
+const webPanel = text(OpenHtmlPanel({ t: mod._test.makeT('zh'), sid: 's', browse: null, onClose: () => {} }))
+check('打开 HTML 面板：网页版（没有桌面版的桥）不显示「浏览…」，提示能输路径或本地端口', !webPanel.includes('浏览…') && webPanel.includes('输入文件路径，或本地端口'), webPanel)
 globalThis.__DSH_HOST_PATHS__ = { pathFor: (f) => '/Users/me/site/' + f.name }
-const deskText = text(body.comp({ ...body.opts.inject('sEmpty') }))
-check('空状态：桌面版有「浏览…」，提示说能选、能拖', deskText.includes('浏览…') && deskText.includes('直接拖进来'), deskText)
+const deskPanel = OpenHtmlPanel({ t: mod._test.makeT('zh'), sid: 's', browse: () => {}, onClose: () => {} })
+const deskText = text(deskPanel)
+check('打开 HTML 面板：桌面版有「浏览…」，提示说能选、能拖', deskText.includes('浏览…') && deskText.includes('直接拖进来'), deskText)
 // 按钮本身：找树里 className 是 ddp-browse 的按钮（不光看字）
 function findEl(el, ok) {
   if (el == null || el === false || typeof el !== 'object') return null
@@ -138,20 +142,19 @@ function findEl(el, ok) {
   return findEl(el.props && el.props.children, ok) || findEl(el.children || [], ok)
 }
 const isBrowse = (el) => el.type === 'button' && el.props && el.props.className === 'ddp-browse'
-const deskBtn = findEl(body.comp({ ...body.opts.inject('sEmpty') }), isBrowse)
-check('空状态：桌面版真有「浏览…」按钮、点得动', !!deskBtn && typeof deskBtn.props.onClick === 'function' && deskBtn.props.type === 'button')
+const deskBtn = findEl(deskPanel, isBrowse)
+check('打开 HTML 面板：桌面版真有「浏览…」按钮、点得动', !!deskBtn && typeof deskBtn.props.onClick === 'function' && deskBtn.props.type === 'button')
 // 排在哪：顶条（开始 / 市场 / 我的作品 / 灵感）→ 问话 → 大输入框 → 接着做 → 模板 → 收起的「打开 HTML」（地址框在里面）
 const homeView = body.comp({ ...body.opts.inject('sEmpty') })
 const bar = findEl(homeView, (el) => el.props && el.props.className === 'ddp-homebar')
 const barTabs = []
 findEl(bar, (el) => { if (el.type === 'button' && el.props && el.props.role === 'tab') barTabs.push(el); return false })
-check('首页：顶上四个页签，「首页」选中', barTabs.length === 4 && barTabs[0].props['aria-selected'] === true && text(barTabs[0]) === '首页', barTabs.map(text).join(','))
+check('首页：顶上四个页签「风格库 / 组件库 / 市场 / 我的」，风格库（首页）选中', barTabs.length === 4 && barTabs[0].props['aria-selected'] === true && barTabs.map(text).join(',') === '风格库,组件库,市场,我的', barTabs.map(text).join(','))
 const startBox = findEl(homeView, (el) => el.props && el.props.className === 'ddp-start')
 const kids = startBox ? [].concat(startBox.children || startBox.props.children || []).flat() : []
 const at = (cls) => kids.findIndex((k) => k && typeof k === 'object' && ((k.props && k.props.className === cls) || (typeof k.type === 'function' && k.type.name === cls)))
-const order = ['ddp-hero', 'HomeAsk', 'HomeWorks', 'TplStart', 'ddp-ways'].map(at)
-const ways = kids.find((k) => k && k.props && k.props.className === 'ddp-ways')
-check('首页：问话 → 大输入框 → 接着做 → 模板 → 收起的地址框', order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])) && ways.type === 'details' && !!findEl(ways, (el) => el.props && el.props.className === 'ddp-form'), JSON.stringify(order))
+const order = ['HomeAsk', 'HomeWorks', 'StyleWall'].map(at)
+check('首页：大输入框 → 接着做 → 风格库；旧的大标题、从模板开始、收起的地址框都没了', order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])) && ['ddp-hero', 'TplStart', 'ddp-ways'].every((x) => at(x) < 0), JSON.stringify(order))
 // 大输入框发出去：放进 DSH 输入框（带类型）再直接发；旧版 DSH 没有 submit 就只放进去
 function findComp(el, name) {
   if (el == null || el === false || typeof el !== 'object') return null
@@ -165,7 +168,8 @@ globalThis.document = { querySelectorAll: () => [emptyEd] }
 const sent = []
 const iaNew = { captureInsertion: () => ({ start: 0, end: 0 }), insertText: (x) => { sent.push(x); return true }, submit: () => sent.push('<submit>') }
 const homeAsk = findComp(body.comp({ ...body.opts.inject('sEmpty'), inputActions: iaNew }), 'HomeAsk')
-check('首页：有大输入框，「+」里两项（打开 HTML…、品牌…；设计库就是头顶的页签）', !!homeAsk && homeAsk.props.plus.length === 2 && /打开 HTML/.test(homeAsk.props.plus[0][2]) && /品牌/.test(homeAsk.props.plus[1][2]))
+const plusNames = homeAsk ? homeAsk.props.plus.map((x) => (typeof x === 'string' ? '|' : x[2])).join(' ') : ''
+check('首页：有大输入框，「+」里是 打开 HTML… / 从设计包开始… | 参考图… / 品牌设计系统…', plusNames === '打开 HTML… 从设计包开始… | 参考图… 品牌设计系统…', plusNames)
 homeAsk.props.onSend({ text: '做个面馆点单', kind: 'miniprogram', style: null })
 await new Promise((r) => setTimeout(r, 150))
 check('首页：发出去 = 放进输入框（带类型）+ 自动挑的风格卡 + 直接发', sent.length === 3 && sent[0].includes('做个面馆点单') && sent[0].includes('类型：小程序') && /^〔风格〕/.test(sent[1]) && /自动挑的/.test(sent[1]) && sent[2] === '<submit>', JSON.stringify(sent))
@@ -203,7 +207,7 @@ await new Promise((r) => setTimeout(r, 150))
 check('首页：旧版 DSH（没有 submit）只放进输入框，不带类型行', sentOld.length === 2 && !sentOld[0].includes('类型'), JSON.stringify(sentOld))
 delete globalThis.document
 delete globalThis.__DSH_HOST_PATHS__
-check('空状态：网页版树里没有「浏览…」按钮', !findEl(body.comp({ ...body.opts.inject('sEmpty') }), isBrowse))
+check('打开 HTML 面板：网页版树里没有「浏览…」按钮', !findEl(OpenHtmlPanel({ t: mod._test.makeT('zh'), sid: 's', browse: null, onClose: () => {} }), isBrowse))
 
 // ── 选中内容 → 文字 ──
 const { formatPick, whereOf } = mod._test
@@ -644,7 +648,7 @@ check('插入：直接发的字不加空行', pi('〔选定方向〕…\n', '', 
 // ── 点选标签（DSH 0.2.1 起：输入框里一个短标签，悬停看详情，发出去是整段） ──
 const { pickInfo, pickLabel, pickRule } = mod._test
 const src0 = sources[0]
-check('标签：每种图标注册一个 @ 的来源，不出候选、不占菜单标题', sources.length === 12 && src0.name === 'dsh-design-studio' && sources.every((x) => x.name.startsWith('dsh-design-studio') && x.trigger === '@' && x.showGroupTitle === false) && new Set(sources.map((x) => x.name)).size === 12 && (await src0.candidates()).length === 0, sources.map((x) => x.name).join(','))
+check('标签：每种图标注册一个 @ 的来源，不出候选、不占菜单标题', sources.length === 13 && src0.name === 'dsh-design-studio' && sources.every((x) => x.name.startsWith('dsh-design-studio') && x.trigger === '@' && x.showGroupTitle === false) && new Set(sources.map((x) => x.name)).size === 13 && (await src0.candidates()).length === 0, sources.map((x) => x.name).join(','))
 check('点选标签：复制出来、发给模型都是整段，前后空一行', src0.codec.clipboardText('〔选中元素〕a') === '\n\n〔选中元素〕a\n\n' && (await src0.codec.serialize('〔选中元素〕a')) === '\n\n〔选中元素〕a\n\n')
 check('点选标签：消息里的规则和标签都注册了', rules.length === 1 && rules[0].id === 'ddp-pick' && slots.some((s) => s.opts.name === 'conversation.user.text.node' && s.opts.key === 'ddp-pick'))
 const PK = formatPick(el, fileSt).trim()
@@ -887,6 +891,29 @@ for (const [tt, lang] of [[tZ, '中文'], [tE, '英文']]) {
   }
   check(`标签（${lang}）：标注、改字、调样式、再出两版、选定方向、体检、转成代码、参考图、滑块、设计系统、风格、设计变量都认成标签，消息里整段收起`, !bad.length, bad.join(' | '))
 }
+// 组件库「放进对话」：纯 CSS / 要脚本（多一句）、Windows 路径，都认成一个「动效」标签，前后用户的话不被吞
+for (const tt of [tZ, tE]) {
+  const bad = []
+  for (const c of [
+    { id: 'like-jelly', zh: '果冻点赞', en: 'Jelly Like', cat: 'button', desc: '按下压扁，松手弹回，爱心炸开一圈', needs: 'css', prompt: '一颗 56px 的心形按钮：按下 scale(.86)，松手用弹簧曲线回到 1。', file: '/Users/me/.dsh/plugins/node_modules/@orderg-x/dsh-design-studio/assets/motion/like-jelly.html' },
+    { id: 'dock-magnify', zh: '放大坞', en: 'Magnify Dock', cat: 'nav', desc: '鼠标划过，图标按距离放大\n（弹簧）', needs: 'js', prompt: '一排 40px 图标，\n鼠标距离 140px 内按余弦放大到 1.6 倍。', file: 'C:\\Users\\me\\AppData\\dsh\\assets\\motion\\dock-magnify.html' },
+  ]) {
+    const body = mod._test.motionText(tt, c).trim()
+    const ch = chipOf(body, tt)
+    if (!ch || ch.i !== 'motion' || !ch.label.includes(tt('lang') === 'en' ? c.en : c.zh)) { bad.push(`${c.id}: ${ch ? ch.i + ' ' + ch.label : '认不出'}`); continue }
+    if (c.needs === 'js' ? !body.includes(tt('mtJs').trim()) : body.includes(tt('mtJs').trim())) bad.push(`${c.id}: 脚本那句不对`)
+    if (body.split('\n').length !== (c.needs === 'js' ? 5 : 4)) bad.push(`${c.id}: 换行没收成一行`)
+    const msg = '先说一句\n\n' + body + '\n\n再补一句'
+    const ns = []
+    for (let at = 0, n; (n = pickRule.match(msg, at)); at = n.end) ns.push(n)
+    const chip = ns.find((n) => n.id === 'ddp-pick')
+    if (ns.length !== 3 || !chip || msg.slice(chip.start, chip.end) !== body) bad.push(`${c.id}: 消息里没整段收起`)
+    if (chipOf(body + '改大一点', tt)) bad.push(`${c.id}: 后面多了字也认`)
+  }
+  check(`组件库标签（${tt('lang')}）：放进对话的整段认成一个「动效」标签`, !bad.length, bad.join(' | '))
+}
+check('组件库：标签图标登记了（DSH 认得出这种标签）', /motion: 'M/.test(src))
+check('组件库：九个分类都有文案', Object.values(mod._test.MT_CAT).every((k) => LZ[k] && LE[k]))
 const twoChips = tZ('textAsk', { before: 'a', after: 'b', where: W }).trim() + '\n\n' + formatToken({ name: '--brand', value: '#c2410c', href: 'http://127.0.0.1:9/tokens.css' }, fileSt).trim()
 check('标签：两个挨着的标签各是各的', JSON.stringify(mod._test.chipRanges(twoChips).map((r) => twoChips.slice(r.start, r.end).slice(0, 4))) === JSON.stringify(['把页面上', '〔设计变']))
 for (const tt of [tZ, tE]) {

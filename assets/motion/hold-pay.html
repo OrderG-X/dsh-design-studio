@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>长按解锁</title>
+<script type="application/json" id="meta">{"id":"hold-pay","zh":"长按解锁","en":"Hold to Unlock","cat":"button","desc":"按住下压并蓄满外圈进度环，满圈瞬间弹簧回弹、锁扣抬起解锁","desc_en":"Hold to press in and fill the ring; when full it springs back and the lock opens","needs":"js","play":"press","hint":"长按试试","hint_en":"Press and hold","source":null,"prompt":"长按解锁圆钮：86×86 圆钮外嵌 110×110 SVG 蓄力环。按住压扁至 0.91、内部色晕扩张、外圈主色环 760ms 顺时针扫满，中途松手平顺回退；满圈瞬间弹簧弹起转成功色，锁梁旋开并扩散细环与六颗光点，再点复位。颜色读 --color-surface / --color-text / --color-muted / --color-primary / --color-success / --color-line / --color-warning，减少动效定格 72% 蓄力态。","prompt_en":"Hold to unlock: 86×86 button in a 110×110 SVG ring. Hold: squash to 0.91, inner glow grows, --color-primary ring sweeps clockwise in 760ms; early release eases back. Full: springs up in --color-success, shackle swings open, a ring and six dots burst; tap to reset. Reads --color-surface / --color-text / --color-muted / --color-primary / --color-success / --color-line / --color-warning; reduced motion: frozen at 72%."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.12);--color-success:#30d158}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 长按解锁 · 圆形蓄力环 + 挂锁旋开回弹。颜色读：--color-surface / --color-text / --color-muted / --color-primary / --color-success / --color-line */
+.c-hold-pay{--hp-a:var(--color-primary,#0a84ff);--hp-ok:var(--color-success,#2eb85c);--hp-p:0;--hp-sp:linear(0,.07,.24,.48,.74,.96,1.08,1.12,1.08,1.02,.98,.97,.99,1.01,1);position:relative;display:inline-grid;justify-items:center;gap:12px;font-family:var(--font-sans,system-ui)}
+.c-hold-pay .hp-a{position:relative;width:110px;height:110px;display:grid;place-items:center}
+.c-hold-pay .hp-h{position:absolute;inset:9px;border-radius:50%;border:2px solid var(--hp-ok);opacity:0;pointer-events:none}
+.c-hold-pay.is-d .hp-h{animation:hp-w .66s cubic-bezier(.18,.84,.28,1) forwards}
+.c-hold-pay .hp-s{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
+.c-hold-pay .hp-s i{position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:var(--hp-ok);opacity:0}
+.c-hold-pay .hp-s i:nth-child(even){width:4.5px;height:4.5px;left:-2.25px;top:-2.25px;background:var(--color-warning,#ffb340)}
+.c-hold-pay.is-d .hp-s i{animation:hp-p .62s cubic-bezier(.15,.72,.28,1) forwards}
+.c-hold-pay .hp-r{position:absolute;inset:0;width:110px;height:110px;transform:rotate(-90deg);pointer-events:none;transition:transform .5s var(--hp-sp)}
+.c-hold-pay .hp-t{fill:none;stroke:var(--color-line,rgba(0,0,0,.1));stroke-width:3}
+.c-hold-pay .hp-g{fill:none;stroke:var(--hp-a);stroke-width:3.2;stroke-linecap:round;stroke-dasharray:307.9;stroke-dashoffset:calc(307.9 * (1 - var(--hp-p)));filter:drop-shadow(0 0 4px color-mix(in srgb,var(--hp-a) 55%,transparent));transition:stroke .25s}
+.c-hold-pay.is-h .hp-r{transform:rotate(-90deg) scale(.96)}
+.c-hold-pay.is-d .hp-g{stroke:var(--hp-ok);filter:drop-shadow(0 0 5px color-mix(in srgb,var(--hp-ok) 60%,transparent))}
+.c-hold-pay .hp-b{position:relative;z-index:2;width:86px;height:86px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;outline:0;touch-action:none;color:var(--color-text,#141413);background:radial-gradient(circle at 50% 24%,color-mix(in srgb,var(--color-surface,#fff) 92%,#fff),var(--color-surface,#fff) 72%);box-shadow:inset 0 1px 0 rgba(255,255,255,.48),0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 5px rgba(0,0,0,.06),0 16px 32px -12px rgba(0,0,0,.3);transition:transform .56s var(--hp-sp),color .25s,box-shadow .32s;-webkit-tap-highlight-color:transparent;overflow:hidden}
+.c-hold-pay .hp-b:focus-visible{outline:2px solid var(--hp-a);outline-offset:6px}
+.c-hold-pay .hp-b:active,.c-hold-pay.is-h .hp-b{transform:scale(.91);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 0 0 .5px color-mix(in srgb,var(--hp-a) 45%,var(--color-line,rgba(0,0,0,.1))),0 2px 4px rgba(0,0,0,.08),0 10px 24px -8px color-mix(in srgb,var(--hp-a) 42%,rgba(0,0,0,.3));transition:transform .12s cubic-bezier(.3,0,.5,1),box-shadow .18s}
+.c-hold-pay .hp-c{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--hp-a) 22%,transparent),color-mix(in srgb,var(--hp-a) 8%,transparent) 70%);transform:scale(var(--hp-p));opacity:calc(.25 + var(--hp-p) * .75);pointer-events:none}
+.c-hold-pay .hp-o{position:absolute;inset:0;border-radius:50%;background:linear-gradient(155deg,color-mix(in srgb,#fff 16%,var(--hp-ok)),var(--hp-ok));opacity:0;transform:scale(.72);transition:opacity .26s,transform .52s var(--hp-sp);pointer-events:none}
+.c-hold-pay.is-d .hp-b{color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 2px 5px rgba(0,0,0,.08),0 16px 34px -10px color-mix(in srgb,var(--hp-ok) 72%,transparent);animation:hp-b .54s var(--hp-sp)}
+.c-hold-pay.is-d .hp-o{opacity:1;transform:scale(1)}
+.c-hold-pay .hp-l{position:relative;z-index:2;width:32px;height:32px;overflow:visible}
+.c-hold-pay .hp-l path,.c-hold-pay .hp-l rect{fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+.c-hold-pay .hp-k{transform-origin:15.5px 11px;transition:transform .56s var(--hp-sp)}
+.c-hold-pay.is-h .hp-k{transform:translateY(1px)}
+.c-hold-pay.is-d .hp-k{transform:translate(1.5px,-3.5px) rotate(26deg)}
+.c-hold-pay .hp-dot{fill:currentColor;stroke:none}
+.c-hold-pay.is-h .hp-l{color:var(--hp-a)}
+.c-hold-pay.is-d .hp-l{color:#fff}
+.c-hold-pay .hp-cap{height:18px;overflow:hidden;font:600 12px/18px var(--font-sans,system-ui);letter-spacing:.03em;color:var(--color-muted,#76756f)}
+.c-hold-pay .hp-cap span{display:block;text-align:center;transition:transform .48s var(--hp-sp),color .25s}
+.c-hold-pay.is-h .hp-cap span{color:var(--hp-a)}
+.c-hold-pay.is-d .hp-cap span{transform:translateY(-18px);color:var(--hp-ok)}
+@keyframes hp-b{0%{transform:scale(.9)}100%{transform:scale(1)}}
+@keyframes hp-w{0%{opacity:.85;transform:scale(.95)}100%{opacity:0;transform:scale(1.52)}}
+@keyframes hp-p{0%{opacity:0;transform:rotate(var(--a)) translateY(-44px) scale(.5)}22%{opacity:1;transform:rotate(var(--a)) translateY(-54px) scale(1)}100%{opacity:0;transform:rotate(var(--a)) translateY(-74px) scale(.25)}}
+@media (prefers-reduced-motion:reduce){.c-hold-pay *{animation:none!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-hold-pay" data-comp="hold-pay">
+  <div class="hp-a">
+    <span class="hp-h" aria-hidden="true"></span>
+    <span class="hp-s" aria-hidden="true"><i style="--a:15deg"></i><i style="--a:75deg"></i><i style="--a:135deg"></i><i style="--a:195deg"></i><i style="--a:255deg"></i><i style="--a:315deg"></i></span>
+    <svg class="hp-r" viewBox="0 0 110 110" aria-hidden="true"><circle class="hp-t" cx="55" cy="55" r="49"/><circle class="hp-g" cx="55" cy="55" r="49"/></svg>
+    <button class="hp-b" type="button" aria-label="长按解锁">
+      <span class="hp-c" aria-hidden="true"></span><span class="hp-o" aria-hidden="true"></span>
+      <svg class="hp-l" viewBox="0 0 24 24" aria-hidden="true"><path class="hp-k" d="M8.5 11V7.8a3.5 3.5 0 0 1 7 0V11"/><rect x="5.5" y="11" width="13" height="9.5" rx="3"/><circle class="hp-dot" cx="12" cy="15.6" r="1.4"/></svg>
+    </button>
+  </div>
+  <div class="hp-cap"><span>长按解锁</span><span>已解锁</span></div>
+</div>
+</div>
+<script data-comp>
+/* 长按解锁逻辑：按住蓄力满圈解锁，松手归零，再点复位。 */
+(() => {
+  const HOLD = 760, red = matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.querySelectorAll('.c-hold-pay').forEach((el) => {
+    const btn = el.querySelector('.hp-b'); let p = 0, raf = 0, hold = false
+    const setP = (v) => { p = Math.max(0, Math.min(1, v)); el.style.setProperty('--hp-p', p.toFixed(4)) }
+    const stop = () => { cancelAnimationFrame(raf); raf = 0 }
+    const charge = (done) => {
+      stop(); el.classList.remove('is-d'); el.classList.add('is-h')
+      if (red) { setP(1); el.classList.remove('is-h'); el.classList.add('is-d'); done && done(); return }
+      const t0 = performance.now(), f = p, d = Math.max(120, HOLD * (1 - f))
+      const step = (t) => {
+        const u = Math.min(1, (t - t0) / d); setP(f + (1 - f) * (1 - Math.pow(1 - u, 1.35)))
+        if (u < 1) raf = requestAnimationFrame(step)
+        else { raf = 0; hold = false; el.classList.remove('is-h'); el.classList.add('is-d'); done && done() }
+      }
+      raf = requestAnimationFrame(step)
+    }
+    const rel = () => {
+      stop(); el.classList.remove('is-h'); if (p <= 1e-3) { setP(0); return }
+      const t0 = performance.now(), f = p
+      const step = (t) => { const u = Math.min(1, (t - t0) / 260); setP(f * Math.pow(1 - u, 2.2)); raf = u < 1 ? requestAnimationFrame(step) : 0 }
+      raf = requestAnimationFrame(step)
+    }
+    el.hpReset = () => { stop(); hold = false; el.classList.remove('is-h', 'is-d'); setP(0) }
+    el.hpStatic = (v = 0.72) => { stop(); hold = false; el.classList.remove('is-d'); el.classList.add('is-h'); setP(v) }
+    el.hpDemoHold = (done) => charge(done)
+    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); btn.setPointerCapture(e.pointerId); if (el.classList.contains('is-d')) { el.hpReset(); return } hold = true; charge() })
+    const up = () => { if (!hold) return; hold = false; if (!el.classList.contains('is-d')) rel() }
+    btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up)
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.hpStatic(0.72) },
+    loop (later) { el.hpReset(); later(() => el.hpDemoHold(() => later(() => { el.hpReset(); later(() => DEMO.loop(later), 600) }, 1600)), 720) },
+    stop () { el.hpReset() },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

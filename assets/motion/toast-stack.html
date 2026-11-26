@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>通知叠放</title>
+<script type="application/json" id="meta">{"id":"toast-stack","zh":"通知叠放","en":"Stacked Toasts","cat":"loading","desc":"新通知从上面滑进来，旧的往后缩成一叠；鼠标放上去整叠展开","desc_en":"New toasts slide in from the top and older ones tuck behind; hover to fan them out","needs":"js","play":"press","hint":"点一下","hint_en":"Tap","source":{"name":"Sonner","url":"https://github.com/emilkowalski/sonner/blob/main/src/styles.css","license":"MIT","author":"2023 Emil Kowalski"},"prompt":"通知叠放：236×48 的通知条（--color-surface、14px 圆角、发丝边、两层阴影；左边 28px 彩色图标块，右边标题+一行小字），最多露 3 条。照 Sonner：后面第 i 条下移 i×14px、缩小 i×5%，内容淡掉只剩卡片；新通知从 -110% 滑入并淡入，第 4 条淡出后删掉。鼠标放上去（或获得焦点）整叠展开成列表，第 i 条在 i×(48+14)px，整组同时上移居中。过渡 .45s 带一点过冲的弹簧 linear()。点一下来一条新的，按住缩到 .97。减少动效时直接到位。","prompt_en":"Toasts: 236×48 (--color-surface, 14px radius, hairline, 28px icon, title + subline), 3 visible. Per Sonner, the i-th behind sits i×14px lower at scale 1−i×5%, content hidden; new ones slide and fade in from -110%; the 4th fades and is removed. Hover or focus fans them into a list at i×(48+14)px as the group shifts up. .45s linear() spring, slight overshoot. Tap adds one; press .97. Reduced motion: instant."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 通知叠放 · 改写自 Sonner（MIT，© 2023 Emil Kowalski，https://github.com/emilkowalski/sonner）
+   照 src/styles.css 的叠放算法（收起时后面第 i 条 translateY(i×gap) 且 scale(1−i×.05)、内容隐藏；展开时 translateY(offset)）
+   和 src/index.tsx 的 VISIBLE_TOASTS_AMOUNT=3、GAP=14。原版是 React + 量高度，这里条高固定 48px，改成原生 JS + CSS 变量。
+   脚本只给每条写 --i（第几条）和 on / gone 两个 class。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary 等 */
+.c-toast-stack{--ts-h:48px;--ts-gap:14px;--ts-spring:linear(0,.09,.3,.54,.75,.9,1,1.05,1.07,1.065,1.05,1.033,1.018,1.007,1,.996,.995,.996,.998,1);position:relative;width:252px;height:172px;outline:none;cursor:pointer;font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent}
+.c-toast-stack .ts-list{position:absolute;left:8px;right:8px;top:0;height:var(--ts-h);transform:translateY(46px);transition:transform .45s var(--ts-spring)}
+.c-toast-stack .ts-t{--i:0;position:absolute;inset:0;z-index:calc(10 - var(--i));display:flex;align-items:center;gap:10px;padding:0 12px;box-sizing:border-box;border-radius:14px;background:var(--color-surface,#fff);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 1px 2px rgba(0,0,0,.06),0 10px 24px -10px rgba(0,0,0,.28);transform-origin:50% 100%;transform:translateY(calc(var(--i)*var(--ts-gap))) scale(calc(1 - var(--i)*.05));transition:transform .45s var(--ts-spring),opacity .4s,scale .5s cubic-bezier(.3,1.6,.5,1)}
+.c-toast-stack .ts-t:not(.on){transform:translateY(-110%) scale(.96);opacity:0}
+.c-toast-stack .ts-t.gone{opacity:0}
+.c-toast-stack .ts-t>*{transition:opacity .4s}
+.c-toast-stack .ts-t:not(:first-child)>*{opacity:0}
+.c-toast-stack:hover .ts-list,.c-toast-stack:focus-visible .ts-list,.c-toast-stack.is-open .ts-list{transform:translateY(0)}
+.c-toast-stack:hover .ts-t.on,.c-toast-stack:focus-visible .ts-t.on,.c-toast-stack.is-open .ts-t.on{transform:translateY(calc(var(--i)*(var(--ts-h) + var(--ts-gap))))}
+.c-toast-stack:hover .ts-t.gone,.c-toast-stack:focus-visible .ts-t.gone,.c-toast-stack.is-open .ts-t.gone{transform:translateY(calc(2*(var(--ts-h) + var(--ts-gap)) + 8px)) scale(.94)}
+.c-toast-stack:hover .ts-t>*,.c-toast-stack:focus-visible .ts-t>*,.c-toast-stack.is-open .ts-t>*{opacity:1}
+.c-toast-stack:hover .ts-t.gone>*,.c-toast-stack.is-open .ts-t.gone>*{opacity:0}
+.c-toast-stack .ts-t:first-child:active,.c-toast-stack.is-press .ts-t:first-child{scale:.97;transition:transform .45s var(--ts-spring),opacity .4s,scale .12s}
+.c-toast-stack:focus-visible .ts-t:first-child{box-shadow:0 0 0 2px var(--color-primary,#0a84ff),0 10px 24px -10px rgba(0,0,0,.28)}
+.c-toast-stack .ts-ic{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:#fff;background:var(--k);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.c-toast-stack .ts-ic svg{width:16px;height:16px}
+.c-toast-stack .ts-tx{min-width:0;display:grid;gap:2px}
+.c-toast-stack .ts-tx b{font-size:13px;font-weight:600;line-height:16px;color:var(--color-text,#141413);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-toast-stack .ts-tx span{font-size:11.5px;line-height:14px;color:var(--color-muted,#76756f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (prefers-reduced-motion:reduce){.c-toast-stack *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-toast-stack" data-comp="toast-stack" tabindex="0" role="log" aria-label="通知，点一下来一条新的"><div class="ts-list"></div></div>
+</div>
+<script data-comp>
+/* 通知叠放逻辑：最新的在第 0 条；新来的先挂上（不带 on）下一帧再加 on 滑进来；第 4 条淡出后删掉。一页可放多个。 */
+(() => {
+  const VISIBLE = 3 // Sonner 的 VISIBLE_TOASTS_AMOUNT
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const ic = (d) => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
+  const MSG = [ // 虚构内容
+    ['包裹已到驿站', '取件码 6-2-18', 'var(--color-warning,#ffb340)', ic('<path d="M2.5 5 8 2.2 13.5 5v6L8 13.8 2.5 11zM2.5 5 8 7.8 13.5 5M8 7.8v6"/>')],
+    ['小满', '周末一起去爬山吗？', 'var(--color-primary,#0a84ff)', ic('<path d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7l-3 2.5v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z"/>')],
+    ['照片已备份', '128 张 · 刚刚', 'var(--color-success,#30c25a)', ic('<path d="M4.5 12.5a3 3 0 0 1-.4-6 4 4 0 0 1 7.8 0 3 3 0 0 1-.4 6zM6 9.2l1.5 1.5L10.2 8"/>')],
+    ['设计周会', '10 分钟后 · 3 号会议室', 'var(--color-danger,#ff375f)', ic('<rect x="2.5" y="3.5" width="11" height="10" rx="2"/><path d="M2.5 7h11M5.5 2v3m5-3v3"/>')],
+  ]
+  document.querySelectorAll('.c-toast-stack').forEach((el) => {
+    const list = el.querySelector('.ts-list'); let n = 0
+    const make = (m) => { const t = document.createElement('div'); t.className = 'ts-t'; t.innerHTML = `<span class="ts-ic" style="--k:${m[2]}">${m[3]}</span><span class="ts-tx"><b>${m[0]}</b><span>${m[1]}</span></span>`; return t }
+    const reindex = () => [...list.children].forEach((t, i) => { t.style.setProperty('--i', i); t.classList.toggle('gone', i >= VISIBLE); if (i >= VISIBLE && !t.dataset.bye) { t.dataset.bye = 1; setTimeout(() => t.remove(), reduced ? 0 : 450) } })
+    const push = () => {
+      const t = make(MSG[n++ % MSG.length]); list.prepend(t); reindex()
+      if (reduced) t.classList.add('on'); else { void t.offsetWidth; t.classList.add('on') }
+    }
+    for (let k = 0; k < VISIBLE; k++) { const t = make(MSG[n++ % MSG.length]); t.classList.add('on'); list.prepend(t) } // 落定：先叠好 3 条
+    reindex()
+    el.addEventListener('click', push)
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); push() } })
+    el.tsPush = push // 给演示舞台用
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () {}, // 落定：3 条收成一叠
+    loop (later) {
+      later(() => el.classList.add('is-press'), 880) // 像手指点一下：按下 → 松手来一条新的
+      later(() => { el.classList.remove('is-press'); el.tsPush() }, 1000)
+      later(() => el.classList.add('is-press'), 1780)
+      later(() => { el.classList.remove('is-press'); el.tsPush() }, 1900)
+      later(() => el.classList.add('is-open'), 2600)
+      later(() => el.classList.remove('is-open'), 4300)
+      later(() => DEMO.loop(later), 5000)
+    },
+    stop () { el.classList.remove('is-open', 'is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

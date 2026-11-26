@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>建议气泡</title>
+<script type="application/json" id="meta">{"id":"suggest-chips","zh":"建议气泡","en":"Suggestion Chips","cat":"ai","desc":"三个建议气泡依次弹出，点一个顺滑飞进下方输入框变成文字","desc_en":"Three suggestions pop in; tap one and it flies into the input as text","needs":"js","play":"press","hint":"点一个气泡","hint_en":"Tap a chip","source":null,"prompt":"建议气泡：286px 宽组合，三枚胶囊按 0/95/190ms 弹簧弹出，下方配 46px 输入框与发送键。按下气泡微压（scale .92），点击后 FLIP 飞入输入框并融成文字（360ms），输入框微震亮边且发送键弹亮；再点输入框重弹。颜色读 --color-surface / --color-text / --color-muted / --color-line / --color-primary，减少动效直接显示已填入态。","prompt_en":"Suggestion chips: 286px wide; three pills spring in at 0/95/190ms above a 46px input with send button. Press: chip .92; tap: it FLIP-flies into the input as text (360ms), others fade, the input bumps with a lit border, send pops on. Tap the input to replay. Reads --color-surface / --color-text / --color-muted / --color-line / --color-primary; reduced motion: filled state."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#6d5dfc;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.14);--color-primary:#9d8cff}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 建议气泡 · 三枚气泡依次弹出，点选后飞入下方输入框成字。颜色读设计变量：--color-surface / --color-text / --color-muted / --color-line / --color-primary */
+.c-suggest-chips{--sg-a:var(--color-primary,#6d5dfc);--sg-s:var(--color-surface,#fff);--sg-t:var(--color-text,#141413);--sg-r:color-mix(in srgb,var(--sg-a) 50%,transparent);--sg-g:color-mix(in srgb,var(--sg-a) 38%,transparent);--sg-sh:inset 0 1px 0 #fff5,0 0 0 .5px var(--color-line,#0002),0 2px 4px #0001,0 10px 20px -10px #0004;--sg-sp:linear(0,.05,.18,.36,.56,.75,.91,1.03,1.1,1.12,1.11,1.08,1.04,1.01,.98,.97,.98,1,1.01,1);position:relative;width:286px;display:grid;gap:14px;font-family:var(--font-sans,system-ui)}
+.c-suggest-chips .sg-cs{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;min-height:74px;align-content:center}
+.c-suggest-chips .sg-c,.c-suggest-chips .sg-fly{display:inline-flex;align-items:center;gap:6px;height:33px;padding:0 13px;border:0;border-radius:999px;font:500 13px/1 inherit;color:var(--sg-t);background:var(--sg-s);white-space:nowrap}
+.c-suggest-chips .sg-c::before,.c-suggest-chips .sg-fly::before{content:"";width:11px;height:11px;flex:none;background:var(--sg-a);clip-path:polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%)}
+.c-suggest-chips .sg-c{position:relative;box-shadow:var(--sg-sh);cursor:pointer;opacity:0;transform:translateY(14px) scale(.84);transition:transform .56s var(--sg-sp),opacity .26s,background-color .24s,box-shadow .26s,color .24s;-webkit-tap-highlight-color:transparent}
+.c-suggest-chips.r .sg-c{opacity:1;transform:none}
+.c-suggest-chips.r .sg-c:nth-child(2){transition-delay:95ms}
+.c-suggest-chips.r .sg-c:nth-child(3){transition-delay:190ms}
+.c-suggest-chips.r .sg-c:hover{transform:translateY(-2px) scale(1.03);transition-delay:0s;box-shadow:0 0 0 1px var(--sg-r),0 8px 18px -8px var(--sg-g)}
+.c-suggest-chips.r .sg-c:active,.c-suggest-chips.r .sg-c.pr{transform:scale(.92);transition:.1s;transition-delay:0s}
+.c-suggest-chips .sg-c:focus-visible{outline:2px solid var(--sg-a);outline-offset:3px}
+.c-suggest-chips .sg-c.pk{opacity:0;transform:scale(.88);transition:.16s;transition-delay:0s;pointer-events:none}
+.c-suggest-chips .sg-c.fd{opacity:.32;transform:translateY(4px) scale(.94);transition:.3s;transition-delay:0s}
+.c-suggest-chips .sg-c.ac{background:color-mix(in srgb,var(--sg-a) 12%,var(--sg-s));color:var(--sg-a);box-shadow:0 0 0 1px var(--sg-r),0 8px 18px -10px var(--sg-g)}
+.c-suggest-chips .sg-b{position:relative;display:flex;align-items:center;gap:8px;height:46px;padding:0 7px 0 16px;border-radius:23px;background:var(--sg-s);box-shadow:var(--sg-sh);cursor:pointer;transition:transform .48s var(--sg-sp),box-shadow .32s}
+.c-suggest-chips .sg-b:active{transform:scale(.98);transition:.1s}
+.c-suggest-chips.f .sg-b{box-shadow:inset 0 1px 0 #fff5,0 0 0 1.2px var(--sg-r),0 14px 28px -10px var(--sg-g)}
+.c-suggest-chips.ld .sg-b{animation:sg-bm .44s var(--sg-sp)}
+.c-suggest-chips .sg-f{position:relative;flex:1;min-width:0;height:20px;display:flex;align-items:center;font:500 14px/20px inherit}
+.c-suggest-chips .sg-ph{position:absolute;left:0;color:var(--color-muted,#76756f);opacity:.78;transition:.14s;pointer-events:none}
+.c-suggest-chips.fl .sg-ph,.c-suggest-chips.f .sg-ph{opacity:0;transform:translateX(-6px)}
+.c-suggest-chips .sg-v{color:var(--sg-t);white-space:nowrap;opacity:0;transition:opacity .15s}
+.c-suggest-chips.f .sg-v{opacity:1}
+.c-suggest-chips .sg-k{display:inline-block;width:2px;height:15px;margin-left:2px;border-radius:1px;background:var(--sg-a);opacity:0}
+.c-suggest-chips.f .sg-k{opacity:1;animation:sg-bl 1s ease-in-out infinite}
+.c-suggest-chips .sg-s{width:32px;height:32px;flex:none;border-radius:50%;display:grid;place-items:center;color:var(--color-muted,#76756f);background:color-mix(in srgb,var(--sg-t) 7%,transparent);transition:.28s,transform .52s var(--sg-sp)}
+.c-suggest-chips .sg-s svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.c-suggest-chips.f .sg-s{color:#fff;background:var(--sg-a);box-shadow:inset 0 1px 0 #fff5,0 6px 16px -4px var(--sg-g);animation:sg-pp .52s var(--sg-sp)}
+.c-suggest-chips .sg-fly{position:absolute;left:0;top:0;z-index:8;box-shadow:0 0 0 1px var(--sg-r),0 10px 22px -6px var(--sg-g);pointer-events:none}
+.c-suggest-chips .sg-fly.go{background:0;box-shadow:none;font-size:14px;padding:0;transition:transform .36s cubic-bezier(.22,.82,.24,1),background-color .24s,box-shadow .22s,padding .3s,font-size .3s}
+.c-suggest-chips .sg-fly.go::before{opacity:0;width:0;margin-right:-6px;transition:.2s}
+@keyframes sg-bm{0%{transform:scale(.982)}50%{transform:scale(1.018)}100%{transform:scale(1)}}
+@keyframes sg-pp{0%{transform:scale(.78)}100%{transform:scale(1)}}
+@keyframes sg-bl{50%{opacity:.15}}
+@media (prefers-reduced-motion:reduce){.c-suggest-chips *{animation:none!important;transition-duration:.01ms!important;transition-delay:0s!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-suggest-chips" data-comp="suggest-chips">
+  <div class="sg-cs" role="group" aria-label="建议问题">
+    <button class="sg-c" type="button" data-q="换套暖秋配色">换套暖秋配色</button>
+    <button class="sg-c" type="button" data-q="精简成三句话">精简成三句话</button>
+    <button class="sg-c" type="button" data-q="写一段开场白">写一段开场白</button>
+  </div>
+  <div class="sg-b" role="button" tabindex="0" aria-label="输入框，点一下重置建议">
+    <span class="sg-f"><span class="sg-ph">选个话题…</span><span class="sg-v"></span><i class="sg-k" aria-hidden="true"></i></span>
+    <span class="sg-s" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/></svg></span>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 建议气泡：依次弹出，点选 FLIP 飞入输入框。 */
+(() => {
+  const rm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.querySelectorAll('.c-suggest-chips').forEach((el) => {
+    const cs = [...el.querySelectorAll('.sg-c')], bar = el.querySelector('.sg-b'), fd = el.querySelector('.sg-f'), val = el.querySelector('.sg-v'), cl = el.classList
+    let busy = 0, ts = [], fly = 0
+    const clean = () => { ts.forEach(clearTimeout); ts = []; if (fly) { fly.remove(); fly = 0 } }
+    el.sgReset = (pop = 1) => { clean(); busy = 0; cl.remove('r', 'fl', 'f', 'ld'); cs.forEach((c) => c.classList.remove('pk', 'fd', 'pr', 'ac')); val.textContent = ''; if (pop) { void el.offsetWidth; cl.add('r') } }
+    el.sgSettle = () => { clean(); busy = 0; cl.remove('fl', 'ld'); cl.add('r', 'f'); cs.forEach((c, i) => { c.classList.remove('pk', 'fd', 'pr'); c.classList.toggle('ac', i === 2) }); val.textContent = cs[2].dataset.q }
+    el.sgPick = (i, done) => {
+      const ch = cs[i]; if (!ch || busy) return
+      busy = 1; clean(); const q = ch.dataset.q
+      cl.remove('f', 'ld'); cs.forEach((c) => c.classList.remove('pk', 'fd', 'ac'))
+      if (rm) { val.textContent = q; cl.add('f'); ch.classList.add('ac'); busy = 0; done && done(); return }
+      const r0 = el.getBoundingClientRect(), sc = r0.width / el.offsetWidth || 1, r1 = ch.getBoundingClientRect(), r2 = fd.getBoundingClientRect()
+      const at = (r, dy = 0) => `translate(${((r.left - r0.left) / sc).toFixed(1)}px,${((r.top - r0.top) / sc + dy).toFixed(1)}px)`
+      fly = document.createElement('span'); fly.className = 'sg-fly'; fly.textContent = q; fly.style.transform = at(r1); el.append(fly)
+      cl.add('fl'); ch.classList.add('pk'); cs.forEach((c) => c !== ch && c.classList.add('fd'))
+      void fly.offsetWidth; fly.classList.add('go'); fly.style.transform = at(r2, -6)
+      ts.push(setTimeout(() => { if (fly) { fly.remove(); fly = 0 } val.textContent = q; cl.remove('fl'); cl.add('f', 'ld'); busy = 0; done && done() }, 360))
+    }
+    cs.forEach((c, i) => c.addEventListener('click', () => el.sgPick(i)))
+    bar.addEventListener('click', () => el.sgReset(1))
+    bar.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.sgReset(1) } })
+    cl.add('r')
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const cs = [...el.querySelectorAll('.sg-c')]; let turn = 0
+  const DEMO = {
+    settle () { el.sgSettle() },
+    loop (later) {
+      el.sgReset(true); const i = turn++ % cs.length
+      later(() => { cs[i].classList.add('pr'); later(() => { cs[i].classList.remove('pr'); el.sgPick(i, () => later(() => DEMO.loop(later), 1450)) }, 120) }, 640)
+    },
+    stop () { cs.forEach((c) => c.classList.remove('pr')); if (!el.classList.contains('r') || el.classList.contains('f')) el.sgReset(true) },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

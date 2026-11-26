@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>机械数字轮</title>
+<script type="application/json" id="meta">{"id":"balance-odometer","zh":"机械数字轮","en":"Drum Odometer","cat":"text","desc":"四枚机械滚轮错峰阻尼翻滚，末位高亮指示十分位","desc_en":"Four mechanical drums roll with staggered damping; the last digit is highlighted","needs":"js","play":"press","hint":"点一下跳数","hint_en":"Tap to change","source":null,"prompt":"机械数字轮计数器：220×84 精加工表壳（--color-surface + 0.5px 发丝边 + 双层柔影）内嵌四枚带上下曲面阴影与高光带的独立 0–9 纵向滚轮窗口，末位采用主色底凸显十分位，右侧跟一个小小的「KM」单位。点击表壳压扁 0.95 回弹，四枚数字轮按从右到左错峰延迟（38ms/位），以弹簧过冲曲线独立滚动到新读数。颜色读 --color-surface / --color-text / --color-muted / --color-primary / --color-line，减少动效定格在清晰读数态。","prompt_en":"Drum odometer: ~220×84 case (0.5px hairline, two soft shadows) holds four shaded 0–9 vertical drums; the last is the tenths digit on a primary fill, plus a KM label. Tap squashes to 0.95; drums roll right to left, 38ms stagger per digit, on a linear() overshoot spring. Reads --color-surface / --color-text / --color-muted / --color-primary / --color-line; reduced motion jumps to the reading."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#ff6b2b;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.12);--color-primary:#ff7b3d}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 机械数字轮 · 四枚独立阻尼滚轮计数器，末位主色十分位。颜色读设计变量：--color-surface / --color-text / --color-muted / --color-primary / --color-line */
+.c-balance-odometer{--bo-acc:var(--color-primary,#ff6b2b);--bo-h:58px;--bo-spring:linear(0,.04,.14,.274,.421,.566,.699,.812,.905,.976,1.026,1.059,1.077,1.083,1.082,1.074,1.063,1.051,1.039,1.028,1.018,1.01,1.003,.999,.996,.994,.993,.993,.994,.994,.995,.996,1);position:relative;display:inline-grid;place-items:center;padding:0;border:0;background:transparent;cursor:pointer;outline:none;font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent}
+.c-balance-odometer:focus-visible .bo-case{outline:2px solid var(--bo-acc);outline-offset:4px}
+.c-balance-odometer .bo-case{position:relative;display:flex;align-items:center;gap:6px;padding:12px 14px;border-radius:22px;background:radial-gradient(ellipse 90% 80% at 50% 10%,color-mix(in srgb,var(--color-surface,#fff) 92%,#fff),var(--color-surface,#fff) 70%);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 .5px var(--color-line,rgba(0,0,0,.11)),0 2px 5px rgba(0,0,0,.06),0 18px 36px -14px rgba(0,0,0,.32);transition:transform .56s var(--bo-spring),box-shadow .32s ease}
+.c-balance-odometer:hover .bo-case{transform:translateY(-1px)}
+.c-balance-odometer:active .bo-case,.c-balance-odometer.is-press .bo-case{transform:scale(.95);transition:transform .1s cubic-bezier(.3,0,.5,1)}
+.c-balance-odometer .bo-slot{position:relative;width:40px;height:var(--bo-h);border-radius:11px;overflow:hidden;background:color-mix(in srgb,var(--color-text,#141413) 5%,var(--color-surface,#fff));box-shadow:inset 0 2px 5px rgba(0,0,0,.14),inset 0 -2px 5px rgba(0,0,0,.1),0 0 0 .5px var(--color-line,rgba(0,0,0,.1))}
+.c-balance-odometer .bo-slot::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.18) 0%,rgba(0,0,0,.03) 20%,transparent 34%,transparent 68%,rgba(0,0,0,.04) 82%,rgba(0,0,0,.2) 100%)}
+.c-balance-odometer .bo-slot::after{content:"";position:absolute;left:4px;right:4px;top:7px;height:1px;z-index:3;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent)}
+.c-balance-odometer .bo-slot.is-tenth{background:linear-gradient(180deg,color-mix(in srgb,#fff 10%,var(--bo-acc)),var(--bo-acc));box-shadow:inset 0 2px 5px rgba(0,0,0,.22),inset 0 -2px 5px rgba(0,0,0,.18),0 0 0 .5px color-mix(in srgb,var(--bo-acc) 55%,transparent)}
+.c-balance-odometer .bo-slot.is-tenth .bo-reel b{color:#fff}
+.c-balance-odometer .bo-dot{width:5px;height:5px;border-radius:50%;align-self:flex-end;margin:0 -1px 11px;background:var(--color-muted,#76756f);opacity:.55}
+.c-balance-odometer .bo-reel{position:absolute;left:0;right:0;top:0;will-change:transform;transition:transform .66s var(--bo-spring)}
+.c-balance-odometer .bo-reel b{display:grid;place-items:center;height:var(--bo-h);font:700 30px/1 var(--font-sans,system-ui);font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:var(--color-text,#141413)}
+.c-balance-odometer .bo-unit{position:absolute;right:14px;bottom:-22px;font:600 11px/1 var(--font-sans,system-ui);letter-spacing:.1em;color:var(--color-muted,#76756f);opacity:.72;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.c-balance-odometer *{animation:none!important;transition-duration:.01ms!important;transition-delay:0s!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<button class="c-balance-odometer" data-comp="balance-odometer" type="button" aria-label="切换机械计数轮读数">
+  <span class="bo-case" aria-live="polite">
+    <span class="bo-slot"><span class="bo-reel"></span></span>
+    <span class="bo-slot"><span class="bo-reel"></span></span>
+    <span class="bo-slot"><span class="bo-reel"></span></span>
+    <span class="bo-dot" aria-hidden="true"></span>
+    <span class="bo-slot is-tenth"><span class="bo-reel"></span></span>
+  </span>
+  <span class="bo-unit" aria-hidden="true">KM</span>
+</button>
+</div>
+<script data-comp>
+/* 机械数字轮逻辑：四枚独立 0–9 滚轮按从右到左错峰延迟滚动，点击切换下一组读数。支持一页多实例。 */
+(() => {
+  const SEQ = ['0482', '1937', '4605', '8274']
+  const H = 58
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.querySelectorAll('.c-balance-odometer').forEach((el) => {
+    const reels = [...el.querySelectorAll('.bo-reel')]
+    reels.forEach((r) => { r.innerHTML = Array.from({ length: 10 }, (_, n) => `<b>${n}</b>`).join('') })
+    let idx = 0
+    el.boShow = (i, instant) => {
+      idx = ((i % SEQ.length) + SEQ.length) % SEQ.length
+      const digits = SEQ[idx]
+      el.dataset.val = digits
+      reels.forEach((r, k) => {
+        const d = +digits[k] || 0
+        const fromRight = reels.length - 1 - k
+        if (instant || reduced) { r.style.transitionDuration = '0ms'; r.style.transitionDelay = '0ms' }
+        else { r.style.transitionDuration = (540 + fromRight * 70) + 'ms'; r.style.transitionDelay = (fromRight * 38) + 'ms' }
+        r.style.transform = `translateY(${-d * H}px)`
+      })
+      el.dispatchEvent(new CustomEvent('odometer', { detail: digits }))
+    }
+    el.addEventListener('click', () => el.boShow(idx + 1, false))
+    el.boShow(0, true)
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  let step = 0
+  const DEMO = {
+    settle () { el.boShow(1, true) }, // 落定状态：193.7 KM
+    loop (later) {
+      el.classList.add('is-press')
+      later(() => { el.classList.remove('is-press'); el.boShow(++step, false); later(() => DEMO.loop(later), 1750) }, 110)
+    },
+    stop () { el.classList.remove('is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

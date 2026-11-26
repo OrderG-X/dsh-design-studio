@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>果冻点赞</title>
+<script type="application/json" id="meta">{"id":"like-jelly","zh":"果冻点赞","en":"Jelly Like","cat":"button","desc":"按下压扁，松手弹回，爱心炸开一圈","desc_en":"Squishes on press, springs back, and a ring bursts around the heart","needs":"css","play":"press","hint":"点一下","hint_en":"Tap","source":null,"prompt":"果冻点赞按钮：圆形按钮，按下时横向压扁（scale 1.14, .82，120ms），松手用弹簧曲线弹回并抖两下；选中后爱心由描边变实心、放大回弹，外圈扩散一道细环，八颗小粒子沿圆周炸开后淡出；下方计数像滚轮一样向上换成新数字。纯 CSS（checkbox + :checked），颜色读 --color-surface / --color-text / --color-danger，开了减少动效就只换颜色。","prompt_en":"Jelly like, pure CSS (checkbox + :checked): a 76px round button. Press squashes it (scale 1.14, .82, 120ms); release springs back wobbling (.9s). Liked: heart fills and pops, a thin ring ripples, eight particles burst and fade, the count rolls up. Reads --color-surface / --color-text / --color-muted / --color-danger (particles also --color-warning / --color-primary); reduced motion only changes color."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 果冻点赞 · 纯 CSS。颜色读设计变量：--color-surface / --color-text / --color-muted / --color-danger */
+.c-like-jelly{--lj-size:76px;--lj-like:var(--color-danger,#ff375f);--lj-spring:linear(0,.07,.245,.475,.716,.931,1.1,1.212,1.267,1.272,1.239,1.184,1.118,1.054,.999,.958,.934,.925,.928,.94,.956,.975,.992,1.005,1.015,1.02,1.021,1.019,1.015,1.01,1.005,1.001,.997,.995,.994,.994,.995,.996,.998,.999,1);position:relative;display:inline-grid;justify-items:center;gap:14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.c-like-jelly input{position:absolute;left:0;top:0;width:var(--lj-size);height:var(--lj-size);margin:0;opacity:0;cursor:pointer;z-index:3}
+.c-like-jelly .lj-btn{position:relative;width:var(--lj-size);height:var(--lj-size);border-radius:50%;display:grid;place-items:center;color:var(--color-text,#141413);background:var(--color-surface,#fff);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 0 .5px var(--color-line,rgba(0,0,0,.08)),0 2px 4px rgba(0,0,0,.06),0 14px 30px -10px rgba(0,0,0,.28);transition:transform .9s var(--lj-spring),background-color .35s,color .35s,box-shadow .35s}
+.c-like-jelly input:active+.lj-btn,.c-like-jelly.is-press .lj-btn{transform:scale(1.14,.82);transition:transform .12s cubic-bezier(.3,0,.5,1),background-color .35s,color .35s}
+.c-like-jelly input:focus-visible+.lj-btn{outline:2px solid var(--lj-like);outline-offset:4px}
+.c-like-jelly .lj-heart{width:34px;height:34px;overflow:visible}
+.c-like-jelly .lj-heart path{fill:transparent;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;transition:fill .25s,stroke .25s}
+.c-like-jelly input:checked+.lj-btn{color:#fff;background:var(--lj-like);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 2px 4px rgba(0,0,0,.08),0 16px 34px -10px color-mix(in srgb,var(--lj-like) 70%,transparent)}
+.c-like-jelly input:checked+.lj-btn .lj-heart{animation:lj-pop .7s var(--lj-spring)}
+.c-like-jelly input:checked+.lj-btn .lj-heart path{fill:currentColor}
+.c-like-jelly .lj-ring{position:absolute;left:50%;top:calc(var(--lj-size)/2);width:var(--lj-size);height:var(--lj-size);margin:calc(var(--lj-size)/-2) 0 0 calc(var(--lj-size)/-2);border-radius:50%;border:2px solid var(--lj-like);opacity:0;pointer-events:none}
+.c-like-jelly input:checked~.lj-ring{animation:lj-ring .6s cubic-bezier(.2,.8,.2,1)}
+.c-like-jelly .lj-burst{position:absolute;left:50%;top:calc(var(--lj-size)/2);width:0;height:0;pointer-events:none}
+.c-like-jelly .lj-burst i{position:absolute;left:-3.5px;top:-3.5px;width:7px;height:7px;border-radius:50%;background:var(--lj-like);opacity:0;transform:rotate(var(--a)) translateY(0) scale(1)}
+.c-like-jelly .lj-burst i:nth-child(3n+2){background:var(--color-warning,#ffb340);width:5px;height:5px}
+.c-like-jelly .lj-burst i:nth-child(3n){background:var(--color-primary,#0a84ff);width:5px;height:5px}
+.c-like-jelly input:checked~.lj-burst i{animation:lj-fly .62s cubic-bezier(.15,.7,.3,1) forwards}
+.c-like-jelly .lj-count{height:18px;overflow:hidden;font:600 14px/18px var(--font-sans,system-ui);font-variant-numeric:tabular-nums;color:var(--color-muted,#76756f);letter-spacing:.01em}
+.c-like-jelly .lj-count span{display:block;transition:transform .55s var(--lj-spring),color .3s}
+.c-like-jelly input:checked~.lj-count span{transform:translateY(-18px);color:var(--lj-like)}
+@keyframes lj-pop{0%{transform:scale(.4)}100%{transform:scale(1)}}
+@keyframes lj-ring{0%{opacity:.9;transform:scale(.9);border-width:3px}100%{opacity:0;transform:scale(1.7);border-width:.5px}}
+@keyframes lj-fly{0%{opacity:1;transform:rotate(var(--a)) translateY(-30px) scale(1)}100%{opacity:0;transform:rotate(var(--a)) translateY(-66px) scale(.3)}}
+@media (prefers-reduced-motion:reduce){.c-like-jelly *{animation:none!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<label class="c-like-jelly" data-comp="like-jelly">
+  <input type="checkbox" aria-label="喜欢">
+  <span class="lj-btn"><svg class="lj-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2c-.3 0-7.6-4.4-8.6-9.6C2.7 6.9 6.6 4.4 9.6 6c1 .5 1.8 1.3 2.4 2.2.6-.9 1.4-1.7 2.4-2.2 3-1.6 6.9.9 6.2 4.6-1 5.2-8.3 9.6-8.6 9.6z"/></svg></span>
+  <span class="lj-ring"></span>
+  <span class="lj-burst"><i style="--a:0deg"></i><i style="--a:45deg"></i><i style="--a:90deg"></i><i style="--a:135deg"></i><i style="--a:180deg"></i><i style="--a:225deg"></i><i style="--a:270deg"></i><i style="--a:315deg"></i></span>
+  <span class="lj-count"><span>1,284</span><span>1,285</span></span>
+</label>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const box = el.querySelector('input')
+  const press = (later, then) => { el.classList.add('is-press'); later(() => { el.classList.remove('is-press'); box.checked = !box.checked; then() }, 150) }
+  const DEMO = {
+    settle () { box.checked = true }, // 落定状态：已点赞
+    loop (later) { press(later, () => later(() => press(later, () => later(() => DEMO.loop(later), 1100)), 1900)) }, // 点赞 → 停 → 取消 → 停
+    stop () { el.classList.remove('is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

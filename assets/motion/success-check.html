@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>完成对勾</title>
+<script type="application/json" id="meta">{"id":"success-check","zh":"完成对勾","en":"Success Check","cat":"loading","desc":"圆环先画一圈，一笔画成对勾，整体轻轻放大回弹并飘出小点","desc_en":"A ring draws itself, a check follows in one stroke, then a little pop and sparkles","needs":"css","play":"auto","hint":"点一下重播","hint_en":"Tap to replay","source":null,"prompt":"完成对勾：84×84 圆形徽章，纯 CSS（双动画组切换实现每次点击可重播）。0–480ms 外圈 SVG 圆环顺时针画满一圈；约 420ms 起圆底渐亮为成功色并一笔画成白色对勾；680ms 起整圆用弹簧曲线轻弹（scale .94→1，560ms），同时扩散一道细光环并在四周飘出 8 颗彩色小点淡出。按下微缩（scale .92）带触感。颜色读 --color-surface / --color-success / --color-warning / --color-primary / --color-line，减少动效直接呈现完整绿章对勾。","prompt_en":"Success check: 84×84 badge, pure CSS (checkbox swaps twin animation sets to replay). 0–480ms an SVG ring draws clockwise; from ~420ms the fill turns --color-success and a white check draws; at 680ms the badge springs (scale .94→1, 560ms), a halo spreads, 8 colored dots drift and fade. Press .92. Reads --color-surface / --color-success / --color-warning / --color-primary / --color-line; reduced motion: finished badge."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.12);--color-success:#30d158}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 完成对勾 · 纯 CSS 圆环描边 + 一笔对勾 + 弹簧回弹 + 飘散小点。颜色读设计变量：--color-surface / --color-success / --color-warning / --color-primary / --color-line */
+.c-success-check{--sc-size:84px;--sc-ok:var(--color-success,#2eb85c);--sc-spring:linear(0,.07,.24,.46,.69,.89,1.05,1.15,1.19,1.18,1.14,1.09,1.03,.99,.96,.95,.95,.96,.98,.99,1.01,1.01,1.01,1.01,1,1,1,1);position:relative;width:var(--sc-size);height:var(--sc-size);display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.c-success-check input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer;z-index:4}
+.c-success-check .sc-wrap{position:relative;width:var(--sc-size);height:var(--sc-size);display:grid;place-items:center;transition:transform .5s var(--sc-spring)}
+.c-success-check input:active+.sc-wrap,.c-success-check.is-press .sc-wrap{transform:scale(.92);transition:transform .1s cubic-bezier(.3,0,.5,1)}
+.c-success-check input:focus-visible+.sc-wrap .sc-badge{outline:2px solid var(--sc-ok);outline-offset:5px}
+.c-success-check .sc-badge{position:relative;width:var(--sc-size);height:var(--sc-size);border-radius:50%;display:grid;place-items:center;background:var(--color-surface,#fff);box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 0 0 .5px var(--color-line,rgba(0,0,0,.09)),0 2px 5px rgba(0,0,0,.06),0 16px 32px -12px rgba(0,0,0,.28);animation:sc-pop-a .56s var(--sc-spring) .68s both}
+.c-success-check .sc-fill{position:absolute;inset:5px;border-radius:50%;background:linear-gradient(155deg,color-mix(in srgb,#fff 18%,var(--sc-ok)),var(--sc-ok));box-shadow:inset 0 1.5px 1px rgba(255,255,255,.38),0 10px 26px -6px color-mix(in srgb,var(--sc-ok) 72%,transparent);animation:sc-fill-a .34s cubic-bezier(.2,.8,.2,1) .42s both}
+.c-success-check .sc-svg{position:relative;z-index:2;width:var(--sc-size);height:var(--sc-size);overflow:visible}
+.c-success-check .sc-track{fill:none;stroke:var(--color-line,rgba(0,0,0,.1));stroke-width:3}
+.c-success-check .sc-ring{fill:none;stroke:var(--sc-ok);stroke-width:3.2;stroke-linecap:round;transform-origin:center;transform:rotate(-90deg);stroke-dasharray:239;stroke-dashoffset:0;animation:sc-ring-a .48s cubic-bezier(.42,0,.18,1) both}
+.c-success-check .sc-tick{fill:none;stroke:#fff;stroke-width:4.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:56;stroke-dashoffset:0;animation:sc-tick-a .32s cubic-bezier(.25,.9,.3,1) .46s both}
+.c-success-check .sc-halo{position:absolute;inset:0;border-radius:50%;border:2px solid var(--sc-ok);opacity:0;pointer-events:none;animation:sc-halo-a .64s cubic-bezier(.18,.82,.25,1) .68s both}
+.c-success-check .sc-dots{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
+.c-success-check .sc-dots i{position:absolute;left:-3.5px;top:-3.5px;width:7px;height:7px;border-radius:50%;background:var(--sc-ok);opacity:0;animation:sc-dot-a .68s cubic-bezier(.15,.74,.3,1) .68s both}
+.c-success-check .sc-dots i:nth-child(3n+2){width:5px;height:5px;left:-2.5px;top:-2.5px;background:var(--color-warning,#ffb340)}
+.c-success-check .sc-dots i:nth-child(3n){width:5.5px;height:5.5px;left:-2.75px;top:-2.75px;background:var(--color-primary,#0a84ff)}
+.c-success-check .sc-dots i:nth-child(even){animation-delay:.73s}
+.c-success-check input:checked+.sc-wrap .sc-badge{animation-name:sc-pop-b}
+.c-success-check input:checked+.sc-wrap .sc-fill{animation-name:sc-fill-b}
+.c-success-check input:checked+.sc-wrap .sc-ring{animation-name:sc-ring-b}
+.c-success-check input:checked+.sc-wrap .sc-tick{animation-name:sc-tick-b}
+.c-success-check input:checked+.sc-wrap .sc-halo{animation-name:sc-halo-b}
+.c-success-check input:checked+.sc-wrap .sc-dots i{animation-name:sc-dot-b}
+@keyframes sc-ring-a{from{stroke-dashoffset:239}to{stroke-dashoffset:0}}
+@keyframes sc-ring-b{from{stroke-dashoffset:239}to{stroke-dashoffset:0}}
+@keyframes sc-fill-a{from{opacity:0;transform:scale(.76)}to{opacity:1;transform:scale(1)}}
+@keyframes sc-fill-b{from{opacity:0;transform:scale(.76)}to{opacity:1;transform:scale(1)}}
+@keyframes sc-tick-a{from{stroke-dashoffset:56}to{stroke-dashoffset:0}}
+@keyframes sc-tick-b{from{stroke-dashoffset:56}to{stroke-dashoffset:0}}
+@keyframes sc-pop-a{0%{transform:scale(.94)}100%{transform:scale(1)}}
+@keyframes sc-pop-b{0%{transform:scale(.94)}100%{transform:scale(1)}}
+@keyframes sc-halo-a{0%{opacity:0;transform:scale(.94)}12%{opacity:.78;transform:scale(1)}100%{opacity:0;transform:scale(1.56)}}
+@keyframes sc-halo-b{0%{opacity:0;transform:scale(.94)}12%{opacity:.78;transform:scale(1)}100%{opacity:0;transform:scale(1.56)}}
+@keyframes sc-dot-a{0%{opacity:0;transform:rotate(var(--a)) translateY(-38px) scale(.5)}20%{opacity:1;transform:rotate(var(--a)) translateY(-48px) scale(1)}100%{opacity:0;transform:rotate(var(--a)) translateY(calc(-1 * var(--d,70px))) scale(.25)}}
+@keyframes sc-dot-b{0%{opacity:0;transform:rotate(var(--a)) translateY(-38px) scale(.5)}20%{opacity:1;transform:rotate(var(--a)) translateY(-48px) scale(1)}100%{opacity:0;transform:rotate(var(--a)) translateY(calc(-1 * var(--d,70px))) scale(.25)}}
+@media (prefers-reduced-motion:reduce){.c-success-check *{animation:none!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<label class="c-success-check" data-comp="success-check">
+  <input type="checkbox" aria-label="重播完成动效">
+  <span class="sc-wrap">
+    <span class="sc-halo" aria-hidden="true"></span>
+    <span class="sc-dots" aria-hidden="true">
+      <i style="--a:12deg;--d:72px"></i><i style="--a:56deg;--d:66px"></i><i style="--a:104deg;--d:74px"></i><i style="--a:148deg;--d:64px"></i><i style="--a:194deg;--d:72px"></i><i style="--a:238deg;--d:66px"></i><i style="--a:284deg;--d:74px"></i><i style="--a:330deg;--d:65px"></i>
+    </span>
+    <span class="sc-badge">
+      <span class="sc-fill" aria-hidden="true"></span>
+      <svg class="sc-svg" viewBox="0 0 84 84" aria-hidden="true">
+        <circle class="sc-track" cx="42" cy="42" r="38"/>
+        <circle class="sc-ring" cx="42" cy="42" r="38"/>
+        <path class="sc-tick" d="M26 43.2 37.2 54.4 58.6 31.2"/>
+      </svg>
+    </span>
+  </span>
+</label>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const box = el.querySelector('input')
+  const DEMO = {
+    settle () {}, // 落定状态：完整绿章对勾（减少动效自动定格）
+    loop (later) {
+      later(() => {
+        box.checked = !box.checked
+        later(() => DEMO.loop(later), 2050)
+      }, 420)
+    },
+    stop () { el.classList.remove('is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>伸缩搜索框</title>
+<script type="application/json" id="meta">{"zh":"伸缩搜索框","en":"Expandable Search","cat":"input","desc":"圆形放大镜一点就舒展成搜索框，放大镜滚到左边","desc_en":"The round magnifier unrolls into a search field and rolls to the left","needs":"css","play":"press","hint":"点放大镜","hint_en":"Tap the icon","source":null,"prompt":"展开搜索：label 包住输入框和放大镜，纯 CSS。收起时是 52px 的圆，按下缩到 .92；获得焦点（:focus-within）后底板用轻弹簧从中间向两边舒展到 280px（收回用无过冲缓动，免得挤成细条），放大镜一边转一圈一边滚到左边 14px 处，输入框淡入；失焦且没字就收回。底板读 --color-surface，加发丝边和两层阴影；聚焦时加一圈半透明 --color-primary；字读 --color-text / --color-muted。减少动效时直接切换。","prompt_en":"Expand search, pure CSS (label wraps input and icon): a 52px circle, press .92. On :focus-within it springs from center to 280px (.75s linear()), closing with cubic-bezier(.32,.72,0,1), no overshoot. The icon spins once to 14px from the left; input fades in; empty on blur, it closes. Reads --color-surface (hairline, two shadows), --color-primary focus ring, --color-text / --color-muted. Reduced motion: instant.","id":"search-expand"}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 伸缩搜索框 · 纯 CSS：:focus-within 打开，有字时保持打开。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary */
+.c-search-expand{--se-w:280px;--se-h:52px;--se-acc:var(--color-primary,#0a84ff);--se-sp:linear(0,.25,.62,.95,1.16,1.23,1.2,1.12,1.04,.98,.95,.95,.97,.99,1.01,1.01,1);--se-g:linear(0,.14,.42,.7,.9,1.02,1.07,1.08,1.06,1.03,1.01,1,.995,1);--se-out:cubic-bezier(.32,.72,0,1);--se-sh:inset 0 1px 0 color-mix(in srgb,var(--color-surface,#fff) 72%,#fff),0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 1px 2px rgba(0,0,0,.06),0 12px 26px -12px rgba(0,0,0,.3);position:relative;display:block;width:var(--se-w);height:var(--se-h);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent}
+.c-search-expand .se-bg{position:absolute;left:50%;top:0;width:var(--se-h);height:100%;border-radius:calc(var(--se-h)/2);background:var(--color-surface,#fff);box-shadow:var(--se-sh);transform:translateX(-50%);transition:width .45s var(--se-out),transform .5s var(--se-sp),box-shadow .3s}
+.c-search-expand .se-ico{position:absolute;left:14px;top:14px;width:24px;height:24px;color:var(--color-text,#141413);transform:translateX(calc(var(--se-w)/2 - 26px));transition:transform .5s var(--se-out),color .3s;pointer-events:none}
+.c-search-expand .se-in{position:absolute;left:calc(50% - var(--se-h)/2);top:0;width:var(--se-h);height:100%;margin:0;padding:0 20px 0 48px;box-sizing:border-box;border:0;border-radius:calc(var(--se-h)/2);background:none;outline:none;font:500 16px/1 var(--font-sans,system-ui);color:var(--color-text,#141413);opacity:0;cursor:pointer;transition:opacity .15s}
+.c-search-expand .se-in::placeholder{color:var(--color-muted,#76756f)}
+.c-search-expand .se-in::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+.c-search-expand:hover .se-bg{transform:translateX(-50%) scale(1.05)}
+.c-search-expand:active .se-bg,.c-search-expand.is-press .se-bg{transform:translateX(-50%) scale(.92);transition:width .45s var(--se-out),transform .1s,box-shadow .3s}
+.c-search-expand:focus-within .se-bg,.c-search-expand.is-open .se-bg,.c-search-expand:has(.se-in:not(:placeholder-shown)) .se-bg{width:100%;transform:translateX(-50%);transition:width .75s var(--se-g),transform .5s var(--se-sp),box-shadow .3s}
+.c-search-expand:focus-within .se-bg,.c-search-expand.is-open .se-bg{box-shadow:var(--se-sh),0 0 0 1.5px color-mix(in srgb,var(--se-acc) 70%,transparent),0 0 0 5px color-mix(in srgb,var(--se-acc) 13%,transparent)}
+.c-search-expand:focus-within .se-ico,.c-search-expand.is-open .se-ico,.c-search-expand:has(.se-in:not(:placeholder-shown)) .se-ico{transform:translateX(0) rotate(-360deg);color:var(--color-muted,#76756f);transition:transform .8s var(--se-g),color .3s}
+.c-search-expand:focus-within .se-in,.c-search-expand.is-open .se-in,.c-search-expand:has(.se-in:not(:placeholder-shown)) .se-in{left:0;width:100%;opacity:1;cursor:text;transition:opacity .3s .18s}
+@media (prefers-reduced-motion:reduce){.c-search-expand *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<label class="c-search-expand" data-comp="search-expand">
+  <span class="se-bg"></span>
+  <input class="se-in" type="search" placeholder="搜索" aria-label="搜索" enterkeyhint="search">
+  <svg class="se-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.2"/><path d="m15.2 15.2 4.6 4.6"/></svg>
+</label>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const inp = el.querySelector('.se-in'); const WORD = '晚风小馆'
+  const type = (later, t0, gap, back) => [...WORD].forEach((c, i) => later(() => { inp.value = back ? WORD.slice(0, WORD.length - 1 - i) : WORD.slice(0, i + 1) }, t0 + i * gap))
+  const DEMO = {
+    settle () { el.classList.add('is-open'); inp.value = WORD }, // 落定状态：展开并输了字
+    loop (later) {
+      if (document.hasFocus() && document.activeElement === inp) return later(() => DEMO.loop(later), 2000) // 用户在用：不抢
+      inp.value = ''; el.classList.add('is-press')
+      later(() => { el.classList.remove('is-press'); el.classList.add('is-open') }, 160)
+      type(later, 700, 200); type(later, 2250, 90, true) // 自己打字，再一个个删掉
+      later(() => { el.classList.remove('is-open'); later(() => DEMO.loop(later), 1400) }, 2750)
+    },
+    stop () { el.classList.remove('is-press', 'is-open'); if (document.activeElement !== inp) inp.value = '' },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

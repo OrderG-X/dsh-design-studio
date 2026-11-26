@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>荧光笔标注</title>
+<script type="application/json" id="meta">{"id":"marker-highlight","zh":"荧光笔标注","en":"Marker Highlight","cat":"text","desc":"关键词被荧光笔从左到右刷亮，另一词下方一笔画出微颤手绘波浪线","desc_en":"A highlighter sweeps across a keyword and a hand-drawn wavy line underlines another","needs":"css","play":"auto","hint":"点一下重画","hint_en":"Tap to redraw","source":null,"prompt":"荧光笔标注：质感短句纸卡内嵌两行排布，纯 CSS 双动画组切换支持随时点击重播。按下卡片轻压（scale .97，100ms），松手弹簧回弹并挥笔重画：首个关键词背后双层微斜暖荧光笔触自左向右 640ms 顺滑涂抹；涂抹开始 500ms 后，第二个关键词下方的不对称手绘 SVG 波浪线通过 stroke-dashoffset 在 580ms 内一笔画出并带轻盈回勾。颜色读 --color-surface / --color-text / --color-line / --color-warning / --color-primary，减少动效直接呈现完整高亮与波浪线。","prompt_en":"Marker highlight: two-line text card, pure CSS (checkbox swaps twin animation sets to replay). Press .97 (100ms). A tilted two-layer warm marker sweeps behind the first keyword (640ms); 500ms later a hand-drawn SVG wave draws under the second via stroke-dashoffset (580ms), with a faint echo. Reads --color-surface / --color-text / --color-line / --color-warning / --color-primary; reduced motion: both finished."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.14);--color-primary:#5ac8fa;--color-warning:#ffc658}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 荧光笔标注 · 纯 CSS 荧光笔左至右涂抹 + 手绘波浪线一笔画。颜色读设计变量：--color-surface / --color-text / --color-line / --color-warning / --color-primary */
+.c-marker-highlight{--mh-mark:var(--color-warning,#ffb340);--mh-ink:var(--color-primary,#0a84ff);--mh-spring:linear(0,.04,.14,.274,.421,.566,.699,.812,.905,.976,1.026,1.059,1.077,1.083,1.082,1.074,1.063,1.051,1.039,1.028,1.018,1.01,1.003,.999,.996,.994,.993,.993,.994,.994,.995,.996,1);position:relative;display:inline-grid;place-items:center;cursor:pointer;font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent}
+.c-marker-highlight input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer;z-index:4}
+.c-marker-highlight .mh-card{position:relative;padding:20px 26px 22px;border-radius:20px;background:var(--color-surface,#fff);box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 5px rgba(0,0,0,.05),0 16px 34px -12px rgba(0,0,0,.26);transition:transform .56s var(--mh-spring),box-shadow .32s ease}
+.c-marker-highlight:hover .mh-card{transform:translateY(-1px)}
+.c-marker-highlight input:active+.mh-card,.c-marker-highlight.is-press .mh-card{transform:scale(.965);transition:transform .1s cubic-bezier(.3,0,.5,1)}
+.c-marker-highlight input:focus-visible+.mh-card{outline:2px solid var(--mh-ink);outline-offset:4px}
+.c-marker-highlight .mh-copy{margin:0;display:grid;gap:10px;font:600 19px/1.45 var(--font-sans,system-ui);letter-spacing:.02em;color:var(--color-text,#141413)}
+.c-marker-highlight .mh-row{display:flex;align-items:baseline;white-space:nowrap}
+.c-marker-highlight .mh-hl{position:relative;display:inline-block;padding:0 5px;margin:0 2px;z-index:1}
+.c-marker-highlight .mh-hl b{position:relative;z-index:2;font-weight:700}
+.c-marker-highlight .mh-stroke{position:absolute;left:-2px;right:-2px;bottom:1px;height:78%;border-radius:6px 10px 5px 9px;background:linear-gradient(96deg,color-mix(in srgb,var(--mh-mark) 46%,transparent) 0%,color-mix(in srgb,var(--mh-mark) 36%,transparent) 82%,color-mix(in srgb,var(--mh-mark) 52%,transparent) 100%);transform-origin:0 60%;transform:rotate(-1.2deg) scaleX(1);z-index:1;animation:mh-brush-a .64s cubic-bezier(.22,.84,.26,1) .14s both}
+.c-marker-highlight .mh-stroke::after{content:"";position:absolute;left:2px;right:1px;bottom:2px;height:44%;border-radius:4px 8px 4px 6px;background:color-mix(in srgb,var(--mh-mark) 28%,transparent);transform:rotate(.9deg)}
+.c-marker-highlight .mh-ul{position:relative;display:inline-block;padding:0 2px;margin:0 2px}
+.c-marker-highlight .mh-ul b{position:relative;z-index:2;font-weight:700}
+.c-marker-highlight .mh-wave{position:absolute;left:-4px;right:-4px;bottom:-7px;width:calc(100% + 8px);height:11px;overflow:visible;pointer-events:none}
+.c-marker-highlight .mh-wave path{fill:none;stroke:var(--mh-ink);stroke-width:2.7;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:120;stroke-dashoffset:0;filter:drop-shadow(0 2px 4px color-mix(in srgb,var(--mh-ink) 32%,transparent));animation:mh-draw-a .58s cubic-bezier(.28,.82,.28,1) .64s both}
+.c-marker-highlight .mh-wave path.mh-echo{stroke-width:1.4;opacity:.42;filter:none;stroke-dasharray:110;animation:mh-draw-a .52s cubic-bezier(.28,.82,.28,1) .74s both}
+.c-marker-highlight input:checked+.mh-card .mh-stroke{animation-name:mh-brush-b}
+.c-marker-highlight input:checked+.mh-card .mh-wave path{animation-name:mh-draw-b}
+@keyframes mh-brush-a{0%{transform:rotate(-1.2deg) scaleX(0);opacity:.4}18%{opacity:1}100%{transform:rotate(-1.2deg) scaleX(1);opacity:1}}
+@keyframes mh-brush-b{0%{transform:rotate(-1.2deg) scaleX(0);opacity:.4}18%{opacity:1}100%{transform:rotate(-1.2deg) scaleX(1);opacity:1}}
+@keyframes mh-draw-a{from{stroke-dashoffset:120}to{stroke-dashoffset:0}}
+@keyframes mh-draw-b{from{stroke-dashoffset:120}to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.c-marker-highlight *{animation:none!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<label class="c-marker-highlight" data-comp="marker-highlight">
+  <input type="checkbox" aria-label="重新绘制标注">
+  <span class="mh-card">
+    <span class="mh-copy">
+      <span class="mh-row">好设计自带<span class="mh-hl"><span class="mh-stroke" aria-hidden="true"></span><b>呼吸感</b></span></span>
+      <span class="mh-row">藏在<span class="mh-ul"><b>轻盈</b><svg class="mh-wave" viewBox="0 0 88 12" preserveAspectRatio="none" aria-hidden="true"><path d="M2 7.8 C12 2.2, 20 10.6, 31 5.6 C42 1.4, 51 10.8, 63 5.2 C72 1.8, 79 8.4, 86 4.2"/><path class="mh-echo" d="M6 9.6 C18 5.2, 27 11.4, 40 7.2 C53 3.6, 65 10.8, 82 6.8"/></svg></span>的回弹里</span>
+    </span>
+  </span>
+</label>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const box = el.querySelector('input')
+  const DEMO = {
+    settle () {}, // 落定状态：完整荧光笔 + 手绘波浪线
+    loop (later) {
+      later(() => {
+        box.checked = !box.checked
+        later(() => DEMO.loop(later), 2100)
+      }, 650)
+    },
+    stop () { el.classList.remove('is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

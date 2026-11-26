@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>进度下载</title>
+<script type="application/json" id="meta">{"id":"download-ring","zh":"进度下载","en":"Download Ring","cat":"button","desc":"胶囊收圆走满进度环，箭头落下变对勾再舒展回胶囊","desc_en":"The pill shrinks to a circle, fills a progress ring, and the arrow turns into a check","needs":"js","play":"press","hint":"点一下","hint_en":"Tap","source":null,"prompt":"进度下载按钮：144×52 胶囊表面，浅色带双层柔影、深色带发丝边。按下微缩（scale .94，100ms），松手后胶囊用弹簧收成 58×58 圆形（580ms），文字淡出，外圈 SVG 进度环沿顺时针平顺走满 100%（820ms）且中心箭头轻落呼吸；满圈时圆体转成功色并回弹，箭头下沉淡出、一笔画成白色对勾；停 1.18s 后舒展回胶囊。颜色读 --color-surface / --color-text / --color-primary / --color-success / --color-line，减少动效定格在 68% 进度环态。","prompt_en":"Download button: 144×52 pill. Press .94 (100ms); release springs it to a 58×58 circle (580ms), the label fades, an SVG ring fills clockwise (820ms ease-in-out) as the arrow bobs. Full: turns --color-success with a pop, arrow sinks, a white check draws in one stroke; after 1.18s it unfolds back. Reads --color-surface / --color-text / --color-primary / --color-success / --color-line; reduced motion: static 68% ring."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.12);--color-success:#30d158}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 进度下载 · 胶囊收缩成圆 + 外圈进度环 + 箭头落下变对勾。颜色读设计变量：--color-surface / --color-text / --color-primary / --color-success / --color-line */
+.c-download-ring{--dr-acc:var(--color-primary,#0a84ff);--dr-ok:var(--color-success,#2eb85c);--dr-w:144px;--dr-h:52px;--dr-c:58px;--dr-p:0;--dr-spring:linear(0,.04,.14,.274,.421,.566,.699,.812,.905,.976,1.026,1.059,1.077,1.083,1.082,1.074,1.063,1.051,1.039,1.028,1.018,1.01,1.003,.999,.996,.994,.993,.993,.994,.994,.995,.996,1);position:relative;width:var(--dr-w);height:70px;display:grid;place-items:center;font-family:var(--font-sans,system-ui)}
+.c-download-ring .dr-btn{position:relative;width:var(--dr-w);height:var(--dr-h);padding:0;border:0;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:8px;color:var(--color-text,#141413);background:var(--color-surface,#fff);box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.06),0 14px 30px -10px rgba(0,0,0,.28);cursor:pointer;transition:width .58s var(--dr-spring),height .58s var(--dr-spring),transform .58s var(--dr-spring),background-color .32s,color .25s,box-shadow .35s;-webkit-tap-highlight-color:transparent;overflow:visible}
+.c-download-ring .dr-btn::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,color-mix(in srgb,#fff 14%,var(--dr-ok)),var(--dr-ok));box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(0,0,0,.1);opacity:0;transition:opacity .28s ease;pointer-events:none}
+.c-download-ring .dr-btn:hover{transform:translateY(-1px)}
+.c-download-ring .dr-btn:active,.c-download-ring.is-press .dr-btn{transform:scale(.94);transition:transform .1s cubic-bezier(.3,0,.5,1)}
+.c-download-ring .dr-btn:focus-visible{outline:2px solid var(--dr-acc);outline-offset:4px}
+.c-download-ring .dr-ring{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;overflow:visible;transform:rotate(-90deg) scale(.84);opacity:0;pointer-events:none;transition:opacity .26s ease,transform .48s var(--dr-spring)}
+.c-download-ring .dr-ring circle{fill:none;stroke-width:3;stroke-linecap:round}
+.c-download-ring .dr-track{stroke:var(--color-line,rgba(0,0,0,.12))}
+.c-download-ring .dr-prog{stroke:var(--dr-acc);stroke-dasharray:194.8;stroke-dashoffset:calc(194.8 * (1 - var(--dr-p)));filter:drop-shadow(0 0 4px color-mix(in srgb,var(--dr-acc) 55%,transparent));transition:stroke .22s}
+.c-download-ring .dr-ico{position:relative;z-index:2;width:22px;height:22px;flex:none;display:grid;place-items:center}
+.c-download-ring .dr-ico svg{width:22px;height:22px;overflow:visible}
+.c-download-ring .dr-arrow{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transform-box:fill-box;transform-origin:center;transition:transform .26s cubic-bezier(.4,0,.2,1),opacity .18s ease}
+.c-download-ring .dr-tray{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:opacity .18s ease,transform .22s ease}
+.c-download-ring .dr-check{position:absolute;inset:0;width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:26;stroke-dashoffset:26;opacity:0;transform:scale(.75);transition:opacity .14s,transform .48s var(--dr-spring)}
+.c-download-ring .dr-txt{position:relative;z-index:2;font:600 15px/1 var(--font-sans,system-ui);white-space:nowrap;overflow:hidden;max-width:60px;transition:max-width .34s cubic-bezier(.3,.1,.2,1),opacity .18s ease,margin .34s ease}
+.c-download-ring.is-load .dr-btn,.c-download-ring.is-done .dr-btn{width:var(--dr-c);height:var(--dr-c);gap:0}
+.c-download-ring.is-load .dr-txt,.c-download-ring.is-done .dr-txt{max-width:0;opacity:0}
+.c-download-ring.is-load .dr-ring{opacity:1;transform:rotate(-90deg) scale(1)}
+.c-download-ring.is-load .dr-tray{opacity:0;transform:translateY(4px)}
+.c-download-ring.is-load .dr-arrow{color:var(--dr-acc);animation:dr-bob .9s ease-in-out infinite}
+.c-download-ring.is-done .dr-btn{color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 2px 5px rgba(0,0,0,.08),0 16px 34px -10px color-mix(in srgb,var(--dr-ok) 72%,transparent);animation:dr-pop .56s var(--dr-spring)}
+.c-download-ring.is-done .dr-btn::before{opacity:1}
+.c-download-ring.is-done .dr-ring{opacity:0;transform:rotate(-90deg) scale(1.2);transition:opacity .38s ease .04s,transform .46s cubic-bezier(.2,.8,.2,1)}
+.c-download-ring.is-done .dr-prog{stroke:var(--dr-ok)}
+.c-download-ring.is-done .dr-arrow{transform:translateY(11px) scale(.55);opacity:0;animation:none}
+.c-download-ring.is-done .dr-tray{opacity:0}
+.c-download-ring.is-done .dr-check{opacity:1;transform:scale(1);stroke-dashoffset:0;transition:opacity .12s .03s,transform .5s var(--dr-spring) .03s,stroke-dashoffset .3s cubic-bezier(.25,.9,.3,1) .04s}
+@keyframes dr-bob{0%,100%{transform:translateY(-1.5px)}50%{transform:translateY(2.5px)}}
+@keyframes dr-pop{0%{transform:scale(.9)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.c-download-ring *{animation:none!important;transition-duration:.01ms!important;transition-delay:0s!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-download-ring" data-comp="download-ring">
+  <button class="dr-btn" type="button" aria-label="下载">
+    <svg class="dr-ring" viewBox="0 0 76 76" aria-hidden="true">
+      <circle class="dr-track" cx="38" cy="38" r="31"/>
+      <circle class="dr-prog" cx="38" cy="38" r="31"/>
+    </svg>
+    <span class="dr-ico" aria-hidden="true">
+      <svg viewBox="0 0 24 24">
+        <g class="dr-arrow"><path d="M12 4.5v10.5"/><path d="M7.8 11.4 12 15.6l4.2-4.2"/></g>
+        <path class="dr-tray" d="M5.5 18.8h13"/>
+      </svg>
+      <svg class="dr-check" viewBox="0 0 24 24"><path d="M5.2 12.6 9.8 17.2 18.8 7.6"/></svg>
+    </span>
+    <span class="dr-txt">下载</span>
+  </button>
+</div>
+</div>
+<script data-comp>
+/* 进度下载逻辑：点击收圆并用 rAF 驱动进度环走满 → 转对勾 → 舒展复位。支持一页多个实例。 */
+(() => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.querySelectorAll('.c-download-ring').forEach((el) => {
+    const btn = el.querySelector('.dr-btn'); let raf = 0; let timer = 0; let busy = false
+    const stopAll = () => { cancelAnimationFrame(raf); raf = 0; clearTimeout(timer); timer = 0 }
+    const setP = (p) => el.style.setProperty('--dr-p', p.toFixed(4))
+    el.drReset = () => { stopAll(); busy = false; setP(0); el.classList.remove('is-press', 'is-load', 'is-done'); btn.setAttribute('aria-label', '下载') }
+    el.drStatic = (p = 0.68) => { stopAll(); busy = false; el.classList.remove('is-press', 'is-done'); el.classList.add('is-load'); setP(p); btn.setAttribute('aria-label', '下载中') }
+    el.drStart = (onReset) => {
+      if (busy) return; busy = true; stopAll(); setP(0)
+      if (reduced) { el.classList.add('is-done'); setP(1); btn.setAttribute('aria-label', '已完成'); timer = setTimeout(() => { el.drReset(); onReset && onReset() }, 1200); return }
+      el.classList.add('is-load'); btn.setAttribute('aria-label', '下载中')
+      const dur = 820; const t0 = performance.now()
+      const step = () => {
+        const u = Math.min(1, (performance.now() - t0) / dur)
+        const ease = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2
+        setP(ease)
+        if (u < 1) { raf = requestAnimationFrame(step) } else {
+          raf = 0; el.classList.remove('is-load'); el.classList.add('is-done'); btn.setAttribute('aria-label', '已完成')
+          timer = setTimeout(() => { el.drReset(); onReset && onReset() }, 1180)
+        }
+      }
+      raf = requestAnimationFrame(step)
+    }
+    btn.addEventListener('click', () => el.drStart())
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.drStatic(0.68) }, // 落定状态：68% 外圈进度环
+    loop (later) {
+      el.classList.add('is-press')
+      later(() => { el.classList.remove('is-press'); el.drStart(() => later(() => DEMO.loop(later), 950)) }, 130)
+    },
+    stop () { el.classList.remove('is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

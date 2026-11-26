@@ -33,6 +33,10 @@ const argv = process.argv.slice(2)
 const DSH_SPEC = argv.includes('--dsh') ? argv[argv.indexOf('--dsh') + 1] : 'latest'
 const KEEP = argv.includes('--keep')
 const MODE_ONLY = argv.includes('--mode-only') // 只跑「设计模式」那段（改 cordis.patch.yml 时用）
+const ONLY_MOTION = argv.includes('--only-motion') // 只跑首页「组件库」那段（2.0）
+const ONLY_WALL = argv.includes('--only-wall') // 只跑首页「风格库」那段（2.0）
+const ONLY_LIB = argv.includes('--only-lib') // 只拍「市场」「我的」几页（2.0 打磨用）
+const ONLY_POLISH = argv.includes('--only-polish') // 打磨用：每页各种状态（深浅、窄栏、有内容）只拍右侧栏，存成 p-*.png
 const ONLY_28 = argv.includes('--only-28') // 只跑 #28 调样式通知 + #29 屏多导出那两段（再加设计模式里的通知）
 const ANNOT = process.env.E2E_ANNOT === '1' // 业务标注的试验开关打开跑一遍（平时关着跑，看有没有带出别的变化）
 const REGISTRY = 'https://registry.npmjs.org/'
@@ -686,7 +690,348 @@ try {
     const errs = webLog.split('\n').filter((l) => /dsh-design-studio/i.test(l) && /error|fail|失败/i.test(l))
     check('DSH 日志里没有设计台的报错', !errs.length, errs.slice(0, 5).join('\n'))
   }
+  // ⑮ 首页组件库（2.0）：页签「组件库」→ 每个组件一张能摸的卡片（沙盒 iframe）、分类筛选、「放进对话」→ 输入框里是「动效」标签、详情页看代码和配方
+  const clearComposer = async () => {
+    await page(`(() => { const el = document.querySelector('${composer}'); if (el) el.focus(); return 1 })()`)
+    for (const type of ['keyDown', 'keyUp']) await chrome.cdp('Input.dispatchKeyEvent', { type, key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: process.platform === 'darwin' ? 4 : 2, ...(type === 'keyDown' ? { commands: ['selectAll'] } : {}) }, sessionId)
+    for (const type of ['keyDown', 'keyUp']) await chrome.cdp('Input.dispatchKeyEvent', { type, key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 }, sessionId)
+    await sleep(300)
+  }
+  const motionCheck = async () => {
+    const files = fs.readdirSync(path.join(ROOT, 'assets', 'motion')).filter((f) => f.endsWith('.html')).length
+    const go = await page(`(() => { const b = [...document.querySelectorAll('.ddp-home [role=tab], .ddp-libwrap [role=tab]')].find((x) => x.getClientRects().length && x.innerText.trim() === '组件库'); if (b) b.click(); return !!b })()`)
+    const n = await until(`document.querySelectorAll('.ddp-mt').length >= ${files} && document.querySelectorAll('.ddp-mt').length`, 10000)
+    const ifr = await page(`[...document.querySelectorAll('.ddp-mt iframe')].every((f) => f.getAttribute('sandbox') === 'allow-scripts' && /\\/api\\/motion\\?f=[a-z-]+\\.html&theme=(dark|light)$/.test(f.getAttribute('src')))`)
+    check(`组件库：页签点进去 ${files} 张卡片都在，每张是沙盒 iframe`, go && n === files && ifr, JSON.stringify({ go, n, files, ifr }))
+    const head = await page(`fetch('/dsh-design-studio/api/motion?f=like-jelly.html').then((r) => ({ s: r.status, csp: r.headers.get('content-security-policy') || '' }))`)
+    const bad = await page(`Promise.all(['../package.json', '_template.html', 'nope.html'].map((f) => fetch('/dsh-design-studio/api/motion?f=' + encodeURIComponent(f)).then((r) => r.status)))`)
+    check('组件库：组件文件带 CSP sandbox（直接打开也碰不到 DSH）、只认清单里的', head.s === 200 && /sandbox allow-scripts/.test(head.csp) && /default-src 'none'/.test(head.csp) && bad.every((x) => x === 404), JSON.stringify({ head, bad }))
+    await sleep(3000)
+    await shot('16-motion')
+    {
+      const fr = []
+      const walk = (n) => { if (!n) return; fr.push(n.frame.url + (n.frame.unreachableUrl ? ' !' + n.frame.unreachableUrl : '')); for (const c of n.childFrames || []) walk(c) }
+      walk((await chrome.cdp('Page.getFrameTree', {}, sessionId)).frameTree)
+      // 沙盒 iframe 多半在单独的进程里（不在这页的 frame 树上）：再从浏览器的 target 列表里找
+      for (const x of (await chrome.cdp('Target.getTargets', {}).catch(() => ({ targetInfos: [] }))).targetInfos) if (x.type === 'iframe') fr.push(x.url)
+      const mine = fr.filter((u) => /\/api\/motion\?f=/.test(u))
+      check('组件库：卡片里的组件真载出来了（没有出错页）', mine.length > 0 && !fr.some((u) => /^chrome-error:|!/.test(u)), JSON.stringify({ n: mine.length, bad: fr.filter((u) => /^chrome-error:|!/.test(u)).slice(0, 3) }))
+    }
+    await page(`(() => { const m = document.querySelector('.ddp-lib .bd, .ddp-libwrap .bd'); if (m) m.scrollTop = 900; return 1 })()`)
+    await sleep(2000)
+    await shot('16-motion-scrolled')
+    await page(`(() => { const m = document.querySelector('.ddp-lib .bd, .ddp-libwrap .bd'); if (m) m.scrollTop = 0; return 1 })()`)
+    // 分类：点「按钮」只剩按钮那几张，再点回「全部」
+    const nBtn = await page(`(() => { const b = [...document.querySelectorAll('.ddp-mtwrap .ddp-mkkinds button')].find((x) => /^按钮/.test(x.innerText.trim())); if (!b) return -1; b.click(); return +b.querySelector('em').textContent })()`)
+    await sleep(400)
+    const shown = await page(`document.querySelectorAll('.ddp-mt').length`)
+    await page(`[...document.querySelectorAll('.ddp-mtwrap .ddp-mkkinds button')][0].click(), 1`)
+    await sleep(400)
+    check('组件库：点「按钮」只剩按钮那几张，点回「全部」都回来', nBtn > 0 && shown === nBtn && await page(`document.querySelectorAll('.ddp-mt').length`) === files, JSON.stringify({ nBtn, shown }))
+    // 放进对话：第一张（果冻点赞）→ 输入框里是「动效 · 果冻点赞」标签，整段带配方和源码路径；设计库不关（还能接着挑）
+    await clearComposer()
+    await page(`document.querySelector('.ddp-mt .ca .put').click(), 1`)
+    await sleep(800)
+    const chip = await asChip('motion', '动效 · 果冻点赞', /〔动效组件〕/)
+    const full = await page(composerText)
+    check('组件库「放进对话」：输入框里是「动效 · 果冻点赞」标签，整段带配方和源码路径，组件库还开着', chip.ok && /〔动效组件〕果冻点赞（Jelly Like）/.test(full) && /配方：/.test(full) && /assets[\\/]motion[\\/]like-jelly\.html/.test(full) && await page(`!!document.querySelector('.ddp-mtgrid')`), chip.why + ' ' + full.slice(0, 300))
+    await shot('16-motion-chip')
+    await clearComposer()
+    // 详情页：点名字 → 大舞台 + 代码（几行）/ 配方；左上返回回到列表
+    await page(`document.querySelector('.ddp-mt .nm').click(), 1`)
+    const rc = await until(`(() => { const p = document.querySelector('.ddp-mtd pre.rc'); return p ? p.textContent : '' })()`, 8000)
+    await sleep(1500)
+    await shot('16-motion-detail')
+    await page(`[...document.querySelectorAll('.ddp-mtd .dd-seg button')][1].click(), 1`)
+    const det = await until(`(() => { const p = document.querySelector('.ddp-mtd pre'); return p && p.textContent.includes('data-comp="like-jelly"') ? document.querySelector('.ddp-mtd .cdh span').textContent : '' })()`, 8000)
+    const big = await page(`!!document.querySelector('.ddp-mtst.big iframe')`)
+    check('组件库详情：大舞台、先看配方，切到代码（一个文件几行）', /^\d+ 行/.test(det || '') && (rc || '').length > 40 && big, JSON.stringify({ det, rc: (rc || '').slice(0, 40), big }))
+    await page(`(() => { const b = [...document.querySelectorAll('.ddp-homebar .lf .ddp-btn')].find((x) => x.getClientRects().length); if (b) b.click(); return !!b })()`)
+    const backList = await until(`document.querySelectorAll('.ddp-mt').length > 0 && !document.querySelector('.ddp-mtd')`, 3000)
+    check('组件库详情：左上返回回到列表', backList)
+    // 组件库叠在首页上面：点的是组件库那层自己的「首页」（底下首页那排页签被盖住了，点它不算）
+    await page(`(() => { const b = [...document.querySelectorAll('.ddp-libwrap [role=tab]')].find((x) => x.getClientRects().length && x.innerText.trim() === '风格库'); if (b) b.click(); return !!b })()`)
+    check('组件库：点「风格库」页签回到首页（组件库那层收起）', await until(`!document.querySelector('.ddp-libwrap') && !!document.querySelector('.ddp-home')`, 3000))
+  }
+  // ⑯ 首页风格库（2.0）：20 套风格的展台卡、按类型 / 气质筛、悬停散开、点开详情（整套样板、试穿到当前设计、用这套开做）、Esc 先关详情
+  const wallCheck = async () => {
+    const want = JSON.parse(fs.readFileSync(path.join(ROOT, 'lib', 'showcase.json'), 'utf8'))
+    const n = await until(`document.querySelectorAll('.ddp-home .ddp-swc').length`, 10000)
+    // 首页顶上：没有大标题、没有「从模板开始」，「＋」里四项
+    await sleep(1200)
+    await shot('17-home')
+    // 类型那两排平时收着（点输入框外面、没写字就收），点「类型」再展开
+    const kindsShown = `(() => { const k = document.querySelector('.ddp-home .ddp-askkinds'); return !!k && k.getClientRects().length > 0 })()`
+    const hd = await page(`(() => { const r = document.querySelector('.ddp-home .ddp-swhd h2').getBoundingClientRect(); return { x: r.left + 4, y: r.top + r.height / 2 } })()`)
+    for (const type of ['mousePressed', 'mouseReleased']) await chrome.cdp('Input.dispatchMouseEvent', { type, x: hd.x, y: hd.y, button: 'left', clickCount: 1 }, sessionId)
+    const calm = await until(`!${kindsShown}`, 2000)
+    await sleep(300)
+    await shot('17-home-calm')
+    await page(`document.querySelector('.ddp-home .ddp-ask .chip.kindc').click(), 1`)
+    const again = await until(kindsShown, 2000)
+    check('首页：类型那两排点外面就收起，点「类型」再展开', calm && again, JSON.stringify({ calm, again }))
+    await page(`document.querySelector('.ddp-home .ddp-askplus > .ddp-btn').click(), 1`)
+    const plus = await until(`(() => { const m = document.querySelector('.ddp-home .ddp-askplus .ddp-menu'); return m ? [...m.querySelectorAll('[role=menuitem]')].map((x) => x.innerText.trim()).join('|') : '' })()`, 3000)
+    await sleep(500) // 菜单淡入完再拍
+    await shot('17-home-plus')
+    await page(`document.querySelector('.ddp-home .ddp-askplus > .ddp-btn').click(), 1`)
+    check('首页（2.0）：没有大标题和「从模板开始」，「＋」里是 打开 HTML… / 从设计包开始… / 参考图… / 品牌设计系统…', plus === '打开 HTML…|从设计包开始…|参考图…|品牌设计系统…' && await page(`!document.querySelector('.ddp-home .ddp-hero, .ddp-home .ddp-tplstart, .ddp-home .ddp-ways')`), plus)
+    const img = await page(`fetch('/dsh-design-studio/api/showcase?f=alley-noodles-1.webp').then((r) => ({ s: r.status, type: r.headers.get('content-type') }))`)
+    const bad = await page(`Promise.all(['../showcase.json', 'nope.webp'].map((f) => fetch('/dsh-design-studio/api/showcase?f=' + encodeURIComponent(f)).then((r) => r.status)))`)
+    check(`风格库：首页摆着 ${want.length} 套风格卡，样板图取得到、清单外的不给`, n === want.length && img.s === 200 && /webp/.test(img.type || '') && bad.every((x) => x === 404), JSON.stringify({ n, img, bad }))
+    await page(`(() => { const w = document.querySelector('.ddp-home .ddp-sw'); w.scrollIntoView({ block: 'start' }); return 1 })()`)
+    await sleep(2500)
+    const loaded = await page(`(() => { const r = document.querySelector('.ddp-home .ddp-homebd').getBoundingClientRect(); const im = [...document.querySelectorAll('.ddp-home .ddp-swc img')].filter((i) => { const b = i.getBoundingClientRect(); return b.bottom > r.top && b.top < r.bottom && b.width > 0 }); return { vis: im.length, ok: im.filter((i) => i.complete && i.naturalWidth > 0).length } })()`)
+    check('风格库：看得见的卡片样板图都载出来了', loaded.vis > 0 && loaded.ok === loaded.vis, JSON.stringify(loaded))
+    await shot('17-wall')
+    // 类型「App」：只剩有 App 样板的那几套，卡片上是 App 的样板；点回「全部」
+    const nApp = want.filter((x) => x.samples.some((m) => m.kind === 'app')).length
+    await page(`[...document.querySelectorAll('.ddp-home .ddp-swf1 button')].find((b) => /^App/.test(b.innerText.trim())).click(), 1`)
+    await sleep(500)
+    const appShown = await page(`({ n: document.querySelectorAll('.ddp-home .ddp-swc').length, k: [...document.querySelectorAll('.ddp-home .ddp-swc .tr .k')].every((x) => /^App/.test(x.textContent)) })`)
+    await page(`document.querySelector('.ddp-home .ddp-swf1 button').click(), 1`)
+    await sleep(400)
+    check('风格库：点「App」只剩有 App 样板的几套，点回「全部」都回来', appShown.n === nApp && appShown.k && await page(`document.querySelectorAll('.ddp-home .ddp-swc').length`) === want.length, JSON.stringify({ appShown, nApp }))
+    // 悬停：三屏的手机左右散开
+    const hc = await page(`(() => { const c = [...document.querySelectorAll('.ddp-home .ddp-swc')].find((x) => x.querySelector('.ddp-dev.phone.back')); c.scrollIntoView({ block: 'center' }); const b = c.getBoundingClientRect(); return { id: c.dataset.id, x: b.left + b.width / 2, y: b.top + b.height / 3 } })()`)
+    await sleep(400)
+    await chrome.cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: hc.x, y: hc.y }, sessionId)
+    await sleep(900)
+    const spread = await page(`getComputedStyle(document.querySelector('.ddp-home .ddp-swc[data-id="${hc.id}"] .ddp-dev.phone.back.l')).opacity`)
+    check('风格库：悬停三屏的卡，后面两台手机散开', +spread > 0.5, String(spread))
+    await shot('17-wall-hover')
+    await chrome.cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 }, sessionId)
+    // 详情：点第一张 → 整套样板横着摆；开着设计时有「试穿到…」
+    const first = want[0]
+    await page(`document.querySelector('.ddp-home .ddp-swc[data-id="${first.id}"]').click(), 1`)
+    const det = await until(`(() => { const d = document.querySelector('.ddp-home .ddp-swd'); return d && d.querySelectorAll('.strip .sc').length ? { sc: d.querySelectorAll('.strip .sc').length, h2: d.querySelector('h2').innerText, acts: [...d.querySelectorAll('.acts .dd-bt')].map((b) => b.innerText.trim()), back: !!document.querySelector('.ddp-home .ddp-homebar .lf .ddp-btn') } : null })()`, 5000)
+    await sleep(1500)
+    await shot('17-wall-detail')
+    check('风格库详情：整套样板都在、有「试穿到…」和「用这套开做」、左上有返回', !!det && det.sc === first.samples[0].screens.length && det.back && det.acts.some((x) => /^试穿到/.test(x)) && det.acts.includes('用这套开做'), JSON.stringify(det))
+    // Esc 先关详情，首页还在
+    await page(`document.querySelector('.ddp-home .ddp-swd h2').click(), 1`)
+    for (const type of ['keyDown', 'keyUp']) await chrome.cdp('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }, sessionId)
+    const escOk = await until(`!document.querySelector('.ddp-home .ddp-swd') && !!document.querySelector('.ddp-home .ddp-swgrid')`, 3000)
+    check('风格库详情：Esc 先回列表，首页没收起', escOk && await page(`!!document.querySelector('.ddp-home.over')`))
+    // 用这套开做：回列表、输入框的风格换成这套、提示「已选…」
+    await page(`document.querySelector('.ddp-home .ddp-swc[data-id="${first.id}"]').click(), 1`)
+    await until(`!!document.querySelector('.ddp-home .ddp-swd .acts .dd-bt.pri')`, 3000)
+    await page(`document.querySelector('.ddp-home .ddp-swd .acts .dd-bt.pri').click(), 1`)
+    const used = await until(`(() => { const c = document.querySelector('.ddp-home .ddp-ask .chip.on'); return c && !document.querySelector('.ddp-home .ddp-swd') ? c.innerText + ' | ' + (document.activeElement && document.activeElement.className) : '' })()`, 3000)
+    const nm = await page(`document.querySelector('.ddp-home .ddp-swc[data-id="${first.id}"]').getAttribute('aria-label').split(' — ')[0]`)
+    // 回列表不再整页「浮上来」一遍：首页那几块和卡片的入场动画都已经走完
+    const still = await page(`(() => { const s = document.querySelector('.ddp-home .ddp-start'); return s.getAnimations ? s.getAnimations({ subtree: true }).filter((a) => a.playState === 'running' && /ddp-(rise|swin)/.test(a.animationName || '')).map((a) => a.animationName + ':' + (a.effect && a.effect.target && a.effect.target.className)).join(',') : '' })()`)
+    check('风格库「用这套开做」：回到列表，输入框选好了这套风格、光标在输入框里，页面不重新浮上来', /ddp-askta/.test(used || '') && !!nm && used.includes(nm) && !still, JSON.stringify({ used, nm, still }))
+    await sleep(400)
+    await shot('17-wall-used')
+    // 换一套深浅（DSH 现在是深色就看浅色，反过来也一样），看完换回来
+    const wasDark = await page(`document.body.hasAttribute('data-ds-dark-theme')`)
+    await page(wasDark ? `document.body.removeAttribute('data-ds-dark-theme'), 1` : `document.body.setAttribute('data-ds-dark-theme', ''), 1`)
+    await page(`document.querySelector('.ddp-home .ddp-sw').scrollIntoView({ block: 'start' }), 1`)
+    await sleep(1200)
+    await shot('17-wall-' + (wasDark ? 'light' : 'dark'))
+    await page(`document.querySelector('.ddp-home .ddp-swc').click(), 1`)
+    await sleep(1500)
+    await shot('17-wall-detail-' + (wasDark ? 'light' : 'dark'))
+    await page(`document.querySelector('.ddp-homebd').scrollTop = 0, 1`)
+    await page(`document.querySelector('.ddp-home .ddp-homebar .lf .ddp-btn').click(), 1`)
+    await sleep(800)
+    await page(`document.querySelector('.ddp-homebd').scrollTop = 0, 1`)
+    await sleep(600)
+    await shot('17-home-' + (wasDark ? 'light' : 'dark'))
+    await page(wasDark ? `document.body.setAttribute('data-ds-dark-theme', ''), 1` : `document.body.removeAttribute('data-ds-dark-theme'), 1`)
+    await until(`!document.querySelector('.ddp-home .ddp-swd')`, 3000)
+    // 自动聚焦不展开类型（不然和下面风格库那排类型重复）；点一下输入框才展开。展开着时 Esc 照样收起叠层首页（类型那排不算菜单）
+    const ta = await page(`(() => { const r = document.querySelector('.ddp-home .ddp-askta').getBoundingClientRect(); return { x: r.left + 40, y: r.top + 20 } })()`)
+    for (const type of ['mousePressed', 'mouseReleased']) await chrome.cdp('Input.dispatchMouseEvent', { type, x: ta.x, y: ta.y, button: 'left', clickCount: 1 }, sessionId)
+    const kOpen = await until(`document.querySelector('.ddp-home .ddp-ask .chip.kindc').getAttribute('aria-expanded') === 'true'`, 2000)
+    for (const type of ['keyDown', 'keyUp']) await chrome.cdp('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }, sessionId)
+    const escHome = await until(`!document.querySelector('.ddp-home.over')`, 3000)
+    check('叠层首页：类型那两排展开着时按 Esc 也能收起首页', kOpen && escHome, JSON.stringify({ kOpen, escHome }))
+    await page(`document.querySelector('.ddp-top .dd-logo').click(), 1`)
+    await until(`!!document.querySelector('.ddp-home .ddp-askta')`, 10000)
+    await sleep(500)
+    const autoFocused = await page(`document.activeElement === document.querySelector('.ddp-home .ddp-askta')`)
+    const autoCalm = await page(`document.querySelector('.ddp-home .ddp-ask .chip.kindc').getAttribute('aria-expanded') !== 'true'`)
+    check('叠层首页：重新打开时光标在输入框里，但类型那两排先收着（不和风格库那排重复）', autoFocused && autoCalm, JSON.stringify({ autoFocused, autoCalm }))
+  }
+  // ⑰ 市场 / 我的（2.0 打磨）：每页深浅各拍一张，页签、分段、详情都点得通
+  const libCheck = async () => {
+    const tab = (where, name) => page(`(() => { const b = [...document.querySelectorAll('${where} [role=tab]')].find((x) => x.getClientRects().length && x.innerText.trim() === '${name}'); if (b) b.click(); return !!b })()`)
+    const both = async (name) => {
+      await sleep(900)
+      await shot(name)
+      const wasDark = await page(`document.body.hasAttribute('data-ds-dark-theme')`)
+      await page(wasDark ? `document.body.removeAttribute('data-ds-dark-theme'), 1` : `document.body.setAttribute('data-ds-dark-theme', ''), 1`)
+      await sleep(700)
+      await shot(name + (wasDark ? '-light' : '-dark'))
+      await page(wasDark ? `document.body.setAttribute('data-ds-dark-theme', ''), 1` : `document.body.removeAttribute('data-ds-dark-theme'), 1`)
+    }
+    await tab('.ddp-home', '市场')
+    const n = await until(`document.querySelectorAll('.ddp-libwrap .ddp-market .ddp-mk').length`, 20000)
+    await page(`(() => { const im = [...document.querySelectorAll('.ddp-libwrap .ddp-market img')]; return Promise.all(im.slice(0, 8).map((i) => i.complete ? 1 : new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, 4000) }))).then(() => im.length) })()`)
+    await both('19-market')
+    await page(`document.querySelector('.ddp-libwrap .ddp-market .ddp-mk .th').click(), 1`)
+    const det = await until(`!!document.querySelector('.ddp-libwrap .ddp-mkd .stage img, .ddp-libwrap .ddp-mkd .stage .ddp-libnone')`, 30000)
+    await until(`!!document.querySelector('.ddp-libwrap .ddp-mkd .stage img')`, 30000)
+    await both('19-market-detail')
+    await page(`document.querySelector('.ddp-libwrap .ddp-homebar .lf .ddp-btn.lead').click(), 1`)
+    const back = await until(`!document.querySelector('.ddp-libwrap .ddp-mkd') && document.querySelectorAll('.ddp-libwrap .ddp-mk').length > 0`, 5000)
+    check('市场：卡片摆出来、点开详情有样图、左上返回回到列表', n > 0 && det && back, JSON.stringify({ n, det, back }))
+    await tab('.ddp-libwrap', '我的')
+    const wk = await until(`document.querySelectorAll('.ddp-libwrap .ddp-workswrap .ddp-work').length`, 10000)
+    await both('19-mine')
+    await page(`[...document.querySelectorAll('.ddp-libwrap .ddp-mineseg button')][1].click(), 1`)
+    await sleep(500)
+    await both('19-mine-frames')
+    await page(`[...document.querySelectorAll('.ddp-libwrap .ddp-mineseg button')][2].click(), 1`)
+    const ins = await until(`!!document.querySelector('.ddp-libwrap .ddp-insp')`, 5000)
+    await both('19-mine-inspire')
+    check('我的：设计 / 外壳 / 灵感 三段都点得开', wk > 0 && ins, JSON.stringify({ wk, ins }))
+    await tab('.ddp-libwrap', '风格库')
+    await until(`!document.querySelector('.ddp-libwrap')`, 3000)
+  }
+  // 打磨用：只拍设计台那一栏，深浅各一张；最后把窗口变窄再拍几页
+  const polishShots = async () => {
+    const pane = `(() => { const d = [...document.querySelectorAll('.ddp')].find((x) => x.getClientRects().length && x.getBoundingClientRect().width > 100); const r = d.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height } })()`
+    const pshot = async (name) => {
+      await sleep(900)
+      const r = await page(pane)
+      const { data } = await chrome.cdp('Page.captureScreenshot', { format: 'png', clip: { x: r.x, y: r.y, width: r.w, height: r.h, scale: 1 } }, sessionId)
+      fs.writeFileSync(path.join(SHOTS, `p-${name}.png`), Buffer.from(data, 'base64'))
+    }
+    const wasDark = await page(`document.body.hasAttribute('data-ds-dark-theme')`)
+    const theme = (dark) => page(dark ? `document.body.setAttribute('data-ds-dark-theme', ''), 1` : `document.body.removeAttribute('data-ds-dark-theme'), 1`)
+    const both = async (name) => { await theme(true); await pshot(name + '-d'); await theme(false); await pshot(name + '-l'); await theme(wasDark) }
+    const click = (sel, text) => page(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.getClientRects().length && (${JSON.stringify(text || '')} === '' || x.innerText.trim().startsWith(${JSON.stringify(text || '')}))); if (b) b.click(); return !!b })()`)
+    const scrollTo = (y) => page(`(() => { const m = [...document.querySelectorAll('.ddp-libwrap .bd, .ddp-homebd')].find((x) => x.getClientRects().length); if (m) m.scrollTop = ${y}; return 1 })()`)
+    const typeInto = async (sel, text) => {
+      await page(`document.querySelector(${JSON.stringify(sel)}).focus(), 1`)
+      if (!(await page(`document.activeElement === document.querySelector(${JSON.stringify(sel)})`))) return false
+      await chrome.cdp('Input.insertText', { text }, sessionId)
+      return true
+    }
+    // 首页：顶上 / 往下滚到风格墙
+    await scrollTo(0); await both('home')
+    await scrollTo(480); await both('home-wall')
+    // 风格详情：幻灯片和海报那两套（设备框不一样）
+    const want = JSON.parse(fs.readFileSync(path.join(ROOT, 'lib', 'showcase.json'), 'utf8'))
+    for (const k of ['slides', 'poster', 'email']) {
+      const x = want.find((y) => y.samples[0].kind === k) || want.find((y) => y.samples.some((m) => m.kind === k))
+      if (!x) continue
+      await click(`.ddp-home .ddp-swc[data-id="${x.id}"]`)
+      await until(`!!document.querySelector('.ddp-home .ddp-swd .strip .sc')`, 5000)
+      await click('.ddp-home .ddp-swseg button', want.find((y) => y.id === x.id).samples.find((m) => m.kind === k) ? '' : '')
+      await sleep(800)
+      await both('wall-detail-' + k)
+      await click('.ddp-home .ddp-homebar .lf .ddp-btn.lead')
+      await until(`!document.querySelector('.ddp-home .ddp-swd')`, 3000)
+    }
+    // 组件库：列表 / 详情
+    await click('.ddp-home [role=tab]', '组件库')
+    await until(`document.querySelectorAll('.ddp-mt').length > 10`, 10000)
+    await sleep(2500); await both('motion')
+    await click('.ddp-mt .nm')
+    await until(`!!document.querySelector('.ddp-mtd pre.rc')`, 8000)
+    await sleep(1200); await both('motion-detail')
+    await click('.ddp-libwrap .ddp-homebar .lf .ddp-btn.lead')
+    // 市场：模板（收藏两张）/ 设计系统（+详情）/ 风格（存一张）
+    await click('.ddp-libwrap [role=tab]', '市场')
+    await until(`document.querySelectorAll('.ddp-libwrap .ddp-mk').length`, 20000)
+    await page(`[...document.querySelectorAll('.ddp-libwrap .ddp-mk .nm .fav')].slice(0, 2).forEach((b) => b.click()), 1`)
+    await sleep(600); await both('market')
+    if (await click('.ddp-libwrap .ddp-market .mktabs button', '设计系统')) {
+      await sleep(800); await both('market-sys')
+      await click('.ddp-libwrap .ddp-market .ddp-mk .th')
+      await until(`!!document.querySelector('.ddp-libwrap .ddp-mkd .stage img')`, 30000)
+      await both('market-sys-detail')
+      await click('.ddp-libwrap .ddp-homebar .lf .ddp-btn.lead')
+      await sleep(500)
+    }
+    if (await click('.ddp-libwrap .ddp-market .mktabs button', '风格')) {
+      await sleep(800)
+      await page(`(() => { const b = document.querySelector('.ddp-libwrap .ddp-market .ddp-sc button.rm'); if (b) b.click(); return 1 })()`)
+      await sleep(600); await both('market-styles')
+    }
+    await click('.ddp-libwrap .ddp-market .mktabs button', '模板')
+    await click('.ddp-libwrap .ddp-market .ddp-mk .th')
+    await until(`!!document.querySelector('.ddp-libwrap .ddp-mkd .stage img')`, 30000)
+    await both('market-detail')
+    await click('.ddp-libwrap .ddp-homebar .lf .ddp-btn.lead')
+    // 我的：设计 / 外壳 / 灵感（存一个网址，收藏和风格上面已经有了）
+    await click('.ddp-libwrap [role=tab]', '我的')
+    await until(`document.querySelectorAll('.ddp-libwrap .ddp-workswrap .ddp-work').length`, 10000)
+    await both('mine')
+    await click('.ddp-libwrap .ddp-mineseg button', '外壳'); await both('mine-frames')
+    await click('.ddp-libwrap .ddp-mineseg button', '灵感')
+    await until(`!!document.querySelector('.ddp-libwrap .ddp-insp')`, 5000)
+    if (await typeInto('.ddp-libwrap .ddp-urlform input', 'https://example.com/brand')) { await sleep(200); await click('.ddp-libwrap .ddp-urlform button[type=submit]'); await sleep(800) }
+    await both('mine-inspire')
+    // 窄栏：窗口窄 420，几页各拍一张深色
+    const vw = await page('innerWidth')
+    const vh = await page('innerHeight')
+    await chrome.cdp('Emulation.setDeviceMetricsOverride', { width: vw - 420, height: vh, deviceScaleFactor: 0, mobile: false }, sessionId)
+    await sleep(1200)
+    await theme(true)
+    await pshot('narrow-mine-inspire')
+    await click('.ddp-libwrap [role=tab]', '市场'); await sleep(800); await pshot('narrow-market')
+    await click('.ddp-libwrap [role=tab]', '组件库'); await sleep(2000); await pshot('narrow-motion')
+    await click('.ddp-libwrap [role=tab]', '风格库'); await until(`!document.querySelector('.ddp-libwrap')`, 3000)
+    await scrollTo(0); await pshot('narrow-home')
+    await scrollTo(480); await pshot('narrow-home-wall')
+    await click('.ddp-home .ddp-swc'); await until(`!!document.querySelector('.ddp-home .ddp-swd .strip .sc')`, 5000); await pshot('narrow-wall-detail')
+    await click('.ddp-home .ddp-homebar .lf .ddp-btn.lead')
+    await theme(wasDark)
+    await chrome.cdp('Emulation.clearDeviceMetricsOverride', {}, sessionId)
+    await sleep(800)
+    const pane0 = await page(pane)
+    check('打磨截图：各页都拍到了', fs.readdirSync(SHOTS).filter((f) => f.startsWith('p-')).length >= 30 && pane0.w > 100, String(fs.readdirSync(SHOTS).filter((f) => f.startsWith('p-')).length))
+  }
   if (MODE_ONLY) { await modeCheck(); logCheck(); throw MODE_DONE }
+  if (ONLY_POLISH) {
+    fs.mkdirSync(WEBD, { recursive: true })
+    fs.writeFileSync(path.join(WEBD, 'index.html'), '<!doctype html><html><head><meta charset="utf-8"><title>网页</title></head><body><h1>网页</h1></body></html>')
+    await say('OPEN-WEB 打开网页')
+    await until(`!!document.querySelector('.ddp-top .dd-logo')`, 30000)
+    await page(`document.querySelector('.ddp-top .dd-logo').click(), 1`)
+    check('打磨截图：先回到设计台首页', await until(`!!document.querySelector('.ddp-home .ddp-askta')`, 20000))
+    await polishShots()
+    logCheck()
+    throw MODE_DONE
+  }
+  if (ONLY_LIB) {
+    fs.mkdirSync(WEBD, { recursive: true })
+    fs.writeFileSync(path.join(WEBD, 'index.html'), '<!doctype html><html><head><meta charset="utf-8"><title>网页</title></head><body><h1>网页</h1></body></html>')
+    await say('OPEN-WEB 打开网页')
+    await until(`!!document.querySelector('.ddp-top .dd-logo')`, 30000)
+    await page(`document.querySelector('.ddp-top .dd-logo').click(), 1`)
+    check('市场 / 我的：先回到设计台首页', await until(`!!document.querySelector('.ddp-home .ddp-askta')`, 20000))
+    await libCheck()
+    logCheck()
+    throw MODE_DONE
+  }
+  if (ONLY_WALL) {
+    fs.mkdirSync(WEBD, { recursive: true })
+    fs.writeFileSync(path.join(WEBD, 'index.html'), '<!doctype html><html><head><meta charset="utf-8"><title>网页</title></head><body><h1>网页</h1></body></html>')
+    await say('OPEN-WEB 打开网页')
+    await until(`!!document.querySelector('.ddp-top .dd-logo')`, 30000)
+    await page(`document.querySelector('.ddp-top .dd-logo').click(), 1`)
+    check('风格库：先回到设计台首页', await until(`!!document.querySelector('.ddp-home .ddp-askta')`, 20000))
+    await wallCheck()
+    logCheck()
+    throw MODE_DONE
+  }
+  if (ONLY_MOTION) {
+    fs.mkdirSync(WEBD, { recursive: true })
+    fs.writeFileSync(path.join(WEBD, 'index.html'), '<!doctype html><html><head><meta charset="utf-8"><title>网页</title></head><body><h1>网页</h1></body></html>')
+    await say('OPEN-WEB 打开网页')
+    await until(`!!document.querySelector('.ddp-top .dd-logo')`, 30000)
+    await page(`document.querySelector('.ddp-top .dd-logo').click(), 1`)
+    check('组件库：先回到设计台首页', await until(`!!document.querySelector('.ddp-home .ddp-askta')`, 20000))
+    await motionCheck()
+    logCheck()
+    throw MODE_DONE
+  }
   if (ONLY_28) { await tuneCheck(); await bigCheck(); await modeCheck(); logCheck(); throw MODE_DONE }
 
   // ②0 第一屏边写边看：右侧栏关着，草稿一开始流就弹出来，不等文件落地
@@ -2400,7 +2745,7 @@ addEventListener('drop', (e) => { e.preventDefault(); document.body.setAttribute
       fs.writeFileSync(path.join(od, 'frame.json'), JSON.stringify({ id: 'old-side', name: '旧侧栏', size: [360, 720], css: [], frames: [{ id: 'side', file: 'side.html', name: '侧栏', slots: { main: '侧栏内容' } }] }))
       fs.writeFileSync(path.join(od, 'side.html'), '<!doctype html><html><head><meta charset="utf-8"><meta name="dsh-design" content="framed 360x720"></head><body><div data-frame="old-side/side"><div data-slot="main"></div></div></body></html>')
     }
-    await page(`(() => { const b = [...document.querySelectorAll('.ddp-home [role=tab], .ddp-home button')].find((x) => x.innerText.trim() === '我的作品'); if (b) b.click(); return !!b })()`)
+    await page(`(() => { const b = [...document.querySelectorAll('.ddp-home [role=tab]')].find((x) => x.innerText.trim() === '我的'); if (b) b.click(); return !!b })()`)
     await until(`!!document.querySelector('.ddp .mktabs')`, 8000)
     await page(`[...document.querySelectorAll('.ddp .mktabs button')][1].click(), 1`)
     await until(`document.querySelectorAll('.ddp-frm').length >= 2`, 8000)
@@ -2421,8 +2766,11 @@ addEventListener('drop', (e) => { e.preventDefault(); document.body.setAttribute
     try { trashed = fs.readdirSync(path.join(HOME, '.dsh', 'design-frames', '.trash')) } catch { /* 没挪 */ }
     check('我的作品 › 外框 ⋯ 删除：再点一下确认 → 卡片没了、提示「外框已删除」，文件夹挪进外框库的 .trash', delGo === 'ok' && delGone && trashed.length === 1, JSON.stringify({ delGo, delGone, trashed }))
     await shot('11b-works-frames')
-    await page(`(() => { const b = [...document.querySelectorAll('.ddp-libwrap [role=tab], .ddp-libwrap button')].find((x) => x.innerText.trim() === '首页'); if (b) b.click(); return !!b })()`)
+    await page(`(() => { const b = [...document.querySelectorAll('.ddp-libwrap [role=tab], .ddp-libwrap button')].find((x) => x.innerText.trim() === '风格库'); if (b) b.click(); return !!b })()`)
     await until(`!document.querySelector('.ddp-libwrap')`, 3000)
+    await motionCheck()
+    await wallCheck()
+    await libCheck()
   }
   await chrome.cdp('Emulation.setFocusEmulationEnabled', { enabled: false }, sessionId).catch(() => {})
   await tuneCheck()

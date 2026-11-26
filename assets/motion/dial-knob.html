@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>咔哒旋钮</title>
+<script type="application/json" id="meta">{"id":"dial-knob","zh":"咔哒旋钮","en":"Detent Dial","cat":"slider","desc":"拖着转，一格一格咔哒落位","desc_en":"Drag to turn; it clicks into each notch","needs":"js","play":"drag","hint":"按住转一转","hint_en":"Drag to turn","source":null,"prompt":"咔哒旋钮：一颗带细纹理的金属感圆钮，外圈一圈 25 根刻度（-135° 到 135°）。按住拖动旋转，值按格吸附，每跨过一格旋钮轻微缩一下并让对应刻度亮起（已经过的刻度用主色、当前格更长更亮）；中间是等宽大数字，换数字时上下轻微位移。松手后用弹簧落到最近一格。键盘左右键也能调。颜色读 --color-surface / --color-text / --color-muted / --color-primary。","prompt_en":"Detent dial: 118px textured metal knob ringed by 25 ticks (-135° to 135°). Drag to rotate; values snap per step; each new step pulses the knob to .97 and lights ticks (passed in --color-primary, current longer, glowing). The tabular center number slides on change. Release springs to the nearest step; arrow keys work. Reads --color-surface / --color-text / --color-muted / --color-primary; reduced motion: instant."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#9a9993;--color-line:rgba(20,20,19,.1);--color-primary:#ff7a1a;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#6b6a66;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 咔哒旋钮。颜色读设计变量：--color-surface / --color-text / --color-muted / --color-primary */
+.c-dial-knob{--dl-size:118px;--dl-acc:var(--color-primary,#ff7a1a);position:relative;width:calc(var(--dl-size) + 52px);height:calc(var(--dl-size) + 52px);display:grid;place-items:center;font-family:var(--font-sans,system-ui);outline:none;touch-action:none;cursor:grab}
+.c-dial-knob.drag{cursor:grabbing}
+.c-dial-knob .dl-ticks{position:absolute;inset:0}
+.c-dial-knob .dl-ticks i{position:absolute;left:50%;top:50%;width:2px;height:7px;margin:-3.5px 0 0 -1px;border-radius:2px;background:var(--color-muted,#9a9993);opacity:.45;transform:rotate(var(--a)) translateY(calc(var(--dl-size)/-2 - 15px));transition:background-color .18s,opacity .18s,height .25s cubic-bezier(.3,1.5,.5,1),margin .25s cubic-bezier(.3,1.5,.5,1)}
+.c-dial-knob .dl-ticks i.on{background:var(--dl-acc);opacity:1}
+.c-dial-knob .dl-ticks i.cur{height:13px;margin-top:-6.5px;box-shadow:0 0 8px color-mix(in srgb,var(--dl-acc) 70%,transparent)}
+.c-dial-knob .dl-knob{position:relative;width:var(--dl-size);height:var(--dl-size);border-radius:50%;background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--color-surface,#fff) 100%,#fff 30%),var(--color-surface,#fff) 60%),repeating-conic-gradient(from 0deg,rgba(0,0,0,.025) 0 2deg,transparent 2deg 4deg);background-blend-mode:normal;box-shadow:inset 0 1px 1px rgba(255,255,255,.7),inset 0 -2px 4px rgba(0,0,0,.08),0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 3px 6px rgba(0,0,0,.08),0 18px 36px -12px rgba(0,0,0,.35);transform:rotate(var(--r,0deg)) scale(var(--s,1));transition:scale .12s}
+.c-dial-knob .dl-knob::before{content:"";position:absolute;inset:9px;border-radius:50%;background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--color-text,#141413) 6%,transparent) 0 1.5deg,transparent 1.5deg 6deg);-webkit-mask:radial-gradient(circle,transparent 62%,#000 63%);mask:radial-gradient(circle,transparent 62%,#000 63%)}
+.c-dial-knob .dl-knob::after{content:"";position:absolute;left:50%;top:12px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--dl-acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--dl-acc) 22%,transparent)}
+.c-dial-knob.tick .dl-knob{scale:.97}
+.c-dial-knob .dl-val{position:absolute;display:grid;justify-items:center;gap:1px;pointer-events:none}
+.c-dial-knob .dl-num{height:30px;overflow:hidden;font:600 26px/30px var(--font-sans,system-ui);font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:var(--color-text,#141413)}
+.c-dial-knob .dl-num b{display:block;font-weight:inherit}
+.c-dial-knob .dl-num.up b{animation:dl-up .22s cubic-bezier(.2,.8,.2,1)}
+.c-dial-knob .dl-num.down b{animation:dl-down .22s cubic-bezier(.2,.8,.2,1)}
+.c-dial-knob .dl-unit{font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--color-muted,#9a9993)}
+.c-dial-knob:focus-visible .dl-knob{outline:2px solid var(--dl-acc);outline-offset:4px}
+@keyframes dl-up{from{transform:translateY(55%);opacity:.2}}
+@keyframes dl-down{from{transform:translateY(-55%);opacity:.2}}
+@media (prefers-reduced-motion:reduce){.c-dial-knob *{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-dial-knob" data-comp="dial-knob" role="slider" tabindex="0" aria-label="温度" aria-valuemin="16" aria-valuemax="40" aria-valuenow="24" data-min="16" data-max="40" data-value="24" data-unit="°C">
+  <div class="dl-ticks"></div>
+  <div class="dl-knob"></div>
+  <div class="dl-val"><div class="dl-num"><b>24</b></div><div class="dl-unit">°C</div></div>
+</div>
+</div>
+<script data-comp>
+/* 咔哒旋钮逻辑：按住拖 → 角度 → 吸附到格；松手弹簧落位。一页可放多个。 */
+(() => {
+  const A0 = -135, A1 = 135
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.querySelectorAll('.c-dial-knob').forEach((el) => {
+    const min = +el.dataset.min || 0, max = +el.dataset.max || 10, steps = max - min
+    const knob = el.querySelector('.dl-knob'), num = el.querySelector('.dl-num'), ticksEl = el.querySelector('.dl-ticks')
+    ticksEl.innerHTML = Array.from({ length: steps + 1 }, (_, i) => `<i style="--a:${A0 + (A1 - A0) * i / steps}deg"></i>`).join('')
+    const ticks = [...ticksEl.children]
+    let ang = A0 + (A1 - A0) * ((+el.dataset.value - min) / steps), val = +el.dataset.value, v = 0, goal = ang, raf = 0, drag = null
+    const toVal = (a) => Math.round((a - A0) / (A1 - A0) * steps) + min
+    const toAng = (x) => A0 + (A1 - A0) * (x - min) / steps
+    const paint = () => {
+      knob.style.setProperty('--r', ang.toFixed(2) + 'deg')
+      const nv = Math.max(min, Math.min(max, toVal(ang)))
+      if (nv !== val) {
+        num.classList.remove('up', 'down'); void num.offsetWidth; num.classList.add(nv > val ? 'up' : 'down')
+        num.firstChild.textContent = nv; val = nv; el.setAttribute('aria-valuenow', nv); el.dataset.value = nv
+        el.classList.add('tick'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('tick'), 70)
+        el.dispatchEvent(new CustomEvent('dial', { detail: nv }))
+      }
+      ticks.forEach((t, i) => { t.classList.toggle('on', i <= val - min); t.classList.toggle('cur', i === val - min) })
+    }
+    const spring = () => { // 弹簧落到目标角度
+      const step = () => {
+        if (reduced) { ang = goal; v = 0 } else { const a = -260 * (ang - goal) - 22 * v; v += a / 60; ang += v / 60 }
+        paint(); raf = Math.abs(ang - goal) > 0.05 || Math.abs(v) > 0.05 ? requestAnimationFrame(step) : 0
+        if (!raf) { ang = goal; paint() }
+      }
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(step)
+    }
+    const angleAt = (e) => { const r = el.getBoundingClientRect(); return Math.atan2(e.clientX - (r.left + r.width / 2), -(e.clientY - (r.top + r.height / 2))) * 180 / Math.PI }
+    el.addEventListener('pointerdown', (e) => { cancelAnimationFrame(raf); raf = 0; el.setPointerCapture(e.pointerId); el.classList.add('drag'); drag = { a: angleAt(e), base: ang } })
+    el.addEventListener('pointermove', (e) => {
+      if (!drag) return; let d = angleAt(e) - drag.a; if (d > 180) d -= 360; if (d < -180) d += 360
+      drag.a += d; drag.base = Math.max(A0 - 8, Math.min(A1 + 8, drag.base + d))
+      // 越界有阻尼；格子之间轻微吸附，手感像有棘轮
+      const raw = Math.max(A0, Math.min(A1, drag.base)), stepA = (A1 - A0) / steps, near = toAng(toVal(raw))
+      ang = raw + (near - raw) * 0.35 + (drag.base - raw) * 0.3; paint()
+    })
+    const end = () => { if (!drag) return; drag = null; el.classList.remove('drag'); goal = toAng(Math.max(min, Math.min(max, toVal(ang)))); spring() }
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end)
+    el.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!d) return; e.preventDefault(); goal = toAng(Math.max(min, Math.min(max, val + d))); spring() })
+    el.dlTo = (x) => { goal = toAng(Math.max(min, Math.min(max, x))); spring() } // 给演示舞台用
+    paint()
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3))
+  fit(); addEventListener('resize', fit)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const seq = [31, 27, 36, 22, 24]; let i = 0
+  const DEMO = {
+    settle () { el.dlTo(31) }, // 落定状态：31°
+    loop (later) { el.dlTo(seq[i++ % seq.length]); later(() => DEMO.loop(later), 1500) },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>
