@@ -8,7 +8,7 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 import { writeZip, readZip, crc32 } from '../lib/gallery/zip.js'
 import { packDesign, zipOf, stripMeta, splitTitle, buildManifest } from '../lib/gallery/pack.js'
-import { imageMeta, localPathIn, checkPack, checkMarkup, inlineData, textFlags } from '../lib/gallery/policy.js'
+import { imageMeta, localPathIn, checkPack, checkMarkup, inlineData, textFlags, checkManifest } from '../lib/gallery/policy.js'
 import { visibleText } from '../lib/gallery/html.js'
 import { preparePack, installPack, slugOf, baseFor } from '../lib/gallery/use.js'
 import { createLibrary, sha256 } from '../lib/works.js'
@@ -728,6 +728,16 @@ Monday</text><path d="M139 2045 1234 L0 0"/></svg>`
 const m2 = buildManifest({ existing: { format: 1, type: 'template', title: { zh: '旧名' }, kind: 'app', screens: [{ file: 'menu.html', title: { zh: '菜单页' } }], license: 'CC-BY-4.0', from: { id: 'ann__coffee', rev: 'abc1234' } }, screens: ['home.html', 'menu.html'], htmls: new Map([['home.html', page('首页', '')], ['menu.html', page('菜单', '')]]) })
 check('清单：已有的名字、屏名、授权留着，新屏补上，原作带上', m2.title.zh === '旧名' && m2.screens[1].title.zh === '菜单页' && m2.screens[0].title.zh === '首页' && m2.license === 'CC-BY-4.0' && m2.derivedFrom === 'ann__coffee@abc1234' && !m2.from)
 
+// 嵌入式小屏：页面写 embedded 160x80，清单带上尺寸、检查也收
+const mEmb = buildManifest({ screens: ['home.html'], htmls: new Map([['home.html', page('首页', '').replace('content="app"', 'content="embedded 160x80"')]]) })
+check('清单：嵌入式小屏 160x80 的尺寸带上', mEmb.kind === 'embedded' && mEmb.size === '160x80', JSON.stringify({ kind: mEmb.kind, size: mEmb.size }))
+const embBad = checkManifest({ ...mEmb, license: 'CC0-1.0', title: { zh: '小屏' } }, { mode: 'share' })
+check('清单：嵌入式 160x80 的尺寸检查收', !embBad.some((e) => e.x === 'size') && !checkManifest({ ...mEmb, size: '1x2' }, { mode: 'share' }).some((e) => e.x === 'size') === false, JSON.stringify(embBad).slice(0, 300))
+// 网页写 160x80：网页收不下 → 打包不写尺寸，检查也不收（导入后按页面写的画幅）
+const mWebSmall = buildManifest({ screens: ['home.html'], htmls: new Map([['home.html', page('首页', '').replace('content="app"', 'content="web 160x80"')]]) })
+check('清单：网页写 160x80 → 不带尺寸', mWebSmall.kind === 'web' && mWebSmall.size === undefined, JSON.stringify({ kind: mWebSmall.kind, size: mWebSmall.size }))
+check('清单：网页 160x80 的尺寸检查不收，网页 960x640 收', checkManifest({ ...mEmb, kind: 'web', license: 'CC0-1.0', title: { zh: '小' } }, { mode: 'share' }).some((e) => e.x === 'size') && !checkManifest({ ...mEmb, kind: 'web', size: '960x640', license: 'CC0-1.0', title: { zh: '小' } }, { mode: 'share' }).some((e) => e.x === 'size'))
+
 // ── 落地 ──
 const zipBuf = zipOf(p1)
 const libDir = path.join(tmp, 'lib')
@@ -735,6 +745,14 @@ const library = createLibrary({ dir: libDir })
 const work = path.join(tmp, 'work')
 fs.mkdirSync(work)
 const prepared = preparePack(readZip(zipBuf).files)
+{
+  // 旧模板清单写了这个类型收不下的画幅（App 写 160x080）：不拦导入，当没写（导入后用页面写的）
+  const files = readZip(zipBuf).files.map((f) => (f.path === 'design.json' ? { path: f.path, data: Buffer.from(JSON.stringify({ ...JSON.parse(f.data.toString('utf8')), size: '160x080' })) } : f))
+  let pp = null, err = null
+  try { pp = preparePack(files) } catch (e) { err = e }
+  check('导入：清单画幅这个类型收不下 → 照样导入，尺寸当没写', !!pp && pp.manifest.size === undefined, err && JSON.stringify(err.errors || err.message).slice(0, 300))
+  check('分享检查照样拦它', checkManifest({ ...p1.manifest, size: '160x080' }, { mode: 'share' }).some((e) => e.x === 'size'))
+}
 const r1 = installPack(prepared, { base: work, name: '晨光咖啡', trust: 'zip', from: { zip: '晨光咖啡.zip' }, library })
 check('落地：放进 <会话目录>/<名字>', r1.dir === path.join(work, '晨光咖啡') && fs.existsSync(path.join(r1.dir, 'home.html')) && fs.existsSync(path.join(r1.dir, 'assets', 'cup.jpg')))
 check('落地：屏的顺序照清单', listScreens(r1.dir).join() === 'home.html,menu.html')

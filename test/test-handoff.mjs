@@ -11,7 +11,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import http from 'node:http'
-import { detectProject, projectFor, defaultFramework, routeOf, pagePathOf, sharedParts, slotHtml, isFramed, implUrl, implServe, handoffMd, handoffScreens, findHandoffScreen, buildHandoff, compareScreens, diffIn, blockAt, FRAMEWORKS, defaultDest, pickedDest, within, localOnly } from '../lib/handoff.js'
+import { IMAGE_FILE, imageDims, detectProject, projectFor, isCode, defaultFramework, routeOf, pagePathOf, sharedParts, slotHtml, isFramed, implUrl, implServe, handoffMd, handoffScreens, findHandoffScreen, buildHandoff, compareScreens, diffIn, blockAt, FRAMEWORKS, defaultDest, pickedDest, within, localOnly, collectEmbeddedFonts, embeddedAssetsMd, embeddedTextFonts } from '../lib/handoff.js'
+import { exportEmbeddedIcons, writeEmbeddedIcons, finishEmbeddedIcons, embeddedIconsMd } from '../lib/handoff-embedded.js'
+import zlib from 'node:zlib'
 import { compareTool, handoffTool, studio } from '../lib/index.js'
 import { createHub } from '../lib/serve.js'
 import { findBrowser, createBrowser } from '../lib/browser.js'
@@ -38,7 +40,7 @@ const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ha
   fs.writeFileSync(path.join(p, 'package.json'), JSON.stringify({ dependencies: { nuxt: '3', vue: '3' } }))
   check('项目：Nuxt 算 vue', detectProject(p).framework === 'vue' && detectProject(p).label === 'Nuxt')
 }
-check('框架：六种都有名字，新建命令带项目名占位（原生小程序、纯 HTML 没有脚手架）', Object.keys(FRAMEWORKS).join() === 'react,vue,next,html,uniapp,weapp' && FRAMEWORKS.react.create.includes('{name}') && FRAMEWORKS.uniapp.create.includes('{name}') && !FRAMEWORKS.html.create && !FRAMEWORKS.weapp.create)
+check('框架：八种都有名字，新建命令带项目名占位（原生小程序、纯 HTML、嵌入式没有脚手架）', Object.keys(FRAMEWORKS).join() === 'react,vue,next,html,uniapp,weapp,lvgl,qml' && FRAMEWORKS.react.create.includes('{name}') && FRAMEWORKS.uniapp.create.includes('{name}') && !FRAMEWORKS.html.create && !FRAMEWORKS.weapp.create)
 
 // ── 小程序项目（issue #4）：uni-app（命令行 / HBuilderX）、微信原生、Taro ──
 {
@@ -117,6 +119,8 @@ check('地址：端口 → localhost；本机地址原样；本地文件 → fil
   msg = ''
   try { implUrl('notes.txt', site) } catch (e) { msg = e.message }
   check('地址：不是 .html 的文件不比', /只比网页/.test(msg), msg)
+  fs.writeFileSync(path.join(site, 'shot.PNG'), 'x')
+  check('地址：截图文件（PNG / JPG）也能比，不带 #参数', implUrl('shot.PNG', site).endsWith('/shot.PNG') && IMAGE_FILE.test('a.jpeg') && !IMAGE_FILE.test('a.svg'))
   msg = ''
   try { implUrl(tmp) } catch (e) { msg = e.message }
   check('地址：没有 index.html 的文件夹不比', /index\.html/.test(msg), msg)
@@ -215,6 +219,7 @@ check('本机：localhost / 127.0.0.1 / ::1、本地文件算；外网、别的�
   check('monorepo 根目录：Nx 集成式（nx.json，根上没有 project.json）算；Nx 单项目（有 project.json）不算', isMono({ 'package.json': '{"devDependencies":{"nx":"20"}}', 'nx.json': '{}' }) && !isMono({ 'package.json': '{"devDependencies":{"nx":"20"}}', 'nx.json': '{}', 'project.json': '{}' }))
   const odd = (c) => { const d = mk(`odd-${++mi}`, { 'package.json': c }); try { return detectProject(d).pkg } catch (e) { return 'throw ' + e.message } }
   check('package.json 是 null / 数组 / 写坏了 / 带 BOM：不抛错，能读的照读', odd('null') === false && odd('[1]') === false && odd('{oops') === false && odd('\uFEFF{"dependencies":{"vue":"3"}}') === true)
+  check('默认框架：嵌入式屏幕的设计放进纯 HTML 站点 / React 项目 → 还是 LVGL（只出 LVGL / QML）', defaultFramework(detectProject(path.join(pk, 'static')), 'embedded') === 'lvgl' && defaultFramework(detectProject(preact), 'embedded') === 'lvgl')
   check('默认框架：认得出的项目跟它一样、纯 HTML 站点纯 HTML、别的 React', defaultFramework(detectProject(preact)) === 'same' && defaultFramework(detectProject(path.join(pk, 'static'))) === 'html' && defaultFramework(detectProject(path.join(pk, 'api'))) === 'react' && defaultFramework(detectProject(path.join(pk, 'nope'))) === 'react' && defaultFramework(null) === 'react')
   const ng = mk('ng', { 'package.json': '{"dependencies":{"@angular/core":"20"}}', 'src/index.html': '<app-root></app-root>', 'src/main.ts': '' })
   const lib = mk('lib', { 'package.json': '{"name":"lib"}', 'docs/index.html': '<h1>docs</h1>' })
@@ -225,6 +230,176 @@ check('本机：localhost / 127.0.0.1 / ::1、本地文件算；外网、别的�
     check('在里面：软链接的别名也认得出是设计目录', within(path.join(tmp, 'alias'), des) && within(path.join(tmp, 'alias', 'src'), des))
   }
   if (process.platform === 'darwin' || process.platform === 'win32') check('在里面：大小写不同也算（mac / Windows）', within(path.join(ws, 'shop design', 'src'), des))
+}
+
+// ── 嵌入式工程和交接包 ──
+{
+  const mk = (name, files) => {
+    const dir = path.join(tmp, name)
+    for (const [rel, source] of Object.entries(files)) {
+      const file = path.join(dir, rel)
+      fs.mkdirSync(path.dirname(file), { recursive: true })
+      fs.writeFileSync(file, source)
+    }
+    return dir
+  }
+  const version = (major, minor, patch) => `#define LVGL_VERSION_MAJOR ${major}\n#define LVGL_VERSION_MINOR ${minor}\n#define LVGL_VERSION_PATCH ${patch}\n`
+  const cube = mk('cube', {
+    'Middlewares/Third_Party/lvgl/lvgl.h': version(8, 3, 11),
+    'Core/Inc/lv_conf.h': '// #define LV_COLOR_DEPTH 32\n#define LV_COLOR_DEPTH (16)\n#define LV_USE_FONT_COMPRESSED 0',
+    'station.ioc': '',
+    'Debug/lvgl/lv_version.h': version(9, 6, 0),
+  })
+  const cubeProject = detectProject(cube)
+  check('嵌入式工程：LVGL 8.3 的 lvgl.h、CubeIDE 和 lv_conf.h', isCode(cubeProject) && !cubeProject.pkg && cubeProject.framework === 'lvgl' &&
+    cubeProject.label === 'LVGL 8.3（STM32CubeIDE，16 位色）' && cubeProject.lvgl.patch === 11 && cubeProject.lvgl.fontCompressed === 0 &&
+    cubeProject.lvgl.at === 'Middlewares/Third_Party/lvgl', JSON.stringify(cubeProject))
+  const settings = {
+    'Middlewares/Third_Party/lvgl/lv_version.h': '#warning deprecated\n#include "../include/lvgl/lv_version.h"', // 9.6 真文件就是这么写的
+    'Middlewares/Third_Party/lvgl/include/lvgl/lv_version.h': version(9, 6, 0),
+    'CMakeLists.txt': 'project(firmware)',
+    'lv_conf.h': '#define LV_COLOR_FORMAT_DEFAULT LV_COLOR_FORMAT_RGB565\n#define LV_USE_FONT_COMPRESSED 1',
+  }
+  const modern = mk('lvgl96', settings)
+  const modernProject = detectProject(modern)
+  check('嵌入式工程：LVGL 9.6 转发头、CMake 和新版色格式', modernProject.framework === 'lvgl' &&
+    modernProject.label === 'LVGL 9.6（CMake，16 位色）' && modernProject.lvgl.fontCompressed === 1 &&
+    modernProject.lvgl.at === 'Middlewares/Third_Party/lvgl', JSON.stringify(modernProject))
+  const middle = mk('lvgl92', { 'lib/lvgl/lv_version.h': version(9, 2, 2), 'platformio.ini': '' })
+  const skips = mk('no-embedded', Object.fromEntries(['.git', 'build', 'Debug', 'Release', 'node_modules', 'a/b/c/d/e']
+    .map((dir) => [dir + '/lv_version.h', version(9, 6, 0)])))
+  check('嵌入式工程：跳过构建目录和四层以外的头文件', detectProject(skips).framework === '')
+  // 工作区里放着几个工程：工作区本身不算工程（不然代码会被放进工作区根目录、跟着子工程的版本写）
+  const ews = mk('emb-ws', { 'fw-a/Middlewares/Third_Party/lvgl/lvgl.h': version(8, 3, 11), 'fw-a/a.ioc': '', 'fw-b/lib/lvgl/lv_version.h': version(9, 6, 0), 'fw-b/platformio.ini': '', 'notes/readme.md': 'x' })
+  check('嵌入式工程：只有子文件夹里是工程的工作区不算工程；子工程各认各的', detectProject(ews).framework === '' && detectProject(path.join(ews, 'fw-a')).lvgl?.major === 8 && detectProject(path.join(ews, 'fw-b')).lvgl?.minor === 6
+    && projectFor(path.join(ews, 'fw-b', 'ui')).lvgl?.minor === 6, JSON.stringify(detectProject(ews)))
+  // 工程里另放着一份别的 LVGL（例子、备份）：只认常放的位置
+  const odd = mk('odd', { 'lib/lvgl/lv_version.h': version(9, 2, 2), 'platformio.ini': '', 'docs/old/backup/x/lv_version.h': version(8, 3, 0) })
+  check('嵌入式工程：只认 LVGL 常放的位置', detectProject(odd).lvgl?.minor === 2, JSON.stringify(detectProject(odd).lvgl))
+  const qt6 = mk('qt6', { 'CMakeLists.txt': '# find_package(Qt5 COMPONENTS Quick)\nfind_package(Qt6 6.5 REQUIRED COMPONENTS\n  Core Quick)\nqt_add_qml_module(app URI Station)' })
+  const qt5 = mk('qt5', { 'station.pro': 'QT_MAJOR_VERSION = 5\nQT += core \\\n quick qml\n' })
+  const qtUnknown = mk('qt-unknown', { 'station.pro': 'QT += quick' })
+  const qtModule = mk('qt-module', { 'qml/qmldir': 'module Station', 'qml/Station.qml': 'import QtQuick' })
+  const qtDesign = mk('qt-design', { 'station.qmlproject': '' })
+  const qtDual = mk('qt-dual', { 'CMakeLists.txt': 'find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Quick)\nfind_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Quick)' })
+  check('嵌入式工程：识别 Qt 6 CMake、Qt 5 qmake，qmake 或双版本 CMake 未指定就保留未知', detectProject(qt6).label === 'Qt 6 QML（CMake）' &&
+    detectProject(qt5).qt?.major === 5 && detectProject(qt5).qt?.build === 'qmake' && detectProject(qtUnknown).qt?.major === 0 &&
+    detectProject(qtDual).qt?.major === 0)
+  check('嵌入式工程：识别 qmlproject 和 qmldir 模块', detectProject(qtModule).framework === 'qml' && detectProject(qtDesign).qt?.build === 'Qt Design Studio')
+  const layout = path.join(cube, 'Core', 'Src')
+  fs.mkdirSync(layout)
+  check('嵌入式工程：默认跟现有工程、工程目录或子目录可直接选，新稿默认 LVGL',
+    defaultFramework(cubeProject, 'embedded') === 'same' && defaultFramework(null, 'embedded') === 'lvgl' &&
+    defaultFramework(detectProject(qt6)) === 'same' && pickedDest(cube).dest === cube && projectFor(layout).dir === cube &&
+    defaultFramework(projectFor(path.join(layout, 'new-ui'))) === 'same' &&
+    pickedDest(layout).dest === layout && defaultDest(path.join(tmp, 'other-design'), cube, cubeProject) === cube)
+  check('嵌入式目标：两种都手搭骨架，无路由依赖', ['lvgl', 'qml'].every((target) => FRAMEWORKS[target].create === '' && FRAMEWORKS[target].router === ''))
+
+  const root = mk('station-design', {
+    'fonts/设备字体 A.ttf': '',
+    'tokens.css': ':root { --font-size-sm: 12px; --text-base: var(--normal); --normal: 1rem; --radius: 9px; }',
+    'css/screen.css': '.logo { width: 80px; height: 24px; } .copy { font-size: 20px; }',
+    'mock.json': JSON.stringify({ values: ['流量', { state: '报警' }] }),
+    'home.html': '<head><title>无关</title><link rel="stylesheet" href="css/screen.css"><meta name="dsh-states" content="idle:运行,warn:报警"></head>' +
+      '<!-- 注释 --><style>/* font-size:100px */p{font-size:24px}</style><script>忽略</script>' +
+      '<p>温度 &#x8BBE; &deg; &#x20000; &amp;</p><img class="logo" src="img/logo.png"><input placeholder="湿度" style="font-size: 28px"><a data-back href="details.html">返回</a>',
+    'details.html': '<p style="font: bold 32px/64px sans-serif">设置</p><svg width="18" height="20"><use href="icons.svg#settings"></use></svg>',
+  })
+  const screens = handoffScreens(root)
+  const rows = screens.map((sc) => ({ ...sc, shots: [sc.label + '-1.jpg'] }))
+  const htmlByKey = new Map(screens.map((sc) => [sc.key, fs.readFileSync(path.join(root, sc.key), 'utf8')]))
+  const mockData = { values: ['流量', { state: '报警' }] }
+  const font = collectEmbeddedFonts(htmlByKey, { root, mockData })
+  check('嵌入式字库：收集屏幕、实体、扩展汉字和模拟数据，跳过无关内容及间距变量', [...'温度设°𠀀&湿设置流量报警'].every((c) => font.characters.includes(c)) &&
+    ![...'无关注释忽略'].some((c) => font.characters.includes(c)) && String(font.sizes) === '12,16,20,24,28,32', JSON.stringify(font))
+  const makeMd = (framework, dest, project = detectProject(dest), kind = 'embedded') =>
+    handoffMd({ root, rows, kind, size: [800, 480], framework, dest, project, htmlByKey })
+  const md8 = makeMd('lvgl', cube)
+  const md92 = makeMd('same', middle)
+  const md96 = makeMd('same', modern)
+  check('LVGL 交接：8.3 / 9.2 / 9.6 各选正确的根节点滚动 API 和转图工具',
+    md8.includes('lv_obj_clear_flag(root, LV_OBJ_FLAG_SCROLLABLE)') && md8.includes('lv_img_conv.js') &&
+    md92.includes('lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE)') && md96.includes('lv_obj_set_scrollable(root, false)') &&
+    md96.includes('LVGLImage.py') && md96.includes('LV_COLOR_FORMAT_DEFAULT'))
+  check('LVGL 交接：列实际素材和尺寸、全套不压缩字库、Flash 估算和字号提醒',
+    md96.includes('img/logo.png` — home.html（80×24）') && md96.includes('icons.svg#settings` — details.html（18×20）') &&
+    (md96.match(/npx lv_font_conv --no-compress/g) || []).length === font.sizes.length + font.pairs.length && font.pairs.length > 0 &&
+    [...'温设𠀀流报警'].every((c) => md96.split('\n').filter((l) => l.startsWith('npx')).every((l) => l.includes(c))) &&
+    md96.includes('设备字体 A.ttf') && md96.includes('字号超过 4 档') && md96.includes('合计 ≈'),
+    md96.slice(md96.indexOf('## 图片和字体'), md96.indexOf('## 做法和验收')))
+  const fresh = mk('station-empty', { 'README.md': '' })
+  check('LVGL 交接：无版本时说明默认和确认要求', makeMd('lvgl', fresh).includes('最新版（9.6）'))
+  const huge = handoffMd({ root, rows, kind: 'embedded', size: [800, 480], framework: 'lvgl', dest: modern, project: modernProject,
+    htmlByKey: new Map([['home.html', '<p style="font-size:150px">温度</p>']]) })
+  check('LVGL 交接：字库总预估超过 512 KB 时提醒 Flash 余量', huge.includes('字库预估超过 512 KB'))
+  // 浏览器量出来的字号 × 字重（<b> 套在粗体里是 900）：每种组合转一份；别的字体（数字字体）不算进主字体
+  const libRoot = mk('emb-lib-font', { 'home.html': '<p style="font-weight:700">温度 <b data-var="t">92</b></p>' })
+  fs.mkdirSync(path.join(libRoot, 'dsh-fonts'))
+  fs.writeFileSync(path.join(libRoot, 'dsh-fonts', 'noto-sans-sc.woff2'), 'x')
+  const libHtml = new Map([['home.html', fs.readFileSync(path.join(libRoot, 'home.html'), 'utf8')]])
+  const measured = embeddedAssetsMd('lvgl', { root: libRoot, htmlByKey: libHtml, rows: [{ key: 'home.html', fonts: [[48, 900, 'noto sans sc'], [14, 700, 'noto sans sc'], [20, 400, 'jetbrains mono']] }] }).join('\n')
+  const notMeasured = embeddedAssetsMd('lvgl', { root: libRoot, htmlByKey: libHtml, rows: [{ key: 'home.html', fonts: [[48, 900, 'noto sans sc']] }, { key: 'b.html' }] }).join('\n')
+  const qmlMeasured = embeddedAssetsMd('qml', { root: libRoot, htmlByKey: libHtml, rows: [{ key: 'home.html', fonts: [[48, 900, 'noto sans sc'], [14, 700, 'noto sans sc']] }] }).join('\n')
+  // 样式表里写了、各屏各状态都没量到的字号（点了才出现的弹窗）：不转，但提示
+  const popRoot = mk('emb-popup', { 'home.html': '<p style="font-size:16px">温度</p><div style="font-size:32px;font-weight:700">缺水</div>' })
+  fs.mkdirSync(path.join(popRoot, 'dsh-fonts'))
+  fs.writeFileSync(path.join(popRoot, 'dsh-fonts', 'noto-sans-sc.woff2'), 'x')
+  const popHtml = new Map([['home.html', fs.readFileSync(path.join(popRoot, 'home.html'), 'utf8')]])
+  const popMd = embeddedAssetsMd('lvgl', { root: popRoot, htmlByKey: popHtml, rows: [{ key: 'home.html', fonts: [[16, 400, 'noto sans sc']] }] }).join('\n')
+  const popQml = embeddedAssetsMd('qml', { root: popRoot, htmlByKey: popHtml, rows: [{ key: 'home.html', fonts: [[16, 400, 'noto sans sc']] }] }).join('\n')
+  check('嵌入式字库：样式表里有、量的时候没看到的字号 / 字重不转，但提示可能是弹窗要补转',
+    popMd.includes('ui_font_16.c') && !popMd.includes('ui_font_32') && /还写了 32px.*弹窗/.test(popMd) && /还写了字重 700.*弹窗/.test(popQml), popMd + popQml)
+  // ::after 里写的单位（正文里没有）也要进字库
+  const unitMd = embeddedAssetsMd('lvgl', { root: mk('emb-unit', { 'home.html': '<style>.t::after{content:"℃"}.p::before{content:"\\25B2 "}</style><p class="t">25</p><p class="p">1</p>' }),
+    htmlByKey: new Map([['home.html', '<style>.t::after{content:"℃"}.p::before{content:"\\25B2 "}</style><p class="t">25</p><p class="p">1</p>']]), rows: [] }).join('\n')
+  check('嵌入式字库：::before / ::after 里写的字（℃、\\25B2 转义）收进 --symbols', /--symbols '[^']*℃/.test(unitMd) && /--symbols '[^']*▲/.test(unitMd), unitMd.split('\n').filter((l) => l.startsWith('npx')).join('\n'))
+  // 字体文件名带空格、$()：输出文件名只留安全字符，命令里不会执行文件名里的东西
+  const oddRoot = mk('emb-odd-font', { 'home.html': '<p>温度</p>' })
+  fs.mkdirSync(path.join(oddRoot, 'fonts'))
+  fs.writeFileSync(path.join(oddRoot, 'fonts', 'dev $(id) A.woff2'), 'x')
+  const oddMd = embeddedAssetsMd('lvgl', { root: oddRoot, htmlByKey: new Map([['home.html', '<p>温度</p>']]), rows: [] }).join('\n')
+  const oddQml = embeddedAssetsMd('qml', { root: oddRoot, htmlByKey: new Map([['home.html', '<p>温度</p>']]), rows: [] }).join('\n')
+  const sh = (md) => md.slice(md.indexOf('```sh'), md.indexOf('```', md.indexOf('```sh') + 5))
+  check('嵌入式字库：字体文件名带空格和 $()，命令里只在引号里出现原名，输出文件名换成安全的',
+    [oddMd, oddQml].every((md) => !/\$\(id\)/.test(sh(md).replace(/'[^']*'/g, '')) && /fonts\/(_src\/)?dev_id_A\.ttf/.test(sh(md))), sh(oddMd) + sh(oddQml))
+  check('嵌入式字库：量出来的字号 × 字重各转一份（48px 900、14px 700），切 900 那档，不转数字字体的字号；有一屏没量过就退回静态扫描；QML 切 700 / 900 两档',
+    measured.includes('ui_font_48_w900.c') && measured.includes('wght=900') && measured.includes('ui_font_14_w700.c') && !measured.includes('ui_font_20') && !measured.includes('ui_font_14.c') && measured.includes('实际量出来的') &&
+    notMeasured.includes('静态扫描') && !notMeasured.includes('ui_font_48_w900.c') &&
+    qmlMeasured.includes('wght=700') && qmlMeasured.includes('wght=900') && !qmlMeasured.includes('wght=400'), measured)
+  const qm6 = makeMd('qml', qt6)
+  const qm5 = makeMd('same', qt5)
+  check('QML 交接：Qt 6 无版本导入、Basic 和 CMake；Qt 5 版本导入、Default 和资源文件',
+    qm6.includes('`import QtQuick`') && qm6.includes('QT_QUICK_CONTROLS_STYLE=Basic') && qm6.includes('qt_add_qml_module') &&
+    qm5.includes('`import QtQuick 2.15`') && qm5.includes('QT_QUICK_CONTROLS_STYLE=Default') && qm5.includes('`.qrc`') && !qm5.includes('`import QtQuick`'))
+  check('嵌入式交接：同表保留截图、状态和模拟数据，验收让插件编工程出图（写好 ui_dev_show / devShow）',
+    [md8, md92, md96, qm6, qm5, makeMd('qml', qt6, detectProject(qt6), 'miniprogram')].every((md) =>
+      md.includes('home-1.jpg') && md.includes('mock.json') && md.includes('`url` 填工程目录') && md.includes('插件自己') &&
+      md.includes('800×480') && !/3%|npm create|vite@latest|建议路由|开发服务器|小程序设计做成网页/.test(md)) &&
+    md8.includes('screens/ui_home.c') && md8.includes('同一屏的状态设置函数') && qm6.includes('screens/HomePage.qml') && qm6.includes('同一页面的 QML `State`') &&
+    [md8, md92, md96].every((md) => md.includes('ui/tools/ui_dev.c') && md.includes('void ui_dev_show(const char * screen, const char * state)')) &&
+    [qm6, qm5].every((md) => md.includes('function devShow(screen, state)') && md.includes('DSH_PYSIDE_PYTHON')))
+  const viewports = []
+  const browser = {
+    available: () => true,
+    withPage: ({ url, w, h }, run) => {
+      viewports.push([w, h])
+      return run({
+        eval: async (code) => code.includes('.links') ? [] : code.includes('.scroll') ? { of: 1 } : code.includes('.info') ? {}
+          : code.includes('backgroundImage.matchAll') && url.endsWith('/home.html') ? [['img/logo.png', 72, 18]] : true,
+        shot: async () => Buffer.from(url),
+      })
+    },
+  }
+  const built = await buildHandoff(browser, { root, kind: 'embedded', project: modernProject, dest: modern })
+  check('嵌入式交接包：默认 800×480、跟随工程，图片实测尺寸优先于静态扫描',
+    built.shots === 2 && String(viewports) === '800,480,800,480' && !built.md.includes('home-mobile.jpg') &&
+    built.md.includes('LVGL 9.6.0') && built.md.includes('img/logo.png` — home.html（72×18）') && !built.md.includes('home.html（80×24）'))
+  // 画幅改成常用的小屏 / 竖屏：截图、说明里的分辨率都跟着走，别处不再冒出默认的 800×480
+  for (const [w, h] of [[480, 272], [172, 320]]) {
+    viewports.length = 0
+    const sized = await buildHandoff(browser, { root, kind: 'embedded', size: [w, h], project: modernProject, dest: modern })
+    check(`嵌入式交接包：画幅 ${w}×${h} 时截图和说明都按它`, String(viewports) === `${w},${h},${w},${h}` && sized.md.includes(`${w}×${h}`) && !sized.md.includes('800×480') && !sized.md.includes('800x480'), String(viewports) + ' ' + (sized.md.match(/800[×x]480.{0,40}/) || [''])[0])
+  }
 }
 
 // ── 交接包不跟软链接写到别处 ──
@@ -602,6 +777,251 @@ else {
     check('比对：拼图是 JPEG，比单张宽（三栏）', diff.jpg[0] === 0xff && diff.jpg[1] === 0xd8 && diff.jpg.length > 5000)
     const bottom = await compareScreens(b, { design: design0, impl: pathToFileURL(path.join(impl, 'same.html')).href, size: [1024, 700], at: 'bottom' })
     check('比对：滚到底也能比', /滚到底/.test(bottom.text) && bottom.pct < 1, bottom.text)
+    // 截图文件（LVGL / QML 这类浏览器跑不了的）：直接拿图比；2 倍大的截图缩回设计尺寸再比
+    const png1 = await b.withPage({ url: design0.url, w: 1024, h: 700 }, (page) => page.shot({ format: 'png' }))
+    const png2 = Buffer.from(await b.withPage({ url: 'about:blank', w: 200, h: 200 }, (page) => page.eval(`(async () => {
+      const i = new Image(); i.src = 'data:image/png;base64,${png1.toString('base64')}'; await i.decode()
+      const c = document.createElement('canvas'); c.width = 2048; c.height = 1400; c.getContext('2d').drawImage(i, 0, 0, 2048, 1400)
+      return c.toDataURL('image/png').split(',')[1] })()`)), 'base64')
+    const img1 = await compareScreens(b, { design: design0, impl: 'file:///x/shot.png', shown: '/x/shot.png', size: [1024, 700], implImage: png1 })
+    const img2 = await compareScreens(b, { design: design0, impl: 'file:///x/shot2.png', shown: '/x/shot2.png', size: [1024, 700], implImage: png2 })
+    check('比对截图：同样的图差异 < 1%，写明比的是截图、不说「做出来的是空白处」', img1.pct < 1 && /设计稿 vs 截图 \/x\/shot\.png/.test(img1.text) && !/空白处/.test(img1.text), img1.text)
+    check('比对截图：2 倍大的截图缩回设计尺寸再比，说清缩放', img2.pct < 3 && /截图是 2048×1400，缩放到 1024×700 再比/.test(img2.text) && !/比例和设计稿不一样/.test(img2.text), img2.text)
+    check('比对截图：读得出 PNG / JPEG 的宽高', JSON.stringify(imageDims(png2)) === '[2048,1400]' && JSON.stringify(imageDims(diff.jpg)) !== 'null')
+    // 板子 / 模拟器常是 16 位色（RGB565），出图程序常存 BMP：同一张图量化成 565 存 BMP，认得出、不算差（纯色块、字都不该算差）
+    const rgba = Buffer.from(await b.withPage({ url: 'about:blank', w: 200, h: 200 }, (page) => page.eval(`(async () => {
+      const i = new Image(); i.src = 'data:image/png;base64,${png1.toString('base64')}'; await i.decode()
+      const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0)
+      const d = g.getImageData(0, 0, c.width, c.height).data; let s = ''
+      for (let k = 0; k < d.length; k += 0x8000) s += String.fromCharCode.apply(null, d.subarray(k, k + 0x8000))
+      return btoa(s) })()`)), 'base64')
+    const bmp = Buffer.alloc(54 + 1024 * 700 * 3)
+    bmp.write('BM'); bmp.writeUInt32LE(bmp.length, 2); bmp.writeUInt32LE(54, 10); bmp.writeUInt32LE(40, 14)
+    bmp.writeInt32LE(1024, 18); bmp.writeInt32LE(-700, 22); bmp.writeUInt16LE(1, 26); bmp.writeUInt16LE(24, 28)
+    const q5 = (v) => ((v >> 3) << 3) | (v >> 5), q6 = (v) => ((v >> 2) << 2) | (v >> 6)
+    for (let k = 0, o = 54; k < rgba.length; k += 4, o += 3) { bmp[o] = q5(rgba[k + 2]); bmp[o + 1] = q6(rgba[k + 1]); bmp[o + 2] = q5(rgba[k]) }
+    fs.writeFileSync(path.join(design, 'emb-fonts.html'), '<!doctype html><html><head><meta charset="utf-8"><style>.u::after{content:"°C";font-size:11px}input::placeholder{font-size:13px}</style></head><body style="font-family:Arial"><p style="font-weight:700;font-size:20px">温度 <b>92</b></p><p style="display:none;font-size:99px">藏起来</p><span style="font-size:14px">说明</span><input value="25" style="font-size:32px"><input placeholder="水温" style="font-size:30px"><span class="u" style="font-size:14px">9</span></body></html>')
+    const fontsSeen = await b.withPage({ url: `${entry.origin}/emb-fonts.html`, w: 800, h: 480 }, (page) => page.eval(embeddedTextFonts))
+    fs.writeFileSync(path.join(design, 'emb-states.html'), '<!doctype html><html data-state="idle"><head><meta charset="utf-8"><meta name="dsh-states" content="idle:待机, alarm:报警"><style>.al{display:none;font-size:32px;font-weight:700}[data-state="alarm"] .al{display:block}</style></head><body style="font-family:Arial"><p style="font-size:16px">待机</p><div class="al">水箱缺水</div></body></html>')
+    const stSeen = await b.withPage({ url: `${entry.origin}/emb-states.html`, w: 800, h: 480 }, async (page) => [await page.eval(embeddedTextFonts), await page.eval('document.documentElement.getAttribute("data-state")')])
+    check('嵌入式字库：写了几个状态的屏每个状态各量一遍（报警状态才露面的 32px 粗体也量到），量完切回原来的状态',
+      JSON.stringify(stSeen[0].map(([z, w]) => z + 'x' + w).sort()) === '["16x400","32x700"]' && stSeen[1] === 'idle', JSON.stringify(stSeen))
+    check('嵌入式字库：在浏览器里量出 <b> 套在粗体里是 900、输入框的值和占位字、::after 里的字，藏起来的不算', JSON.stringify(fontsSeen.map(([z, w]) => z + 'x' + w).sort()) === '["11x400","13x400","14x400","20x700","20x900","32x400"]', JSON.stringify(fontsSeen))
+    // 图标导出：雪碧图里的图标按显示尺寸、颜色画出来；只在报警状态露面的也导；彩色图片给 PNG；大的内联 SVG（进度环）不导
+    const png = (w, h, px) => {
+      const crc = (buf) => { let c = ~0; for (const v of buf) { c ^= v; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)) } return ~c >>> 0 }
+      const chunk = (type, data) => { const b = Buffer.alloc(12 + data.length); b.writeUInt32BE(data.length, 0); b.write(type, 4); data.copy(b, 8); b.writeUInt32BE(crc(b.subarray(4, 8 + data.length)), 8 + data.length); return b }
+      const raw = Buffer.alloc((w * 4 + 1) * h)
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) Buffer.from(px(x, y)).copy(raw, y * (w * 4 + 1) + 1 + x * 4)
+      const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 6
+      return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))])
+    }
+    fs.writeFileSync(path.join(design, 'flag.png'), png(4, 2, (x) => (x < 2 ? [220, 30, 30, 255] : [30, 60, 220, 255])))
+    fs.writeFileSync(path.join(design, 'icons.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><symbol id="cup" viewBox="0 0 24 24"><path d="M4 8h12v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM16 10h2a2 2 0 0 1 0 4h-2" fill="none" stroke="currentColor" stroke-width="2"/></symbol><symbol id="bell" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="currentColor"/></symbol><defs><linearGradient id="gr"><stop offset="0" stop-color="#f00"/><stop offset="1" stop-color="#00f"/></linearGradient></defs><symbol id="grad" viewBox="0 0 10 10"><rect width="10" height="10" fill="url(#gr)"/></symbol><symbol id="ghost" viewBox="0 0 10 10"><rect width="10" height="10" fill="url(#nope)"/></symbol></svg>')
+    fs.writeFileSync(path.join(design, 'emb-icons.html'), '<!doctype html><html data-state="idle"><head><meta charset="utf-8"><meta name="dsh-states" content="idle, alarm"><style>html,body{margin:0;background:#fff7e8}.ic{position:absolute;width:24px;height:24px;color:#137167;stroke-linecap:round}.warn{color:#e5533d}.al{display:none}[data-state="alarm"] .al{display:block}</style></head><body>' +
+      '<svg class="ic" style="left:10px;top:10px"><use href="icons.svg#cup"/></svg><svg class="ic warn" style="left:50px;top:10px"><use href="icons.svg#cup"/></svg>' +
+      '<svg class="ic warn al" style="left:90px;top:10px;width:32px;height:32px"><use href="icons.svg#bell"/></svg>' +
+      '<img src="flag.png" style="position:absolute;left:10px;top:60px;width:40px;height:20px">' +
+      '<svg aria-label="minus" style="position:absolute;left:60px;top:60px;width:20px;height:20px;color:#1d1b3a" viewBox="0 0 20 20"><path d="M4 9.25h12" stroke="currentColor" stroke-width="1.5"/></svg>' +
+      '<svg class="sq" style="position:absolute;left:100px;top:60px;width:20px;height:20px" viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="14" fill="#e5533d"/></svg>' +
+      '<svg class="sq" style="position:absolute;left:130px;top:60px;width:20px;height:20px" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="#e5533d"/></svg>' +
+      '<svg style="position:absolute;left:190px;top:60px;width:20px;height:20px"><use href="icons.svg#grad"/></svg>' +
+      '<svg style="position:absolute;left:220px;top:60px;width:20px;height:20px"><use href="icons.svg#ghost"/></svg>' +
+      '<svg aria-label="duo" style="position:absolute;left:160px;top:60px;width:20px;height:20px" viewBox="0 0 20 20"><rect width="10" height="20" fill="#808080"/><rect x="10" width="10" height="20" fill="#a0a0a0"/></svg>' +
+      '<svg style="position:absolute;left:200px;top:10px;width:120px;height:120px" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="#f63" stroke-width="10"/></svg></body></html>')
+    // 预览服务看到刚写的文件会叫页面刷新（防抖 120ms）：等它过去再开，免得量到一半页面被刷掉
+    await new Promise((r) => setTimeout(r, 800))
+    const ic = await b.withPage({ url: `${entry.origin}/emb-icons.html`, w: 400, h: 200 }, async (page) => {
+      const got = await exportEmbeddedIcons(page)
+      const state = await page.eval('document.documentElement.getAttribute("data-state")')
+      // 跟截图对一遍：A8 × 颜色叠在底色上，应该和浏览器自己画的那块一样
+      const cup = got.icons.find((x) => x.name === 'cup' && x.color === '#137167')
+      const shot = (await page.shot({ clip: { x: 10, y: 10, width: 24, height: 24 }, format: 'png' })).toString('base64')
+      const diff = await page.eval(`(async () => {
+        const im = new Image(); await new Promise((r) => { im.onload = r; im.src = 'data:image/png;base64,${shot}' })
+        const c = document.createElement('canvas'); c.width = 24; c.height = 24; const g = c.getContext('2d'); g.drawImage(im, 0, 0)
+        const d = g.getImageData(0, 0, 24, 24).data, a = atob(${JSON.stringify(cup ? cup.a : '')}), bg = [255, 247, 232], fg = [0x13, 0x71, 0x67]
+        let worst = 0
+        for (let i = 0; i < 576; i++) { const k = a.charCodeAt(i) / 255; for (let ch = 0; ch < 3; ch++) worst = Math.max(worst, Math.abs(Math.round(bg[ch] * (1 - k) + fg[ch] * k) - d[i * 4 + ch])) }
+        return worst })()`)
+      return { got, state, diff }
+    })
+    const icons = ic.got.icons
+    const one = (n, w, color) => icons.find((x) => x.name === n && x.w === w && (color === undefined || x.color === color))
+    check('图标导出：雪碧图里的图标按显示尺寸画出来，单色的认出颜色（同一个图标两种颜色各一份）',
+      one('cup', 24, '#137167')?.mono && one('cup', 24, '#e5533d')?.mono && Buffer.from(one('cup', 24, '#137167').a, 'base64').length === 576, JSON.stringify(icons.map((x) => [x.name, x.w, x.h, x.mono, x.color])))
+    check('图标导出：只在报警状态露面的也导了，量完切回原来的状态', one('bell', 32, '#e5533d')?.mono && ic.state === 'idle', JSON.stringify(icons.map((x) => x.name)) + ic.state)
+    check('图标导出：彩色图片给 PNG 不给 A8；120px 的内联 SVG（进度环）不导', one('flag', 40) && !one('flag', 40).mono && !icons.some((x) => x.w === 120) && ic.got.missed.join() === 'ghost 20×20', JSON.stringify([icons.map((x) => [x.name, x.w, x.mono]), ic.got.missed]))
+    check('图标导出：透明度 × 颜色叠在底色上，和浏览器截的那块一样（每个通道差不超过 3）', ic.diff <= 3, String(ic.diff))
+    check('图标导出：细线图标没有实心像素，颜色也是设计里写的那个（不被抗锯齿带偏）', one('minus', 20, '#1d1b3a')?.mono, JSON.stringify(icons.map((x) => [x.name, x.color])))
+    check('图标导出：同名同尺寸同颜色、形状不同（没起名的内联 SVG）各导一份', icons.filter((x) => x.name === 'sq' && x.w === 20 && x.mono && x.color === '#e5533d').length === 2, JSON.stringify(icons.map((x) => [x.name, x.w, x.color])))
+    check('图标导出：symbol 引用雪碧图里的渐变也画得出来（彩色给 PNG）；画出来是空的记进「没导成」', one('grad', 20) && !one('grad', 20).mono && ic.got.missed.includes('ghost 20×20'), JSON.stringify([icons.map((x) => [x.name, x.w, x.mono]), ic.got.missed]))
+    check('图标导出：两种灰拼的不算单色，只给 PNG（不然着色成一种颜色）', one('duo', 20) && !one('duo', 20).mono, JSON.stringify(one('duo', 20) && [one('duo', 20).mono, one('duo', 20).color]))
+    // 样式表里的隐藏、旋转（CSS 转 180° 的返回箭头、属性里的 transform、CSS 转 90° 的图片）导出来要和页面上看到的一样
+    fs.writeFileSync(path.join(design, 'emb-xf.html'), '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff7e8}.p{position:absolute;color:#137167}.flip{transform:rotate(180deg)}.off{display:none}.tilt{transform:rotate(45deg);transform-origin:12px 12px}.turn{transform:rotate(90deg)}</style></head><body>' +
+      '<svg class="p flip" aria-label="back" style="left:10px;top:10px;width:24px;height:24px" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>' +
+      '<svg class="p" aria-label="mix" style="left:50px;top:10px;width:24px;height:24px" viewBox="0 0 24 24"><path transform="rotate(90 12 12)" d="M4 6h10" stroke="currentColor" stroke-width="3"/><rect class="off" width="24" height="24" fill="#00f"/><rect class="tilt" x="9" y="2" width="6" height="6" fill="currentColor"/></svg>' +
+      '<img class="p turn" src="flag.png" style="left:100px;top:20px;width:40px;height:20px"></body></html>')
+    await new Promise((r) => setTimeout(r, 800))
+    const xf = await b.withPage({ url: `${entry.origin}/emb-xf.html`, w: 300, h: 120 }, async (page) => {
+      const got = await exportEmbeddedIcons(page)
+      const out = {}
+      for (const [sel, name] of [['[aria-label=back]', 'back'], ['[aria-label=mix]', 'mix'], ['img', 'flag']]) {
+        const [x, y, w, h] = await page.eval(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round) })()`)
+        const it = got.icons.find((i) => i.name === name)
+        if (!it || it.w !== w || it.h !== h) { out[name] = { bad: it ? [it.w, it.h, w, h] : 'missing' }; continue }
+        const shot = (await page.shot({ clip: { x, y, width: w, height: h }, format: 'png' })).toString('base64')
+        out[name] = await page.eval(`(async () => {
+          const load = (s) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.src = 'data:image/png;base64,' + s })
+          const a = await load(${JSON.stringify(shot)}), b = await load(${JSON.stringify(it.png)})
+          const can = () => { const c = document.createElement('canvas'); c.width = ${w}; c.height = ${h}; return c.getContext('2d') }
+          const ga = can(), gb = can(); ga.drawImage(a, 0, 0); gb.fillStyle = '#fff7e8'; gb.fillRect(0, 0, ${w}, ${h}); gb.drawImage(b, 0, 0)
+          const da = ga.getImageData(0, 0, ${w}, ${h}).data, db = gb.getImageData(0, 0, ${w}, ${h}).data
+          let worst = 0, sum = 0
+          for (let i = 0; i < da.length; i += 4) for (let ch = 0; ch < 3; ch++) { const d = Math.abs(da[i + ch] - db[i + ch]); worst = Math.max(worst, d); sum += d }
+          return { worst, mean: +(sum / (${w} * ${h} * 3)).toFixed(2), mono: ${!!it.mono} }
+        })()`)
+      }
+      return out
+    })
+    check('图标导出：样式表里的隐藏、CSS 旋转、属性 transform、转了 90° 的图片，导出来和页面上一样',
+      xf.back?.worst <= 8 && xf.back.mono && xf.mix?.mean <= 2 && xf.mix.mono && xf.flag?.mean <= 2 && !xf.flag.mono, JSON.stringify(xf))
+    // 照着页面截图把关：常见写法（裁切、行内渐变色、半透明图片、半像素位置、居中平移）照常导出；
+    // 插件画不出来的（父元素整个转了、图标带阴影滤镜）不导，进「没导成」，不交出一张错图
+    fs.writeFileSync(path.join(design, 'emb-gate.html'), '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff7e8}.p{position:absolute;color:#137167}.clipme{clip-path:url(#hc2)}.spin{position:absolute;left:300px;top:100px;transform:rotate(90deg)}.mid{position:absolute;left:50%;top:150px;transform:translate(-50%,-50%)}</style></head><body>' +
+      '<svg width="0" height="0" style="position:absolute"><defs><clipPath id="hc2"><rect width="12" height="24"/></clipPath></defs></svg>' +
+      '<svg class="p" aria-label="half" style="left:10px;top:10px;width:24px;height:24px" viewBox="0 0 24 24"><defs><clipPath id="hc"><rect width="12" height="24"/></clipPath></defs><rect width="24" height="24" fill="#e5533d" clip-path="url(#hc)"/></svg>' +
+      '<svg class="p" aria-label="half_css" style="left:50px;top:10px;width:24px;height:24px" viewBox="0 0 24 24"><rect class="clipme" width="24" height="24" fill="#e5533d"/></svg>' +
+      '<svg class="p" aria-label="sgrad" style="left:90px;top:10px;width:24px;height:24px" viewBox="0 0 24 24"><defs><linearGradient id="sg"><stop offset="0" style="stop-color:#f00"/><stop offset="1" style="stop-color:#00f"/></linearGradient></defs><rect width="24" height="24" fill="url(#sg)"/></svg>' +
+      '<img class="p" alt="" src="flag.png" style="left:130px;top:10px;width:40px;height:20px;opacity:.5">' +
+      '<img class="p" alt="" src="flag.png" style="left:130px;top:40px;width:40px;height:20px">' +
+      '<svg width="0" height="0" style="position:absolute"><symbol id="pagesym" viewBox="0 0 24 24"><rect class="red" x="4" y="4" width="16" height="16"/></symbol></svg><style>.red{fill:#e5533d}</style>' +
+      '<svg class="p" style="left:230px;top:10px;width:24px;height:24px"><use href="#pagesym"/></svg>' +
+      '<svg class="p" aria-label="halfpx" style="left:190.5px;top:10.5px;width:24px;height:24px" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>' +
+      '<div class="mid"><svg aria-label="centred" style="display:block;width:24px;height:24px;color:#137167" viewBox="0 0 24 24"><path d="M5 12l5 5 9-9" fill="none" stroke="currentColor" stroke-width="2.5"/></svg></div>' +
+      '<div class="spin"><svg aria-label="spun" style="display:block;width:24px;height:24px;color:#137167" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.5"/></svg></div>' +
+      '<svg class="p" aria-label="shadow" style="left:10px;top:150px;width:24px;height:24px;filter:drop-shadow(3px 3px 0 #000)" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="currentColor"/></svg>' +
+      '<svg class="p" aria-label="faintduo" style="left:60px;top:150px;width:20px;height:20px;opacity:.2" viewBox="0 0 20 20"><rect width="10" height="20" fill="#f00"/><rect x="10" width="10" height="20" fill="#00f"/></svg>' +
+      '<div class="p" style="left:100px;top:150px;filter:brightness(.8)"><svg aria-label="parentdim" style="display:block;width:20px;height:20px" viewBox="0 0 20 20"><rect width="20" height="20" fill="#f00"/></svg></div>' +
+      '<div class="p" style="left:130px;top:150px;filter:opacity(.8)"><svg aria-label="parentfade" style="display:block;width:20px;height:20px" viewBox="0 0 20 20"><rect width="20" height="20" fill="#f00"/></svg></div>' +
+      '<div class="p" style="left:160px;top:150px;-webkit-mask-image:linear-gradient(#000,transparent);mask-image:linear-gradient(#000,transparent)"><svg aria-label="parentmask" style="display:block;width:20px;height:20px" viewBox="0 0 20 20"><rect width="20" height="20" fill="#f00"/></svg></div>' +
+      '</body></html>')
+    await new Promise((r) => setTimeout(r, 800))
+    const gate = await b.withPage({ url: `${entry.origin}/emb-gate.html`, w: 400, h: 200 }, (page) => exportEmbeddedIcons(page))
+    const gn = (n) => gate.icons.find((x) => x.name === n)
+    const alphaOf = (it) => { const d = Buffer.from(it.png, 'base64'); return d.length }
+    check('图标导出：裁一半（属性 / 样式表里的 clip-path）、行内写的渐变色、半透明图片（和不透明的各一份）、页面样式表上色的 symbol、半像素位置、居中平移，都照常导出',
+      ['half', 'half_css', 'sgrad', 'flag', 'halfpx', 'centred'].every(gn) && gn('half').mono && gn('half_css').mono && !gn('sgrad').mono && !gn('flag').mono &&
+        gate.icons.filter((x) => x.name === 'flag').length === 2 && gn('pagesym')?.mono && gn('pagesym').color === '#e5533d',
+      JSON.stringify([gate.icons.map((x) => [x.name, x.w, x.h, x.mono, x.color]), gate.missed]))
+    check('图标导出：整体很淡（opacity .2）的双色图标算彩色，不导成单色', gn('faintduo') && !gn('faintduo').mono, JSON.stringify(gn('faintduo') && [gn('faintduo').mono, gn('faintduo').color]))
+    check('图标导出：插件画不出来的（父元素整个转了、带阴影滤镜、父元素变暗 / 变淡滤镜、父元素渐隐蒙版）不导，进「没导成」', !gn('spun') && !gn('shadow') && !gn('parentdim') && gate.missed.includes('spun 24×24') && gate.missed.some((m) => /^shadow /.test(m)) && gate.missed.includes('parentdim 20×20') && gate.missed.includes('parentfade 20×20') && gate.missed.includes('parentmask 20×20') && !gn('parentfade') && !gn('parentmask'),
+      JSON.stringify([gate.icons.map((x) => x.name), gate.missed]))
+    // 分批交接：先交 A、B 两屏，再改了共用的 sprite.svg、只重交 B → A 载入过的文件变了，算过期，不再说「图标已经导好」
+    {
+      const bd = path.join(tmp, 'emb-batch')
+      fs.mkdirSync(bd, { recursive: true })
+      const sprite = (shape) => `<svg xmlns="http://www.w3.org/2000/svg"><symbol id="dot" viewBox="0 0 10 10">${shape}</symbol></svg>`
+      fs.writeFileSync(path.join(bd, 'sprite.svg'), sprite('<circle cx="5" cy="5" r="4" fill="currentColor"/>'))
+      for (const k of ['a', 'b']) fs.writeFileSync(path.join(bd, k + '.html'), '<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#fff;color:#137167"><svg style="position:absolute;left:10px;top:10px;width:20px;height:20px"><use href="sprite.svg#dot"/></svg></body></html>')
+      const be = await hub.open({ kind: 'file', root: bd })
+      const scr = ['a.html', 'b.html'].map((key) => ({ key, url: `${be.origin}/${key}`, label: key.replace('.html', '') }))
+      const opts = { root: bd, kind: 'embedded', size: [400, 200], framework: 'lvgl', dest: path.join(tmp, 'emb-batch-out') }
+      const settle = () => new Promise((r) => setTimeout(r, 800)) // 预览服务看到改文件会叫页面刷新，等它过去
+      await settle()
+      const r1 = await buildHandoff(b, { ...opts, screens: scr })
+      const r1b = await buildHandoff(b, { ...opts, screens: scr.slice(1) })
+      fs.writeFileSync(path.join(bd, 'sprite.svg'), sprite('<rect x="1" y="1" width="8" height="8" fill="currentColor"/>'))
+      await settle()
+      const r2 = await buildHandoff(b, { ...opts, screens: scr.slice(1) })
+      check('图标导出：共用的图标文件改了、只重交一屏 → 另一屏算过期（待重交），不再说「图标已经导好」；没改就照旧',
+        /插件已经导好了/.test(r1.md) && /插件已经导好了/.test(r1b.md) && !r1b.pending.length && r2.pending.length === 1 && !/插件已经导好了/.test(r2.md),
+        JSON.stringify([/插件已经导好了/.test(r1.md), /插件已经导好了/.test(r1b.md), r1b.pending, r2.pending, /插件已经导好了/.test(r2.md)]))
+      // 换了 LVGL 大版本（9 → 8）只重交 A：B 还是 9.x 的 C 数组，算过期，不混着说「已经导好」
+      await buildHandoff(b, { ...opts, screens: scr })
+      const v8 = await buildHandoff(b, { ...opts, screens: scr.slice(0, 1), project: { framework: 'lvgl', lvgl: { major: 8, minor: 3 } } })
+      const h8 = fs.readFileSync(path.join(bd, 'handoff', 'icons', 'lvgl', 'icons.h'), 'utf8')
+      check('图标导出：换了 LVGL 大版本只重交一屏 → 另一屏算过期，icons.h 只有 8.x 的声明，不说「已经导好」',
+        v8.pending.length === 1 && !/插件已经导好了/.test(v8.md) && /LV_IMG_DECLARE/.test(h8) && !/LV_IMAGE_DECLARE/.test(h8), JSON.stringify([v8.pending, /插件已经导好了/.test(v8.md), h8]))
+    }
+    for (const [target, major] of [['lvgl', 9], ['lvgl', 8], ['qml', 9]]) {
+      const hd = path.join(tmp, `icons-${target}${major}`)
+      const rows = [{ key: 'emb-icons.html', icons: JSON.parse(JSON.stringify(ic.got)) }]
+      writeEmbeddedIcons(hd, rows, { target, major })
+      finishEmbeddedIcons(hd, rows, { target, major })
+      const files = fs.readdirSync(path.join(hd, 'icons')).sort()
+      const md = embeddedIconsMd(rows, target, major)
+      if (target === 'lvgl') {
+        const c = fs.readFileSync(path.join(hd, 'icons', 'lvgl', 'icon_cup_24x24.c'), 'utf8')
+        const h = fs.readFileSync(path.join(hd, 'icons', 'lvgl', 'icons.h'), 'utf8')
+        check(`图标导出 LVGL ${major}.x：单色的写成 A8 C 数组 + icons.h，彩色的只给 PNG`,
+          (major === 8 ? /LV_IMG_CF_ALPHA_8BIT/.test(c) && /LV_IMG_DECLARE\(icon_cup_24x24\);/.test(h) : /LV_COLOR_FORMAT_A8/.test(c) && /\.stride = 24/.test(c) && /LV_IMAGE_DECLARE\(icon_bell_32x32\);/.test(h)) &&
+          !fs.existsSync(path.join(hd, 'icons', 'lvgl', 'icon_flag_40x20.c')) && files.includes('flag_40x20.png') && files.includes('cup_24x24_137167.png') && files.includes('cup_24x24_e5533d.png'), files.join() + '\n' + h)
+        check(`图标导出 LVGL ${major}.x：交接说明列清单、给着色写法，叫模型别自己转、别开浏览器`,
+          /插件已经导好了/.test(md.lines.join('\n')) && new RegExp(major === 8 ? 'img_recolor_opa' : 'image_recolor_opa').test(md.lines.join('\n')) && /别开浏览器/.test(md.lines.join('\n')) && md.mono === 5 && md.color === 3, md.lines.join('\n'))
+      } else {
+        check('图标导出 QML：只给 PNG（每种颜色一张），不写 C', !fs.existsSync(path.join(hd, 'icons', 'lvgl')) && files.includes('cup_24x24_e5533d.png') && /Image \{ source/.test(md.lines.join('\n')), files.join())
+      }
+    }
+    // 记录里的图标文件被删了：清单作废，退回「自己转」；重导的时候旧文件清掉
+    {
+      const hd = path.join(tmp, 'icons-sweep')
+      const rows = [{ key: 'emb-icons.html', icons: JSON.parse(JSON.stringify(ic.got)) }]
+      writeEmbeddedIcons(hd, rows, { target: 'lvgl', major: 9 })
+      fs.writeFileSync(path.join(hd, 'icons', 'old_16x16.png'), 'x')
+      fs.writeFileSync(path.join(hd, 'icons', 'lvgl', 'icon_old_16x16.c'), 'x')
+      finishEmbeddedIcons(hd, rows, { target: 'lvgl', major: 9 })
+      check('图标导出：不再用到的旧图标文件清掉', !fs.existsSync(path.join(hd, 'icons', 'old_16x16.png')) && !fs.existsSync(path.join(hd, 'icons', 'lvgl', 'icon_old_16x16.c')) && fs.existsSync(path.join(hd, 'icons', 'lvgl', 'icons.h')))
+      check('图标导出：有一屏没导（截图过期）就不说「导好了」', embeddedIconsMd([{ key: 'a', icons: rows[0].icons }, { key: 'b', stale: true }], 'lvgl') === null)
+      // 分批交接：别的屏占着的文件名不动，这次同名不同样的另起名字
+      const px = (bytes) => ({ name: 'cup', w: 2, h: 2, mono: true, color: '#000000', a: Buffer.from(bytes).toString('base64'), png: Buffer.from(bytes).toString('base64') })
+      const hb = path.join(tmp, 'icons-batch')
+      const ra = [{ key: 'a.html', icons: { icons: [px([255, 0, 0, 255])], missed: [] } }]
+      writeEmbeddedIcons(hb, ra, { target: 'lvgl', major: 9 })
+      const ca = fs.readFileSync(path.join(hb, 'icons', 'lvgl', 'icon_cup_2x2.c'), 'utf8')
+      const rb = [{ key: 'b.html', icons: { icons: [px([0, 255, 255, 0])], missed: [] } }]
+      writeEmbeddedIcons(hb, rb, { target: 'lvgl', major: 9, keep: ra })
+      const rc = [{ key: 'c.html', icons: { icons: [px([255, 0, 0, 255])], missed: [] } }]
+      writeEmbeddedIcons(hb, rc, { target: 'lvgl', major: 9, keep: [...ra, ...rb] })
+      check('图标导出：分批交接不覆盖别的屏的同名图标（不同样的另起 _2，一样的共用）',
+        rb[0].icons[0].stem === 'cup_2x2_2' && rc[0].icons[0].stem === 'cup_2x2' && fs.readFileSync(path.join(hb, 'icons', 'lvgl', 'icon_cup_2x2.c'), 'utf8') === ca, JSON.stringify([rb[0].icons, rc[0].icons]))
+      // 图标文件夹是软链接：不写不删；单个文件是软链接：只换掉链接本身
+      const user = path.join(tmp, 'user-assets')
+      fs.mkdirSync(user, { recursive: true })
+      fs.writeFileSync(path.join(user, 'user-logo.png'), 'mine')
+      fs.writeFileSync(path.join(user, 'cup_2x2.png'), 'mine too')
+      const hl = path.join(tmp, 'icons-link')
+      fs.mkdirSync(hl, { recursive: true })
+      fs.symlinkSync(user, path.join(hl, 'icons'))
+      const rl = [{ key: 'a.html', icons: { icons: [px([255, 0, 0, 255])], missed: [] } }]
+      writeEmbeddedIcons(hl, rl, { target: 'lvgl', major: 9 })
+      finishEmbeddedIcons(hl, [{ key: 'a.html', icons: [] }], { target: 'lvgl', major: 9 })
+      const hf = path.join(tmp, 'icons-filelink')
+      fs.mkdirSync(path.join(hf, 'icons'), { recursive: true })
+      fs.writeFileSync(path.join(user, 'target.txt'), 'keep me')
+      fs.symlinkSync(path.join(user, 'target.txt'), path.join(hf, 'icons', 'cup_2x2_000000.png'))
+      fs.writeFileSync(path.join(hf, 'icons', 'notes_v2.png'), 'user file')
+      const rf = [{ key: 'a.html', icons: { icons: [px([255, 0, 0, 255])], missed: [] } }]
+      writeEmbeddedIcons(hf, rf, { target: 'lvgl', major: 9 })
+      finishEmbeddedIcons(hf, rf, { target: 'lvgl', major: 9 })
+      check('图标导出：icons 是软链接就不导不删；单个文件是软链接只换链接；不是插件起的名字不删',
+        rl[0].icons === undefined && fs.readdirSync(user).sort().join() === 'cup_2x2.png,target.txt,user-logo.png' &&
+        fs.readFileSync(path.join(user, 'target.txt'), 'utf8') === 'keep me' && !fs.lstatSync(path.join(hf, 'icons', 'cup_2x2_000000.png')).isSymbolicLink() &&
+        fs.existsSync(path.join(hf, 'icons', 'notes_v2.png')), fs.readdirSync(user).join())
+      const html = new Map([['emb-icons.html', fs.readFileSync(path.join(design, 'emb-icons.html'), 'utf8')]])
+      const lv = embeddedAssetsMd('lvgl', { root: design, htmlByKey: html, rows }).join('\n').split('### LVGL 图片')[1] || ''
+      const qrows = [{ key: 'emb-icons.html', icons: JSON.parse(JSON.stringify(ic.got)) }]
+      writeEmbeddedIcons(path.join(tmp, 'icons-qml-list'), qrows, { target: 'qml' })
+      const qm = embeddedAssetsMd('qml', { root: design, htmlByKey: html, rows: qrows }).join('\n')
+      check('图标导出：图片清单里不再重复列已导好的（LVGL 只去掉有 C 数组的，彩色的留着自己转；QML 全去掉）',
+        !/icons\.svg#cup/.test(lv) && /flag\.png/.test(lv) && !/icons\.svg#cup/.test(qm) && !/- `flag\.png`/.test(qm) && /flag_40x20\.png/.test(qm), lv + '\n----\n' + qm)
+    }
+    const img3 = await compareScreens(b, { design: design0, impl: 'file:///x/shot.bmp', shown: '/x/shot.bmp', size: [1024, 700], implImage: bmp })
+    check('比对截图：16 位色的 BMP 也认得，量化误差不算差异', JSON.stringify(imageDims(bmp)) === '[1024,700]' && img3.pct < 1 && !/缩放/.test(img3.text), img3.text)
+    // 截图差 3–10%：不说基本一致；说清字边缘不用抠、整块控件要改，并提醒逐字核对文字
+    for (let y = 300; y < 480; y++) for (let x = 100; x < 330; x++) { const o = 54 + (y * 1024 + x) * 3; bmp[o] = 0; bmp[o + 1] = 0; bmp[o + 2] = 255 }
+    const img4 = await compareScreens(b, { design: design0, impl: 'file:///x/shot.bmp', shown: '/x/shot.bmp', size: [1024, 700], implImage: bmp })
+    check('比对截图：差 3–10% 不算基本一致，说清字边缘不用抠、整块控件要改，提醒逐字核对', img4.pct > 3 && img4.pct < 10 && !/基本一致/.test(img4.text) && /字边缘/.test(img4.text) && /整块控件/.test(img4.text) && /逐个核对/.test(img4.text), img4.text)
 
     // 整屏淡灰 vs 白：无损截图，不当噪点
     fs.writeFileSync(path.join(impl, 'grey.html'), plain('#e8e8e8'))
