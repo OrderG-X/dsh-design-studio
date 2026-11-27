@@ -13,7 +13,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { desktopConf, resolvedConf, findCompiler, findPySide, renderLvgl, renderQml, renderEmbedded, embeddedTarget } from '../lib/embedded-shot.js'
-import { detectEmbeddedProject } from '../lib/handoff-embedded.js'
+import { detectEmbeddedProject, lvglA8Source } from '../lib/handoff-embedded.js'
 import { implUrl, handoffScreens } from '../lib/handoff.js'
 
 let pass = 0
@@ -157,6 +157,24 @@ for (const [major, env] of [[9, 'DSH_TEST_LVGL9'], [8, 'DSH_TEST_LVGL8']]) {
   const e = await renderLvgl({ dir, project, w: 320, h: 240, screen: 'home', out: out('x') })
   check(`LVGL ${major}.x：编译出错时说是哪个文件、哪一行`, /编译 ui\/screens\/bad\.c 出错/.test(e.error || '') && /bad\.c:\d+/.test(e.error), JSON.stringify(e))
   fs.rmSync(path.join(dir, 'ui/screens/bad.c'))
+  // 交接导出的单色图标（A8 C 数组）：真编进去，照交接说明设 recolor + recolor_opa，画出来是那个颜色、半透明处混一半
+  {
+    const alpha = Buffer.alloc(16 * 16)
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) alpha[y * 16 + x] = x < 8 ? 255 : x < 12 ? 128 : 0
+    const v9 = major >= 9
+    const icDir = put(path.join(tmp, 'ic' + major), {
+      'ui/assets/images/icon_t_16x16.c': lvglA8Source('icon_t_16x16', 16, 16, alpha, major),
+      'ui/ui.c': ['#include "lvgl.h"', v9 ? 'LV_IMAGE_DECLARE(icon_t_16x16);' : 'LV_IMG_DECLARE(icon_t_16x16);', 'void ui_init(void) {',
+        `  lv_obj_t * s = ${v9 ? 'lv_screen_active()' : 'lv_scr_act()'}; lv_obj_set_style_bg_color(s, lv_color_hex(0xFFFFFF), 0); lv_obj_set_style_bg_opa(s, LV_OPA_COVER, 0);`,
+        `  lv_obj_t * ic = ${v9 ? 'lv_image_create(s); lv_image_set_src(ic, &icon_t_16x16)' : 'lv_img_create(s); lv_img_set_src(ic, &icon_t_16x16)'}; lv_obj_set_pos(ic, 10, 10);`,
+        `  lv_obj_set_style_${v9 ? 'image' : 'img'}_recolor(ic, lv_color_hex(0xFF0000), 0); lv_obj_set_style_${v9 ? 'image' : 'img'}_recolor_opa(ic, LV_OPA_COVER, 0);`, '}'].join('\n'),
+      'ui/tools/ui_dev.c': 'void ui_dev_show(const char * s, const char * t) { (void)s; (void)t; }\n',
+    })
+    const g = await renderLvgl({ dir: icDir, project, w: 64, h: 40, screen: 'x', out: out('icon') })
+    const px = g.file ? [bmpPixel(g.file, 12, 15), bmpPixel(g.file, 20, 15), bmpPixel(g.file, 24, 15)] : []
+    check(`LVGL ${major}.x：交接导出的单色图标 C 数组编得过，着色后实心处是那个颜色、半透明处混一半、透明处露底`,
+      g.file && near(px[0], [255, 0, 0]) && near(px[1], [255, 127, 127]) && near(px[2], [255, 255, 255]), JSON.stringify(g) + JSON.stringify(px))
+  }
 }
 
 // ── 真跑 QML ──
