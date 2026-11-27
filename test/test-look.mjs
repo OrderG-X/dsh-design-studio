@@ -10,6 +10,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { EventEmitter } from 'node:events'
 import { PassThrough, Writable } from 'node:stream'
 import { autoSize, fitSize, parseMeta, sizeOf, designOf, metaOfFile, pickScreens, scaleFor, formatMeasure, issueSnapshot, formatShots, detailOf, measureAll, shootAll, pickCrops, cropIssues } from '../lib/look.js'
@@ -343,6 +344,17 @@ const pageEval = (opts = {}) => (expr) => {
   check('check_design：每屏 × 每种尺寸各开一个页面', JSON.stringify(sizes) === '["375x667","375x667","430x932","430x932"]', JSON.stringify(sizes))
   const r0 = await checkTool.execute({}, exec)
   check('check_design：不给尺寸按设计的尺寸量全部屏', r0.text.includes('3 屏 × 1 种尺寸（390×844）'), r0.text)
+  {
+    const devices = ['375x667','390x844','344x882','884x1104','820x1180']
+    studio.tracker.snapshot = () => ({ ...snap, pageSettings: { devices, screens: {
+      'cart.html': { original: { kind: 'poster', size: '1080x1350' } }
+    } } })
+    const before = log.length
+    await checkTool.execute({ screens: ['home','cart'], images: false }, exec)
+    const measured = log.slice(before).filter(x => x.method === 'Emulation.setDeviceMetricsOverride').map(x => x.params.width+'x'+x.params.height)
+    check('体检默认量齐五个选定设备，固定画幅只量一次', measured.length === 6 && [...devices,'1080x1350'].every(x => measured.includes(x)), measured.join(','))
+    studio.tracker.snapshot = () => snap
+  }
   const none = await checkTool.execute({ screens: ['nope'] }, exec)
   check('check_design：要量的屏都没有 → 说现在有哪几屏', /没找到要量的屏：nope。现在有：home\.html、detail\.html、cart\.html/.test(none.text), none.text)
 
@@ -358,7 +370,7 @@ const pageEval = (opts = {}) => (expr) => {
   const ckBlocks = checkTool.output.render({}, ck)
   const cropShot = log.filter((x) => x.method === 'Page.captureScreenshot').pop()
   const cropMetrics = log.filter((x) => x.method === 'Emulation.setDeviceMetricsOverride').pop().params
-  check('check_design 附图：按截图缩放重开一页，截问题那一块', cropMetrics.width === 375 && cropMetrics.deviceScaleFactor === 2 && cropShot && JSON.stringify(cropShot.params.clip) === '{"x":0,"y":520,"width":375,"height":147,"scale":1}', JSON.stringify([cropMetrics, cropShot && cropShot.params]))
+  check('check_design 附图：按截图缩放重开一页，截问题那一块', cropMetrics.width === 375 && cropMetrics.deviceScaleFactor === 2 && cropShot && isDeepStrictEqual(cropShot.params.clip, { x: 0, y: 520, width: 375, height: 147, scale: 1 }), JSON.stringify([cropMetrics, cropShot && cropShot.params]))
   check('check_design 附图：图存进附件库、引用在结果里，render 出文字 + 图', Array.isArray(ck.images) && ck.images.length === 1 && ckBlocks.length === 2 && ckBlocks[1].type === 'image' && saved.length === 1 && saved[0].mediaType === 'image/jpeg', JSON.stringify(ck))
   check('check_design 附图：清单里那条写「看图 1」', ck.text.includes('严重的问题附了 1 张局部截图') && /压住 40px.*（看图 1）/.test(ck.text), ck.text)
   const evals = log.filter((x) => x.method === 'Runtime.evaluate' && x.params.expression.includes('.crop(')).map((x) => x.params.expression)

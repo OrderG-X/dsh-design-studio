@@ -28,3 +28,30 @@
 ## 平板（kind: tablet）
 
 820×1180 竖屏；用两栏（左侧列表 320–360px + 右侧详情）或侧边导航，而不是把手机界面放大。字号和手机一样，不要跟着放大。
+
+## 同一个 App 适配多台设备
+
+先按选中的 CSS 视口给每一屏安排导航、主内容和次要内容。工作台这三种预设的使用方式不同：
+
+- **标准手机 390×844** 适合单手连续浏览。一列放下主内容，常用操作放在拇指够得到的位置。
+- **大折叠内屏 884×1104** 展开后接近方形，左右分区能同时看两件相关的事。例如首页左边看推荐、右边看门店和自取，菜单左边选分类、右边浏览饮品。让每个分区的操作留在本区。
+- **平板竖屏 820×1180** 更高、更窄。可以用紧凑的常驻侧栏切换页面，正文纵向编排，或用多列卡片浏览目录。把额外的高度留给更多内容。
+
+同一份 HTML 用可用宽度和宽高比重排。具体分区随任务选，保留相邻尺寸的连续性。交付时先用 `check_design` 检查所选设备，再用 `look_design` 的 `size` 分别看这些视口：每屏的导航在哪、哪些内容能同时看到、滚动后主要操作能否触及。两个大视口如果只差栏宽，回到内容和操作重新安排。
+
+例如，同一组导航和主次内容可以用三个布局分支。窄屏按文档顺序排列，中等宽度竖屏给导航留一列，能展开的宽屏把导航移到顶部，让两个内容区各占一列：
+
+```css
+.app { display: grid; grid-template-areas: "main" "detail" "nav"; }
+.app > nav { grid-area: nav; }
+.app > main { grid-area: main; }
+.app > aside { grid-area: detail; }
+@media (min-width: 640px) {
+  .app { grid-template-columns: 10rem minmax(0, 1fr);
+         grid-template-areas: "nav main" "nav detail"; }
+}
+@media (min-width: 640px) and (min-aspect-ratio: 3/4) {
+  .app { grid-template-columns: repeat(2, minmax(0, 1fr));
+         grid-template-areas: "nav nav" "main detail"; }
+}
+```

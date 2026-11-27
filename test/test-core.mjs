@@ -5,8 +5,10 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { designWriteScope } from '../lib/history.js'
 import { pathToFileURL } from 'node:url'
-import { createTracker, parseTarget, fromBashPath, serverUrlIn, devServerIn, replaceText, setStyle, mergeStyle, cleanCss, urlFor, labelOf, parseKind, parseSize, listScreens, allScreens, findRule, setRuleProps, inlineOverrides, clearInline, exportOrder } from '../lib/core.js'
+import { createHistory } from '../lib/history.js'
+import { sigOf, createTracker, parseTarget, fromBashPath, serverUrlIn, devServerIn, replaceText, setStyle, mergeStyle, cleanCss, urlFor, labelOf, parseKind, parseSize, listScreens, allScreens, findRule, setRuleProps, inlineOverrides, clearInline, exportOrder } from '../lib/core.js'
 import { editsNotice, noticeMessage, langOf } from '../lib/edits.js'
 
 let pass = 0
@@ -248,12 +250,24 @@ check('模型出错 → end=error', tracker.snapshot(SID).end === 'error', track
   const menu = path.join(gen, 'menu.html')
   skill(tk, S3)
   o('turn/start', {})
+  fs.mkdirSync(gen, { recursive: true })
+  const palette = (name, content) => {
+    const file = path.join(gen, name)
+    o('tool/call', { name: 'write', callId: 'palette', arguments: { file_path: file } })
+    fs.writeFileSync(file, content)
+    o('tool/result', { callId: 'palette', message: {} })
+  }
+  palette('tokens.css', ':root { --brand: var(--ink-prune); --ink-prune: #660874; }')
+  check('第一屏 HTML 尚未开始，tokens.css 已生效的主色用于等待动画', !snap().draft && snap().accent === '#660874')
+  palette('design.json', JSON.stringify({ accent: '#6b3e26' }))
+  check('首屏等待时 manifest 主色覆盖 tokens', snap().accent === '#6b3e26')
   fr({ type: 'start' })
   delta(0, '{"file_path":"' + jp(menu) + '","con', 'write')
   check('草稿：路径到了、正文还没开头 → 还没有草稿', snap().draft === null && !drafts.get(menu))
   delta(0, 'tent":"<!doctype html>\n<h1>巷口')
   await wait()
   const d1 = snap().draft
+  check('正在写第一屏的草稿也回传生效的主色', d1?.accent === '#6b3e26')
   check('草稿：正文开头一到 → 给这个文件夹开预览服务器，快照里带草稿地址（名字和屏的 key 一样）', !!d1 && d1.key === 'menu.html' && d1.url === 'http://127.0.0.1:42000/menu.html?__ddp_draft=1' && opens.length === 1 && opens[0].root === gen, JSON.stringify({ d1, opens }))
   check('草稿：第一屏的草稿开始流 → 右侧栏弹一次（openRev 变了）', snap().openRev === 1, JSON.stringify(snap().openRev))
   check('草稿：内容是还原过的（JSON 转义变回换行）', drafts.get(menu).text === '<!doctype html>\n<h1>巷口', JSON.stringify(drafts.get(menu).text))
@@ -897,7 +911,9 @@ fs.mkdirSync(editDir)
 fs.writeFileSync(path.join(editDir, 'a.html'), '<h1>旧标题</h1><p>旧标题</p>')
 fs.writeFileSync(path.join(editDir, 'b.html'), '<h1>B</h1>')
 const snaps = []
-const tE = createTracker({ open: async () => ({ origin: 'http://127.0.0.1:11' }), history: { snapshot: (root, label) => { snaps.push(label); return { n: snaps.length } }, list: () => [] } })
+const editHistory = createHistory({ base: path.join(tmp, 'edit-history') })
+const tE = createTracker({ open: async () => ({ origin: 'http://127.0.0.1:11' }), history: { ...editHistory,
+  snapshot: (root, label, by) => { snaps.push(label); return editHistory.snapshot(root, label, by) } } })
 check('改字：没在预览的会话不改', tE.editText('sE', { key: 'a.html', before: '旧标题', after: '新' }).reason === 'not-file')
 await tE.setTarget('sE', parseTarget(path.join(editDir, 'a.html')), { source: 'tool' })
 let er = tE.editText('sE', { key: 'a.html', before: '旧标题', after: '新标题', nth: 1 })
@@ -929,7 +945,7 @@ check('改字：这轮干完又能改', tE.editText('sE', { key: 'b.html', befor
   const n0 = snaps.length
   const moved = tE.editDir('sE', () => { ran++; return { ok: true, files: ['x'] } }, '调节', path.join(tmp, 'another-design'))
   check('调节写回：右侧栏看的是另一套设计（中途换了）→ 不写', moved.ok === false && moved.reason === 'moved' && ran === 0 && snaps.length === n0, JSON.stringify(moved))
-  const same = tE.editDir('sE', (root) => { ran++; return { ok: root === editDir, files: ['x'] } }, '调节', editDir)
+  const same = tE.editDir('sE', root => { ran++; designWriteScope.getStore().put('x.txt', 'content'); return { ok: root === editDir, files: ['x.txt'] } }, '调节', editDir)
   check('调节写回：还是同一套 → 写，存版本', same.ok === true && ran === 1 && snaps.length === n0 + 2)
   check('快照里带设计目录（右侧栏写回时带上）', tE.snapshot('sE').target.root === editDir)
 }
@@ -1105,7 +1121,7 @@ check('调样式：它干完又能写', tE.editStyle('sE', { key: 'c.html', loc:
   fs.writeFileSync(path.join(dir, 'home.html'), '<link rel="stylesheet" href="app.css"><a class="voicebtn" style="background: #111; font-size: 12px">说话</a>')
   fs.writeFileSync(path.join(dir, 'talk.html'), '<link rel="stylesheet" href="app.css"><a class="voicebtn" style="background-color: #222">说话</a>')
   fs.writeFileSync(path.join(dir, 'list.html'), '<link rel="stylesheet" href="app.css"><a class="voicebtn">说话</a>')
-  const tk = createTracker({ open: async () => ({ origin: 'http://127.0.0.1:42300' }) })
+  const tk = createTracker({ open: async () => ({ origin: 'http://127.0.0.1:42300' }), history: editHistory })
   await tk.setTarget('rule', { kind: 'file', file: path.join(dir, 'home.html'), root: dir }, { source: 'tool' })
   const w = tk.editRule('rule', { key: 'home.html', loc: { tag: 'a', n: 0, total: 1, cls: ['voicebtn'] }, file: path.join(dir, 'app.css'), sel: '.voicebtn', n: 0, css: { background: '#e8843c' }, name: 'a.voicebtn', cls: 'voicebtn' })
   const cssNow = fs.readFileSync(path.join(dir, 'app.css'), 'utf8')
@@ -1116,11 +1132,11 @@ check('调样式：它干完又能写', tE.editStyle('sE', { key: 'c.html', loc:
   // 手改记录：调样式（规则 / 行内）、改字都记下，取一次就清
   tk.editStyle('rule', { key: 'list.html', loc: { tag: 'a', n: 0, total: 1, cls: ['voicebtn'] }, css: { color: '#fff' }, name: 'a.voicebtn' })
   tk.editText('rule', { key: 'list.html', before: '说话', after: '按住说话' })
-  const got = tk.takeEdits('rule')
+  const got = tk.unreadEdits('rule')
   check('手改记录：规则、行内、改字三条，带文件和目录', got.length === 3 && got[0].kind === 'rule' && got[0].files.includes('app.css') && got[1].kind === 'style' && got[1].files[0] === 'list.html' && got[2].kind === 'text' && got[2].after === '按住说话' && got.every((e) => e.root === dir), JSON.stringify(got))
-  check('手改记录：取过就清', tk.takeEdits('rule').length === 0 && tk.takeEdits('nobody').length === 0)
+  check('手改记录：查看未读不消费，其他会话没有当前设计时不返回', tk.unreadEdits('rule').length === 3 && tk.unreadEdits('nobody').length === 0)
   const fail = tk.editText('rule', { key: 'list.html', before: '没有这句', after: 'x' })
-  check('手改记录：没改成的不记', !fail.ok && tk.takeEdits('rule').length === 0)
+  check('手改记录：没改成的不记', !fail.ok && tk.unreadEdits('rule').length === 3)
 
   const note = editsNotice(got, 'zh')
   check('给模型的说明：每条一行、叫它先重读文件、别改回去', note && /app\.css 的 \.voicebtn 规则：background: #e8843c/.test(note.text) && /list\.html：调样式「a\.voicebtn」→ color: #fff（写在这个元素的行内 style 上）/.test(note.text) && /改字「说话」→「按住说话」/.test(note.text) && /先重新读/.test(note.text) && /别把这些改回去/.test(note.text) && note.summary === '用户在设计工作台里手改了 3 处', note && note.text)
@@ -1134,11 +1150,84 @@ check('调样式：它干完又能写', tE.editStyle('sE', { key: 'c.html', loc:
   const fw = tk.editRule('rule', { key: 'pad.html', loc: { tag: 'b', n: 0, total: 1, cls: ['voicebtn'] }, file: path.join(dir, 'app.css'), sel: '.voicebtn', n: 0, css: { 'font-size': '18px' }, name: 'b.voicebtn', cls: 'voicebtn' })
   check('各屏一起改：行内 font 简写盖着字号 → inline，样式表一个字都不动（右侧栏退回只改这一处）', fw.reason === 'inline' && fs.readFileSync(path.join(dir, 'app.css'), 'utf8') === cssBefore)
   fs.unlinkSync(path.join(dir, 'pad.html'))
-  tk.takeEdits('rule')
+  tk.unreadEdits('rule')
   check('给模型的说明：没有手改就不说', editsNotice([], 'zh') === null)
   const msg = noticeMessage(note, 'id-1')
   check('通知消息：和 DSH 的通知一样的形状，冻住', msg.id === 'id-1' && msg.role === 'user' && msg.source.kind === 'design-studio' && msg.source.form === 'notice' && msg.source.summary === note.summary && msg.content[0].text === note.text && Object.isFrozen(msg) && Object.isFrozen(msg.content[0]))
   check('说明的语言：看用户这一轮说的话', langOf([{ source: { kind: 'user' }, content: [{ type: 'text', text: 'build it into the app' }] }]) === 'en' && langOf([{ source: { kind: 'user' }, content: '做进项目' }]) === 'zh' && langOf([]) === 'zh')
+}
+
+{
+  const open = async () => ({ origin: 'http://127.0.0.1:42000' })
+  const dir = fs.mkdtempSync(path.join(tmp, 'settings-'))
+  for (const key of ['home.html','map.html']) fs.writeFileSync(path.join(dir,key), '<html></html>')
+  const tk = createTracker({ open })
+  await tk.setTarget('one',parseTarget(dir),{})
+  const target = 'file|' + dir
+  const original = {kind:'diagram',size:'1460x1100'}, app = {kind:'app',size:'390x844'}
+  await tk.setView('one',{settings:{target, originals:{'map.html':original,'home.html':app}}})
+  await tk.setView('one',{settings:{target,page:'map.html',originals:{'map.html':app},current:app,devices:['390x844','884x1104','820x1180']}})
+  const next = createTracker({ open })
+  await next.setTarget('two',parseTarget(dir),{})
+  const saved = next.snapshot('two').pageSettings
+  check('不同会话重开设计后仍能读到设备与最初的画幅',saved.devices.length === 3 && saved.screens['map.html'].original.size === original.size)
+  check('改一屏保留同设计其他屏及其原值',saved.screens['map.html'].current.kind === 'app' && !saved.screens['home.html'].current)
+  let rejected = false
+  try { await next.setView('two',{settings:{target, page:'map.html',current:original,expected:original}}) } catch { rejected = true }
+  check('过期撤销保留更新过的设置',rejected && next.snapshot('two').pageSettings.screens['map.html'].current.kind === 'app')
+  await next.setView('two',{settings:{target, page:'map.html',current:original,expected:app}})
+  check('撤销按整组还原类型与画幅', next.snapshot('two').pageSettings.screens['map.html'].current.size === original.size)
+  await next.setView('two',{settings:{target,page:'map.html',current:original,followSource:true}})
+  check('恢复源声明后保留原值并跟随后续 HTML 修改', !next.snapshot('two').pageSettings.screens['map.html'].current && next.snapshot('two').pageSettings.screens['map.html'].original.size === original.size)
+  const store = { data:{}, load(){return structuredClone(this.data)}, save(data){this.data=structuredClone(data)} }
+  const proxyRoot = (_cwd, port) => path.join(dir,'dev',String(port))
+  const dev = createTracker({open,store,proxyRoot})
+  const setup = {kind:'proxy',port:5173,path:'/'}
+  await dev.setTarget('dev',setup,{source:'tool'})
+  await dev.setView('dev',{settings:{target:'proxy|5173',originals:{'/':app},devices:['390x844','820x1180']}})
+  await dev.setTarget('dev',{...setup,port:5174},{source:'tool'})
+  check('不同开发服务器使用各自的页面设置', !dev.snapshot('dev').pageSettings.devices)
+  const reopened = createTracker({open,store,proxyRoot})
+  reopened.snapshot('dev')
+  await new Promise(resolve => setTimeout(resolve,0))
+  await reopened.setTarget('dev',setup,{source:'tool'})
+  check('重新打开插件后还能找回先前的开发服务器与设备', reopened.snapshot('dev').pageSettings.devices?.length === 2)
+  await reopened.setTarget('another-session',setup,{source:'tool'})
+  check('同项目的新会话可读同一开发服务器的原始类型和设备', reopened.snapshot('another-session').pageSettings.screens['/'].original.kind === 'app' && reopened.snapshot('another-session').pageSettings.devices.length === 2)
+}
+
+{
+  const open = async () => ({ origin: 'http://127.0.0.1:42001' })
+  const history = createHistory({ base: path.join(tmp, 'source-history') })
+  const tk = createTracker({ open, history })
+  const legacy = { kind: 'app', size: '390x844' }
+  const original = { kind: 'tablet', size: '820x1180' }
+  const html = '<meta name="dsh-design" content="tablet 820x1180"><p>Hello</p>'
+  const roots = ['first', 'second'].map(k => fs.realpathSync(fs.mkdtempSync(path.join(tmp, k))))
+  for (const root of roots) fs.writeFileSync(path.join(root, 'page.html'), html)
+  const file = root => parseTarget(root)
+  const source = { target: 'file|' + roots[0], key: 'page.html', sig: sigOf(html), before: 'Hello', after: 'Edited' }
+  const first = history.snapshot(roots[0], 'initial')
+  await tk.setTarget('edit', file(roots[0]), { source: 'user', ...legacy })
+  check('首次打开认本屏 HTML 原值，同时保留旧菜单选中的类型', tk.snapshot('edit').pageSettings.screens['page.html'].original.kind === original.kind && tk.snapshot('edit').kind === legacy.kind)
+  await tk.setTarget('edit', file(roots[1]), { source: 'user' })
+  check('同名且字节完全一样的另一套设计拒绝旧画布改字', tk.editText('edit', source).reason === 'moved' && fs.readFileSync(file(roots[1]).file, 'utf8') === html)
+  await tk.setTarget('edit', file(roots[0]), { source: 'user' })
+  fs.appendFileSync(file(roots[0]).file, '<!-- newer -->')
+  check('首次改字也校验呈现时的原文件指纹', tk.editText('edit', source).reason === 'changed')
+  await tk.setTarget('writer', file(roots[0]), {})
+  tk.observe('writer', { type: 'turn/start', time: Date.now(), data: {} })
+  const blocked = throws(() => tk.restoreVersion('edit', first.n, { root: roots[0], at: first.at }))
+  check('另一会话写同目录时前端可见忙碌，服务端拒绝还原', tk.snapshot('edit').rootBusy && !!blocked && fs.readFileSync(file(roots[0]).file, 'utf8').includes('newer'))
+  tk.observe('writer', { type: 'turn/end', time: Date.now(), data: {} })
+  check('释放目录后可以还原确切版本', !tk.snapshot('edit').rootBusy && tk.restoreVersion('edit', first.n, { root: roots[0], at: first.at }).restored > 0)
+  for (const root of roots) {
+    const current = { kind: 'poster', size: '1000x1400' }
+    fs.writeFileSync(path.join(root,'page-settings.json'),JSON.stringify({ screens: { 'page.html': { original: legacy, current } } }))
+    await tk.setTarget('edit', file(root), { source:'user', ...legacy })
+    const row = tk.snapshot('edit').pageSettings.screens['page.html']
+    check(root === roots[0] ? '有初始快照才纠正旧原值并保留当前覆盖' : '无初始快照保留来源不明的原值及覆盖', row.original.kind === (root === roots[0] ? original.kind : legacy.kind) && row.current.kind === current.kind)
+  }
 }
 
 fs.rmSync(tmp, { recursive: true, force: true })

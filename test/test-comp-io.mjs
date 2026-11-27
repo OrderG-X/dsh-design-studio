@@ -10,7 +10,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHub, injectPicker } from '../lib/serve.js'
 import { createHistory } from '../lib/history.js'
-import { createTracker, parseTarget } from '../lib/core.js'
+import { sigOf, createTracker, parseTarget } from '../lib/core.js'
 import { buildPack } from '../lib/htmlpack.js'
 import { precheckScreens, dirReader, versionReader, expandPreview, expandFormal, designComponents, formatComponents, pageUsesComponents } from '../lib/comp-io.js'
 
@@ -79,7 +79,7 @@ const hub = createHub({ history })
   let r = await get(a.origin + '/index.html')
   check('服务器：页面展开后再注入', r.status === 200 && !/<c-card/.test(r.body) && r.body.includes('周末徒步') && r.body.includes('/__dsh_design__/picker.js'))
   r = await get(a.origin + '/plain.html')
-  check('服务器：没用组件的页面和以前逐字节一样', r.body === injectPicker(PLAIN, { url: '/plain.html' }))
+  check('服务器：普通页按原文件指纹注入，页面内容逐字节保留', r.body === injectPicker(PLAIN, { url: '/plain.html', sig: sigOf(PLAIN) }))
   const v1 = history.snapshot(site, 'v1')
   check('版本：存上了（含组件文件）', v1 && v1.files['components/card.html'])
   fs.writeFileSync(path.join(site, 'components', 'card.html'), CARD1.replace('<h3>', '<h3 class="new">'))
@@ -139,7 +139,7 @@ const hub = createHub({ history })
   const tk = createTracker({ open: async () => ({ origin: 'http://127.0.0.1:11' }), history: { snapshot: (root, label) => { snaps.push(label); return { n: snaps.length } }, list: () => [] } })
   await tk.setTarget('sC', parseTarget(path.join(site, 'index.html')), { source: 'tool' })
   const r = tk.editText('sC', { key: 'index.html', before: '周末徒步', after: '周末露营' })
-  check('写回：改字 → comp，文件没动', r.reason === 'comp' && fs.readFileSync(path.join(site, 'index.html'), 'utf8') === INDEX, JSON.stringify(r))
+  check('写回：改字 → comp，文件没动', r.reason === 'comp' && r.sig === sigOf(INDEX) && fs.readFileSync(path.join(site, 'index.html'), 'utf8') === INDEX, JSON.stringify(r))
   const s = tk.editStyle('sC', { key: 'index.html', loc: { tag: 'h3', n: 0 }, css: { color: 'red' }, name: 'h3' })
   check('写回：调样式（行内）→ comp', s.reason === 'comp', JSON.stringify(s))
   fs.writeFileSync(path.join(site, 'app.css'), '.card{color:blue}')

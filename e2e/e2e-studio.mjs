@@ -65,7 +65,7 @@ const env = { ...process.env, HOME, USERPROFILE: HOME, DSH_HOME: path.join(tmp, 
 env.PATH = `${path.join(tmp, 'cli', 'node_modules', '.bin')}${path.delimiter}${env.PATH}`
 const run = (cmd, args, opts = {}) => {
   const r = spawnSync(cmd, args, { env, encoding: 'utf8', maxBuffer: 64 << 20, shell: WIN && cmd === 'npm', ...opts })
-  return { code: r.status, out: ((r.stdout || '') + (r.stderr || '')).trim() }
+  return { code: r.status, stdout: r.stdout || '', out: ((r.stdout || '') + (r.stderr || '')).trim() }
 }
 const SHOTS = path.join(tmp, 'shots')
 fs.mkdirSync(SHOTS, { recursive: true })
@@ -192,6 +192,7 @@ const selfChecks = [] // 模型调 check_design 拿回来的结果
 const selfCheckImgs = [] // 每次 check_design 结果里带了几张图（严重问题的局部截图）
 const looks = [] // 模型调 look_design 拿回来的（原样的 tool_result 内容：一段字 + 几张图）
 const resultOf = (m) => (Array.isArray(m.content) ? m.content : []).filter((c) => c.type === 'tool_result').map((c) => (typeof c.content === 'string' ? c.content : (c.content || []).map((x) => x.text || '').join(''))).join('\n')
+let finishPaletteWait
 const llm = http.createServer((req, res) => {
   let raw = ''
   req.on('data', (c) => { raw += c })
@@ -205,6 +206,13 @@ const llm = http.createServer((req, res) => {
     if (!req.url.includes('/messages')) { res.writeHead(404); return res.end() }
     if (!agent) return sse(res, [{ type: 'text', text: '咖啡 App' }], 'end_turn')
     const said = textOf(last)
+    if (said.includes('WAIT-PALETTE')) {
+      return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_tokens', name: 'write', input: { file_path: path.join(path.dirname(FIRST_DRAFT), 'tokens.css'), content: ':root{--brand:#660874}' } }], 'tool_use')
+    }
+    if (Array.isArray(last.content) && last.content.some(c => c.type === 'tool_result' && c.tool_use_id === 'toolu_e2e_tokens')) {
+      finishPaletteWait = () => sse(res, [{ type: 'text', text: '完成配色预览。' }], 'end_turn')
+      return
+    }
     if (said.includes('给招牌卡片加上收藏按钮')) fullChatMessages.push(said)
     if (said.includes('SPLIT-CHAT-TEST')) splitChatMessage = said
     // 探的那次加载技能回来了：MODE-PROBE 之后出现了工具结果（技能加载成功时 DSH 还会在后面再追加一条，所以不只看最后一条）
@@ -260,7 +268,7 @@ const llm = http.createServer((req, res) => {
       return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_open', name: 'preview_page', input: { target: path.join(DESIGN, 'home.html'), kind: 'app' } }], 'tool_use')
     }
     // 假装模型照清单改好了首屏 / 把购物车改坏了（直接写文件，和模型用工具写一样触发刷新）
-    if (/〔设计体检〕|\[Design check\]/.test(said)) { fixAsk = said; fs.writeFileSync(path.join(DESIGN, 'home.html'), HOME_GOOD); return sse(res, [{ type: 'text', text: '改好了。' }], 'end_turn') }
+    if (/〔设计检查〕|\[Design check\]/.test(said)) { fixAsk = said; fs.writeFileSync(path.join(DESIGN, 'home.html'), HOME_GOOD); return sse(res, [{ type: 'text', text: '改好了。' }], 'end_turn') }
     if (said.includes('BREAK-CART')) { fs.writeFileSync(path.join(DESIGN, 'cart.html'), CART_BAD); return sse(res, [{ type: 'text', text: '购物车改好了。' }], 'end_turn') }
     return sse(res, [{ type: 'text', text: '你好。' }], 'end_turn')
   })
@@ -369,6 +377,10 @@ try {
 
   // ① 打包、装进全新的 DSH
   fs.mkdirSync(path.join(tmp, 'cli'), { recursive: true })
+  const dry = run('npm', ['pack', '--dry-run', '--json'], { cwd: ROOT })
+  const packedFiles = dry.code === 0 ? JSON.parse(dry.stdout)[0].files.map(f => f.path) : []
+  const artFiles = fs.readdirSync(path.join(ROOT, 'assets/art')).filter(f => f.endsWith('.webp'))
+  check('npm 包含全部 29 张 WebP，排除美术总览图', artFiles.length === 29 && artFiles.every(f => packedFiles.includes('assets/art/' + f)) && !packedFiles.some(f => f.endsWith('/_overview.png')))
   const pack = run('npm', ['pack', '--pack-destination', tmp], { cwd: ROOT })
   const tgz = fs.readdirSync(tmp).find((f) => f.endsWith('.tgz'))
   if (!check('打包', pack.code === 0 && tgz, pack.out.slice(-800))) throw new Error('打包失败')
@@ -384,6 +396,12 @@ try {
   const add = run(process.execPath, [path.join(cliDir, 'lib', 'bin.js'), 'plugin', '--profile', 'web', 'add', path.join(tmp, tgz)], { cwd: tmp })
   if (!check('DSH 装上插件', add.code === 0, add.out.slice(-800))) throw new Error('插件没装上')
   console.log(`  （预览版说明：${seedWelcome(cliDir)}）`)
+  // Keep the host's first-use workspace (including approved executable fixtures) inside this isolated test.
+  const documents = path.join(tmp, 'documents')
+  fs.mkdirSync(documents, { recursive: true })
+  const profilePatch = path.join(env.DSH_HOME, 'profiles', 'web', 'cordis.patch.yml')
+  const previous = fs.readFileSync(profilePatch, 'utf8').replace(/^\[\]\s*$/m, '')
+  fs.writeFileSync(profilePatch, previous + '\n- id: workspace-controller\n  config:\n    documentsDirectory: ' + JSON.stringify(documents) + '\n')
   if (ANNOT) {
     const patch = path.join(env.DSH_HOME, 'profiles', 'web', 'cordis.patch.yml')
     const old = (fs.existsSync(patch) ? fs.readFileSync(patch, 'utf8') : '').replace(/^\[\]\s*$/m, '')
@@ -405,6 +423,7 @@ try {
   chrome = launchChrome(bin)
   const { targetId } = await chrome.cdp('Target.createTarget', { url })
   const { sessionId } = await chrome.cdp('Target.attachToTarget', { targetId, flatten: true })
+  await chrome.cdp('Runtime.enable', {}, sessionId)
   // 画布 / 单页：左上屏名 ▾ 菜单里——「画布 · 全部 n 屏」或者某一屏（单页取第一屏）
   const VIEW = (pick) => `(async () => { const b = document.querySelector('.ddp-top .ddp-addr'); if (!b) return false; b.click(); await new Promise((r) => setTimeout(r, 150)); const it = ${pick}; if (it) it.click(); return !!it })()`
   const SINGLE = VIEW(`(() => { const k = (document.querySelector('.ddp-cell.sel .ddp-lab') || { dataset: {} }).dataset.key; const ls = [...document.querySelectorAll('.ddp-menu .ls button')]; return ls.find((x) => x.title === k) || ls.find((x) => x.classList.contains('sel')) || ls[0] })()`)
@@ -419,10 +438,16 @@ try {
     if (!${SHEET_IS(name)}) return false
     ${tabRe ? `const tb = [...document.querySelectorAll('.dd-sheet .dd-tabs [role=tab]')].find((x) => ${tabRe}.test(x.textContent)); if (!tb) return false; if (tb.getAttribute('aria-selected') !== 'true') { tb.click(); await w(350) }` : ''}
     return true })()`
+  const confirmInsidePane = `(() => {
+    const d = document.querySelector('.dd-confirm[open]')
+    if (!d) return false
+    const r = d.getBoundingClientRect(), p = d.closest('.ddp').getBoundingClientRect()
+    return r.left >= p.left && r.right <= p.right && r.top >= p.top && r.bottom <= p.bottom
+  })()`
   const closeSheet = `(async () => { const b = document.querySelector('.dd-sheet .dd-sh .dd-x'); if (b) b.click(); for (let i = 0; i < 30 && document.querySelector('.dd-sheet'); i++) await new Promise((r) => setTimeout(r, 100)); return !document.querySelector('.dd-sheet') })()`
   // 导出面板里点导出：kind = pdf / pptx / img（optRe 挑图片样式）；整套 HTML 演示在「分享 → HTML 演示」
   const exportJs = (kind, optRe) => kind === 'html'
-    ? `(async () => { if (!(await ${openSheet('分享', 'share', '/HTML/')})) return false; const b = document.querySelector('.dd-sheet .dd-demo .dd-sf .dd-bt.pri'); if (!b) return false; b.click(); return true })()`
+    ? `(async () => { if (!(await ${openSheet('导出', 'export', '/HTML/')})) return false; const b = document.querySelector('.dd-sheet .dd-demo .dd-sf .dd-bt.pri'); if (!b) return false; b.click(); return true })()`
     : `(async () => { ${W8} if (!(await ${openSheet('导出', 'export', kind === 'img' ? '/图片|Image/' : kind === 'pptx' ? '/PPT/' : '/PDF/')})) return false
       ${optRe ? `const o = [...document.querySelectorAll('.dd-sheet .dd-opt')].find((x) => ${optRe}.test(x.textContent)); if (!o) return false; o.click(); await w(150)` : ''}
       const b = document.querySelector('.dd-sheet .dd-sf .dd-bt.pri'); if (!b || b.disabled) return false; b.click(); return true })()`
@@ -457,10 +482,12 @@ try {
     }
     return v
   }
-  const shot = async (name) => {
-    const { data } = await chrome.cdp('Page.captureScreenshot', { format: 'png' }, sessionId)
+  const shot = async (name, pane) => {
+    const clip = pane && { x: pane.x, y: pane.y, width: pane.w, height: pane.h, scale: 1 }
+    const { data } = await chrome.cdp('Page.captureScreenshot', { format: 'png', clip }, sessionId)
     fs.writeFileSync(path.join(SHOTS, `${name}.png`), Buffer.from(data, 'base64'))
   }
+  const pane = `(() => { const d = [...document.querySelectorAll('.ddp')].find((x) => x.getClientRects().length && x.getBoundingClientRect().width > 100); const r = d.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height } })()`
   const composer = '[contenteditable="true"], textarea'
   // 输入框里看得到的字（标签只显示短名字）
   const composerVisible = `(() => { const el = document.querySelector('${composer}'); return el ? (el.value ?? el.innerText) : '' })()`
@@ -515,29 +542,348 @@ try {
     })()`)
     return changed && await until(`document.querySelector('.ddp')?.closest('[data-sidebar-right-panel]')?.dataset.sidebarRightPanel === '${mode}'`, 4000)
   }
+  const equalSizeCells = selector => until(`(() => {
+    const cells = [...document.querySelectorAll(${JSON.stringify(selector)} + '>button')]
+    const rects = cells.map(c => c.getBoundingClientRect())
+    return cells.length >= 4 && rects.every(r => r.width > 0 && Math.abs(r.width - rects[0].width) < .05 && r.height === rects[0].height)
+      && cells.every(c => c.scrollWidth <= c.clientWidth)
+  })()`, 3000)
+  const canvasBounds = async (capture = false) => {
+    const dark = await page("document.body.hasAttribute('data-ds-dark-theme')")
+    const viewport = await page('({width:innerWidth,height:innerHeight})')
+    await page(CANVAS)
+    await until("!!document.querySelector('.ddp-zoom')", 5000)
+    const root = "document.querySelector('.dd-bar').closest('.ddp')"
+    const css = await page(root + '.style.cssText')
+    const widths = [320,360,375,440,480,481,490,540,560,720,721,900,1600]
+    const results = []
+    try {
+      await page("document.body.setAttribute('data-ds-dark-theme','')")
+      for (const width of widths) {
+        if (width === 720) {
+          await chrome.cdp('Emulation.setDeviceMetricsOverride', { width:Math.max(1840,viewport.width), height:viewport.height, deviceScaleFactor:0, mobile:false }, sessionId)
+          if (!await setFullPane(true)) throw new Error('无法展开画布验收宽度')
+        }
+        await page(`${root}.style.maxWidth = '${width}px'`)
+        // Opening a design can temporarily replace the dock with the activity capsule.
+        // Measure the resting toolbar after the width change and its reveal transition.
+        await until(`(() => {
+          const bar = ${root}.querySelector('.ddp-dock:not(.away)')
+          return ${root}.clientWidth === ${width} && bar && Math.abs(bar.getBoundingClientRect().height - bar.offsetHeight) < .05
+        })()`, 8000)
+        await sleep(220)
+        const r = await page(`(() => {
+          const d = ${root}, bar = d.querySelector('.dd-bar'), primary = bar.querySelector('.pri'), title = bar.querySelector('.dd-pj b')
+          const [p, box, ...islands] = [primary,d,...['.dd-mini','.ddp-dock','.ddp-zoom'].map(s => d.querySelector(s))].map(el => el.getBoundingClientRect())
+          const [l,c,z] = islands, [gap1,gap2] = [c.left-l.right, z.left-c.right]
+          const buttons = [...d.querySelectorAll('.ddp-dock button, .ddp-dock .bdg')]
+          const inside = buttons.every(b => { const r = b.getBoundingClientRect(); return r.width>0 && r.left>=c.left && r.right<=c.right && r.top>=c.top && r.bottom<=c.bottom })
+          const labels = [...bar.querySelectorAll('.secondary .lb')].filter(el => el.offsetWidth)
+          return { width:d.clientWidth, overflow:bar.scrollWidth-bar.clientWidth, primary:p.width > 0 && p.left >= box.left+4 && p.right <= box.right-4 && p.right <= innerWidth,
+            title:d.clientWidth<=375 || title.scrollWidth <= title.clientWidth || title.clientWidth >= 5*parseFloat(getComputedStyle(title).fontSize), codeLabel:primary.querySelector('.lb').offsetWidth>0,
+            more:!!bar.querySelector('.dd-actions-menu'), labels:labels.length, heights:islands.map(i => i.height), gaps:[gap1,gap2],
+            inside, aligned:inside && islands.every(i => i.height === c.height && Math.abs(i.top-c.top)<1) && l.left >= box.left && z.right <= box.right && gap1 >= 3 && Math.abs(gap1-gap2)<1.1 }
+        })()`)
+        results.push(r)
+        if ([320,360,490,560].includes(width)) await shot((capture ? 'boundary-canvas-' : 'boundary-badge-') + width, await page(pane))
+        if (width === 440) {
+          await page("document.querySelector('.dd-actions-menu>button')?.click()")
+          check('440px 顶栏保留素材库，更多菜单有分享、导出', await until("!!document.querySelector('.dd-lib-direct') && ['分享','导出'].every(t => [...document.querySelectorAll('.dd-actions-menu [role=menuitem]')].some(b => b.textContent === t && b.offsetWidth))", 2000))
+          await page("document.querySelector('.dd-actions-menu [role=menuitem]:last-child')?.click()")
+          check('更多里的导出打开导出面板', await until(SHEET_IS('export'), 3000))
+          await page(closeSheet)
+        }
+      }
+      check('画布顶栏无溢出、项目名有空间、代码按钮在可见边界内', results.every((r,i) => r.width === widths[i] && r.overflow <= 0 && r.primary && r.codeLabel && r.title && (r.width<=540 ? r.more : !r.more && (r.width<=720 ? !r.labels : r.labels===2))), JSON.stringify(results))
+      check('历史、工具坞、缩放同高居中、间距相等并且都在画布内', results.every(r => r.aligned), JSON.stringify(results.filter(r => !r.aligned)))
+    } finally {
+      await page(`${root}.style.cssText = ${JSON.stringify(css)}`)
+      await page(`document.body.toggleAttribute('data-ds-dark-theme', ${dark})`)
+      await setFullPane(false)
+      await chrome.cdp('Emulation.clearDeviceMetricsOverride', {}, sessionId)
+    }
+  }
+  const stateBarBounds = async lang => {
+    await setFullPane(true)
+    await page(SINGLE)
+    const root = "document.querySelector('.dd-bar').closest('.ddp')"
+    try {
+      check(lang + ' 单屏顶栏显示状态按钮', await until("!!document.querySelector('.dd-bar>.ddp-stt')", 5000))
+      for (const width of [320,375,481,490,540,560]) {
+        await page(`${root}.style.maxWidth = '${width}px'`)
+        await sleep(280)
+        const layout = await page(`(() => {
+          const d = ${root}, bar = d.querySelector('.dd-bar'), p = bar.querySelector('.pri .lb'), s = bar.querySelector(':scope>.ddp-stt')
+          return { width:d.clientWidth, overflow:bar.scrollWidth-bar.clientWidth, label:p.offsetWidth, state:s?.offsetWidth,
+            inside:p.getBoundingClientRect().right<=bar.getBoundingClientRect().right && s?.getBoundingClientRect().left>=bar.getBoundingClientRect().left }
+        })()`)
+        check(lang + ' ' + width + 'px 单屏带状态和代码按钮', layout.width === width && layout.overflow <= 0 && layout.label > 0 && layout.state > 0 && layout.inside, JSON.stringify(layout))
+      }
+    } finally {
+      await page(`${root}.style.removeProperty('max-width')`)
+      await page(CANVAS)
+      await setFullPane(false)
+    }
+  }
+  const openNew = async () => {
+    if (!await page("!!document.querySelector('.ddp-newcard')")) {
+      await page("document.querySelector('.ddp-top .dd-logo').click()")
+      await until("!!document.querySelector('.ddp-newcard')", 3000)
+    }
+    await page(`document.querySelector('.ddp-newcard').click()`)
+    return until(`!!document.querySelector('.ddp-newsheet')`, 3000)
+  }
+  const closeNew = () => page(`document.querySelector('.ddp-newsheet .dd-sh .dd-x').click()`)
+  const startNew = () => page(`document.querySelector('.ddp-newsheet .start').click()`)
+  const pressKey = async (key, keyCode, modifiers = 0) => {
+    for (const type of ['keyDown', 'keyUp']) await chrome.cdp('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: keyCode, modifiers, ...(type === 'keyDown' && key.toLowerCase() === 'v' && modifiers ? {commands:['Paste']} : {}) }, sessionId)
+  }
+  const pickFile = async (button, file) => {
+    await chrome.cdp('Page.enable', {}, sessionId)
+    await chrome.cdp('Page.setInterceptFileChooserDialog', { enabled: true }, sessionId)
+    try {
+      const from = chrome.events.length
+      await chrome.cdp('Runtime.evaluate', { expression: button + '.click()', userGesture: true }, sessionId)
+      for (let i = 0; i < 20; i++) {
+        const event = chrome.events.slice(from).find(m => m.method === 'Page.fileChooserOpened' && m.sessionId === sessionId)
+        if (event) {
+          await chrome.cdp('DOM.setFileInputFiles', { files: [file], backendNodeId: event.params.backendNodeId }, sessionId)
+          return event.params.mode
+        }
+        await sleep(150)
+      }
+    } finally { await chrome.cdp('Page.setInterceptFileChooserDialog', { enabled: false }, sessionId) }
+  }
+  const dropAt = async (sel, file, capture) => {
+    const point = await page(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); el.scrollIntoView({block:'nearest'}); const r = el.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2} })()`)
+    const data = { items: [], files: Array.isArray(file) ? file : [file], dragOperationsMask: 1 }
+    const drag = type => chrome.cdp('Input.dispatchDragEvent', { type, ...point, data }, sessionId)
+    await drag('dragEnter'); await drag('dragOver')
+    const hint = await until("document.querySelector('.ddp-drop b')?.textContent", 3000)
+    if (capture && hint) { await sleep(350); await shot(capture, await page(pane)) }
+    await drag('drop')
+    return hint
+  }
+  const refPng = path.join(tmp, 'reference.png')
+  const sample = fs.readFileSync(path.join(ROOT, 'assets/hero-sm.jpg')).toString('base64')
+  const png = await page(`(async () => { const i = new Image(); i.src = 'data:image/jpeg;base64,${sample}'; await i.decode(); const c=document.createElement('canvas'); c.width=240; c.height=240*i.height/i.width; c.getContext('2d').drawImage(i,0,0,c.width,c.height); return c.toDataURL('image/png').split(',')[1] })()`)
+  fs.writeFileSync(refPng, Buffer.from(png,'base64'))
+  // Compare the rendered media to the OUTER cover and each clipping ancestor.
+  // An image can fit its own wrapper perfectly while that wrapper cuts away half the page.
+  const previewBounds = async (boxSelector, mediaSelector, { single = false, ratio = 0, centered = true } = {}) => {
+    const box = `document.querySelector(${JSON.stringify(boxSelector)})`
+    if (!await until(`!!${box}`, 10000)) return '缺少预览框 ' + boxSelector
+    await page(`${box}.scrollIntoView({block:'center', inline:'nearest'})`)
+    const media = `${box}?.querySelector(${JSON.stringify(mediaSelector)})`
+    const ready = await until(`(() => { const m = ${media}; return m && (!(m instanceof HTMLImageElement) || m.complete && m.naturalWidth > 0) })()`, 30000)
+    if (!ready) return '缺少预览 ' + boxSelector
+    return page(`(() => {
+      const box = ${box}, media = ${media}, r = media.getBoundingClientRect(), b = box.getBoundingClientRect(), css = getComputedStyle(media)
+      const outside = a => r.left < a.left - 1 || r.right > a.right + 1 || r.top < a.top - 1 || r.bottom > a.bottom + 1
+      if (!r.width || !r.height || css.visibility === 'hidden' || outside(b)) return '媒体超出预览框'
+      if (${centered} && (Math.abs(r.left+r.right-b.left-b.right)>2 || Math.abs(r.top+r.bottom-b.top-b.bottom)>2)) return '没有居中'
+      for (let el = media.parentElement; el && el !== box; el = el.parentElement) {
+        if (/hidden|clip|auto|scroll/.test(getComputedStyle(el).overflow) && outside(el.getBoundingClientRect())) return '祖先裁切 ' + el.className
+      }
+      if (${single}) {
+        if (!media.closest('.ddp-singlethumb') || box.querySelector('.ddp-paperstack,.ddp-dev,.ddp-ths,.phone,.back,.front,.tall')) return '单页带有设备或叠页外形'
+        if (css.objectFit !== 'contain' || css.objectPosition !== '50% 50%') return '未按原比例居中'
+        if (${ratio} && Math.abs(media.naturalWidth / media.naturalHeight - ${ratio}) > .01) return '源图尺寸 ' + media.naturalWidth + '×' + media.naturalHeight
+      }
+      return ''
+    })()`)
+  }
+  const checkFan = async (selector, label, pages, capture = false) => {
+    const card = `document.querySelector(${JSON.stringify(selector)})`
+    if (!check(label + '有多屏预览', await until(`!!${card}?.querySelector('.ddp-paperstack>.back')`, 10000))) return
+    const point = await page(`(() => {
+      const cover = ${card}.querySelector('.ddp-paperstack')
+      cover.scrollIntoView({block:'nearest'})
+      const r = cover.getBoundingClientRect()
+      return {x:r.x+r.width/2,y:r.y+r.height/2}
+    })()`)
+    const mouse = (x,y) => chrome.cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x,y},sessionId)
+    const state = () => page(`(() => {
+      const stack = ${card}.querySelector('.ddp-paperstack'), box = stack.getBoundingClientRect()
+      return [...stack.children].map(el => {
+        const r = el.getBoundingClientRect(), s = getComputedStyle(el)
+        const m = s.transform === 'none' ? new DOMMatrix() : new DOMMatrix(s.transform)
+        return {left:r.left-box.left, right:r.right-box.left, top:r.top-box.top, bottom:r.bottom-box.top, transform:s.transform, z:Number(s.zIndex),
+          angle:Math.atan2(m.b,m.a)*180/Math.PI,
+          inside:r.left>=box.left-0.5 && r.right<=box.right+0.5 && r.top>=box.top-0.5 && r.bottom<=box.bottom+0.5}
+      })
+    })()`)
+    await mouse(2,2); await sleep(400)
+    const before = await state()
+    await mouse(point.x,point.y)
+    const loaded = await until(`[...${card}.querySelectorAll('.ddp-paperstack img')].filter(i=>i.complete && i.naturalWidth>0).length === ${before.length}`, 20000)
+    await sleep(400)
+    const [front, ...back] = await state()
+    const fixed = front.transform === before[0].transform && ['left','right','top','bottom'].every(k => Math.abs(front[k]-before[0][k]) < 0.5)
+    const fanned = (!pages || back.length === pages-1) && back.every((p,i) => {
+      const angle = p.angle * (i === 0 ? -1 : 1)
+      const edge = i === 0 ? front.left : front.right
+      return angle >= 8 && angle <= 10 && p.z < front.z && p.left < edge && p.right > edge && p.inside
+    })
+    check(label + '首屏固定在最上，背页在卡内扇形展开且部分重叠', loaded && fixed && front.inside && fanned, JSON.stringify({before,front,back}))
+    if (capture) {
+      const wasDark = await page("document.body.hasAttribute('data-ds-dark-theme')")
+      for (const dark of [true,false]) {
+        await page(`document.body.toggleAttribute('data-ds-dark-theme', ${dark})`)
+        await until("!document.querySelector('.ddp-toast')", 5000)
+        await sleep(350)
+        await shot(dark ? 'drag-template-hover' : 'drag-template-hover-light',await page(pane))
+      }
+      await page(`document.body.toggleAttribute('data-ds-dark-theme', ${wasDark})`)
+    }
+    await mouse(2,2); await sleep(400)
+    const [closedFront, ...closedBack] = await state()
+    const folded = closedBack.every(p => {
+      const overlap = Math.min(p.right,closedFront.right) - Math.max(p.left,closedFront.left)
+      return Math.abs(p.angle) <= 2 && p.z < closedFront.z && overlap > .88 * (p.right-p.left)
+    })
+    check(label + '移开后收回', folded, JSON.stringify({closedFront,closedBack}))
+    await chrome.cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]},sessionId)
+    const rest = await state()
+    await mouse(point.x,point.y); await sleep(400)
+    check(label + '减弱动效时保持原位', JSON.stringify(rest) === JSON.stringify(await state()))
+    await chrome.cdp('Emulation.setEmulatedMedia',{features:[]},sessionId)
+    await mouse(2,2)
+  }
   const chatFlow = async () => {
-    const bar = '.ddp-newbar'
+    const bar = '.ddp-newcard'
     const floating = '.ddp-floatchat'
     const calls = () => llmLog.filter(r => r.agent).length
     const before = calls()
     check('分栏首页没有大输入框和浮动对话条', await page(`!!document.querySelector('${bar}') && !document.querySelector('.ddp-home textarea, ${floating}')`))
-    await page(`document.querySelector('${bar} .put').click()`)
+    if (ONLY_POLISH) {
+      const backRoot = path.join(tmp, 'work', 'alley-noodles')
+      const landing = path.join(tmp, 'drag-home.htm')
+      fs.writeFileSync(landing, '<!doctype html><title>拖入验收</title><h1>拖入验收</h1>')
+      const second = path.join(tmp, 'second-design.html')
+      const ignored = path.join(tmp, 'notes.txt')
+      fs.copyFileSync(landing, second)
+      fs.writeFileSync(ignored, 'notes')
+      await dropAt('.ddp-newcard', [landing, second, refPng, ignored])
+      const mixedDialog = "document.querySelector('.dd-confirm[open] .dd-drop-options')"
+      check('混合拖放可逐一选设计，并列出参考图和跳过项', await until(mixedDialog + "?.querySelectorAll('input[type=radio]').length===2 && " + mixedDialog + "?.textContent.includes('reference.png') && " + mixedDialog + "?.textContent.includes('notes.txt')", 4000))
+      check('混合拖入明确参考图去向且取消先获得焦点', await page("document.querySelector('.dd-confirm')?.innerText.includes('作为参考图附上') && document.activeElement.matches('.dd-confirm .dd-sf .ghost')"))
+      await shot('batch2-drop-choices', await page(pane))
+      await page("document.querySelector('.dd-confirm[open] .dd-sf .ghost').click()")
+      check('取消混合拖放保留原首页', await until("!!document.querySelector('.ddp-newcard') && !document.querySelector('.dd-confirm[open]')", 3000))
+      const htmlHint = await dropAt('.ddp-newcard', landing, 'drag-home-html')
+      check('从首页拖入 HTML，在网页版直接打开成设计', htmlHint === '松手打开 HTML' && await until("document.querySelector('.ddp-addr')?.dataset.src?.includes('drag-home.htm') && !document.querySelector('.ddp-home')", 10000))
+      await page("document.querySelector('.ddp-top .dd-logo').click()")
+      await until(`[...document.querySelectorAll('.ddp-recentcard')].some(b => b.title === ${JSON.stringify(backRoot)})`,8000)
+      await page(`[...document.querySelectorAll('.ddp-recentcard')].find(b => b.title === ${JSON.stringify(backRoot)}).click()`)
+      await until("!document.querySelector('.ddp-home') && !document.querySelector('.ddp-addr')?.dataset.src?.includes('drag-home.htm')",8000)
+      await page("document.querySelector('.ddp-top .dd-logo').click()")
+      await until("!!document.querySelector('.ddp-home .new-design')",5000)
+    }
+    await openNew()
+    check('常用类型先显示六项', await page("document.querySelectorAll('.new-kinds button').length === 6"))
+    await page("document.querySelector('.new-more-types').click()")
+    check('新建面板的 12 张类型图分别从本地加载成功', await until(`(() => {
+      const cards = [...document.querySelectorAll('.new-kinds button')]
+      return cards.length === 12 && cards.every(b => {
+        const img = b.querySelector('img')
+        return img?.complete && img.naturalWidth > 0 && img.getAttribute('src') === '/dsh-design-studio/api/art?f=kind-' + b.dataset.kind + '.webp'
+      })
+    })()`, 5000))
+    const focused = await page(`document.activeElement.matches('.ddp-newsheet')`)
+    await pressKey('Tab', 9, 8)
+    const last = await page(`document.activeElement.matches('.ddp-newsheet .start')`)
+    await pressKey('Tab', 9)
+    const first = await page(`document.activeElement.matches('.ddp-newsheet .dd-x')`)
+    check('打开面板即聚焦，Shift+Tab 和 Tab 在首尾循环', focused && last && first, JSON.stringify({ focused, last, first }))
+    await page("document.querySelector('.ddp-newsheet button.new-style[aria-expanded]').click()")
+    await until("!!document.querySelector('.new-styles .ddp-sc')",3000)
+    await page("document.querySelector('.new-styles .ddp-sc').click()")
+    await until("!!document.querySelector('.new-styles .ddp-samview')",3000)
+    await pressKey('Escape',27)
+    const backToCard = await until("!document.querySelector('.new-styles .ddp-samview') && document.activeElement.matches('.new-styles .ddp-sc')",2000)
+    await pressKey('Escape',27)
+    check('新建里的 Esc 先退样板，再收起风格区并把焦点交回入口',backToCard && await until("!!document.querySelector('.ddp-newsheet') && !document.querySelector('.new-styles') && document.activeElement.matches('.new-style[aria-expanded=false]')",2000))
+    await page(`document.querySelector('.new-sizes [aria-expanded]').click()`)
+    const inSize = await until(`document.activeElement.matches('.ddp-newsheet .ddp-szrow input')`, 2000)
+    await pressKey('Escape', 27)
+    check('自定义尺寸输入框内 Esc 只收起编辑器，焦点回到自定义按钮', inSize && await until(`!document.querySelector('.ddp-newsheet .ddp-szrow') && document.activeElement.matches('.new-sizes [aria-expanded=false]')`, 2000))
+    await page(`document.querySelector('.new-kinds [data-kind=diagram]').click(); document.querySelector('[data-lexical-editor="true"]').focus()`)
+    const outside = await page(`document.activeElement.matches('[data-lexical-editor="true"]')`)
+    await pressKey('Escape', 27)
+    check('焦点在面板外时 Esc 关闭新建面板并恢复入口焦点', outside && await until(`!document.querySelector('.ddp-newsheet') && document.activeElement.matches('.ddp-newcard')`, 2000))
+    await page(`document.querySelector('.home-more>button').click()`)
+    const picked = await pickFile(`[...document.querySelectorAll('.home-more [role=menuitem]')].find(b => b.textContent === '参考图…')`, path.join(ROOT, 'assets/hero-sm.jpg'))
+    check('首页更多菜单添加参考图时采用刚选的图表类型', picked === 'selectSingle' && await until(`(${composerText}).includes('照这张参考图画')`, 6000) && calls() === before)
+    await clearComposer()
+    await openNew()
+    await page("document.querySelector('.new-more-types[aria-expanded=false]')?.click()")
+    await page(`document.querySelector('[data-kind="embedded"]').click()`)
+    const embedded = await page(`(() => { const g = document.querySelector('.new-sizes'); return { values: [...g.querySelectorAll('button small')].map(s => s.textContent), selected: g.querySelector('[aria-pressed=true] small').textContent } })()`)
+    check('新建嵌入式屏幕默认 800×480，列出含 160×80 在内的常用屏幕', embedded.selected === '800×480' && embedded.values.includes('160×80') && embedded.values.includes('480×272') && embedded.values.includes('1024×600') && embedded.values.includes('1920×1080'), JSON.stringify(embedded))
+    if (ONLY_POLISH) {
+      const root = "document.querySelector('.ddp-newsheet').closest('.ddp')"
+      const original = await page(root + '.style.maxWidth')
+      await page(root + ".style.maxWidth='560px'")
+      await sleep(300)
+      await shot('boundary-embedded', await page(pane))
+      await page(`${root}.style.maxWidth=${JSON.stringify(original)}`)
+    }
+    const pngHint = await dropAt('.ddp-newsheet .new-pickref', refPng)
+    const staged = await until("document.querySelector('.new-reference img')?.naturalWidth > 0",4000)
+    check('新建面板拖 PNG 显示可移除缩略图，草稿尚未改变', pngHint === '松手加为参考图' && staged && !(await page(composerText)).trim())
+    if (staged) {
+      await shot('drag-new-reference',await page(pane))
+      const countSaved = () => page("fetch('/dsh-design-studio/api/inspire').then(r=>r.json()).then(d=>d.items.filter(it=>it.type==='image' && it.name==='reference.png').length)")
+      const nr = await countSaved()
+      await page("document.querySelector('.new-references .lk').click()")
+      await until("document.querySelector('.new-references .lk')?.disabled", 4000)
+      check('本地参考图仅在手动收藏后进入素材库', nr === 0 && await countSaved() === 1)
+      await page("document.querySelector('.new-reference button').click()")
+      check('移除参考图后缩略图消失', await until("!document.querySelector('.new-reference')",2000))
+      await page("document.querySelector('.new-references [aria-expanded]').click()")
+      await page("[...document.querySelectorAll('.ddp-newsheet .new-options button')].find(b => b.textContent === 'reference.png').click()")
+      check('收藏参考图可直接在新建面板复用', await until("document.querySelector('.new-reference img')?.naturalWidth > 0 && !document.querySelector('.new-references .lk')", 4000))
+      await shot('b-收藏参考图',await page(pane))
+      await closeNew()
+      await openNew()
+      check('关闭再打开新建面板仍保留参考图', await until("document.querySelector('.new-reference img')?.naturalWidth > 0", 4000))
+      const brokenZip = path.join(tmp, 'broken.zip')
+      fs.writeFileSync(brokenZip, 'invalid')
+      await dropAt('.ddp-newsheet', brokenZip)
+      check('无效 ZIP 在新建面板报错并保留参考图', await until("!!document.querySelector('.new-reference') && !!document.querySelector('.ddp-newsheet [role=alert]')", 4000))
+      await shot('batch1-invalid-zip', await page(pane))
+    }
+    await page(`document.querySelector('.new-sizes [aria-expanded]').click()`)
+    await page(`(() => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; document.querySelectorAll('.ddp-szrow input').forEach((el,i) => {set.call(el,i?'80':'160'); el.dispatchEvent(new Event('input',{bubbles:true}))}) })()`)
+    await closeNew()
+    await openNew()
+    check('重开后保留正在输入的宽高和参考图', await until(`[...document.querySelectorAll('.ddp-szrow input')].map(el => el.value).join('x') === '160x80' && !!document.querySelector('.new-reference img')`, 2000))
+    check('合法的自定义尺寸可直接加入对话', await until(`!document.querySelector('.ddp-newsheet .start').disabled`, 2000))
+    await startNew()
     const placed = await until(`(${composerText}).includes('〔新设计〕') && document.activeElement?.matches('[data-lexical-editor="true"]')`, 5000)
     await sleep(350)
-    check('新建条只插入一个标签，光标在左边，模型尚未收到消息', placed && calls() === before && (!chipDsh || (await chipLabel('template')).startsWith('新设计 · ')))
+    const newNotice = `document.querySelector('.dd-msg[role=status]')?.innerText.trim() === '已加入对话'`
+    check('分栏点开始只插入配置，提示已加入对话，焦点在左侧',
+      placed && calls() === before && await page(`${newNotice} && !document.querySelector('.ddp-newsheet,.ddp-home.over:not(.out)') && (${composerText}).includes('嵌入式屏幕 · 160×80 · 让 AI 挑')`) &&
+      (!chipDsh || (await chipLabel('template')) === '新设计 · 嵌入式屏幕 · 160×80 · 让 AI 挑'))
+    check('开始后新设计草稿包含参考图路径，尚未发送', calls() === before && /reference.*\.png/.test(await page(composerText)))
     await chrome.cdp('Input.insertText', { text: 'SPLIT-CHAT-TEST' }, sessionId)
     await enter()
     for (let n = 0; n < 40 && !splitChatMessage; n++) await sleep(150)
     check('左侧手动发送后模型收到新设计配置和补充文字', /〔新设计〕/.test(splitChatMessage) && splitChatMessage.includes('SPLIT-CHAT-TEST'))
     check('从宿主右栏进入全屏', await setFullPane(true))
-    check('左侧输入框不可见时首页浮出对话条', await until(`!!document.querySelector('${floating}.home')`, 4000))
-    await page(`document.querySelector('${bar} .put').click()`)
-    await page(`document.querySelector('${bar} .put').click()`)
+    check('左侧输入框不可见时浮出对话条', await until(`!!document.querySelector('${floating}')`, 4000))
+    const beforeFull = calls()
+    await openNew()
+    await startNew()
+    check('全屏点开始提示已加入对话，焦点在小对话条', await until(`${newNotice} && document.activeElement.matches('${floating} input')`, 2000) && calls() === beforeFull)
+    await openNew()
+    await startNew()
     await until(`document.querySelectorAll('${floating} .attachment').length === 2`, 3000)
     await page(`document.querySelector('${floating} .attachment').click()`)
     const queued = await until(`document.querySelectorAll('${floating} .attachment').length === 1 && !(${composerText}).includes('〔新设计〕')`, 3000)
     check('全屏可连续加标签、移除一个，发送前左侧草稿仍为空', queued)
-    await page(`document.querySelector('.ddp-homeback').click()`)
     await until(`!document.querySelector('.ddp-home.over') && !!document.querySelector('${floating}:not(.home)')`, 5000)
     await page(`document.querySelector('${floating} input').focus()`)
     await chrome.cdp('Input.insertText', { text: '给招牌卡片加上收藏按钮' }, sessionId)
@@ -571,7 +917,9 @@ try {
     check('全屏画布的发送键将剩余标签和补充文字交给模型一次，对话条与工具坞互不遮挡', clear && fullChatMessages.length === 1 && (fullChatMessages[0].match(/〔新设计〕/g) || []).length === 1, fullChatMessages[0]?.slice(0, 200))
     check('从宿主右栏退出全屏', await setFullPane(false))
     check('恢复分栏时浮动条收起', await until(`!document.querySelector('${floating}')`, 3000))
+    await until("!!document.querySelector('.ddp-dock .dd-cmd:not(.run)') && !document.querySelector('.ddp-busy')", 5000)
     const noCommand = await page(palRows('给标题换个颜色 XYZ'))
+    if (noCommand === null) console.log('画布搜索异常', chrome.events.filter(m => m.method === 'Runtime.exceptionThrown' || m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error').slice(-3).map(m => String(m.params.exceptionDetails?.exception?.description || m.params.args?.map(a => a.description || a.value).join(' ')).split('\n')[0]))
     check('画布搜索不匹配时没有发送给模型的选项', Array.isArray(noCommand) && noCommand.length === 0, JSON.stringify(noCommand))
     if (ONLY_POLISH) {
       const editor = '[data-lexical-editor="true"]'
@@ -609,7 +957,7 @@ try {
     await page(V(`(V('.ddp-homeback') || { click() {} }).click(), 1`))
     await until(V(`!V('.ddp-home')`), 5000)
     await sleep(1500)
-    await page(V(`V('.ddp-dock button[data-tip="样式"]').click()`))
+    await page(V(`V('.ddp-dock button[data-tip="元素样式"]').click()`))
     await until(V(`!!V('.ddp-style')`), 5000)
     await sleep(500)
     await clickIn('a.html', 'a.pill')
@@ -638,16 +986,21 @@ try {
     await sleep(2500) // 文件变了，两屏在后台换一帧
     const bBg = await inPage(`document.querySelector('iframe.ddp-frame[src*="b.html"]')`, `getComputedStyle(document.querySelector('a.pill')).backgroundColor`)
     check(`调样式（${tag}）：没点的那一屏也跟着变了`, bBg === rgb, String(bBg))
-    await page(V(`V('.ddp-dock button[data-tip="样式"]').click()`))
+    await page(V(`V('.ddp-dock button[data-tip="元素样式"]').click()`))
     await sleep(300)
     await say(`${word} 把设计做进项目里`)
     const req = await waitFor(() => got(), 20000)
     const r = req || ''
     check(`手改通知（${tag}）：模型这一步的请求里有插件补的通知：改了 app.css 的 .pill、先重读文件`, r.includes('〔设计工作台〕') && r.includes('app.css 的 .pill 规则') && r.includes(color) && r.includes('先重新读'), r ? r.slice(Math.max(0, r.indexOf('〔设计工作台〕') - 20), r.indexOf('〔设计工作台〕') + 600) : '没收到')
-    const row = await until(`(() => { const t = [...document.querySelectorAll('body *')].filter((e) => !e.closest('.ddp') && e.children.length === 0 && e.getClientRects().length && /用户在设计工作台里手改了 1 处/.test(e.textContent)); return t.length ? t[0].textContent : '' })()`, 10000)
+    const messages = JSON.parse(r || '{}').messages || []
+    const note = messages.flatMap(m => typeof m.content==='string' ? [m.content] : (m.content || []).map(block=>block.text || ''))
+      .filter(body=>body.includes('用户自己在右侧设计工作台里改了设计')).at(-1) || ''
+    const count = (note.match(/^\s*- /gm) || []).length
+    const summary = '用户在设计工作台里手改了 '+count+' 处'
+    const row = count && await until("([...document.querySelectorAll('body *')].find(e=>!e.closest('.ddp') && !e.children.length && e.getClientRects().length && e.textContent.includes("+JSON.stringify(summary)+"))?.textContent)",10000)
     // 通知在对话里那一步显示成一行：DSH 0.2.2 起才有（0.2.1 模型照样收到，界面不显示）
     if (/^0\.([01]\.|2\.[01]\b)/.test(dshVersion)) console.log(`  （DSH ${dshVersion} 不显示通知那一行：${row ? '这次显示了' : '没显示'}）`)
-    else check(`手改通知（${tag}）：对话里显示一行「用户在设计工作台里手改了 1 处」`, !!row, await page(`document.body.innerText.slice(-600)`))
+    else check(`手改通知（${tag}）：对话里显示与当前设计未读条数一致的通知`, !!row, '预期 '+summary+'，'+await page(`document.body.innerText.slice(-600)`))
     await shot(design ? '14-tune-notice-design' : '14-tune-notice')
   }
 
@@ -780,6 +1133,397 @@ try {
     console.log(`  （归档点的是：${clicked}）`)
     await shot('13-archived')
   }
+  const canvasCommandsCheck = async () => {
+    const dir = path.join(tmp,'work','canvas-commands')
+    fs.mkdirSync(dir,{recursive:true})
+    for (const key of ['a','b','c']) fs.writeFileSync(path.join(dir,key+'.html'), HEAD(key)+'</head><body><button>'+key+'</button></body></html>')
+    const endpoint = await page("performance.getEntriesByType('resource').map(x=>x.name).filter(x=>x.includes('/api/state?session=')).at(-1)")
+    const sid = new URL(endpoint).searchParams.get('session')
+    const state = () => page(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`)
+    const before = await state()
+    const open = target => page(`fetch('/dsh-design-studio/api/open',{method:'POST',headers:{'Content-Type':'application/json'},body:${JSON.stringify(JSON.stringify({session:sid,target}))}}).then(r=>r.json())`)
+    const modifier = process.platform==='darwin' ? 4 : 2
+    const ready = () => until("['a.html','b.html','c.html'].every(k=>[...document.querySelectorAll('.ddp-canvas .ddp-shield')].some(el=>el.dataset.key===k))",10000)
+    const keypress = async (key,code,mods=0) => {
+      await page("document.querySelector('.ddp-canvas').focus()")
+      await pressKey(key,code,mods)
+    }
+    const gesture = (key,dx=0,dy=0,shift=false,button=0) => page(`(()=>{
+      const key = ${JSON.stringify(key)}, el = key ? [...document.querySelectorAll('.ddp-shield')].find(e=>e.dataset.key===key) : document.querySelector('.ddp-canvas'), r=el.getBoundingClientRect()
+      const init={pointerId:42,bubbles:true,cancelable:true,button:${button},shiftKey:${shift},clientX:r.x+8,clientY:r.y+8}
+      el.dispatchEvent(new PointerEvent('pointerdown',init))
+      const end={...init,clientX:init.clientX+${dx},clientY:init.clientY+${dy}}
+      if (${dx} || ${dy}) window.dispatchEvent(new PointerEvent('pointermove',end))
+      window.dispatchEvent(new PointerEvent('pointerup',end))
+    })()`)
+    try {
+      const one = await open(path.join(dir,'a.html'))
+      check('C01 同目录选单个 HTML 只打开该页',one.scope==='file' && one.screens?.length===1 && one.screens[0].key==='a.html',one.scope)
+      const folder = await open(dir)
+      check('C01 显式打开目录使用独立身份和完整页序',folder.scope==='directory' && folder.designId!==one.designId && folder.screens.length===3)
+      await until("document.querySelector('.dd-pj b')?.textContent==='canvas-commands'",10000)
+      if (!await page("document.querySelector('.ddp-stage').dataset.mode==='overview'")) await page(CANVAS)
+      if (!await ready()) throw Error('C08 画布没有三张测试屏 '+JSON.stringify(await page("({project:document.querySelector('.dd-pj b')?.textContent,mode:document.querySelector('.ddp-stage')?.dataset.mode,cells:[...document.querySelectorAll('[data-cell]')].map(x=>x.dataset.cell),shields:[...document.querySelectorAll('.ddp-shield')].map(x=>x.dataset.key)})")))
+      const camera = () => page("document.querySelector('.ddp-world').style.transform")
+      for (const [name,target,button,space] of [['空白',null,0,false],['空格','a.html',0,true],['中键','b.html',1,false]]) {
+        await page("document.querySelector('.ddp-canvas').focus()")
+        if (space) await chrome.cdp('Input.dispatchKeyEvent',{type:'keyDown',key:' ',code:'Space',windowsVirtualKeyCode:32},sessionId)
+        if (space) await until("document.querySelector('.ddp-canvas').classList.contains('drag')",2000)
+        const before = await camera()
+        await gesture(target,32,18,false,button)
+        if (space) await chrome.cdp('Input.dispatchKeyEvent',{type:'keyUp',key:' ',code:'Space',windowsVirtualKeyCode:32},sessionId)
+        const changed = await until("document.querySelector('.ddp-world').style.transform!=="+JSON.stringify(before),3000)
+        const positions = (await state()).positions || {}
+        check('C07 '+name+'拖动仅移动镜头',changed && !Object.keys(positions).length,JSON.stringify({before,after:await camera(),positions}))
+      }
+      await keypress('1',49,modifier)
+      await sleep(500) // 等适配镜头和屏位置的动画结束，再按屏的实际边界框选。
+      await page("(()=>{const canvas=document.querySelector('.ddp-canvas'),a=document.querySelector('.ddp-cell[data-cell=\x22a.html\x22]').getBoundingClientRect(); const b=a.x+Math.min(a.width/2,20),y=a.y+Math.min(a.height/2,20);const emit=(el,type,x,y)=>el.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:17,shiftKey:true,button:0,clientX:x,clientY:y}));emit(canvas,'pointerdown',a.x-3,a.y-3);emit(window,'pointermove',b,y);emit(window,'pointerup',b,y)})()")
+      check('C08 框选屏幕不改排布',await until("document.querySelector('.ddp-cell[aria-selected=true]')?.dataset.cell==='a.html'",3000) && !Object.keys((await state()).positions || {}).length)
+      const side = await page("(()=>{const [a,b]=[...document.querySelectorAll('.ddp-cell')].slice(0,2).map(el=>el.getBoundingClientRect());return Math.abs(a.x-b.x)>Math.abs(a.y-b.y)?'right':'down'})()")
+      await keypress(side==='right'?'ArrowRight':'ArrowDown',side==='right'?39:40)
+      check('C08 方向键按实际位置换屏',await until("document.querySelector('.ddp-cell[aria-selected=true]')?.dataset.cell==='b.html'",3000))
+      await gesture('a.html'); await gesture('b.html',0,0,true)
+      check('C08 Shift 多选保留两屏',await until("document.querySelectorAll('.ddp-cell[aria-selected=true]').length===2",3000))
+      await gesture('b.html',35,20)
+      const persisted = await until(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json()).then(s=>s.positions?.['a.html'] && s.positions['b.html'])`,4000)
+      check('C08 拖动两个选中屏一次保存两组位置',!!persisted)
+      await keypress('z',90,modifier)
+      check('C05 撤销一次恢复整组排布',await until(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json()).then(s=>!s.positions?.['a.html'])`,4000))
+      await keypress('z',90,modifier+8)
+      check('C05 重做恢复两屏落点',await until(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json()).then(s=>!!s.positions?.['b.html'])`,4000))
+      const originalDraft=await page(composerVisible)
+      await page("document.querySelector("+JSON.stringify(composer)+").focus()")
+      await chrome.cdp('Input.insertText',{text:'C05-native-undo'},sessionId)
+      await chrome.cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'z',code:'KeyZ',windowsVirtualKeyCode:90,modifiers:modifier,commands:['Undo']},sessionId)
+      await chrome.cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'z',code:'KeyZ',windowsVirtualKeyCode:90,modifiers:modifier},sessionId)
+      check('C05 对话输入框原生撤销只改输入文字',await until("("+composerVisible+")==="+JSON.stringify(originalDraft),3000) && !!(await state()).positions?.['b.html'])
+      await keypress('0',48,modifier)
+      check('C07 实际大小为 100%',await until("document.querySelector('.ddp-zoom').innerText.includes('100%')",3000))
+      await keypress('=',187,modifier)
+      check('C07 快捷键放大到 125%',await until("document.querySelector('.ddp-zoom').innerText.includes('125%')",2000))
+      await keypress('-',189,modifier)
+      check('C07 快捷键缩小回到 100%',await until("document.querySelector('.ddp-zoom').innerText.includes('100%')",2000))
+      await keypress('1',49,modifier)
+      await page("(()=>{const cell=document.querySelector('[data-cell=\\x22a.html\\x22]'),r=cell.getBoundingClientRect();cell.dispatchEvent(new MouseEvent('contextmenu',{clientX:r.x+r.width/2,clientY:r.y+r.height/2,bubbles:true,cancelable:true}))})()")
+      check('C09 已选屏右键保留组选和复制移除命令',await until("document.querySelector('.ddp-stmenu')?.innerText.includes('复制屏幕') && !document.querySelector('.ddp-stmenu').innerText.includes('再出两版')",3000))
+      await shot('c09-group-menu',await page(pane))
+      await pressKey('Escape',27)
+      await chrome.cdp('Browser.grantPermissions',{origin:new URL(endpoint).origin,permissions:['clipboardReadWrite','clipboardSanitizedWrite']})
+      await keypress('c',67,modifier)
+      const copied = await until("navigator.clipboard.readText().then(t=>t.startsWith('dsh-studio-screens:v1:')).catch(()=>false)",4000)
+      check('C09 真实剪贴板有本次复制的屏令牌',copied)
+      if (copied) {
+        await keypress('v',86,modifier)
+        const pasted = await until("document.querySelectorAll('.ddp-cell[aria-selected=true][data-cell*=copy]').length===2",4000)
+        check('粘贴选中新副本且真实文件存在',pasted && fs.existsSync(path.join(dir,'a-copy.html')),JSON.stringify({files:fs.readdirSync(dir),status:await page("document.querySelector('.ddp-toast')?.innerText")}))
+        if (pasted) {
+          await keypress('Delete',46)
+          const removal = "document.querySelectorAll('.ddp-cell[data-cell*=copy]').length===0"
+          const retry = "[...document.querySelectorAll('.dd-msg button')].find(b=>b.textContent==='重试')"
+          await until("("+removal+") || !!("+retry+")",3000)
+          if (await page("! ("+removal+") && !!("+retry+")")) {
+            await until("document.querySelector('.dd-msg')?.textContent.includes('已更新')",1000)
+            await page("("+retry+").click()")
+          }
+          check('Delete 将副本归档',await until("document.querySelectorAll('.ddp-cell[data-cell*=copy]').length===0",3000) && !fs.existsSync(path.join(dir,'b-copy.html')),JSON.stringify({files:fs.readdirSync(dir),status:await page("document.querySelector('.ddp-toast')?.innerText")}))
+          await keypress('z',90,modifier)
+          check('撤销归档恢复字节',await until("document.querySelectorAll('.ddp-cell[data-cell*=copy]').length===2",4000) && fs.readFileSync(path.join(dir,'b-copy.html'),'utf8')===fs.readFileSync(path.join(dir,'b.html'),'utf8'))
+        }
+      }
+      await gesture('a.html')
+      await page("document.querySelector('[data-cell=\x22a.html\x22]').dispatchEvent(new KeyboardEvent('keydown',{key:'F10',shiftKey:true,bubbles:true,cancelable:true}))")
+      const count=llmLog.length
+      const variant=".ddp-stmenu [role=menuitem]"
+      const added=await page(`(()=>{const b=[...document.querySelectorAll('${variant}')].filter(b=>b.textContent.includes('两版'));if(b.length!==1)return false;b[0].click();return true})()`)
+      check('D01 单屏菜单只加一个待发指令',added && await until(`(${composerText}).includes('两')`,3000) && llmLog.length===count)
+      if(added) await clearComposer()
+
+      await keypress('Enter',13)
+      const interaction = ".ddp-single .dd-single-interact"
+      check('C10 在总览按 Enter 打开单屏，明确提供交互入口',await until("!!document.querySelector("+JSON.stringify(interaction)+") && document.querySelector('.ddp-stage').dataset.mode==='single-view'",5000))
+      if (await page("!!document.querySelector("+JSON.stringify(interaction)+")")) {
+        await page("document.querySelector("+JSON.stringify(interaction)+").click()")
+        const frame = "document.querySelector('.ddp-single iframe.cur')"
+        await until("!!"+frame,4000)
+        await inPage(frame,"document.body.style.minHeight='250vh'; document.querySelector('button').focus(); scrollTo({top:120,behavior:'instant'})")
+        check('C10 单屏交互滚动网页自身',await inPage(frame,'scrollY')>0 && await page("document.querySelector('.ddp-stage').dataset.mode==='single-interact'"))
+        await shot('c10-single-interact',await page(pane))
+        await pressKey('Escape',27)
+        check('C10 iframe 内 Esc 退回单屏选择并归还画布焦点',await until("document.querySelector('.ddp-stage').dataset.mode==='single-view' && document.activeElement===document.querySelector('.ddp-stage')",3000))
+      }
+
+      // Register a single-page design, save a version, move the directory on disk, then locate it from its missing Works card.
+      const source = path.join(tmp,'work','relocate-before'), dest = path.join(tmp,'work','relocate-after'), name = 'relocate-page.html'
+      fs.mkdirSync(source,{recursive:true})
+      fs.writeFileSync(path.join(source,'tokens.css'),':root{--ink:#163256}body{color:var(--ink)}')
+      fs.writeFileSync(path.join(source,name),HEAD('迁移页 · 搬迁测试')+'<meta name="dsh-design" content="web"></head><body>搬迁前的页面</body></html>')
+      const original = await open(path.join(source,name))
+      const postStudio = (route,body) => page("fetch('/dsh-design-studio/api/"+route+"',{method:'POST',headers:{'Content-Type':'application/json'},body:"+JSON.stringify(JSON.stringify({session:sid,...body}))+"}).then(r=>r.json())")
+      await postStudio('view',{targetKey:original.targetKey,display:{dark:true},requestId:'relocate-fixture-'+Date.now()})
+      const versions = () => page("fetch('/dsh-design-studio/api/history?session='+encodeURIComponent("+JSON.stringify(sid)+")).then(r=>r.json()).then(d=>d.versions)")
+      const prior=(await versions())[0]
+      await open(dir)
+      await ready()
+      fs.renameSync(source,dest)
+      await page("document.querySelector('.ddp-top .dd-logo').click()")
+      await tabClick('.ddp-homebar','我的')
+      const cardAt = dir => "[...document.querySelectorAll('.ddp-work')].find(c=>c.querySelector('.mt')?.title==="+JSON.stringify(dir)+")"
+      const missing = cardAt(source)
+      const hasMissing=await until("("+missing+")?.classList.contains('gone')",5000)
+      if (hasMissing) {
+        await page("("+missing+").querySelector('.dd-wkm>.ddp-btn').click()")
+        await page("[...document.querySelectorAll('.dd-wkm button')].find(b=>b.textContent.includes('重新定位')).click()")
+        await until("!!document.querySelector('dialog[open] .ddp-input')",3000)
+        await page("document.querySelector('dialog[open] .ddp-input').focus()")
+        await chrome.cdp('Input.insertText',{text:path.join(dest,name)},sessionId)
+        await shot('c04-locate',await page(pane))
+        await page("document.querySelector('dialog[open] footer button:last-child').click()")
+        const movedCard=cardAt(dest)
+        const located=await until("!!("+movedCard+") && !document.querySelector('dialog[open]')",5000)
+        if (located) {
+          await page("("+movedCard+").querySelector('.th').click()")
+          await until("document.querySelector('.dd-pj b')?.textContent==='relocate-page.html'",6000)
+        }
+        const after=await state(), history=await versions()
+        const archived = prior && history.find(v=>v.n===prior.n && v.at===prior.at)
+        const pack = archived && await postStudio('pack',{targetKey:after.targetKey,n:archived.n,at:archived.at})
+        const plan = archived && await postStudio('restore',{targetKey:after.targetKey,n:archived.n,at:archived.at,op:'plan'})
+        check('C04 我的作品定位移动后的单页，历史版仍可打包与计划还原',located && after.designId===original.designId && after.target.file===path.join(dest,name) && pack?.ok && !!plan?.planId,JSON.stringify({located,after:after.target?.file,versions:history.length,identity:after.designId===original.designId,archive:archived?.n,pack:pack?.error || pack?.errors,plan:plan?.error || !!plan?.planId}))
+      } else check('C04 我的作品列出待重新定位的旧地址',false)
+    } finally {
+      await open(before.target?.directory ? before.target.root : before.target.file)
+      await until(`!!document.querySelector('iframe.cur[src*="'+${JSON.stringify(encodeURIComponent(path.basename(before.target.file)))}+'"]')`,10000)
+    }
+  }
+  const pageSettingsCheck = async () => {
+    const dir = path.join(tmp, 'work', 'settings-fixture')
+    fs.mkdirSync(dir, { recursive: true })
+    const file = path.join(dir, 'settings.html')
+    const fixture = HOME_GOOD.replace('</title>', ' · 晨光咖啡</title><meta name="dsh-design" content="diagram 1460x1100">')
+      .replace('</main>', '<section style="min-height:150vh"><h2>本周菜单</h2><p>桂花燕麦拿铁</p><p>冷萃美式</p></section></main>')
+    fs.writeFileSync(file, fixture)
+    fs.writeFileSync(path.join(dir, 'mock.json'), JSON.stringify({ available: true }))
+    fs.copyFileSync(path.join(DESIGN, 'tokens.css'), path.join(dir, 'tokens.css'))
+    const stateUrl = await page("performance.getEntriesByType('resource').map(x=>x.name).filter(x=>x.includes('/api/state?session=')).at(-1)")
+    const sid = new URL(stateUrl).searchParams.get('session')
+    const old = await page(`fetch(${JSON.stringify(stateUrl)}).then(r=>r.json())`)
+    const open = target => page(`fetch('/dsh-design-studio/api/open',{method:'POST',headers:{'Content-Type':'application/json'},body:${JSON.stringify(JSON.stringify({session:sid,target}))}}).then(r=>r.json())`)
+    const btn = '.dd-proj .dd-pj'
+    const menu = async () => {
+      await until(`!!document.querySelector('${btn}')`, 5000)
+      await page(`if(document.querySelector('${btn}').getAttribute('aria-expanded')!=='true') document.querySelector('${btn}').click()`)
+      await until("!!document.querySelector('.dd-pm')", 3000)
+    }
+    const click = async (sel, prefix='') => {
+      const find = `[...document.querySelectorAll(${JSON.stringify(sel)})].find(b=>b.textContent.startsWith(${JSON.stringify(prefix)})&&!b.disabled)`
+      if (!await until(`!!(${find})`, 3000)) throw Error('页面设置找不到 '+sel+' '+prefix)
+      await page(`(${find}).click()`)
+      await sleep(150)
+    }
+    const capture = async name => {
+      await sleep(750)
+      await shot('page-settings-'+name, await page(pane))
+    }
+    const kind = async type => { await menu(); await click('.dd-pm [role=menuitem]', '类型'); if (!await page('!!document.querySelector(\'.dd-pm [data-kind="'+type+'"]\')')) await click('.dd-pm button','更多类型'); await click('.dd-pm [data-kind="'+type+'"]') }
+    const dark = await page("document.body.hasAttribute('data-ds-dark-theme')")
+    const wasFull = await page("document.querySelector('.ddp')?.closest('[data-sidebar-right-panel]')?.dataset.sidebarRightPanel==='fullscreen'")
+    try {
+      await open(dir)
+      await until("!!document.querySelector('.ddp-frame.cur[src*=\u0022settings.html\u0022]')", 10000)
+      await setFullPane(true)
+      await page("document.querySelector('.dd-proj').closest('.ddp').style.maxWidth='900px'")
+      await kind('app')
+      check('改类型出现可撤销提示', await until("document.querySelector('.dd-msg')?.innerText.includes('已改成 App')",3000))
+      await capture('undo')
+      await click('.dd-msg button','撤销')
+      await menu()
+      check('撤销还原识别出的类型和尺寸', await until("document.querySelector('.dd-pm')?.textContent.includes('路线图·导图') && document.querySelector('.dd-pm')?.textContent.includes('1460 × 1100')",3000))
+      await kind('app')
+      await menu()
+      check('类型与尺寸分别标记已改', await until("document.querySelectorAll('.dd-pm .dd-changed').length===2",3000))
+      await capture('changed')
+      await click('.dd-pm [role=menuitem]', '类型')
+      await click('.dd-pm button','更多类型')
+      check('全部类型可见，原类型标原来', await page("document.querySelectorAll('.dd-pm [data-kind]').length===12 && document.querySelector('.dd-pm [data-kind=diagram]').textContent.includes('原来')"))
+      await capture('types')
+      await click('.dd-pm [role=menuitem]', '恢复原来')
+      await menu()
+      check('恢复原来还原尺寸并清除标记', !(await page("document.querySelectorAll('.dd-pm .dd-changed').length")))
+      await kind('app')
+      await menu()
+      await click('.dd-pm [role=menuitem]','尺寸')
+      check('尺寸菜单列出原画幅和当前勾选项', await page("document.querySelector('.dd-pm [data-size=\u00221460x1100\u0022]').textContent.includes('原来') && document.querySelector('.dd-pm [data-size=\u0022390x844\u0022]').getAttribute('aria-checked')==='true'"))
+      await capture('sizes')
+      await click('.dd-mback')
+      await click('.dd-pm [role=menuitemcheckbox]','多设备')
+      check('首次开启先选择设备且不立即写回', !(JSON.parse(fs.readFileSync(path.join(dir,'page-settings.json'),'utf8')).devices || []).length)
+      await click('.dd-pm [data-size="884x1104"]')
+      await click('.dd-device-actions button:first-child')
+      check('取消首次设备选择，保留原组合和单设备视图', !(JSON.parse(fs.readFileSync(path.join(dir,'page-settings.json'),'utf8')).devices || []).length && !await page("document.querySelector('.ddp-device-target') !== null"))
+      await menu()
+      await click('.dd-pm [role=menuitemcheckbox]','多设备')
+      await click('.dd-pm [data-size="884x1104"]')
+      await click('.dd-pm [data-size="820x1180"]')
+      for (const w of [360,560,900]) for (const theme of [true,false]) {
+        await page(`document.querySelector('.dd-proj').closest('.ddp').style.maxWidth='${w}px';document.body.toggleAttribute('data-ds-dark-theme',${theme})`)
+        await sleep(220)
+        check('设备菜单无横向溢出 '+w+' '+(theme?'深':'浅'), await page("(()=>{const e=document.querySelector('.dd-pm'),r=e.getBoundingClientRect(),p=e.closest('.ddp').getBoundingClientRect();return e.scrollWidth<=e.clientWidth+1 && r.left>=p.left-1 && r.right<=p.right+1})()"))
+      }
+      await capture('devices')
+      await click('.dd-mback')
+      check('返回主菜单仍能应用设备草稿', await page("!!document.querySelector('.dd-device-actions button:nth-child(2):enabled')"))
+      check('画布左上显示设计名', await page("document.querySelector('.dd-pj b').textContent.trim().length>0 && document.querySelector('.dd-pj b').textContent!=='页面设置'"))
+      await capture('g-device-draft')
+      await click('.dd-device-actions button:last-child')
+      const frames = "[...document.querySelectorAll('.ddp-cell iframe.cur')].map(f=>[f.clientWidth,f.clientHeight].join('x')).sort().join(',')"
+      check('手机、折叠展开、平板三个真实视口', await until(frames+"==='390x844,820x1180,884x1104'",8000), await page(frames))
+      check('各设备并排且可独立操作', await page("(()=>{const a=[...document.querySelectorAll('.ddp-cell')];return a.length===3 && a.every((e,i)=>!e.querySelector('.ddp-shield')&&(!i||e.offsetLeft>a[i-1].offsetLeft+a[i-1].offsetWidth))})()"))
+      const frameAt = i => "document.querySelectorAll('.ddp-cell iframe.cur')["+i+"]"
+      const moved = await inPage(frameAt(0),"scrollTo({top:160,behavior:'instant'}); scrollY")
+      check('滚动手机独立于另外两台设备', moved > 0 && await inPage(frameAt(1),'scrollY') === 0 && await inPage(frameAt(2),'scrollY') === 0)
+      await inPage(frameAt(0),"scrollTo({top:0,behavior:'instant'})")
+      await page("document.querySelector('.dd-msg .dd-x')?.click()")
+      await capture('canvas')
+      const pickScope = async value => {
+        await page(openSheet('导出','export','/图片/'))
+        await page(`(()=>{const s=document.querySelector('.dd-sheet .dd-device-scope select');s.value=${JSON.stringify(value)};s.dispatchEvent(new Event('change',{bubbles:true}))})()`)
+        await sleep(250)
+      }
+      const exportNames = () => fs.readdirSync(path.join(dir,'exports'),{withFileTypes:false}).filter(n=>n.endsWith('.png'))
+      const exportCount = async n => {
+        const start = Date.now()
+        while(Date.now()-start<30000) {
+          if(fs.existsSync(path.join(dir,'exports')) && exportNames().length>=n) break
+          await sleep(250)
+        }
+        return fs.existsSync(path.join(dir,'exports')) ? exportNames() : []
+      }
+      await pickScope('820x1180')
+      await page(closeSheet)
+      await page("document.querySelector('.ddp-dock button[data-tip=文字]').click()")
+      await sleep(250)
+      const editCursor = await Promise.all([0,1,2].map(async i => {
+        const frame = frameAt(i)
+        return [await page(frame + '.clientWidth'), await inPage(frame, 'document.documentElement.style.cursor')]
+      }))
+      check('只选平板改字时，仅平板进入文字编辑', editCursor.every(([w, cursor]) => (w === 820) === (cursor === 'text')) && await page("document.querySelector('.dd-edbar').textContent.includes('文字对所有设备生效')"), JSON.stringify(editCursor))
+      await capture('text-scope')
+      await page("document.querySelector('.ddp-dock button[data-tip=文字]').click()")
+      await pickScope('884x1104')
+      await page(exportJs('img','/无设备框/'))
+      const one = await exportCount(1)
+      check('只导出指定折叠屏的 PNG',one.length === 1 && one[0].includes('884x1104'),String(one))
+      await pickScope('')
+      await page(exportJs('img','/无设备框/'))
+      const all = await exportCount(4)
+      check('导出全部设备实图像素匹配三个 CSS 视口', ['390x844','884x1104','820x1180'].every(size => {
+        const name = all.find(n => n.includes(size))
+        if (!name) return false
+        const png = fs.readFileSync(path.join(dir, 'exports', name))
+        const [w,h] = size.split('x').map(Number)
+        const scale = png.readUInt32BE(16) / w
+        return scale >= 1 && png.readUInt32BE(20) === h * scale
+      }), String(all))
+      for (const format of ['pdf', 'pptx']) {
+        if (format === 'pdf') await page(`(() => { const original = window.fetch; window.fetch = function(url, opts) {
+          if (String(url).endsWith('/api/doc') && opts?.body) {
+            const payload = JSON.parse(opts.body)
+            if (payload.done && payload.name.includes('820x1180')) { window.fetch = original; return Promise.resolve(new Response('{"error":"test-once"}', {status:503})) }
+          }
+          return original.apply(this, arguments)
+        } })()`)
+        await page(exportJs(format))
+        if (format === 'pdf') {
+          const partial = await until("document.querySelectorAll('[data-export-ok=true]').length===2 && document.querySelector('[data-export-ok=false]')?.dataset.exportDevice==='820x1180'", 30000)
+          const successes = fs.readdirSync(path.join(dir, 'exports')).filter(f => f.endsWith('.pdf'))
+          check('单台设备导出失败，已成功的文件仍可打开', partial && successes.length === 2)
+          if (partial) {
+            await capture('device-pdf-partial')
+            await page("document.querySelector('[data-export-ok=false] button').click()")
+            await until("document.querySelectorAll('[data-export-ok=true]').length===3", 30000)
+            check('只重试平板，其余两份 PDF 原路径保留', successes.every(f => fs.existsSync(path.join(dir, 'exports', f))))
+          }
+        }
+        const ready = await until("document.querySelectorAll('.dd-export-results p button').length === 3", 30000)
+        const files = fs.readdirSync(path.join(dir, 'exports')).filter(f => f.endsWith('.' + format))
+        check('多设备 ' + format + ' 可分别打开三份文件', ready && files.length === 3, JSON.stringify(files))
+        if (ready && format === 'pdf') {
+          check('导出结果独立于检查卡', await page("document.querySelectorAll('.dd-export-results [data-export-device]').length===3 && !document.querySelector('.dd-xck [data-export-device]')"))
+          const dock = await page("(()=>{const b=document.querySelector('.ddp-dock [data-tip]');b?.dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));return !!b})()")
+          await sleep(450)
+          check('导出抽屉打开时，工具坞悬停不遮底栏动作',dock && await page("!!document.querySelector('.dd-sheet footer button') && !document.querySelector('.ddp-tipbox:not(.pane).on')"))
+          await capture('device-pdf-results')
+        }
+      }
+      await page(closeSheet)
+      await click('.ddp-dock button[data-tip="数据"]')
+      await click('.ddp-data [role=switch]')
+      const reset = '.ddp-data .dd-sf button[data-tip]'
+      await until(`!document.querySelector('${reset}').disabled`,3000)
+      await click(reset)
+      check('重置前确认影响所有屏', await until("document.querySelector('.dd-confirm[open]')?.textContent.includes('所有屏')",2000))
+      check('全屏模拟数据确认框完整显示在设计台内', await page(confirmInsidePane))
+      check('确认框默认焦点是取消', await page("document.activeElement===document.querySelector('.dd-confirm footer .ghost')"))
+      await capture('mock-reset')
+      await click('.dd-confirm .dd-sf .ghost')
+      check('取消后保留本次模拟数据', await page("document.querySelector('.ddp-data [role=switch]').getAttribute('aria-checked') === 'false'"))
+      await click(reset)
+      await click('.dd-confirm .dd-sf .pri')
+      check('确认后收到重置结果再报成功', await until("document.querySelector('.ddp-data [role=switch]')?.getAttribute('aria-checked') === 'true' && document.querySelector('.dd-msg')?.textContent.includes('数据已重置')",3000))
+      await page(closeSheet)
+      const metadata = JSON.parse(fs.readFileSync(path.join(dir,'page-settings.json'),'utf8'))
+      check('设计文件保留原画幅与所选设备', metadata.screens['settings.html'].original.size==='1460x1100' && metadata.devices.length===3)
+      await kind('poster')
+      await menu()
+      check('海报禁用多设备并提示固定画幅', await page("!!document.querySelector('.dd-pm [title*=固定画幅] button:disabled')"))
+      await click(btn)
+      const versions = await page("fetch('/dsh-design-studio/api/history?session='+encodeURIComponent("+JSON.stringify(sid)+")).then(r=>r.json()).then(v=>v.versions)")
+      const historical = versions.find(v=>v.viewports?.['settings.html']?.kind==='app' && v.devices?.length===3)
+      check('C03 版本保存设备组合及当时的画幅',!!historical)
+      if (historical) {
+        await click('.ddp-stage button[data-tip="版本"]')
+        await click('.ddp-hist .dd-vc','第 '+historical.n+' 版')
+        await click('.ddp-dock .dd-bt.ghost')
+        const expected = historical.viewports['settings.html']
+        const frames = await until("(()=>{const a=[...document.querySelectorAll('.ddp-cmp .dd-cmp-frame iframe.cur')];return a.length===2 && a.map(f=>[f.clientWidth,f.clientHeight])})()",8000)
+        check('C03 对比两侧 iframe 实际画幅分别属于历史和当前版',frames && frames[0].join() === [expected.w,expected.h].join() && frames[0].join()!==frames[1].join(),JSON.stringify(frames))
+        await capture('c03-compare')
+        await click('.ddp-dock .dd-x')
+        await page(closeSheet)
+      }
+      // 组件页的回车操作标为「加入对话」，一次回车就应得到待发草稿。
+      const compDir = path.join(tmp,'work','component-draft')
+      fs.mkdirSync(path.join(compDir,'components'), {recursive:true})
+      const tpl = '<article><h1>{{title}}</h1></article><style>article{display:inline-block;margin:30px}h1{width:max-content}</style>'
+      const cp = path.join(compDir,'component-test.html')
+      const html = '<!doctype html><html><head><title>组件页</title></head><body><c-card title="周末徒步"></c-card></body></html>'
+      fs.writeFileSync(path.join(compDir,'components','card.html'), tpl)
+      fs.writeFileSync(cp, html)
+      // 这个回归样例不要挤掉首页截图预置的六件最近作品。
+      fs.utimesSync(cp, new Date(1), new Date(1))
+      await setFullPane(false)
+      await open(cp)
+      await until("!!document.querySelector('iframe.cur[src*=\"component-test.html\"]')",8000)
+      await click('.ddp-dock button[data-tip=文字]')
+      await clickIn('component-test.html','h1')
+      await until("document.querySelector('.dd-edbar.on')?.textContent.includes('加入对话')",3000)
+      const requests = llmLog.length
+      await chrome.cdp('Input.insertText', {text:'周末露营'}, sessionId)
+      await pressKey('Enter', 13)
+      const received = await until(`(${composerText}).includes('周末露营') && (${composerText}).includes('components/card.html')`,5000)
+      check('组件文字按回车即加入对话，由用户发送，组件和页面保留原文', received && requests === llmLog.length && fs.readFileSync(cp, 'utf8') === html && fs.readFileSync(path.join(compDir,'components','card.html'),'utf8') === tpl)
+      await clearComposer()
+    } finally {
+      await page(`document.querySelector('.dd-proj')?.closest('.ddp').style.removeProperty('max-width');document.body.toggleAttribute('data-ds-dark-theme',${dark})`)
+      await setFullPane(wasFull)
+      if (old.target?.file) {
+        await open(old.target.directory ? old.target.root : old.target.file)
+        const selector = 'iframe.cur[src*="' + encodeURIComponent(path.basename(old.target.file)) + '"]'
+        if (!await until("!!document.querySelector(" + JSON.stringify(selector) + ")", 12000)) throw Error('页面设置测试未恢复原设计 ' + old.target.root)
+      }
+    }
+  }
   const logCheck = () => {
     const errs = webLog.split('\n').filter((l) => /dsh-design-studio/i.test(l) && /error|fail|失败/i.test(l))
     check('DSH 日志里没有设计台的报错', !errs.length, errs.slice(0, 5).join('\n'))
@@ -792,10 +1536,18 @@ try {
     await sleep(300)
   }
   const tabClick = (where, name) => until(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(where + ' [role=tab]')})].find((x) => x.getClientRects().length && x.firstChild.textContent === ${JSON.stringify(name)}); if (b) b.click(); return !!b })()`, 5000)
+  const openFrames = async () => {
+    await page("document.querySelector('.dd-mine-more>button').click()")
+    return until("[...document.querySelectorAll('.dd-mine-more [role=menuitem]')].find(b => b.textContent === '外壳')?.click() || document.querySelector('.ddp-frm')", 4000)
+  }
   const openAssets = async (name) => {
     if (!await page(`!!document.querySelector('.ddp-libwrap')`)) await tabClick('.ddp-home .ddp-homebar', '素材库')
+    if (await page("!!document.querySelector('.ddp-libwrap') && !document.querySelector('.ddp-assetbrowser')")) await tabClick('.ddp-libwrap .ddp-homebar', '素材库')
+    if (await page("!!document.querySelector('.ddp-libwrap .asset-back')")) await page("document.querySelector('.ddp-libwrap .asset-back').click()")
     await until(`!!document.querySelector('.ddp-assetseg')`, 5000)
-    return tabClick('.ddp-assetseg', name)
+    const selected = await tabClick('.ddp-assetseg', name)
+    await page("document.querySelector('.ddp-libwrap .asset-back')?.click()")
+    return selected
   }
   const hoverLibraryTip = async (selector) => {
     const point = await page(`(() => { const b = document.querySelector(${JSON.stringify(selector)}), r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, name: b.dataset.tip, reason: b.dataset.tipD, disabled: b.getAttribute('aria-disabled') === 'true', opacity: Number(getComputedStyle(b).opacity) } })()`)
@@ -894,38 +1646,29 @@ try {
   // ⑯ 首页风格库（2.0）：20 套风格的展台卡、按类型 / 气质筛、悬停散开、点开详情（整套样板、试穿到当前设计、用这套开做）、Esc 先关详情
   const wallCheck = async () => {
     const want = JSON.parse(fs.readFileSync(path.join(ROOT, 'lib', 'showcase.json'), 'utf8'))
-    await until(`document.querySelectorAll('.ddp-featured .ddp-assetcard').length === 4`, 10000)
+    await until(`!!document.querySelector('.ddp-newcard')`, 10000)
     // 首页顶上：没有大标题、没有「从模板开始」，「＋」里四项
     await sleep(1200)
     await shot('17-home')
-    // 类型菜单可以反复打开、点外面关闭
-    const kindsShown = `(() => { const k = document.querySelector('.ddp-home .ddp-askkinds'); return !!k && k.getClientRects().length > 0 })()`
-    await page(`(() => { const b = document.querySelector('.ddp-newbar .kindc'); if (b.getAttribute('aria-expanded') !== 'true') b.click() })()`)
-    const opened = await until(kindsShown, 2000)
-    // 类型菜单现在浮在最近设计上方。在它上方的页签栏点一下，才是真正的外部点击。
-    const hd = await page(`(() => { const r = document.querySelector('.ddp-home .ddp-homebar .lf').getBoundingClientRect(); return { x: r.left + 4, y: r.top + r.height / 2 } })()`)
-    for (const type of ['mousePressed', 'mouseReleased']) await chrome.cdp('Input.dispatchMouseEvent', { type, x: hd.x, y: hd.y, button: 'left', clickCount: 1 }, sessionId)
-    const calm = await until(`!${kindsShown}`, 2000)
-    await sleep(300)
+    const opened = await openNew()
+    await page(`document.querySelector('.ddp-newsheet .dd-sf .ghost').click()`)
+    const calm = await until(`!document.querySelector('.ddp-newsheet') && document.activeElement?.matches('.new-design')`, 2000)
     await shot('17-home-calm')
-    await page(`document.querySelector('.ddp-home .ddp-newbar .chip.kindc').click(), 1`)
-    const again = await until(kindsShown, 2000)
-    check('首页：类型那两排点外面就收起，点「类型」再展开', opened && calm && again, JSON.stringify({ opened, calm, again }))
-    await page(`document.querySelector('.ddp-home .ddp-askplus > .ddp-btn').click(), 1`)
-    const plus = await until(`(() => { const m = document.querySelector('.ddp-home .ddp-askplus .ddp-menu'); return m ? [...m.querySelectorAll('[role=menuitem]')].map((x) => x.innerText.trim()).join('|') : '' })()`, 3000)
-    await sleep(500) // 菜单淡入完再拍
-    await shot('17-home-plus')
-    await page(`document.querySelector('.ddp-home .ddp-askplus > .ddp-btn').click(), 1`)
-    check('首页（2.0）：没有大标题和「从模板开始」，「＋」里是 打开 HTML… / 从设计包开始… / 参考图… / 品牌设计系统…', plus === '打开 HTML…|从设计包开始…|参考图…|品牌设计系统…' && await page(`!document.querySelector('.ddp-home .ddp-hero, .ddp-home .ddp-tplstart, .ddp-home .ddp-ways')`), plus)
+    const again = await openNew()
+    check('首页可反复打开新建面板，取消后焦点回到新建设计', opened && calm && again)
+    await closeNew()
+    await page(`document.querySelector('.home-more>button').click()`)
+    const plus = await page(`[...document.querySelectorAll('.home-more [role=menuitem]')].map(b => b.innerText.trim()).join('|')`)
+    await shot('17-home-more')
+    check('顶栏加号分别提供打开单页和文件夹等六个入口', plus === '新建设计|打开 HTML…|打开设计文件夹|从设计包开始…|参考图…|品牌设计系统…', plus)
+    await pressKey('Escape', 27)
     const img = await page(`fetch('/dsh-design-studio/api/showcase?f=alley-noodles-1.webp').then((r) => ({ s: r.status, type: r.headers.get('content-type') }))`)
     const bad = await page(`Promise.all(['../showcase.json', 'nope.webp'].map((f) => fetch('/dsh-design-studio/api/showcase?f=' + encodeURIComponent(f)).then((r) => r.status)))`)
-    const featured = await page(`[...document.querySelectorAll('.ddp-featured .ddp-assetcard')].map((c) => c.dataset.type)`)
     const recent = await page(`document.querySelectorAll('.ddp-recentcard').length`)
-    check('首页：最近设计最多六张，精选两张模板和两张风格小样', recent > 0 && recent <= 6 && featured.join() === 'template,template,style,style', JSON.stringify({ recent, featured }))
+    check('最近设计第一格是新建卡，最多显示六个作品', recent > 0 && recent <= 6 && await page(`!!document.querySelector('.ddp-recent .ddp-newcard:first-child') && !document.querySelector('.ddp-featured')`))
     await page(`document.querySelector('.ddp-recent .ddp-sectionhead button').click()`)
     check('全部最近设计打开「我的 › 设计」', await until(`!!document.querySelector('.ddp-mineseg button:first-child[aria-selected=true]')`, 5000))
     await tabClick('.ddp-libwrap .ddp-homebar', '首页')
-    await page(`document.querySelector('.ddp-featured .ddp-sectionhead button').click()`)
     await openAssets('风格')
     const cards = '.ddp-stylelib .ddp-assetcard'
     await until(`document.querySelectorAll('${cards}').length >= ${want.length}`, 8000)
@@ -955,9 +1698,11 @@ try {
     check('内置和社区风格各归入一组，计数总和与全部一致',
       counts[0] === ids.length && partition.length === ids.length && ids.every(id => partition.includes(id)) && await page(`document.querySelectorAll('${moods}').length === 1`))
     check('风格小样大字与风格名一致', await page(`[...document.querySelectorAll('${cards}')].every(c => c.querySelector('.specimen strong').textContent === c.querySelector('.identity b').textContent)`))
-    const nm = await page(`document.querySelector('${cards} .asset-open').getAttribute('aria-label')`)
+    const sampleCard = cards + '[data-id="' + want[0].id + '"]'
+    await until(`!!document.querySelector('${sampleCard} .asset-open')`, 3000)
+    const nm = await page(`document.querySelector('${sampleCard} .asset-open').getAttribute('aria-label')`)
     const hits = await page(`(() => {
-      const card = document.querySelector('${cards}')
+      const card = document.querySelector('${sampleCard}')
       card.scrollIntoView({ block: 'center' })
       return ['.cover', '.put', '.fav'].map((selector) => {
         const r = card.querySelector(selector).getBoundingClientRect()
@@ -966,13 +1711,16 @@ try {
     })()`)
     check('风格小样、加入对话和星标的点击区域互不遮挡', hits[0] === 'asset-open' && hits[1] === 'put' && hits[2]?.includes('fav'), JSON.stringify(hits))
     await clearComposer()
-    await page(`document.querySelector('${cards} .put').click()`)
+    await page(`document.querySelector('${sampleCard} .put').click()`)
     await until(`/〔风格〕/.test(${composerText})`, 3000)
     const chat = await asChip('look', '风格 · ' + nm, /〔风格〕/)
     check('加入对话放入对应风格标签，素材库留在原位', chat.ok && await page(`!!document.querySelector('.ddp-stylelib')`), chat.why)
     await clearComposer()
-    await page(`document.querySelector('${cards} .fav').click()`)
-    check('收藏风格后星标变实心，收藏里保存原风格 ID', await until(`document.querySelector('${cards} .fav.on')?.getAttribute('aria-pressed') === 'true'`, 5000) && await page(`fetch('/dsh-design-studio/api/inspire').then(r => r.json()).then(d => d.items.some(x => x.mid === 'orderg-x__' + ${JSON.stringify(want[0].id)}))`))
+    await page(`document.querySelector('${sampleCard} .fav').click()`)
+    const starred = await until(`document.querySelector('${sampleCard} .fav')?.getAttribute('aria-pressed') === 'true'`, 5000)
+    const savedIds = await page(`fetch('/dsh-design-studio/api/inspire').then(r => r.json()).then(d => d.items.map(x => x.mid))`)
+    check('收藏风格后星标变实心，收藏里保存原风格 ID', starred && savedIds.includes('orderg-x__' + want[0].id),
+      JSON.stringify({ id: want[0].id, starred, savedIds }))
     await tabClick('.ddp-libwrap .ddp-homebar', '我的')
     await tabClick('.ddp-mineseg', '收藏')
     const favCard = '.ddp-insp .ddp-assetcard[data-id="' + want[0].id + '"]'
@@ -982,7 +1730,7 @@ try {
     check('收藏页点击星标即取消', await until(`!document.querySelector('${favCard}')`, 4000))
     await tabClick('.ddp-libwrap .ddp-homebar', '素材库')
     await openAssets('风格')
-    check('风格库同步取消星标', await until(`document.querySelector('${cards} .fav')?.getAttribute('aria-pressed') === 'false'`, 4000))
+    check('风格库同步取消星标', await until(`document.querySelector('${sampleCard} .fav')?.getAttribute('aria-pressed') === 'false'`, 4000))
     if (community.length) {
       await page(`document.querySelector('${cards}[data-id="${community[0]}"] .asset-open').click()`)
       check('社区风格详情显示原大样板，可以返回', await until(`!!document.querySelector('.ddp-libwrap .ddp-swd .ddp-sam')`, 3000))
@@ -1009,12 +1757,14 @@ try {
     check('从关联模板返回原风格详情', await until(`document.querySelector('.ddp-swd .asset-title h2')?.textContent === ${JSON.stringify(nm)}`, 3000))
     await tabClick('.ddp-libwrap .ddp-homebar', '首页')
     await clearComposer()
-    await page(`document.querySelector('.ddp-newbar .stylec').click()`)
-    await page(`[...document.querySelectorAll('.ddp-askpop .ddp-sc')].find(b => b.querySelector('.nm').textContent === ${JSON.stringify(nm)}).click()`)
-    const localAction = await page(`document.querySelector('.ddp-askpop .ddp-go').textContent`)
-    await page(`document.querySelector('.ddp-askpop .ddp-go').click()`)
-    check('新建条选用风格只更新本地选择，未写入对话', localAction === '选用' && await until(`document.querySelector('.ddp-newbar .stylec.on .v')?.textContent === ${JSON.stringify(nm)}`, 3000) && !(await page(composerText)).trim())
+    await openNew()
+    await page(`document.querySelector('.new-style').click()`)
+    await page(`[...document.querySelectorAll('.new-styles .ddp-sc')].find(b => b.querySelector('.nm').textContent === ${JSON.stringify(nm)}).click()`)
+    const localAction = await page(`document.querySelector('.new-styles .ddp-go').textContent`)
+    await page(`document.querySelector('.new-styles .ddp-go').click()`)
+    check('新建面板选用风格只更新本地选择，未写入对话', localAction === '选用' && await until(`document.querySelector('.new-style>span:last-of-type')?.textContent === ${JSON.stringify(nm)}`, 3000) && !(await page(composerText)).trim())
     await shot('17-wall-used')
+    await closeNew()
     const wasDark = await page(`document.body.hasAttribute('data-ds-dark-theme')`)
     await page(wasDark ? `document.body.removeAttribute('data-ds-dark-theme')` : `document.body.setAttribute('data-ds-dark-theme', '')`)
     await openAssets('风格'); await sleep(500); await shot('17-styles-alt')
@@ -1025,16 +1775,16 @@ try {
     await tabClick('.ddp-libwrap .ddp-homebar', '首页')
     await page(wasDark ? `document.body.setAttribute('data-ds-dark-theme', '')` : `document.body.removeAttribute('data-ds-dark-theme')`)
     await sleep(300)
-    await page(`document.querySelector('.ddp-home .kindc').focus(), document.querySelector('.ddp-home .kindc').click()`)
+    await openNew()
     const esc = async () => {
       for (const type of ['keyDown', 'keyUp']) await chrome.cdp('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }, sessionId)
     }
     await esc()
-    const stayed = await until(`!!document.querySelector('.ddp-home.over') && !document.querySelector('.ddp-askkinds')`, 3000)
+    const stayed = await until(`!!document.querySelector('.ddp-home.over') && !document.querySelector('.ddp-newsheet')`, 3000)
     await esc()
     check('叠层首页：第一次 Esc 收起类型，第二次回画布', stayed && await until(`!document.querySelector('.ddp-home.over')`, 3000))
     await page(`document.querySelector('.ddp-top .dd-logo').click(), 1`)
-    check('重新打开首页时显示收起的新建条', await until(`!!document.querySelector('.ddp-home .ddp-newbar') && !document.querySelector('.ddp-askkinds')`, 10000))
+    check('重新打开首页时显示收起的新建面板', await until(`!!document.querySelector('.ddp-home .ddp-newcard') && !document.querySelector('.ddp-newsheet')`, 10000))
 
   }
   // ⑰ 市场 / 我的（2.0 打磨）：每页深浅各拍一张，页签、分段、详情都点得通
@@ -1049,8 +1799,11 @@ try {
       await shot(name + (wasDark ? '-light' : '-dark'))
       await page(wasDark ? `document.body.setAttribute('data-ds-dark-theme', ''), 1` : `document.body.removeAttribute('data-ds-dark-theme'), 1`)
     }
-    await tab('.ddp-home', '素材库')
+    await openAssets('模板')
     const n = await until(`document.querySelectorAll('.ddp-libwrap .ddp-market .ddp-assetcard').length`, 20000)
+    const posterBounds = await previewBounds('.ddp-market [data-id="orderg-x__moon-fair"] .cover', 'img', { single: true, ratio: 4/5 })
+    check('模板卡保留月满市集完整的 4∶5 画幅', !posterBounds, posterBounds)
+    await checkFan('.ddp-market [data-id="orderg-x__alley-noodles"]', '素材库小程序', 3)
     await page(`(() => { const im = [...document.querySelectorAll('.ddp-libwrap .ddp-market img')]; return Promise.all(im.slice(0, 8).map((i) => i.complete ? 1 : new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, 4000) }))).then(() => im.length) })()`)
     await both('19-market')
     const mkTabs = await page(`[...document.querySelectorAll('.ddp-assetseg button')].map((b) => [b.firstChild.textContent, b.querySelector('small')?.textContent])`)
@@ -1064,9 +1817,9 @@ try {
       return !!head && head.querySelector('.asset-back')?.textContent === '返回' && !!head.querySelector('h2')?.textContent
         && !!head.querySelector('.fav[aria-pressed]') && head.querySelector('.asset-actions .pri')?.textContent === ${JSON.stringify(primary)}
     })()`)
-    const headers = [await detailHeader('打开')]
+    const headers = [await detailHeader('复制模板使用')]
     await clearComposer()
-    await page(`[...document.querySelectorAll('.ddp-mkd .asset-actions button')].find(b => b.textContent === '加入对话').click()`)
+    await page(`[...document.querySelectorAll('.ddp-mkd .asset-actions button')].find(b => b.textContent === '加入对话作参考').click()`)
     const tplChip = await until(`/〔模板参考〕/.test(${composerText})`, 3000)
     await page(`document.querySelector('.ddp-libwrap .asset-back').click(), 1`)
     const back = await until(`!document.querySelector('.ddp-libwrap .ddp-mkd') && document.querySelectorAll('.ddp-libwrap .ddp-assetcard').length > 0`, 5000)
@@ -1087,6 +1840,11 @@ try {
         const name = await page(`document.querySelector('.ddp-assethead h2').textContent`)
         await page(`[...document.querySelectorAll('.ddp-assethead button')].find(b => b.textContent === '装进设计系统').click()`)
         check('在素材库安装设计系统后，品牌目录能读到它', await until(`fetch('/dsh-design-studio/api/systems').then(r => r.json()).then(d => d.systems.some(x => x.name === ${JSON.stringify(name)}))`, 10000))
+        const useButton = "[...document.querySelectorAll('.ddp-assethead button')].find(b => b.textContent === '去使用')"
+        if (await until("!!(" + useButton + ")", 4000)) await page("(" + useButton + ").click()")
+        check('去使用直达已装品牌', await until("document.querySelector('.ddp-minebrand .dd-sysc .nm b')?.textContent === " + JSON.stringify(name), 4000))
+        await tabClick('.ddp-libwrap .ddp-homebar', '素材库')
+        check('从品牌回素材库仍是原设计系统详情', await until("document.querySelector('.ddp-assethead h2')?.textContent === " + JSON.stringify(name), 3000))
       }
       await page(`document.querySelector('.ddp-assethead .asset-back').click()`)
     }
@@ -1112,9 +1870,10 @@ try {
     check('设计系统的排序和刷新按钮读出当前排序，刷新期间弹层保持打开并显示结果', updating && !!outcome && refreshTip.includes('排序和刷新') && refreshTip.includes('精选'), JSON.stringify({ updating, outcome, refreshTip }))
     await page(`document.querySelector('.asset-options>button[aria-expanded=true]')?.click()`)
     await tab('.ddp-libwrap', '我的')
+    await tabClick('.ddp-mineseg', '设计')
     const wk = await until(`document.querySelectorAll('.ddp-libwrap .ddp-workswrap .ddp-work').length`, 10000)
     await both('19-mine')
-    await tabClick('.ddp-mineseg', '外壳')
+    await openFrames()
     await sleep(500)
     await both('19-mine-frames')
     await tabClick('.ddp-mineseg', '收藏')
@@ -1122,13 +1881,12 @@ try {
     await both('19-mine-inspire')
     await tabClick('.ddp-mineseg', '品牌')
     const brandNames = await page(`fetch('/dsh-design-studio/api/systems').then(r => r.json()).then(d => d.systems.map(x => x.name))`)
-    check('我的四个页签可切换，品牌列出刚装好的系统', wk > 0 && ins && brandNames.length > 0 && await until(`JSON.stringify([...document.querySelectorAll('.ddp-minebrand .dd-sysc .nm b')].map(b => b.textContent)) === ${JSON.stringify(JSON.stringify(brandNames))}`, 5000))
+    check('我的四个页签可切换，品牌列出刚装好的系统', wk > 0 && ins && brandNames.length > 0 && await until(`JSON.stringify([...document.querySelectorAll('.ddp-minebrand .dd-sysc .nm b')].map(b => b.textContent).sort()) === ${JSON.stringify(JSON.stringify([...brandNames].sort()))}`, 5000))
     await tab('.ddp-libwrap', '首页')
     await until(`!document.querySelector('.ddp-libwrap')`, 3000)
   }
   // 打磨用：只拍设计台那一栏，深浅各一张；最后把窗口变窄再拍几页
   const polishShots = async () => {
-    const pane = `(() => { const d = [...document.querySelectorAll('.ddp')].find((x) => x.getClientRects().length && x.getBoundingClientRect().width > 100); const r = d.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height } })()`
     const overflow = []
     const pshot = async (name) => {
       await sleep(900)
@@ -1145,8 +1903,7 @@ try {
         })()`)
         if (Math.abs(r.w - 360) > 1 || clipped) overflow.push([name, r.w, clipped])
       }
-      const { data } = await chrome.cdp('Page.captureScreenshot', { format: 'png', clip: { x: r.x, y: r.y, width: r.w, height: r.h, scale: 1 } }, sessionId)
-      fs.writeFileSync(path.join(SHOTS, `p-${name}.png`), Buffer.from(data, 'base64'))
+      await shot('p-' + name, r)
     }
     const wasDark = await page(`document.body.hasAttribute('data-ds-dark-theme')`)
     const theme = (dark) => page(dark ? `document.body.setAttribute('data-ds-dark-theme', ''), 1` : `document.body.removeAttribute('data-ds-dark-theme'), 1`)
@@ -1159,18 +1916,51 @@ try {
       await chrome.cdp('Input.insertText', { text }, sessionId)
       return true
     }
-    check('截图用最近设计显示六张，精选显示四张', await until(`document.querySelectorAll('.ddp-recentcard').length === 6 && document.querySelectorAll('.ddp-featured .ddp-assetcard').length === 4`, 15000))
+    const matrix = async (label, cases, { capture, fan } = {}) => {
+      await setFullPane(true)
+      try {
+        for (const w of [360, 560, 900]) {
+          await page(`document.querySelector('.ddp-homebar').closest('.ddp').style.maxWidth = '${w}px'`)
+          for (const dark of [true, false]) {
+            await theme(dark)
+            const errors = []
+            for (const [cover, media, options] of cases) {
+              const error = await previewBounds(cover, media, options)
+              if (error) errors.push(cover + ' ' + error)
+            }
+            const actual = await page(pane)
+            check(w + 'px ' + (dark ? '深' : '浅') + '色 ' + label + '预览完整', actual.w === w && !errors.length, [actual.w, ...errors].join(' / '))
+            if (capture && dark && (w === 360 || w === 560 && capture === 'templates')) {
+              await until("!document.querySelector('.ddp-toast')", 2500)
+              await sleep(350)
+              await shot('single-' + capture + '-' + w, actual)
+            }
+            if (fan) await checkFan(fan, w + 'px ' + (dark ? '深' : '浅') + '色多屏', 3)
+          }
+        }
+      } finally {
+        await page("document.querySelector('.ddp-homebar').closest('.ddp').style.removeProperty('max-width')")
+        await setFullPane(false)
+        await theme(wasDark)
+      }
+    }
+    const poster = { single: true, ratio: 4/5 }, coverMoon = '[data-id="orderg-x__moon-fair"] .cover'
+    check('首页一张新建卡、六张作品卡', await until(`document.querySelectorAll('.ddp-recentcard').length === 6 && !!document.querySelector('.ddp-recent .ddp-newcard:first-child')`, 15000))
     await until(`[...document.querySelectorAll('.ddp-recentcard img')].every(i => i.complete && i.naturalWidth > 0)`, 20000)
     await scrollTo(0); await both('home')
-    await scrollTo(900); await both('home-featured')
-    await click('.ddp-newbar .kindc')
-    await click('.ddp-askkinds .more')
-    const homeTypes = await page(`[...document.querySelectorAll('.ddp-askkinds [role=radio]')].map(b => b.textContent.trim())`)
-    await click('.ddp-newbar .kindc')
+    await checkFan('.ddp-recentcard:has(.ddp-paperstack)', '最近设计')
+    await matrix('首页最近设计', [
+      ['.ddp-recentcard[title$="/moon-fair"] .cover', 'img', poster],
+    ], { capture: 'recent' })
+    await openNew()
+    await page("document.querySelector('.new-more-types[aria-expanded=false]')?.click()")
+    const homeTypes = await page(`[...document.querySelectorAll('.new-kinds button')].map(b => b.textContent.trim())`)
+    await closeNew()
     await openAssets('风格')
     await until(`document.querySelectorAll('.ddp-stylelib .ddp-assetcard').length >= 20`, 8000)
     await click('.ddp-stylelib .ddp-assetcard .fav')
     await both('library-styles')
+    await matrix('素材库风格', [['.ddp-stylelib .cover', '.specimen']])
     // 风格详情：幻灯片和海报那两套（设备框不一样）
     const want = JSON.parse(fs.readFileSync(path.join(ROOT, 'lib', 'showcase.json'), 'utf8'))
     for (const k of ['slides', 'poster', 'email']) {
@@ -1181,6 +1971,7 @@ try {
       if (x.samples.length > 1) await page(`document.querySelectorAll('.ddp-libwrap .ddp-swseg button')[${x.samples.findIndex((m) => m.kind === k)}].click()`)
       await sleep(800)
       await both('wall-detail-' + k)
+      if (k === 'poster') await matrix('风格详情关联模板', [['.ddp-related .preview:has(img[src*="moon-fair"])', 'img', poster]])
       await click('.ddp-libwrap .asset-back')
       await until(`!document.querySelector('.ddp-libwrap .ddp-swd')`, 3000)
     }
@@ -1189,6 +1980,7 @@ try {
     await until(`document.querySelectorAll('.ddp-mtwrap .ddp-assetcard').length > 10`, 10000)
     await click('.ddp-mtwrap .ddp-assetcard .fav')
     await sleep(2500); await both('motion')
+    await matrix('素材库组件', [['.ddp-mtwrap .cover', 'iframe']])
     await click('.ddp-mtwrap .ddp-assetcard .asset-open')
     await until(`!!document.querySelector('.ddp-mtd pre.rc')`, 8000)
     await sleep(1200); await both('motion-detail')
@@ -1198,8 +1990,22 @@ try {
     await until(`document.querySelectorAll('.ddp-libwrap .ddp-assetcard').length`, 20000)
     await page(`[...document.querySelectorAll('.ddp-libwrap .ddp-assetcard .fav')].slice(0, 2).forEach((b) => b.click()), 1`)
     await sleep(600); await both('market')
+    const multi = '.ddp-market [data-id="orderg-x__alley-noodles"]'
+    for (const id of ['moon-fair', 'alley-noodles']) {
+      const fav = '.ddp-market [data-id="orderg-x__' + id + '"] .fav'
+      if (await page(`document.querySelector('${fav}')?.getAttribute('aria-pressed') === 'false'`)) await click(fav)
+      await until(`document.querySelector('${fav}')?.getAttribute('aria-pressed') === 'true'`, 5000)
+    }
+    await matrix('素材库模板', [
+      ['.ddp-market [data-id="orderg-x__autumn-sale"] .cover', 'img', { single: true }],
+      ['.ddp-market ' + coverMoon, 'img', poster],
+    ], { capture: 'templates', fan: multi })
+    await checkFan('.ddp-market [data-id="orderg-x__alley-noodles"]', '素材库小程序', 3, true)
+    await checkFan('.ddp-market [data-id="orderg-x__year-review"]', '素材库幻灯片', 3)
+    await checkFan('.ddp-market [data-id="orderg-x__time-bookshop"]', '素材库两页网页', 2)
     await openAssets('设计系统')
     await sleep(800); await both('market-sys')
+    await matrix('素材库设计系统', [['.ddp-market .cover:has(.asset-system img)', 'img']])
     if (await page(`!!document.querySelector('.ddp-market .ddp-assetcard')`)) {
       await click('.ddp-libwrap .ddp-market .ddp-assetcard .asset-open')
       await until(`!!document.querySelector('.ddp-libwrap .ddp-mkd .stage img')`, 30000)
@@ -1216,9 +2022,21 @@ try {
     // 我的：设计 / 外壳 / 收藏（存一个网址，收藏和风格上面已经有了）
     await click('.ddp-libwrap [role=tab]', '我的')
     await until(`document.querySelectorAll('.ddp-libwrap .ddp-workswrap .ddp-work').length`, 10000)
-    check('设计列表底部显示原说明', await page("document.querySelector('.ddp-workswrap .ddp-works + p:last-child')?.textContent === '设计台只记得最近 200 次对话里的设计，更早的找不回来。'"))
+    check('设计列表说明会话恢复范围和从文件重开的入口', await page("document.querySelector('.ddp-workswrap .ddp-works + p:last-child')?.textContent === '最近 200 个会话可自动恢复。更早的设计仍可从文件打开。'"))
+    const worksFooter = '.ddp-workswrap .ddp-works + p:last-child'
+    await page("document.querySelector(" + JSON.stringify(worksFooter) + ").scrollIntoView({block:'end',behavior:'instant'})")
+    await shot('batch2-recovery-footer', await page(pane))
+    await page("document.querySelector('.ddp-workswrap .ddp-work').scrollIntoView({block:'start',behavior:'instant'})")
     await both('mine')
-    await click('.ddp-libwrap .ddp-mineseg button', '外壳'); await both('mine-frames')
+    await matrix('我的设计海报、横版幻灯片和长网页', [
+      ['.ddp-work .th[title$="/moon-fair"]', 'img', poster],
+      ['.ddp-work .th[title$="/single-slide"]', 'img', { single: true, ratio: 16/9 }],
+      ['.ddp-work .th[title$="/long-web"]', 'img', { single: true, ratio: 1/3 }],
+    ])
+    await openFrames(); await both('mine-frames')
+    await matrix('我的外壳', [['.ddp-frm .th', '.fw>i']])
+    await tabClick('.ddp-mineseg', '品牌')
+    await matrix('我的品牌色样', [['.ddp-minebrand .dd-sysc', '.sw', { centered: false }]])
     await click('.ddp-libwrap .ddp-mineseg button', '收藏')
     await until(`!!document.querySelector('.ddp-libwrap .ddp-insp')`, 5000)
     if (await typeInto('.ddp-libwrap .ddp-urlform input', 'https://example.com/brand')) { await sleep(200); await click('.ddp-libwrap .ddp-urlform button[type=submit]'); await sleep(800) }
@@ -1227,6 +2045,7 @@ try {
     check('自己保存的风格在我的风格中使用同款小样卡', !!ownCard && await page(`!!document.querySelector('.ddp-insp .ddp-assetcard>.rm')`))
     await page(`document.querySelectorAll('.dd-msg .dd-x').forEach(b => b.click())`)
     await both('mine-inspire')
+    await matrix('我的收藏', [['.ddp-fav .im:has(img[src*="moon-fair"])', 'img', poster]], { capture: 'favorites' })
     // 窄栏：窗口窄 420，几页各拍一张深色
     const vw = await page('innerWidth')
     const vh = await page('innerHeight')
@@ -1299,7 +2118,7 @@ try {
       }
     }
     const kindsShown = categories[0].split(',').slice(1)
-    check('模板按新建条的载体顺序显示，风格保留气质', categories[0].startsWith('全部类型,') &&
+    check('模板按新建面板的载体顺序显示，风格保留气质', categories[0].startsWith('全部类型,') &&
       kindsShown.includes('幻灯片') && kindsShown.includes('网页') && homeTypes.filter(k => kindsShown.includes(k)).join() === kindsShown.join() &&
       categories[1] === '全部气质,极简,质感,潮流,商业,东方,社区', categories.join(' / '))
     for (const [label, type] of [['组件', 'component'], ['模板', 'template'], ['设计系统', 'system']]) {
@@ -1314,20 +2133,86 @@ try {
     }
     await click('.ddp-libwrap [role=tab]', '首页'); await until(`!document.querySelector('.ddp-libwrap')`, 3000)
     await scrollTo(0); await pshot('narrow-home')
-    await scrollTo(900); await pshot('narrow-home-featured')
-    await click('.ddp-newbar .stylec')
-    await click('.ddp-askpop .ddp-sc')
-    await click('.ddp-askpop .ddp-go', '选用')
-    const width = value => page(`document.querySelector('.ddp-newbar').closest('.ddp').style.maxWidth = '${value}px'`)
+    const width = value => page(`document.querySelector('.ddp-newcard').closest('.ddp').style.maxWidth = '${value}px'`)
     await chrome.cdp('Emulation.clearDeviceMetricsOverride', {}, sessionId)
-    await width(500)
+    await width(560)
     await scrollTo(0)
-    check('500px 新建条分两行，三个下拉完整显示', await until(`(() => { const b = document.querySelector('.ddp-newbar'); return b.closest('.ddp').getBoundingClientRect().width === 500 && b.getBoundingClientRect().top >= b.closest('.ddp-homebd').getBoundingClientRect().top && [...b.querySelectorAll('.chip .v')].every(v => v.scrollWidth <= v.clientWidth + 1) && b.querySelector('.put').offsetTop > b.querySelector('.chip').offsetTop })()`, 4000))
-    await both('home-500')
+    await theme(true)
+    check('深色首页宽 560px，品牌标志已加载', await until("document.querySelector('.ddp-homebar .mk')?.naturalWidth > 0 && document.querySelector('.ddp-home').closest('.ddp').clientWidth === 560", 4000))
+    await pshot('home-560-d')
     await width(360)
     await scrollTo(0)
-    await both('narrow-home-selected')
+    check('360px 最近设计显示两列，新建卡与作品卡同宽同高', await until(`(() => {
+      const grid = document.querySelector('.ddp-recent .ddp-assetgrid'), [card, work, next] = [...grid.children].map(b => b.getBoundingClientRect())
+      return grid.closest('.ddp').clientWidth === 360 && Math.abs(card.width - work.width) < 1 && card.height === work.height &&
+        card.top === work.top && card.left === next.left && next.top > card.top
+    })()`, 4000))
+    await both('home-360')
+    await openNew()
+    await page("document.querySelector('.new-more-types[aria-expanded=false]')?.click()")
+    await click('.new-kinds [data-kind=embedded]')
+    check('360px 类型卡片换行、面板和所有标签宽度都放得下', await page(`(() => {
+      const d = document.querySelector('.ddp-newsheet'), cards = [...d.querySelectorAll('.new-kinds button')]
+      return cards.length === 12 && new Set(cards.map(b => b.offsetTop)).size > 1 &&
+        [d, ...d.querySelectorAll('.new-body,.new-kinds,.new-options,.new-chip,.new-kinds button')].every(el => el.scrollWidth <= el.clientWidth + 1)
+    })()`))
+    check('嵌入式尺寸和自定义共用等宽等高网格', await equalSizeCells('.new-sizes'))
+    await setFullPane(true)
+    for (const w of [360,560,900]) {
+      await width(w)
+      for (const dark of [true,false]) {
+        await theme(dark); await sleep(250)
+        const shape = await page(`(() => {
+          const root=document.querySelector('.ddp-newsheet'), b=root.querySelector('.new-sizes [aria-expanded]')
+          return {w:root.closest('.ddp').clientWidth,custom:b.firstElementChild.textContent,detail:b.lastElementChild.textContent,
+            icons:[...root.querySelectorAll('.new-kinds img')].every(i=>i.clientWidth===40 && i.clientHeight===40),
+            fits:[...root.querySelectorAll('.new-body,.new-sizes,.new-kinds,.new-references')].every(e=>e.scrollWidth<=e.clientWidth+1)}
+        })()`)
+        check(w+'px '+(dark?'深':'浅')+'色新建面板，自定义双行、图标 40px、标签无溢出', shape.w===w && shape.custom==='自定义' && shape.detail==='宽×高' && shape.icons && shape.fits,JSON.stringify(shape))
+        await shot('drag-new-'+w+(dark?'-dark':'-light'),await page(pane))
+      }
+    }
+    await setFullPane(false); await width(360)
+    await both('new-embedded-360')
+    await theme(true)
+    const clickButton = async (selector) => {
+      const point = await page(`(() => { const b = document.querySelector(${JSON.stringify(selector)}); b.scrollIntoView({block:'nearest'}); const r = b.getBoundingClientRect(); return { x:r.x+r.width/2, y:r.y+r.height/2 } })()`)
+      for (const type of ['mousePressed', 'mouseReleased']) await chrome.cdp('Input.dispatchMouseEvent', { type, ...point, button:'left', clickCount:1 }, sessionId)
+    }
+    await clickButton('.new-kinds [data-kind=app]')
+    check('App 仅显示小屏、标准和大屏三个预设，名称同步给读屏', await page(`(() => {
+      const b = [...document.querySelectorAll('.new-sizes button[aria-label]')]
+      return b.length === 3 && b.every(el => el.getAttribute('aria-label') === el.querySelector('span').textContent + ' · ' + el.querySelector('small').textContent)
+        && b[1].getAttribute('aria-label') === '标准 · 390×844' && document.querySelector('.new-style').getAttribute('aria-label').startsWith('风格')
+    })()`))
+    check('新建 App 默认单选尺寸', await page("document.querySelector('.device-toggle').getAttribute('aria-pressed')==='false' && document.querySelectorAll('.new-sizes [aria-pressed=true]').length===1"))
+    await clickButton('.device-toggle')
+    await clickButton('.device-grid [data-size="884x1104"]')
+    await clickButton('.device-grid [data-size="820x1180"]')
+    check('新建时可同时选择手机、折叠屏和平板', await page("[...document.querySelectorAll('.device-grid [aria-checked=true]')].map(b=>b.dataset.size).sort().join(',')==='390x844,820x1180,884x1104'"))
+    await clickButton('.device-toggle')
+    await pshot('new-app-360-d')
+    await clickButton('.new-sizes [aria-expanded]')
+    await pshot('new-custom-360-d')
+    await closeNew()
+    await clickButton('.home-more>button')
+    await pshot('home-more-360-d')
+    await pressKey('Escape', 27)
+    await theme(wasDark)
     await openAssets('风格'); await both('narrow-library-styles')
+    const search = '.ddp-assetbrowser .mkq input'
+    await typeInto(search, '水下邮局')
+    check('素材库搜索空状态插画已加载', await until(`document.querySelector('.ddp-stylelib .ddp-empty img[src$="empty-search.webp"]')?.naturalWidth > 0`, 5000))
+    await both('assets-empty-360')
+    await click('.asset-next button', '在组件中查找')
+    check('空结果可带关键词跨类查找', await until("document.querySelector('.mkq input')?.placeholder === '搜索组件' && document.querySelector('.mkq input').value === '水下邮局'", 3000))
+    await click('.asset-next button', '清除筛选')
+    await openAssets('风格')
+    check('返回风格保留之前的搜索', await page("document.querySelector('.mkq input').value === '水下邮局'"))
+    await shot('b-跨类搜索', await page(pane))
+    await page(`document.querySelector(${JSON.stringify(search)}).select()`)
+    await pressKey('Backspace', 8)
+    await until("!!document.querySelector('.ddp-stylelib .asset-open')", 4000)
     check('360px 素材页签按内容宽度分配，计数完整且选中底块与按钮对齐', await page(`(() => {
       const el = document.querySelector('.ddp-assetseg'), tabs = [...el.querySelectorAll('button')], active = el.querySelector('.on')
       return tabs.every(b => b.scrollWidth <= b.clientWidth + 1) && tabs.at(-1).offsetWidth > tabs[0].offsetWidth && el.clientWidth >= el.scrollWidth - 1 &&
@@ -1374,6 +2259,10 @@ try {
     await page("document.querySelector('.ddp-head')?.click()")
     await until("document.querySelector('.ddp-top .dd-logo') || document.querySelector('.ddp-homebar')", 12000)
     if (!await page("!!document.querySelector('.ddp-homebar')")) await page("document.querySelector('.ddp-top .dd-logo')?.click()")
+    await setFullPane(true)
+    await width(600)
+    check('英文 600px 首页显示新建卡和顶栏加号', await until(`document.querySelector('.ddp.en .ddp-newcard')?.innerText === 'New' && !!document.querySelector('.ddp.en .ddp-homebar .home-more>button') && document.querySelector('.ddp.en').clientWidth === 600`, 4000))
+    await pshot('en-home-600')
     await tabClick('.ddp-homebar', 'Library')
     const english = await tabClick('.ddp-assetseg[lang=en]', 'Templates')
     if (!english) throw new Error('未能打开英文素材库')
@@ -1394,11 +2283,79 @@ try {
     }
     check('英文素材库在 320–840px 无横向溢出，600px 工具栏排两行', english && measured.every((r,i) =>
       r.pane === widths[i] && r.scroll <= r.bar && r.tabs <= 0) && measured[3].rows, JSON.stringify(measured))
+    await click('.ddp-libwrap .ddp-homeback')
+    await stateBarBounds('en')
     const pane0 = await page(pane)
     check('打磨截图：各页都拍到了', fs.readdirSync(SHOTS).filter((f) => f.startsWith('p-')).length >= 30 && pane0.w > 100 && !overflow.length, JSON.stringify(overflow))
   }
   if (MODE_ONLY) { await modeCheck(); logCheck(); throw MODE_DONE }
   if (ONLY_POLISH) {
+    // DSH 在发出第一条消息后挂载会话标题栏。先建一个没有设计的会话，再从标题栏进插件。
+    await say('EMPTY-HOME')
+    await until("!!document.querySelector('.ddp-head') && document.body.innerText.includes('你好。')", 10000)
+    await page("document.querySelector('.ddp-head').click()")
+    check('首次打开空首页可直接新建设计', await until("!!document.querySelector('.ddp-home .new-design') && !document.querySelector('.ddp-recentcard')", 10000))
+    const emptyDark = await page("document.body.hasAttribute('data-ds-dark-theme')")
+    await page("document.body.setAttribute('data-ds-dark-theme',''); document.querySelector('.ddp-newcard').closest('.ddp').style.maxWidth='360px'")
+    await sleep(300)
+    await shot('p-home-empty-360-d', await page(pane))
+    await page(`document.body.toggleAttribute('data-ds-dark-theme', ${emptyDark}); document.querySelector('.ddp-newcard').closest('.ddp').style.removeProperty('max-width')`)
+    await tabClick('.ddp-homebar', '我的')
+    const emptyButton = await until("!!document.querySelector('.ddp-workswrap .new-design')", 5000)
+    check('我的作品为空时本地插画已加载', await until(`document.querySelector('.ddp-workswrap .ddp-empty img[src$="empty-works.webp"]')?.naturalWidth > 0`, 5000))
+    if (emptyButton) {
+      const dark = await page("document.body.hasAttribute('data-ds-dark-theme')")
+      await page(`document.body.setAttribute('data-ds-dark-theme',''); document.querySelector('.ddp-workswrap').closest('.ddp').style.maxWidth='360px'`)
+      await sleep(500)
+      check('我的空状态：360px 时两个按钮同高且上下对齐', await page(`(() => {
+        const [a,b] = [...document.querySelectorAll('.ddp-workswrap .acts button')].map(el => el.getBoundingClientRect())
+        return a.height >= 44 && a.height === b.height && a.top === b.top
+      })()`))
+      await shot('p-mine-empty-360-d', await page(pane))
+      await page("document.body.removeAttribute('data-ds-dark-theme')")
+      await sleep(250)
+      await shot('p-mine-empty-360-l', await page(pane))
+      await page("document.querySelector('.ddp-workswrap').closest('.ddp').style.removeProperty('max-width')")
+      await page(`document.body.toggleAttribute('data-ds-dark-theme', ${dark})`)
+    }
+    if (emptyButton) await page("document.querySelector('.ddp-workswrap .new-design').click()")
+    check('我的设计为空时可打开同一面板', emptyButton && await until("!!document.querySelector('.ddp-newsheet .new-more-types')", 3000))
+    if (emptyButton) await closeNew()
+    await tabClick('.ddp-libwrap .ddp-homebar', '首页')
+    const originalDark = await page("document.body.hasAttribute('data-ds-dark-theme')")
+    fs.mkdirSync(path.dirname(FIRST_DRAFT), { recursive: true })
+    await say('WAIT-PALETTE')
+    try {
+      check('首屏生成中显示占位框、三只鼠标和状态胶囊', await until("document.querySelectorAll('.ddp-wait .ddp-gd .c').length === 3 && !!document.querySelector('.dd-cap .dd-orb')", 6000))
+      check('仅写好 tokens.css 时，首屏等待动画使用工程的深主色', await until("document.querySelector('.ddp-wait')?.closest('.ddp').style.getPropertyValue('--dd-design-accent') === '#660874'", 6000))
+      await page("document.querySelector('.ddp-wait').closest('.ddp').style.maxWidth='560px'")
+      await setFullPane(true)
+      for (const width of [360, 1000]) {
+        await page(`document.querySelector('.ddp-wait').closest('.ddp').style.maxWidth='${width}px'`)
+        check(width + 'px 首屏等待时停止和输入框都能点击', await until(`(() => {
+          const root = document.querySelector('.ddp-wait')?.closest('.ddp')
+          const stop = root?.querySelector('.dd-stop'), chat = root?.querySelector('.ddp-floatchat')
+          if (!stop || !chat) return false
+          const b = stop.getBoundingClientRect(), c = chat.getBoundingClientRect()
+          return b.bottom < c.top && stop.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))
+        })()`,3000))
+        await sleep(800)
+        await shot('batch1-wait-' + width, await page(pane))
+      }
+      await setFullPane(false)
+      await page("document.querySelector('.ddp-wait').closest('.ddp').style.maxWidth='560px'")
+      // 等三只鼠标都走到自己的框，截图保留三个人名。
+      await until("document.querySelector('.ddp-gd') && [...document.querySelectorAll('.ddp-gd .c')].every(c => !c.getAnimations().some(a => a.playState === 'running'))", 10000)
+      for (const dark of [true,false]) {
+        await page(`document.body.toggleAttribute('data-ds-dark-theme', ${dark})`)
+        await sleep(200)
+        await shot('boundary-wait-' + (dark ? 'dark' : 'light'), await page(pane))
+      }
+    } finally {
+      finishPaletteWait?.()
+      await page(`document.querySelector('.ddp')?.style.removeProperty('max-width'); document.body.toggleAttribute('data-ds-dark-theme',${originalDark})`)
+    }
+    await until("!!document.querySelector('.ddp-home .new-design')", 6000)
     const { createLibrary } = await import('../lib/works.js')
     const works = createLibrary({ dir: path.join(HOME, '.dsh', 'dsh-design-studio') })
     const seedDir = path.join(ROOT, 'gallery-seed')
@@ -1408,22 +2365,43 @@ try {
     const noodles = seed.designs.find(e => e.id === 'orderg-x__alley-noodles')
     fs.copyFileSync(path.join(seedDir, 'd', noodles.id, noodles.rev, 'tokens.css'), path.join(brandDir, 'tokens.css'))
     fs.writeFileSync(path.join(brandDir, 'system.json'), JSON.stringify({ name: noodles.title.zh }))
-    const slugs = ['alley-noodles', 'pocket-ledger', 'paw-diary', 'year-review', 'time-bookshop', 'moon-fair']
+    const slugs = ['alley-noodles', 'moon-fair', 'pocket-ledger', 'paw-diary', 'year-review', 'time-bookshop']
     for (const [i, slug] of slugs.entries()) {
       const e = seed.designs.find((it) => it.id === 'orderg-x__' + slug)
       const dir = path.join(tmp, 'work', slug)
       fs.cpSync(path.join(seedDir, 'd', e.id, e.rev), dir, { recursive: true })
-      const updated = new Date(Date.now() - i * 5 * 3600000)
+      const updated = new Date(Date.now() + (slug === 'moon-fair' ? 3600000 : -i * 5 * 3600000))
       for (const screen of e.screens) fs.utimesSync(path.join(dir, screen.file), updated, updated)
       works.put(dir, { title: e.title.zh, kind: e.kind })
     }
+    // The catalog has multi-slide decks and multi-page websites. Exercise real
+    // single-page works with a custom slide size and a web page three times its width.
+    for (const [slug, kind, size, height] of [['single-slide', 'slides', '1440x810', 810], ['long-web', 'web', '800x600', 2400]]) {
+      const dir = path.join(tmp, 'work', slug), file = path.join(dir, 'index.html')
+      fs.mkdirSync(dir)
+      fs.writeFileSync(file, '<!doctype html><meta name="dsh-design" content="' + kind + ' ' + size + '"><style>body{margin:0;height:' + height + 'px;background:linear-gradient(#123,#fed)}</style><title>' + slug + '</title><footer style="position:absolute;bottom:0">Fin</footer>')
+      fs.utimesSync(file, new Date(0), new Date(0))
+      works.put(dir, { title: slug, kind })
+    }
+    const designFile = path.join(tmp,'work','alley-noodles','design.json')
+    const manifest = JSON.parse(fs.readFileSync(designFile,'utf8'))
+    fs.writeFileSync(designFile,JSON.stringify({ ...manifest, accent:'#660874' }))
+    for (const name of fs.readdirSync(path.dirname(designFile)).filter(n => /\.html$/i.test(n))) {
+      const file = path.join(path.dirname(designFile), name)
+      fs.writeFileSync(file, fs.readFileSync(file,'utf8').replace(/<head\b[^>]*>/i, '$&<meta name="dsh-states" content="normal:正常,alarm:报警">'))
+    }
     await say('OPEN-SHOWCASE 打开巷口面馆')
     await until(`!!document.querySelector('.ddp-top .dd-logo')`, 30000)
+    check('打开设计后清单主色优先于 tokens 主色', await until("document.querySelector('.dd-bar')?.closest('.ddp').style.getPropertyValue('--dd-design-accent') === '#660874'", 5000))
+    await canvasBounds(true)
+    await stateBarBounds('zh')
+    await canvasCommandsCheck()
+    await pageSettingsCheck()
     await page(`document.querySelector('.ddp-top .dd-logo').click(), 1`)
-    check('打磨截图：先回到设计台首页', await until(`!!document.querySelector('.ddp-home .ddp-newbar')`, 20000))
+    check('打磨截图：先回到设计台首页', await until(`!!document.querySelector('.ddp-home .ddp-newcard')`, 20000))
     await chatFlow()
     await page(`document.querySelector('.ddp-top .dd-logo').click()`)
-    await until(`!!document.querySelector('.ddp-home .ddp-newbar')`, 5000)
+    await until(`!!document.querySelector('.ddp-home .ddp-newcard')`, 5000)
     await polishShots()
     logCheck()
     throw MODE_DONE
@@ -1434,7 +2412,7 @@ try {
     await say('OPEN-WEB 打开网页')
     await until(`!!document.querySelector('.ddp-top .dd-logo')`, 30000)
     await page(`document.querySelector('.ddp-top .dd-logo').click(), 1`)
-    check('市场 / 我的：先回到设计台首页', await until(`!!document.querySelector('.ddp-home .ddp-newbar')`, 20000))
+    check('市场 / 我的：先回到设计台首页', await until(`!!document.querySelector('.ddp-home .ddp-newcard')`, 20000))
     await libCheck()
     logCheck()
     throw MODE_DONE
@@ -1445,7 +2423,7 @@ try {
     await say('OPEN-WEB 打开网页')
     await until(`!!document.querySelector('.ddp-top .dd-logo')`, 30000)
     await page(`document.querySelector('.ddp-top .dd-logo').click(), 1`)
-    check('风格库：先回到设计台首页', await until(`!!document.querySelector('.ddp-home .ddp-newbar')`, 20000))
+    check('风格库：先回到设计台首页', await until(`!!document.querySelector('.ddp-home .ddp-newcard')`, 20000))
     await wallCheck()
     logCheck()
     throw MODE_DONE
@@ -1456,7 +2434,7 @@ try {
     await say('OPEN-WEB 打开网页')
     await until(`!!document.querySelector('.ddp-top .dd-logo')`, 30000)
     await page(`document.querySelector('.ddp-top .dd-logo').click(), 1`)
-    check('组件库：先回到设计台首页', await until(`!!document.querySelector('.ddp-home .ddp-newbar')`, 20000))
+    check('组件库：先回到设计台首页', await until(`!!document.querySelector('.ddp-home .ddp-newcard')`, 20000))
     await motionCheck()
     logCheck()
     throw MODE_DONE
@@ -1465,11 +2443,17 @@ try {
 
   // ②0 第一屏边写边看：右侧栏关着，草稿一开始流就弹出来，不等文件落地
   fs.mkdirSync(path.dirname(FIRST_DRAFT), { recursive: true })
+  fs.writeFileSync(path.join(path.dirname(FIRST_DRAFT), 'tokens.css'), ':root{--brand:#660874}')
   const drawerShut = await page(`!document.querySelector('.ddp-stage, .ddp-home')`)
   await say('DRAFT-FIRST 写第一屏')
   const earlyDraft = await until(`!!document.querySelector('.ddp-stage, .ddp-home')`, 7000)
   check('第一屏边写边看：右侧栏关着，草稿开始流就弹出来（文件还没落地）', drawerShut === true && !!earlyDraft && !fs.existsSync(FIRST_DRAFT), JSON.stringify({ drawerShut, earlyDraft, landed: fs.existsSync(FIRST_DRAFT) }))
   await sleep(1500) // 草稿框淡入、垫底色要一两拍：别截在半路（文件 8 秒后才落地，等这一下不碍事）
+  const priorDark = await page("document.body.hasAttribute('data-ds-dark-theme')")
+  await page("document.body.setAttribute('data-ds-dark-theme','')")
+  check('首屏草稿在落盘前读到 tokens.css 深主色', await until("document.querySelector('.ddp[style]')?.style.getPropertyValue('--dd-design-accent') === '#660874'", 3000) && !fs.existsSync(FIRST_DRAFT))
+  await shot('draft-first-dark-accent', await page(pane))
+  await page(`document.body.toggleAttribute('data-ds-dark-theme',${priorDark})`)
   await shot('draft-first')
   for (let i = 0; i < 60 && !fs.existsSync(FIRST_DRAFT); i++) await sleep(250)
   await sleep(2500)
@@ -1479,9 +2463,13 @@ try {
   const frames = await until(`document.querySelectorAll('iframe[src*="127.0.0.1"]').length >= 3 && document.querySelectorAll('iframe[src*="127.0.0.1"]').length`, 60000)
   check('右侧栏打开，画布三屏', frames >= 3, `iframe ${frames}；模型请求 ${JSON.stringify(llmLog.slice(-3))}；页面 ${(await page('document.body.innerText.slice(-500)').catch((e) => e.message))}`)
   await sleep(2500) // 等预览页里的 picker 就绪
+  await canvasCommandsCheck()
+  await pageSettingsCheck()
+  await until("!!document.querySelector('.ddp-cell iframe.cur')", 8000)
   await shot('1-canvas')
+  check('无清单主色时等待配色继承 tokens 品牌色', await until("document.querySelector('.dd-bar')?.closest('.ddp').style.getPropertyValue('--dd-design-accent') === '#6b3e26'", 5000))
   await page(`document.querySelector('.ddp-top .dd-logo').click()`)
-  await until(`!!document.querySelector('.ddp-newbar')`, 5000)
+  await until(`!!document.querySelector('.ddp-newcard')`, 5000)
   await chatFlow()
 
   // ②b 模型自己体检：调 check_design → 右侧栏量完把清单交回
@@ -1535,6 +2523,7 @@ try {
   const badge = await until(BADGE, 15000)
   check('打开设计自动量了一下，按钮上标着 4', badge === '4', `「${badge}」`)
   await shot('1b-badge')
+  await canvasBounds()
   await page(`${CHECK_BTN}.click()`)
   const DONE = `(() => { const p = document.querySelector('.ddp-check'); return p && !/正在检查|Checking/.test(p.querySelector('.dd-sh .sub')?.textContent || '') })()`
   check('体检面板出来、跑完', await until(DONE, 30000), await page(`document.querySelector('.ddp-check')?.innerText || '没有面板'`))
@@ -1547,6 +2536,8 @@ try {
   check('查出字太小', has(/字太小|too small/i))
   const groups = await page(`[...document.querySelectorAll('.ddp-check .ddp-ck .vl')].map((x) => x.textContent).slice(0, 8)`)
   check('问题都在首屏（菜单、购物车干净）', !items.some((x) => /菜单|购物车/.test(x)) && !groups.some((g) => /菜单|购物车|menu|cart/i.test(g)), JSON.stringify(groups))
+  await page("[...document.querySelectorAll('.ddp-check button')].find(b=>b.textContent==='查全部').click()")
+  check('查全部报告实际已查、失败和未查数', await until("document.querySelector('.ddp-check .dd-sf [role=status]')?.textContent.includes('已查 3 · 失败 0 · 未查 0')", 20000))
   await shot('2-check')
   await page(`document.querySelector('.ddp-check .ddp-ck').click()`)
   await sleep(700)
@@ -1554,11 +2545,11 @@ try {
 
   // 让模型改 → 输入框里是体检清单，发出去模型收得到
   await page(`document.querySelector('.ddp-check .dd-sf .dd-bt.pri').click()`)
-  const asked = await until(`(() => { const t = ${composerText}; return /〔设计体检〕|\\[Design check\\]/.test(t) && t })()`, 5000)
+  const asked = await until(`(() => { const t = ${composerText}; return /〔设计检查〕|\\[Design check\\]/.test(t) && t })()`, 5000)
   check('「加入对话」把清单放进输入框', asked, await page(composerText))
   if (asked) console.log(`  （输入框：${asked.replace(/\n/g, ' ⏎ ').slice(0, 260)}…）`)
   check('清单写明哪一屏、什么问题', /首页|home/.test(asked || '') && /对比度|contrast/i.test(asked || ''), asked)
-  const ckChip = await asChip('check', `检查 · ${((asked || '').match(/发现 (\d+) 个问题/) || [])[1]} 个问题`, /〔设计体检〕/)
+  const ckChip = await asChip('check', `检查 · ${((asked || '').match(/发现 (\d+) 个问题/) || [])[1]} 个问题`, /〔设计检查〕/)
   check('检查清单在输入框里是一个标签「检查 · N 个问题」' + (chipDsh ? '' : '（旧版 DSH 插成字）'), ckChip.ok, ckChip.why)
   await page(`(() => { const el = document.querySelector('${composer}'); el.focus(); return true })()`)
   await enter()
@@ -1567,7 +2558,7 @@ try {
   check('发出去模型收到体检清单', fixAsk, JSON.stringify(llmLog.slice(-3)))
   if (chipDsh) {
     const bubble = await until(`(() => { const p = [...document.querySelectorAll('.ddp-pickpill[data-i="check"]')].pop(); return p && p.innerText })()`, 5000)
-    check('发出去的消息里也是「检查 · N 个问题」标签，不是一大段字', /^检查 · \d+ 个问题$/.test(bubble || '') && !/〔设计体检〕/.test(await page('document.body.innerText')), bubble)
+    check('发出去的消息里也是「检查 · N 个问题」标签，不是一大段字', /^检查 · \d+ 个问题$/.test(bubble || '') && !/〔设计检查〕/.test(await page('document.body.innerText')), bubble)
   }
 
   // ④ 模型改好首屏 → 这一轮完了自动再量，按钮上的数字没了；打开面板也是干净的
@@ -1614,6 +2605,12 @@ try {
     if (toast) console.log(`  （提示：${toast.replace(/\n/g, ' ')}）`)
     return f && path.join(EXPORTS, f)
   }
+  await page("window.__beforeHidden = window.fetch; window.fetch = (u, ...args) => String(u).endsWith('/api/hidden') ? Promise.reject(Error('list unavailable')) : window.__beforeHidden(u,...args)")
+  try {
+    await page(exportJs('pdf'))
+    check('完整清单读取失败时停止导出并提供重试', await until("document.querySelector('.dd-msg.err')?.innerText.includes('重试')", 4000) && (!fs.existsSync(EXPORTS) || !fs.readdirSync(EXPORTS).some(f => f.endsWith('.pdf'))))
+    await shot('batch1-list-failure', await page(pane))
+  } finally { await page("window.fetch = window.__beforeHidden") }
   const pdf = await exportAs('pdf', 'pdf')
   if (pdf) {
     const s = fs.readFileSync(pdf, 'latin1')
@@ -1633,6 +2630,30 @@ try {
     check('PPT 里按钮能点（放映时跳到下一张）', jumps.stdout.trim() === '1 1 0', jumps.stdout.trim() || jumps.stderr)
   }
   await sleep(500)
+  // 只模拟菜单屏截图失败，另两屏仍要写成一张图，并列出缺少的文件。
+  const exportFrame = "document.querySelector('.ddp-stage iframe.ddp-frame.cur[src]')"
+  const captureFlag = 'e2e-fail-menu-capture'
+  const fault = await chrome.cdp('Page.addScriptToEvaluateOnNewDocument', {
+    runImmediately: true,
+    source: `if (location.pathname.endsWith('/menu.html')) {
+      const native = HTMLCanvasElement.prototype.toBlob
+      HTMLCanvasElement.prototype.toBlob = function(cb,...args) {
+        if (sessionStorage.getItem('${captureFlag}')) { cb(null); return }
+        return native.call(this,cb,...args)
+      }
+    }`,
+  }, sessionId)
+  await inPage(exportFrame, `sessionStorage.setItem('${captureFlag}', '1')`)
+  try {
+    const before = new Set(fs.readdirSync(EXPORTS))
+    await page(exportJs('img', '/整套展示图/'))
+    const partial = await until("/缺少.*菜单/.test(document.querySelector('.dd-msg.warn')?.textContent || '') && !document.querySelector('.dd-msg.warn')?.textContent.includes('menu.html')", 30000)
+    check('展示图缺一屏时保存其余两屏，结果标出缺失的菜单屏', partial && fs.readdirSync(EXPORTS).some(f => f.endsWith('.png') && !before.has(f)))
+    await shot('batch1-partial-showcase', await page(pane))
+  } finally {
+    await inPage(exportFrame, `sessionStorage.removeItem('${captureFlag}')`)
+    await chrome.cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: fault.identifier }, sessionId)
+  }
   // 整套 HTML 演示（#26）：一个文件、三屏都在、没有本机地址；导出时不算设计改了
   const demo = await exportAs('html', 'html')
   if (demo) {
@@ -1673,6 +2694,15 @@ try {
   await shot('5-exported')
 
   // ⑥ 首页再出一版 → home-b 紧挨着首页；点它的「用这版」→ 输入框里是〔选定方向〕
+  await page("document.querySelector('.ddp-lab[data-key=\"home.html\"] .dd-screen-more').click()")
+  const variantButton = "[...document.querySelectorAll('.ddp-stmenu [role=menuitem]')].find(b=>b.textContent==='让模型再出两版')"
+  const variantsMenu = await until("!!("+variantButton+")",3000)
+  if (variantsMenu) {
+    await shot('b-屏的更多', await page(pane))
+    await page("("+variantButton+").click()")
+  }
+  check('屏的更多可为本屏准备两版草稿', variantsMenu && await until(composerText + ".includes('home-b.html')", 3000))
+  await clearComposer()
   await say('MAKE-TAKE 首页再出一版')
   const order = await until(`(() => { const l = [...document.querySelectorAll('.ddp-cell .ddp-lab > span:first-of-type')].map((x) => x.textContent); return l.length >= 4 && l.join(',') })()`, 30000)
   // 标签是页面标题，标题没载出来时先显示文件名：两种都认
@@ -1734,15 +2764,15 @@ try {
     const back = await until(`!!document.querySelector('iframe.ddp-frame.cur[src*="menu.html"]')`, 6000)
     check('1.0.1：别的会话藏着的设计台停在首页 / 设计库时，这里 ← → 照样翻屏', !!moved && !!back, `moved=${moved} (${after}) back=${back}`)
     await sleep(800)
-    await press('v')
+    await page("document.querySelector('.ddp-dock button.pick').click()")
     const pickOn = await until(`document.querySelector('.ddp-dock button.ddp-tool.pick')?.getAttribute('aria-pressed') === 'true'`, 4000)
-    await press('Escape')
+    await press('v')
     const pickOff = await until(`document.querySelector('.ddp-dock button.ddp-tool.pick')?.getAttribute('aria-pressed') === 'false'`, 4000)
-    check('1.0.1：同上，单键 V 进点选、Esc 退出', !!pickOn && !!pickOff, `on=${pickOn} off=${pickOff}`)
+    check('1.0.1：同上，单键 V 从编辑元素回到选屏', !!pickOn && !!pickOff, `on=${pickOn} off=${pickOff}`)
     await page(`document.getElementById('e2e-ghost')?.remove()`)
     await sleep(500)
   }
-  await page(`document.querySelector('.ddp-dock button[data-tip="样式"]').click()`)
+  await page(`document.querySelector('.ddp-dock button[data-tip="元素样式"]').click()`)
   const panelTip = await until(`((x) => /在页面上点一个元素/.test(x) && x)(document.querySelector('.ddp-style')?.innerText || '')`, 5000)
   await sleep(800) // 抽屉升起来、画布让出位置
   const aside = await page(`(() => { const d = document.querySelector('.dd-sheet'), f = document.querySelector('iframe.ddp-frame.cur'); if (!d || !f) return 'none'; const a = d.getBoundingClientRect(), b = f.getBoundingClientRect(); return a.left >= b.right - 1 || b.bottom <= a.top + 1 })()`)
@@ -1810,6 +2840,9 @@ try {
   await page(`delete navigator.clipboard`) // 换回真的剪贴板，后面复制图片还要用
   await slide('圆角', 24)
   await sleep(400)
+  await page(closeSheet)
+  await page("document.querySelector('.ddp-dock button[data-tip=元素样式]').click()")
+  check('关样式面板再打开保留选中元素和未保存的圆角', await until("!!document.querySelector('.ddp-style footer .go:not(:disabled)')", 3000))
   const live = await styleAttr('menu.html', 'a.go')
   check('调样式：拖圆角，页面上先变（还没写进文件）', /border-radius:\s*24px/.test(live || '') && !fs.readFileSync(path.join(DESIGN, 'menu.html'), 'utf8').includes('border-radius: 24px'), live)
   await page(`document.querySelector('.ddp-style footer .go').click()`)
@@ -1823,10 +2856,10 @@ try {
   await sleep(500)
   const askTxt = await page(composerText)
   check('调样式：再拖字号「加入对话」→ 输入框里是〔调样式〕和改了什么', /〔调样式〕a\.go/.test(askTxt) && /字号 16px → 18px/.test(askTxt) && askTxt.includes(path.join(DESIGN, 'menu.html')), askTxt.slice(0, 200))
-  const styChip = await asChip('style', '样式改动', /〔调样式〕/)
-  check('调样式在输入框里是一个标签「样式改动」', styChip.ok, styChip.why)
+  const styChip = await asChip('style', '元素样式', /〔调样式〕/)
+  check('调样式在输入框里是一个标签「元素样式」', styChip.ok, styChip.why)
   await shot('7-style')
-  await page(`document.querySelector('.ddp-dock button[data-tip="样式"]').click()`)
+  await page(`document.querySelector('.ddp-dock button[data-tip="元素样式"]').click()`)
   await sleep(600)
   const after = await styleAttr('menu.html', 'a.go')
   check('调样式：退出 → 没写回的字号撤掉，写回的圆角还在', after !== null && /border-radius:\s*24px/.test(after) && !/font-size/.test(after) && !(await page(`!!document.querySelector('.ddp-style')`)), after)
@@ -1868,6 +2901,26 @@ try {
   const edUndone = await waitFor(() => menuFile() === menu0, 8000)
   const edGone = await until(`!document.querySelector('.ddp-stage>.dd-edbar .n')`, 4000)
   check('改字：点「撤销」→ 文件换回原样，「这次改了几处」跟着没了', edUndone && edGone, menuFile().slice(-200))
+  const textTool = "document.querySelector('.ddp-dock button[data-tip=文字]')"
+  await page(textTool + '.click()')
+  await page(textTool + '.click()')
+  const redo = "[...document.querySelectorAll('.dd-edbar button')].find(b => b.textContent.includes('重做'))"
+  await page(`(${redo})?.click()`)
+  check('切换文字工具再回来，重做还原刚才保存的文字', await waitFor(() => menuFile().includes('<h1>饮品单</h1>'), 4000))
+  await page("document.querySelector('.dd-edbar button')?.click()")
+  await waitFor(() => menuFile() === menu0, 4000)
+  await sleep(1800)
+  await clickIn('menu.html', 'h1')
+  await chrome.cdp('Input.insertText', { text: '待保留的标题' }, sessionId)
+  await sleep(200)
+  const menuPath = path.join(DESIGN, 'menu.html')
+  try {
+    fs.writeFileSync(menuPath, menu0 + '\n<!-- changed outside the editor -->')
+    const draft = await until("document.querySelector('.ddp-stage>.ddp-hint')?.textContent.includes('待保留的标题')", 12000)
+    check('输入中源文件刷新，保留草稿且不覆盖外部修改', draft && menuFile().includes('changed outside') && !menuFile().includes('待保留的标题'))
+    await shot('batch1-text-draft', await page(pane))
+    await page("[...document.querySelectorAll('.ddp-stage>.ddp-hint button')].find(b => b.textContent.includes('放弃草稿'))?.click()")
+  } finally { fs.writeFileSync(menuPath, menu0) }
   await sleep(2000) // 文件变了，预览在后台换一帧
   await page(`document.querySelector('.ddp-dock button[data-tip="文字"]').click()`)
   await until(`!document.querySelector('.ddp-stage>.dd-edbar')`, 4000)
@@ -1875,7 +2928,11 @@ try {
   // ⑦b 点选元素 → 输入框：DSH 0.2.1 起是一个短标签（悬停看详情，发出去是整段），更早的版本插成一段字
   await page(`document.querySelector('.ddp-dock button.pick').click()`)
   await sleep(300)
+  const requestsBeforePick = llmLog.length
   await clickIn('menu.html', 'a.go')
+  await until("!!document.querySelector('.dd-edbar button')",3000)
+  check('编辑元素只收集草稿，链接没有跳转', await page("document.querySelector('.ddp-stage').dataset.mode==='element-edit' && !!document.querySelector('iframe.cur[src*=\"menu.html\"]')") && requestsBeforePick===llmLog.length)
+  await page("document.querySelector('.dd-edbar button').click()")
   await sleep(800)
   const pq = await page(`(() => { const c = [...document.querySelectorAll('[data-composer-chip="dsh-design-studio"]')]; const last = c[c.length - 1]; const r = last && last.getBoundingClientRect(); return { n: c.length, h: r ? Math.round(r.height) : 0, x: r ? r.x + r.width / 2 : 0, y: r ? r.y + r.height / 2 : 0, text: last ? (last.querySelector('[aria-hidden]') ? last.innerText.replace(last.querySelector('[aria-hidden]').textContent, '') : last.innerText).trim() : '', mark: last && last.querySelector('[aria-hidden]') ? getComputedStyle(last.querySelector('[aria-hidden]')).fontSize : '', quotes: document.querySelectorAll('[data-composer-quote]').length, all: ${composerText}, vis: ${composerVisible} } })()`)
   check('点选元素 → 输入框里' + (chipDsh ? '是一个短标签「1 个元素」' : '是〔选中元素〕a.go（旧版 DSH 插成字）'),
@@ -2038,7 +3095,7 @@ try {
   }
 
   // ⑧ 换风格：外观面板 →「换风格」→ 点一张卡
-  await page(`document.querySelector('.ddp-dock button[data-tip="主题"]').click()`)
+  await page(`document.querySelector('.ddp-dock button[data-tip="整套主题"]').click()`)
   await sleep(300)
   await page(`[...document.querySelectorAll('.dd-sheet[data-sheet="look"] .dd-tabs [role=tab]')].find((x) => /^风格/.test(x.textContent.trim())).click()`)
   const recN = await until(`document.querySelectorAll('.ddp-styles .ddp-sc').length`, 5000)
@@ -2087,7 +3144,8 @@ try {
   check('试穿风格：面板一收起，试穿就脱下（页面回到文件里的底色）', bgOff === '#fffaf3', String(bgOff) + ' ' + frameErr)
   // 「保存这个风格」：顶上的「风格」按钮打开风格页 → 点卡 → 写进 tokens.css；提示换好了、还有几处写死的颜色，能一键交给 AI
   const tokens0 = fs.readFileSync(path.join(DESIGN, 'tokens.css'), 'utf8')
-  await page(`document.querySelector('.ddp-top .dd-stpill').click()`)
+  await page(`document.querySelector('.ddp-dock [data-tip="整套主题"]').click()`)
+  await until("[...document.querySelectorAll('.dd-sheet[data-sheet=look] [role=tab]')].find(b => b.textContent === '风格')?.click() || document.querySelector('.ddp-styles')", 4000)
   await until(`document.querySelectorAll('.ddp-styles .ddp-sc').length > 0`, 5000)
   await page(`[...document.querySelectorAll('.dd-lkbar .dd-seg button')].find((x) => /^全部/.test(x.textContent)).click()`)
   await until(`!!(${warmCard})`, 3000)
@@ -2110,7 +3168,7 @@ try {
     const fixChip = await asChip('look', '换风格补齐', /〔换风格补齐〕/)
     check('试穿风格：页面里还有写死的颜色 →「加入对话」放进输入框，是一个标签', fixChip.ok && /写死的颜色/.test(await page(composerText)), fixChip.why)
     } else check('试穿风格：页面里还有写死的颜色 → 提示带「加入对话」', false, String(left))
-  if (await page(`!!document.querySelector('.dd-sheet[data-sheet="look"]')`)) await page(`document.querySelector('.ddp-top .dd-stpill').click()`)
+  if (await page(`!!document.querySelector('.dd-sheet[data-sheet="look"]')`)) await page(`document.querySelector('.ddp-dock [data-tip="整套主题"]').click()`)
   fs.writeFileSync(path.join(DESIGN, 'tokens.css'), tokens0)
   await sleep(1000)
 
@@ -2118,7 +3176,7 @@ try {
   // 组件墙：components/ 里的组件单独渲染一张卡（没有屏在用就借第一屏的样式）、「用到对话里」是一个标签
   fs.mkdirSync(path.join(DESIGN, 'components'), { recursive: true })
   fs.writeFileSync(path.join(DESIGN, 'components', 'promo-pill.html'), '<span class="promo-pill" style="display:inline-block;padding:6px 14px;border-radius:99px;background:var(--brand);color:#fff">{{text | 新品上市}}</span>')
-  await page(`document.querySelector('.ddp-dock button[data-tip="主题"]').click()`)
+  await page(`document.querySelector('.ddp-dock button[data-tip="整套主题"]').click()`)
   await until(`!!document.querySelector('.dd-sheet[data-sheet="look"] .dd-tabs')`, 5000)
   await page(`[...document.querySelectorAll('.dd-sheet[data-sheet="look"] .dd-tabs [role=tab]')].find((x) => /^规范与组件/.test(x.textContent.trim())).click()`)
   const rulesUp = await until(`!!document.querySelector('.dd-rulesf textarea') && document.querySelectorAll('.dd-rp').length`, 5000)
@@ -2193,6 +3251,10 @@ try {
   await sleep(150)
   const redOne = await page(`(() => { const c = document.querySelector('.ddp-mark .cv'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 90 && d[i + 2] < 90 && d[i + 3] > 200) n++; return n })()`)
   const canRedo = !(await page(redoOff))
+  await page("document.querySelector('.ddp-mark').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))")
+  const exitedBrush = await until("!document.querySelector('.ddp-mark')", 2000)
+  if (exitedBrush) await page("document.querySelector('.ddp-dock button[data-tip=标注]').click()")
+  check('标注按 Esc 退出再打开，保留笔迹和撤销位置', !!exitedBrush && await until("!!document.querySelector('.ddp-mark .cv') && !(" + redoOff + ') && !(' + undoOff + ')',3000))
   await page(`document.querySelector('.ddp-mk-tools button[title^="重做"]').click()`)
   await sleep(150)
   await shot('8c-markup')
@@ -2258,7 +3320,7 @@ try {
   await page(`document.querySelector('.ddp-dock button[data-tip="标注"]').click()`)
   await until(`!!document.querySelector('.ddp-mark .cv')`, 5000)
   const twoAt = `(() => { const s = document.querySelector('.ddp-stage').getBoundingClientRect(); const c = document.querySelector('.ddp-mark .cv').getBoundingClientRect()
-    return [...document.querySelectorAll('.ddp-stage iframe')].map((x, i) => [i, x.getBoundingClientRect()]).filter(([, r]) => r.width > 40 && r.height > 40 && r.left >= s.left - 1 && r.right <= s.right + 1 && r.top >= s.top - 1 && r.bottom <= s.bottom + 1)
+    return [...document.querySelectorAll('.ddp-stage .ddp-cell iframe.cur')].map(x => [x.closest('.ddp-cell').dataset.cell, x.getBoundingClientRect()]).filter(([, r]) => r.width > 40 && r.height > 40 && r.left >= s.left - 1 && r.right <= s.right + 1 && r.top >= s.top - 1 && r.bottom <= s.bottom + 1)
       .map(([i, r]) => ({ i, x: r.left + r.width / 2, y: r.top + r.height / 2, cx: r.left + r.width / 2 - c.left, cy: r.top + r.height / 2 - c.top, w: r.width })) })()`
   const blueNear = (q) => page(`(() => { const c = document.querySelector('.ddp-mark .cv'); const k = c.width / c.getBoundingClientRect().width; const d = c.getContext('2d').getImageData(Math.round((${q.cx} - 6) * k), Math.round((${q.cy} - 6) * k), Math.round(12 * k), Math.round(12 * k)).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 120 && d[i + 1] > 90 && d[i + 1] < 180 && d[i + 2] > 200 && d[i + 3] > 200) n++; return n })()`)
   // 最后两屏：换行时最后一屏挪到下一行，前一屏不动
@@ -2277,12 +3339,22 @@ try {
     for (const [cut, tall] of [[200, 0], [260, 700], [320, 1400], [380, 2400], [440, 3400]]) {
       await chrome.cdp('Emulation.setDeviceMetricsOverride', { width: vw - cut, height: vh + tall, deviceScaleFactor: 0, mobile: false }, sessionId)
       await sleep(900)
-      const now = await page(twoAt)
-      const [A1, B1] = [now.find((q) => q.i === A.i), now.find((q) => q.i === B.i)]
+      let A1, B1, at
+      // ResizeObserver, the canvas wrap animation and the ink repaint settle independently.
+      const end = Date.now() + 3000
+      do {
+        const now = await page(twoAt)
+        A1 = now.find(q => q.i === A.i)
+        B1 = now.find(q => q.i === B.i)
+        if (!A1 || !B1) break
+        at = [await blueNear(A1), await blueNear(B1)]
+        if (at.every(n => n > 4)) break
+        await sleep(150)
+      } while (Date.now() < end)
       if (!A1 || !B1) { pen.tries.push({ cut, gone: true }); continue }
       const kk = A1.w / A.w
       const wrapped = Math.hypot(B1.cx - A1.cx - (B.cx - A.cx) * kk, B1.cy - A1.cy - (B.cy - A.cy) * kk) > 20
-      pen.tries.push({ cut, wrapped, at: [await blueNear(A1), await blueNear(B1)] })
+      pen.tries.push({ cut, wrapped, at })
       if (wrapped) break
     }
     await chrome.cdp('Emulation.clearDeviceMetricsOverride', {}, sessionId)
@@ -2394,10 +3466,10 @@ try {
   const m1 = JSON.parse((await frameUntil(PROBE, (v) => /menu\.html"/.test(v || ''))) || '{}')
   check('远程看：页面样式（设计变量的品牌色）、写回的圆角都在，picker 也在', m1.bg === 'rgb(107, 62, 38)' && /border-radius:\s*24px/.test(m1.style) && m1.picker, JSON.stringify(m1))
   check('远程看：<base> 指着这一屏原来的地址，页面里拿不到 DSH 的地址', /^http:\/\/127\.0\.0\.1:\d+\/menu\.html$/.test(m1.base || ''), m1.base)
-  await rpage(`document.querySelector('.ddp-dock button[data-tip="主题"]').click()`).catch(() => {})
+  await rpage(`document.querySelector('.ddp-dock button[data-tip="整套主题"]').click()`).catch(() => {})
   const toks = await runtil(`!!document.querySelector('.ddp-look [title^="--brand"]') && document.querySelector('.ddp-look').innerText`, 8000)
   check('远程看：页面和右侧栏说得上话（设计变量报上来了）', !!toks, await rpage(`document.querySelector('.ddp-look')?.innerText.slice(0, 200) || '没有外观面板'`).catch((e) => e.message))
-  await rpage(`document.querySelector('.ddp-dock button[data-tip="主题"]').click()`).catch(() => {})
+  await rpage(`document.querySelector('.ddp-dock button[data-tip="整套主题"]').click()`).catch(() => {})
   await sleep(400)
   {
     const { data } = await chrome.cdp('Page.captureScreenshot', { format: 'png' }, rs)
@@ -2449,6 +3521,12 @@ try {
   const bannerClear = await page(dockClear)
   const restoreHit = await page(hitOf(`${VERDOCK}.querySelector('.dd-bt.pri')`))
   await shot('banner-side')
+  await page(`${VERDOCK}.querySelector('.dd-bt.pri').focus(); ${VERDOCK}.querySelector('.dd-bt.pri').click()`)
+  check('还原前列出目标设计和版本', await until("document.querySelector('.dd-confirm[open]')?.textContent.includes('还原到第')", 2000))
+  check('分栏还原确认框完整显示在设计台内', await page(confirmInsidePane))
+  await shot('batch1-restore-confirm', await page(pane))
+  await page("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key:'Escape', bubbles:true }))")
+  check('Esc 只关还原确认并归还焦点', await until(`!document.querySelector('.dd-confirm') && document.activeElement === ${VERDOCK}?.querySelector('.dd-bt.pri')`,2000))
   await page(`${VERDOCK}.querySelector('.dd-bt.ghost').click()`)
   await until(`!!document.querySelector('.ddp-cmp')`, 8000)
   await sleep(400)
@@ -2469,14 +3547,14 @@ try {
   await sleep(300)
   check('版本面板：侧栏窄时灵动条也在面板下面，「回到这一版」点得到', narrowVer && narrowVer.clear === true && narrowVer.hit === true, JSON.stringify(narrowVer))
   // 1.0 标题栏：标志、⊞ 屏名 ▾ ｜ 导出 ▾ ⋯ 转成代码；底下的灵动条也不能出框
-  const EN = { 分享: 'Share', 导出: 'Export', 转成代码: 'Build as code', 选择: 'Select', 文字: 'Text', 样式: 'Style', 标注: 'Annotate', 演示: 'Present', 主题: 'Theme', 检查: 'Check', 找命令: 'Find a command', 和现在对比: 'Compare with now', 回到这一版: 'Restore this' }
+  const EN = { 分享: 'Share', 导出: 'Export', 转成代码: 'Build as code', 选择: 'Select', 文字: 'Text', 元素样式: 'Element style', 标注: 'Annotate', 演示: 'Present', 整套主题: 'Design theme', 检查: 'Check', 找命令: 'Find a command', 和现在对比: 'Compare with now', 回到这一版: 'Restore this' }
   const navFit = (w, en) => page(`(async () => {
     const d = document.querySelector('.ddp'), css = d.style.cssText
     const lbs = [...document.querySelectorAll('.ddp-top .lb, .ddp-top .ddp-btn > span, .ddp-dock .ddp-tool > span, .ddp-dock .dd-cmd > span, .ddp-dock .dd-bt')].filter((x) => !x.children.length), old = lbs.map((x) => x.textContent)
     if (${en}) lbs.forEach((x) => { x.textContent = ${JSON.stringify(EN)}[x.textContent] || x.textContent })
     d.style.width = '${w}px'; d.style.flex = 'none'
     await new Promise((r) => setTimeout(r, 400)) // 灵动条按宽度换样子（全字 / 收起「说一句」/ 只剩图标）是重新渲染出来的，等它换好
-    const kids = [...document.querySelector('.ddp-top').children], i = kids.findIndex((c) => c.classList.contains('dd-sp'))
+    const kids = [...document.querySelector('.ddp-top').children].filter(c => c.offsetWidth), i = kids.findIndex((c) => c.classList.contains('dd-sp'))
     const right = Math.max(...kids.slice(0, i).map((c) => c.getBoundingClientRect().right))
     const left = Math.min(...kids.slice(i + 1).map((c) => c.getBoundingClientRect().left))
     const box = d.getBoundingClientRect(), isl = document.querySelector('.ddp-dock').getBoundingClientRect()
@@ -2489,6 +3567,9 @@ try {
   check('窄侧栏：看旧版本时顶部两组按钮不互相压、「第 n 版」那条不出框（中英文，320 到 640）', navs.every((x) => x.gap >= 0 && x.isl), JSON.stringify(navs.filter((x) => x.gap < 0 || !x.isl)))
   // 看旧版本时导出整套 HTML 演示（#26）：导的是那一版的屏，文件名带 v 几
   const htmlBefore = new Set(fs.existsSync(EXPORTS) ? fs.readdirSync(EXPORTS) : [])
+  await page(openSheet('导出', 'export', '/HTML/'))
+  check('历史 HTML 和 ZIP 的来源按动作分别标明', await page("document.querySelector('.dd-demo .dd-col:first-child h6')?.textContent.includes('版') && /打包第 [0-9]+ 版/.test(document.querySelector('.dd-demo .dd-col .wide')?.textContent || '')"))
+  await shot('batch1-share-version', await page(pane))
   await page(exportJs('html'))
   const verHtml = await waitFor(() => (fs.existsSync(EXPORTS) ? fs.readdirSync(EXPORTS) : []).find((x) => x.endsWith('.html') && !htmlBefore.has(x)), 20000)
   const verToast = await until(`(() => { const t = document.querySelector('.ddp-toast'); return t && t.innerText })()`, 3000)
@@ -2579,6 +3660,45 @@ try {
   await sleep(300)
   const badBack = await page(`({ url: !!document.querySelector('.ddp-ibar .ddp-iurl'), cmp: !!document.querySelector('.ddp-icmp') })`)
   check('和做出来的比：填了外网地址 → 说只认本机的；Esc 收起输入框，还在对比', !!badSaid && badBack.url && badBack.cmp, `${badSaid} / ${JSON.stringify(badBack)}`)
+  const bmp = Buffer.alloc(58)
+  bmp.write('BM'); bmp.writeUInt32LE(58,2); bmp.writeUInt32LE(54,10); bmp.writeUInt32LE(40,14)
+  bmp.writeInt32LE(1,18); bmp.writeInt32LE(1,22); bmp.writeUInt16LE(1,26); bmp.writeUInt16LE(24,28)
+  const bmpFile = path.join(work,'display.bmp')
+  fs.writeFileSync(bmpFile,bmp)
+  const implAddress = async value => {
+    await page("document.querySelector('.ddp-ibar .ddp-iurl')?.click()")
+    await until("!!document.querySelector('.ddp-iform input')",3000)
+    await page(`(() => { const i=document.querySelector('.ddp-iform input'); i.value=${JSON.stringify(value)}; i.form.requestSubmit() })()`)
+  }
+  await implAddress(bmpFile)
+  const bmpShown = await until("document.querySelector('.ddp-icmp .im iframe.cur')?.src.includes('display.bmp')",6000)
+  const bmpFrame = bmpShown && (await chrome.cdp('Page.getFrameTree',{},sessionId)).frameTree.childFrames?.find(x => x.frame.url.includes('/display.bmp'))
+  let decoded = false
+  if (bmpFrame) {
+    const {executionContextId} = await chrome.cdp('Page.createIsolatedWorld',{frameId:bmpFrame.frame.id,worldName:'bmp-check'},sessionId)
+    const {result} = await chrome.cdp('Runtime.evaluate',{contextId:executionContextId,expression:"document.contentType==='image/bmp' && document.images[0]?.naturalWidth===1",returnByValue:true},sessionId)
+    decoded = result.value
+  }
+  check('右侧比对栏真实解码 BMP', decoded)
+  const project = path.join(documents, 'deepseek-harness', 'default-workspace', 'display-project')
+  fs.mkdirSync(path.join(project,'qml'), { recursive:true })
+  fs.writeFileSync(path.join(project,'qml','Main.qml'),'import QtQuick\nWindow { visible: true; function devShow(screen, state) { color = state === "alarm" ? "red" : "green" } }')
+  await implAddress(project)
+  const prompt = await until("document.querySelector('.ddp-run-sheet')?.innerText",8000)
+  check('工程出图弹窗显示目录、命令、运行和取消', prompt?.includes(project) && prompt.includes('qml_shot.py') && prompt.includes('运行') && prompt.includes('取消'), prompt || await page("document.querySelector('.ddp')?.innerText.slice(-500)"))
+  if (prompt) {
+    await shot('render-confirm',await page(pane))
+    await page("document.querySelector('.ddp-run-sheet .ghost').click()")
+    check('取消工程出图收起确认框', await until("!document.querySelector('.ddp-run-sheet')",3000))
+    if (process.env.DSH_PYSIDE_PYTHON) {
+      await implAddress(project)
+      await until("!!document.querySelector('.ddp-run-sheet .pri')",5000)
+      await page("document.querySelector('.ddp-run-sheet .pri').click()")
+      check('同意后生成并显示 QML 截图', await until("document.querySelector('.ddp-icmp .im iframe.cur')?.src.includes('.png')",18000))
+    }
+  }
+  await implAddress(`http://localhost:${IMPL_PORT}/menu.html`)
+  await until("!!document.querySelector('.ddp-iurl')",5000)
   await page(`document.querySelector('.ddp-ibar .dd-x').click()`)
   await sleep(500)
   const implGone = await page(`({ cmp: !!document.querySelector('.ddp-icmp'), banner: !!document.querySelector('.ddp-ibar'), pick: !!document.querySelector('.ddp-dock button.pick') })`)
@@ -2587,7 +3707,14 @@ try {
   // 1.0.2：步骤条只认这次 DSH 里真写好的交接包；只是自己点了「重新比」、没交接过 → 停在第 1 步（和 1.0.1 一样）。走到后面几步的单元测试在 test-client
   const hoStep = await until(`(() => { const ls = [...document.querySelectorAll('.dd-sheet .dd-steps li')]; return ls.length === 3 && ls[0].classList.contains('on') && ls[0].getAttribute('aria-current') === 'step' && !ls[1].classList.contains('done') && !ls[2].classList.contains('on') })()`, 5000)
   check('1.0.2：没交接过、只是比过 → 转成代码的步骤条停在第 1 步', hoStep, await page(`[...document.querySelectorAll('.dd-sheet .dd-steps li')].map((x) => x.className + ':' + x.textContent).join(' | ')`))
-  await page(`[...document.querySelectorAll('.dd-sheet .dd-sf .dd-bt')].find((x) => /还原度对比/.test(x.textContent)).click()`)
+  // 步骤条随抽屉先出现，底部操作等 project 请求返回后才挂载。
+  const compareReady = await until(`(() => {
+    const btn = [...document.querySelectorAll('.dd-sheet[data-sheet="code"] .dd-sf button')].find(b => b.textContent.trim() === '还原度对比')
+    if (!btn || btn.disabled) return false
+    btn.click()
+    return true
+  })()`, 10000)
+  if (!compareReady) throw new Error('转成代码面板未出现可用的还原度对比按钮')
   const menuBack = await until(`(() => { const f = document.querySelector('.ddp-icmp .im iframe'); return f && f.getAttribute('src') })()`, 10000)
   // 对比开着导出这一屏：导出的就是比的那屏（设计稿那边登记给了右侧栏）
   await sleep(800)
@@ -2648,21 +3775,25 @@ try {
     await page(pmMain)
     await page(`[...document.querySelectorAll('.dd-pm [role=menuitem]')].find((x) => /^(类型|Type)/.test(x.textContent)).click()`)
     await sleep(150)
-    await page(`[...document.querySelectorAll('.dd-pm [role=menuitemradio]')].find((x) => x.textContent.includes('${label}')).click()`)
+    const option = `[...document.querySelectorAll('.dd-pm [role=menuitemradio]')].find(x => x.textContent.includes(${JSON.stringify(label)}))`
+    if (!await page('!!(' + option + ')')) await page("[...document.querySelectorAll('.dd-pm button')].find(b => b.textContent === '更多类型')?.click()")
+    await until('!!(' + option + ')', 3000)
+    await page('(' + option + ').click()')
   }
   await pickKind('嵌入式屏幕')
   const emb0 = await until(`((f) => f && f.clientWidth === 800 && f.clientHeight === 480)(document.querySelector('iframe.ddp-frame.cur'))`, 8000)
   check('嵌入式常用尺寸：类型换成嵌入式 → 800×480', !!emb0, await page(embFr))
   await sleep(400)
   const embMenu = (await page(menuOpen)) && (await page(`document.querySelector('.dd-pm').innerText`))
-  check('嵌入式常用尺寸：尺寸页有「横竖对调 480 × 800」、常用屏带寸数（4.3 寸、0.96 寸），800×480 标默认', /横竖对调/.test(embMenu || '') && /480 × 800/.test(embMenu || '') && /480 × 272\s*4\.3 寸/.test(embMenu || '') && /160 × 80\s*0\.96 寸/.test(embMenu || '') && /800 × 480\s*5 \/ 7 寸 · 默认/.test(embMenu || ''), embMenu)
+  check('嵌入式常用尺寸：尺寸页有「横竖对调 480 × 800」、常用屏带寸数（4.3 寸、0.96 寸），800×480 标默认', /横竖对调/.test(embMenu || '') && /480 × 800/.test(embMenu || '') && /4\.3 寸\s*480×272/.test(embMenu || '') && /0\.96 寸\s*160×80/.test(embMenu || '') && /5 寸\s*800×480 · 默认/.test(embMenu || ''), embMenu)
+  check('画布画幅菜单的尺寸格同宽同高', await equalSizeCells('.dd-pm .dd-size-grid'))
   await shot('10-emb-size-menu')
   await page(`[...document.querySelectorAll('.dd-pm [role=menuitem]')].find((x) => /横竖对调/.test(x.textContent)).click()`)
   const rot = await until(`((f) => f && f.clientWidth === 480 && f.clientHeight === 800)(document.querySelector('iframe.ddp-frame.cur'))`, 8000)
   check('嵌入式常用尺寸：点「横竖对调」→ 竖屏 480×800', !!rot, await page(embFr))
   await sleep(400)
   await page(menuOpen)
-  await page(`[...document.querySelectorAll('.dd-pm [role=menuitemradio]')].find((x) => /^160 × 80/.test(x.textContent)).click()`)
+  await page(`[...document.querySelectorAll('.dd-pm [role=menuitemradio]')].find((x) => x.dataset.size === "160x80").click()`)
   const tiny = await until(`((f) => f && f.clientWidth === 160 && f.clientHeight === 80)(document.querySelector('iframe.ddp-frame.cur'))`, 8000)
   check('嵌入式常用尺寸：点 0.96 寸 160×80 → 画布 160×80', !!tiny, await page(embFr))
   await sleep(400)
@@ -2795,12 +3926,19 @@ try {
   await page(openSheet('导出', 'export', '/图片/'))
   const dgMenu = await page(`[...document.querySelectorAll('.dd-sheet .dd-opt')].map((x) => x.textContent).join(' | ')`)
   check('图表：导出图片的样式有「纯画面」、没有「整页长图」', /无设备框/.test(dgMenu) && !/整页长图/.test(dgMenu), dgMenu)
+  await page("window.__imageCopies = 0; window.__savedWrite = navigator.clipboard.write; navigator.clipboard.write = async () => { window.__imageCopies++ }")
   await page(exportJs('img', '/无设备框/'))
   const dgPng = () => { const d = path.join(DIAG, 'exports'); const f = fs.existsSync(d) && fs.readdirSync(d).find((x) => x.endsWith('.png')); return f ? path.join(d, f) : '' }
   const dgEnd = Date.now() + 60000
   while (Date.now() < dgEnd && !dgPng()) await sleep(400)
   await sleep(500)
   const dgBuf = dgPng() ? fs.readFileSync(dgPng()) : Buffer.alloc(0)
+  const copyBtn = "[...document.querySelectorAll('.dd-msg button')].find(b => b.textContent === '复制图片')"
+  check('导出 PNG 不改剪贴板，显示文件和复制图片均可主动选择', await until(`!!(${copyBtn}) && window.__imageCopies === 0 && document.querySelector('.dd-msg')?.innerText.includes('显示')`, 3000))
+  await shot('batch1-image-result', await page(pane))
+  await page(`(${copyBtn})?.click()`)
+  check('点击复制图片后只写一次剪贴板', await until("window.__imageCopies === 1",2000))
+  await page("navigator.clipboard.write = window.__savedWrite")
   const dgWH = dgBuf.length > 24 ? [dgBuf.readUInt32BE(16), dgBuf.readUInt32BE(20)] : []
   if (dgBuf.length) fs.copyFileSync(dgPng(), path.join(SHOTS, '10-diagram-export.png')) // 连线（伪元素画的）有没有画进去，看这张
   check('图表：纯画面导出 PNG，两倍清晰、比例对（3200×2000）', dgWH.join('x') === '3200x2000', dgWH.join('x') || '没有 PNG')
@@ -2820,7 +3958,7 @@ try {
   await sleep(1000)
   await inPage(webCur, 'scrollTo(0, 900), scrollY')
   const webW0 = await page(`${webCur}.clientWidth`), webH0 = await page(`${webCur}.clientHeight`)
-  await page(`document.querySelector('.ddp-dock button[data-tip="主题"]').click()`)
+  await page(`document.querySelector('.ddp-dock button[data-tip="整套主题"]').click()`)
   await until(`!!document.querySelector('.ddp-look')`, 5000)
   await sleep(800) // 面板淡入、缩放过渡
   // 1.0：宽过 1000 面板是右边一张（页面定住宽高、缩到它左边）；窄栏是底下的抽屉（宽度不变、页面在抽屉上面）
@@ -2828,7 +3966,7 @@ try {
   const webY = await inPage(webCur, 'scrollY')
   check('网页铺满单看、右边开着面板（#22）：页面宽高不变（不重排）、滚动位置不丢，整个在面板左边（不被挡）', webGeo.w === webW0 && webY === 900 && (webGeo.wide ? webGeo.h === webH0 && webGeo.right <= webGeo.panel : webGeo.bottom <= webGeo.top + 1), JSON.stringify({ webW0, webH0, webY, ...webGeo }))
   await shot('10-web-panel')
-  await page(`document.querySelector('.ddp-dock button[data-tip="主题"]').click()`)
+  await page(`document.querySelector('.ddp-dock button[data-tip="整套主题"]').click()`)
   await sleep(300)
   // 对比（#22）：开版本面板、点上一版、对比；版本面板开 / 关时页面宽高一样，开着时整个在面板左边
   await page(`document.querySelector('.ddp-isl.dd-mini').click()`)
@@ -2852,7 +3990,8 @@ try {
   // ⑨zf 自定义画幅 + 多尺寸（#23）：网页自定义成 1000×700 → 多尺寸并排的手机 / 平板 / 电脑后面多一档「自定义 · 1000」；关掉、恢复默认
   // 先在菜单里把「按画幅显示」关掉（铺满）：填了画幅要自动换回按画幅显示，单看就是 1000×700
   const fitItem = `[...document.querySelectorAll('.ddp-menu [role=menuitemcheckbox]')].find((x) => /按尺寸/.test(x.textContent))`
-  for (let i = 0; i < 2; i++) { await page(pmMain); await page(`${fitItem}.click()`); await sleep(300) }
+  await page(pmMain)
+  if (await page(`${fitItem}.getAttribute('aria-checked') === 'true'`)) { await page(`${fitItem}.click()`); await page(`document.querySelector('.dd-device-actions button:last-child').click()`); await sleep(300) }
   await page(pmMain)
   const fillOff = await page(`${fitItem}.getAttribute('aria-checked')`)
   await page(menuOpen)
@@ -2866,6 +4005,7 @@ try {
   await sleep(500)
   await page(pmMain)
   await page(`document.querySelector('.dd-pm [role=menuitemcheckbox]').click()`)
+  await page(`document.querySelector('.dd-device-actions button:last-child').click()`)
   await page(pmClose)
   const multiLabs = await until(`((ls) => ls.length >= 4 && ls.join('|'))([...document.querySelectorAll('.ddp-cell .ddp-lab')].map((x) => x.textContent.trim()))`, 10000)
   // 标签先出来、iframe 晚一点才挂上：等到那一档的 iframe 量得到
@@ -2876,6 +4016,7 @@ try {
   await shot('10-web-sizes-custom')
   await page(pmMain)
   await page(`document.querySelector('.dd-pm [role=menuitemcheckbox]').click()`)
+  await page(`document.querySelector('.dd-device-actions button:last-child').click()`)
   await sleep(300)
   await page(menuOpen)
   await page(`[...document.querySelectorAll('.ddp-szrow button')].find((x) => /恢复默认/.test(x.textContent)).click()`)
@@ -2893,7 +4034,12 @@ try {
   await sleep(300)
 
   // ⑨zg 分享到设计市场（gallery PR #33）：表单多了分类（必选 1–2 个，从市场词表里选）、标签（可选）、设计里的文字；没选分类点不了「检查」
-  await page(openSheet('分享', 'share', '/投稿到市场/'))
+  await page("document.querySelector('.dd-lib-direct').click()")
+  await tabClick('.ddp-libwrap .ddp-homebar', '我的')
+  await tabClick('.ddp-mineseg', '设计')
+  await until("!!document.querySelector('.ddp-work.cur .dd-wkm>button')", 6000)
+  await page("document.querySelector('.ddp-work.cur .dd-wkm>button').click()")
+  await page("[...document.querySelectorAll('.ddp-work.cur [role=menuitem]')].find(b => b.textContent === '投稿到市场').click()")
   await until(`document.querySelectorAll('.ddp-share .chips[aria-label^="分类"] button').length`, 10000)
   // 分类先只露几个，点「全部 N」展开
   await page(`(() => { const m = document.querySelector('.ddp-share .chips[aria-label^="分类"] .more'); if (m) m.click() })()`)
@@ -2902,16 +4048,62 @@ try {
   await page(`(() => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; const ins = document.querySelectorAll('.ddp-share input.who'); for (const [i, v] of [[0, '街角网页'], [1, '一屏的街角小店网页']]) { set.call(ins[i], v); ins[i].dispatchEvent(new Event('input', { bubbles: true })) } ; for (const c of document.querySelectorAll('.ddp-share .agree input')) if (!c.checked) c.click() })()`)
   await sleep(300)
   const shGo = `document.querySelector('.ddp-share footer .go')`
-  const shOff = await page(`${shGo}.disabled`)
+  await page(`${shGo}.click()`)
+  const shOff = await until(`document.activeElement.matches('.ddp-share .chips[aria-invalid=true] button') && ${shGo}.textContent === '检查并打包'`, 2000)
+  await shot('batch1-submit-required', await page(pane))
   await page(`document.querySelector('.ddp-share .chips[aria-label^="分类"] button').click()`)
   await page(`[...document.querySelectorAll('.ddp-share .chips[aria-label^="标签"] button')].slice(0, 2).forEach((b) => b.click())`)
   await sleep(300)
   const shOn = await page(`!${shGo}.disabled`)
   const shPicked = await page(`({ c: document.querySelectorAll('.ddp-share .chips[aria-label^="分类"] button.on').length, t: document.querySelectorAll('.ddp-share .chips[aria-label^="标签"] button.on').length, lang: (document.querySelector('.ddp-share [role=radiogroup] [aria-checked=true]') || {}).textContent })`)
-  check('分享到设计市场（gallery PR #33）：表单有分类 / 标签 / 设计里的文字；没选分类点不了「检查」，选了就能点', shChips >= 10 && shOff === true && shOn === true && shPicked.c === 1 && shPicked.t === 2 && shPicked.lang === '中文', JSON.stringify({ shChips, shOff, shOn, shPicked }))
+  check('分享到设计市场（gallery PR #33）：表单有分类 / 标签 / 设计里的文字；缺分类时定位到分类，选好后可打包', shChips >= 10 && shOff === true && shOn === true && shPicked.c === 1 && shPicked.t === 2 && shPicked.lang === '中文', JSON.stringify({ shChips, shOff, shOn, shPicked }))
   await page(`document.querySelector('.ddp-share .chips[aria-label^="分类"]').scrollIntoView({ block: 'center' })`)
   await sleep(300)
   await shot('10-share-form')
+  await page("(" + (() => {
+    const send = window.fetch
+    window.__receiptCalls = []
+    window.__restoreReceipt = () => { window.fetch = send }
+    window.fetch = (url, init) => {
+      const route = new URL(typeof url === 'string' ? url : url.url, location.href).pathname.split('/').pop()
+      const response = (body, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }))
+      if (route === 'ghauth') return response({ ready: true, login: 'studio-test' })
+      const body = init?.body && typeof init.body === 'string' ? JSON.parse(init.body) : {}
+      if (route === 'pack' && body.share) return response({ ok: true, path: '/fixture/coffee.zip', share: { title: '街角网页', manualRef: 'local-ref', license: 'CC0-1.0' } })
+      if (route === 'submit') {
+        window.__receiptCalls.push(body)
+        const progress = { login: 'studio-test', stage: 'uploaded', canWithdraw: true, repo: 'studio-test/gallery', branch: 'submission-test', branchUrl: 'https://example.test/branch', zipUrl: 'https://example.test/zip' }
+        if (body.op === 'withdraw') return response({ ok: true, progress: { ...progress, canWithdraw: false, stage: 'withdrawn' } })
+        if (body.op === 'verify') return response({ ok: true, issue: { number: 81, url: 'https://example.test/issues/81', state: 'open' } })
+        return response({ error: 'net', progress }, 502)
+      }
+      return send.call(window, url, init)
+    }
+  }).toString() + ')()')
+  try {
+    const action = async label => {
+      const button = "[...document.querySelectorAll('.ddp-share button')].find(b => b.textContent === " + JSON.stringify(label) + " && !b.disabled)"
+      if (!await until("!!(" + button + ")", 3000)) throw new Error('投稿缺少按钮 ' + label)
+      await page("(" + button + ").click()")
+    }
+    await page(shGo + '.click()')
+    await until(shGo + "?.textContent === '一键投稿'", 3000)
+    await page(shGo + '.click()')
+    const partial = await until("document.querySelector('.ddp-share a[href=\"https://example.test/branch\"]')?.textContent.includes('submission-test')", 3000)
+    check('投稿分支回执占整行，操作按钮有间隔', await page("(()=>{const box=document.querySelector('.dd-receipt');return !!box && Math.abs(box.getBoundingClientRect().width-(box.parentElement.clientWidth-parseFloat(getComputedStyle(box.parentElement).paddingLeft)-parseFloat(getComputedStyle(box.parentElement).paddingRight)))<2 && [...box.querySelectorAll('*')].some(e=>getComputedStyle(e).display==='flex' && parseFloat(getComputedStyle(e).gap)>=6)})()"))
+    await shot('b-投稿分支回执', await page(pane))
+    await action('重试')
+    check('投稿部分成功显示公开分支，重试沿用原包和账号', partial && await until("window.__receiptCalls.length === 2 && window.__receiptCalls.every(r => r.path === '/fixture/coffee.zip' && r.login === 'studio-test')", 3000))
+    await action('撤回公开分支')
+    await until("!!document.querySelector('dialog[open]')", 2000)
+    await page("[...document.querySelectorAll('dialog[open] button')].find(b => b.textContent === '撤回公开分支').click()")
+    check('主动确认后撤回公开分支', await until("window.__receiptCalls.at(-1)?.op === 'withdraw' && !document.querySelector('.ddp-share a[href=\"https://example.test/branch\"]')", 3000))
+    await page("[...document.querySelectorAll('.ddp-share button')].find(b => b.textContent.includes('网页表单'))?.click()")
+    await until("!!document.querySelector('.ddp-share input[aria-label=投稿单号或链接]')", 3000)
+    await page("(() => { const el = document.querySelector('.ddp-share input[aria-label=投稿单号或链接]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'81'); el.dispatchEvent(new Event('input',{bubbles:true})) })()")
+    await action('核对投稿单')
+    check('手动核单成功才显示审核中和投稿链接', await until("document.querySelector('.ddp-share a[href=\"https://example.test/issues/81\"]') && document.querySelector('.ddp-share').textContent.includes('审核中')", 3000))
+  } finally { await page('window.__restoreReceipt()') }
   await page(closeSheet)
   await sleep(300)
 
@@ -2926,7 +4118,7 @@ try {
   const addrText = `((el) => el ? el.dataset.src || '' : '')(document.querySelector('.ddp-addr'))`
   const openAddr = async () => {
     // 1.0：项目名 ▾ →「打开 HTML…」→ 左上换成地址框
-    await page(`(async () => { if (!(await ${pmMain})) return false; const it = [...document.querySelectorAll('.dd-pm [role=menuitem]')].find((x) => /打开 HTML|Open HTML/.test(x.textContent)); if (it) it.click(); return !!it })()`).catch(() => {})
+    await page(`(async () => { if (!(await ${pmMain})) return false; const btn = [...document.querySelectorAll('.dd-pm [role=menuitem]')].find(x => x.textContent === '更多'); btn?.click(); await new Promise(r => setTimeout(r,120)); const it = [...document.querySelectorAll('.dd-pm [role=menuitem]')].find((x) => /打开 HTML|Open HTML/.test(x.textContent)); if (it) it.click(); return !!it })()`).catch(() => {})
     return until(`!!document.querySelector('.ddp-top .ddp-input')`, 3000)
   }
   const NOTES = path.join(tmp, 'work', 'notes.txt')
@@ -2958,35 +4150,39 @@ try {
   const webBrowse = await page(`!!${BROWSE}`)
   await page(`document.querySelector('.ddp-top .ddp-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`).catch(() => {})
   await sleep(300)
-  const webDrop = await realDrop([path.join(OTHER, 'about.html')])
-  const webToast = await until(`(document.querySelector('.ddp-toast') || {}).innerText || ''`, 3000)
-  check('打开已有的 HTML：网页版没有「浏览…」，拖 HTML 进来说清楚要输路径、不乱开', !webBrowse && /网页版拿不到/.test(webDrop) && /网页版拿不到/.test(webToast || '') && !/about\.html/.test(await page(addrText)), JSON.stringify({ webBrowse, webDrop, webToast }))
+  await page("document.querySelector('.ddp-top .dd-logo').click()")
+  await until("!!document.querySelector('.ddp-home .new-design')", 5000)
+  const homePng = await dropAt('.ddp-newcard', refPng)
+  check('首页拖入 PNG 自动打开面板并显示参考图', homePng === '松手加为参考图' && await until("document.querySelector('.new-reference img')?.naturalWidth > 0", 4000))
+  const webDrop = await dropAt('.ddp-newsheet .new-kinds', [path.join(OTHER, 'about.html'), refPng], 'drag-home-html')
+  const webOpened = await until(`/about\\.html/.test(${addrText})`, 10000)
+  check('新建面板同时拖入 HTML 和 PNG，打开页面并在画布显示同批参考图', !webBrowse && /松手打开 HTML/.test(webDrop) && webOpened &&
+    await until(`document.querySelector('.ddp-canvas-refs img[alt="reference.png"]')?.naturalWidth > 0`, 4000))
+  const folderHint = await realDrop([DROPDIR])
+  check('网页版拖入文件夹，按内容打开第一屏', /松手打开 HTML/.test(folderHint) && await until(`/first\\.html/.test(${addrText})`, 10000))
   // 装上假桥：pathFor 按文件名查表（真桌面版是 Electron 的 webUtils.getPathForFile），选文件夹给一个固定的目录
   await page(`(() => { window.__e2ePaths = ${JSON.stringify({ 'landing.html': path.join(OTHER, 'landing.html'), 'about.html': path.join(OTHER, 'about.html'), 'drop-dir': DROPDIR })}
     window.__DSH_HOST_PATHS__ = { pathFor: (f) => window.__e2ePaths[f.name] || '' }
     window.__e2eDir = ${JSON.stringify(path.join(tmp, 'work', 'app-code'))}
     window.__DSH_DIRECTORY_PICKER__ = { pick: async () => window.__e2eDir }; return true })()`)
-  await chrome.cdp('Page.enable', {}, sessionId)
-  await chrome.cdp('Page.setInterceptFileChooserDialog', { enabled: true }, sessionId)
   await openAddr()
   const hasBrowse = await until(`!!${BROWSE}`, 3000)
   await shot('10-browse')
-  const evFrom = chrome.events.length
-  // 选文件窗口要「用户点的」才弹：按真点击算（userGesture）
-  await chrome.cdp('Runtime.evaluate', { expression: `${BROWSE}.click()`, userGesture: true }, sessionId)
-  let chooser = null
-  for (let i = 0; i < 20 && !chooser; i++) { chooser = chrome.events.slice(evFrom).find((m) => m.method === 'Page.fileChooserOpened' && m.sessionId === sessionId); if (!chooser) await sleep(150) }
-  if (chooser) await chrome.cdp('DOM.setFileInputFiles', { files: [path.join(OTHER, 'landing.html')], backendNodeId: chooser.params.backendNodeId }, sessionId)
+  const chooser = await pickFile(BROWSE, path.join(OTHER, 'landing.html'))
   const browsed = await until(`/landing\\.html/.test(${addrText}) && ${addrText}`, 15000)
-  check('打开已有的 HTML：地址栏旁「浏览…」→ 系统选文件 → 直接打开这个文件', hasBrowse && !!chooser && !!browsed && chooser.params.mode === 'selectSingle', JSON.stringify({ hasBrowse, chooser: chooser && chooser.params, browsed, addr: await page(addrText) }))
-  await chrome.cdp('Page.setInterceptFileChooserDialog', { enabled: false }, sessionId).catch(() => {})
+  check('打开已有的 HTML：地址栏旁「浏览…」→ 系统选文件 → 直接打开这个文件', hasBrowse && !!browsed && chooser === 'selectSingle', JSON.stringify({ hasBrowse, chooser, browsed, addr: await page(addrText) }))
   const pageDrop = await realDrop([path.join(OTHER, 'about.html')])
   const dropped = await until(`/about\\.html/.test(${addrText}) && ${addrText}`, 15000)
-  check('打开已有的 HTML：把 HTML 文件拖进右侧栏 → 蒙层写「打开这个页面」，松手就打开', /打开这个页面/.test(pageDrop) && !!dropped, JSON.stringify({ pageDrop, dropped, addr: await page(addrText) }))
+  check('打开已有的 HTML：把 HTML 文件拖进右侧栏 → 蒙层写「松手打开 HTML」，松手就打开', /松手打开 HTML/.test(pageDrop) && !!dropped, JSON.stringify({ pageDrop, dropped, addr: await page(addrText) }))
   const otherDrop = await realDrop([NOTES])
   await sleep(500)
-  check('打开已有的 HTML：拖别的文件 → 说只接 HTML、文件夹或图片，不动预览', /只接 HTML/.test(otherDrop) && /about\.html/.test(await page(addrText)) && !(await page(`!!document.querySelector('.ddp-drop')`)), otherDrop)
-  check('打开已有的 HTML：拖进右侧栏的文件不会掉进对话框当附件', !(await page(`document.body.innerText.includes('notes.txt')`)))
+  check('打开已有的 HTML：拖别的文件 → 提示不支持，不动预览', /不支持这种文件/.test(otherDrop) && /about\.html/.test(await page(addrText)) && !(await page(`!!document.querySelector('.ddp-drop')`)), otherDrop)
+  check('跳过的文件只出现在设计台提示中，不进入宿主对话附件', await page(`(() => {
+    const copy = document.body.cloneNode(true)
+    copy.querySelectorAll('.ddp,script,style').forEach(node => node.remove())
+    const outside = copy.textContent + [...copy.querySelectorAll('[title],[aria-label]')].map(el => el.title || el.getAttribute('aria-label')).join(' ')
+    return !outside.includes('notes.txt') && document.querySelector('.ddp .dd-msg')?.textContent.includes('notes.txt')
+  })()`))
   // 文件夹（没有 index.html）→ 开最先做的那屏
   await openAddr()
   await page(`(() => { const el = document.querySelector('.ddp-top .ddp-input'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, ${JSON.stringify(OTHER)}); el.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
@@ -2996,14 +4192,14 @@ try {
   // 拖文件夹进来 → 开里面的页面
   const dirDrop = await realDrop([DROPDIR])
   const dirDropped = await until(`/first\.html/.test(${addrText}) && ${addrText}`, 15000)
-  check('打开已有的 HTML：把文件夹拖进来 → 蒙层写「打开这个文件夹或 HTML」，开里面的页面', /松开，打开这个文件夹或 HTML/.test(dirDrop) && !!dirDropped, JSON.stringify({ dirDrop, addr: await page(addrText) }))
+  check('打开已有的 HTML：把文件夹拖进来 → 蒙层识别 HTML 或文件夹，开里面的页面', /松手打开 HTML/.test(dirDrop) && !!dirDropped, JSON.stringify({ dirDrop, addr: await page(addrText) }))
   // 单页铺满时拖到预览页面上（iframe 会把拖动吃掉）：页面转告右侧栏，照样盖上蒙层、松手打开
   await page(SINGLE).catch(() => {})
   await until(`!!document.querySelector('.ddp iframe')`, 8000)
   await sleep(800)
   const frameDrop = await realDrop([path.join(OTHER, 'about.html')], '.ddp iframe')
   const frameDropped = await until(`/about\.html/.test(${addrText}) && ${addrText}`, 15000)
-  check('打开已有的 HTML：拖到铺满的预览页面上 → 也出蒙层、松手打开', /打开这个页面/.test(frameDrop) && !!frameDropped, JSON.stringify({ frameDrop, addr: await page(addrText) }))
+  check('打开已有的 HTML：拖到铺满的预览页面上 → 也出蒙层、松手打开', /松手打开 HTML/.test(frameDrop) && !!frameDropped, JSON.stringify({ frameDrop, addr: await page(addrText) }))
   // 同一次拖动：拖进预览页面 → 拖到对话区 → 再拖回同一处，蒙层得再出来、DSH 自己的蒙层不能卡着
   // （同站的预览页面里，浏览器回到同一元素时不再给 dragenter，所以 picker 也报 dragover；这里的环境不一定复现得出那个情况）
   await sleep(1500)
@@ -3026,7 +4222,7 @@ try {
     }
     const againOk = await until(`/landing\\.html/.test(${addrText}) && ${addrText}`, 15000)
     const stuck = await page(DSH_MASK)
-    check('打开已有的 HTML：拖进预览页面、拖到对话区、再拖回同一处 → 蒙层照样出来、松手打开，DSH 自己的蒙层不卡着', /打开这个页面/.test(back || '') && !!againOk && !stuck, JSON.stringify({ back, stuck, addr: await page(addrText) }))
+    check('打开已有的 HTML：拖进预览页面、拖到对话区、再拖回同一处 → 蒙层照样出来、松手打开，DSH 自己的蒙层不卡着', /松手打开 HTML/.test(back || '') && !!againOk && !stuck, JSON.stringify({ back, stuck, addr: await page(addrText) }))
   }
   // 页面自己有上传区：先经过页面空白处（出提示）再拖进上传区 → 提示收起，文件归页面，不打开、不当参考图
   // z1 只 preventDefault；z2 还拦住不让冒泡
@@ -3042,8 +4238,10 @@ ${id}.addEventListener('drop', (e) => { e.preventDefault()${stop ? '; e.stopProp
     await until(`/upload\\.html/.test(${addrText})`, 15000)
     // 同目录有几屏时会回到画布（卡片上盖着点选层）：切回单页铺满，拖动才落在页面里
     await page(SINGLE).catch(() => {})
+    await until("!!document.querySelector('.dd-single-interact') || document.querySelector('.ddp-stage')?.dataset.mode==='single-interact'",3000)
+    await page("document.querySelector('.dd-single-interact')?.click()")
     await sleep(1200)
-    const FRAME = `[...document.querySelectorAll('.ddp iframe')].filter((f) => /upload\\.html/.test(f.src) && f.getBoundingClientRect().width > 0).pop()`
+    const FRAME = `[...document.querySelectorAll('.ddp-stage iframe.cur')].filter((f) => /upload\\.html/.test(f.src) && f.getBoundingClientRect().width > 0).pop()`
     // 在预览页面里求值（同站 iframe：拿到它的 frameId，开一个隔离环境，DOM 是同一份）
     const inFrame = async (expr) => {
       const { result } = await chrome.cdp('Runtime.evaluate', { expression: FRAME }, sessionId)
@@ -3061,7 +4259,16 @@ ${id}.addEventListener('drop', (e) => { e.preventDefault()${stop ? '; e.stopProp
       const k = fr[2] / inner[2]
       return [Math.round(fr[0] + inner[0] * k), Math.round(fr[1] + inner[1] * k)]
     }
-    const blank = await page(`(() => { const r = ${FRAME}.getBoundingClientRect(); return [Math.round(r.left + 30), Math.round(r.top + r.height * 0.5)] })()`)
+    const blank = await until(`(() => {
+      const f = ${FRAME}
+      if (!f) return null
+      const r = f.getBoundingClientRect()
+      for (const fy of [.48,.2,.8]) for (const fx of [.2,.8,.12,.88]) {
+        const x = Math.round(r.left + r.width * fx), y = Math.round(r.top + r.height * fy)
+        if (document.elementFromPoint(x,y) === f) return [x,y]
+      }
+      return null
+    })()`, 5000)
     const PNG = path.join(tmp, 'ref.png') // 别写进正在看的目录：会触发换帧，读到的是新的一帧
     fs.writeFileSync(PNG, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'))
     const said0 = await page(composerText)
@@ -3098,6 +4305,8 @@ addEventListener('drop', (e) => { e.preventDefault(); document.body.setAttribute
     await page(`document.querySelector('.ddp-top form').requestSubmit()`)
     await until(`/upload-all\\.html/.test(${addrText})`, 15000)
     await page(SINGLE).catch(() => {})
+    await until("!!document.querySelector('.dd-single-interact') || document.querySelector('.ddp-stage')?.dataset.mode==='single-interact'",3000)
+    await page("document.querySelector('.dd-single-interact')?.click()")
     await sleep(1200)
     {
       const FR = `[...document.querySelectorAll('.ddp iframe')].filter((f) => /upload-all\\.html/.test(f.src) && f.getBoundingClientRect().width > 0).pop()`
@@ -3161,6 +4370,24 @@ addEventListener('drop', (e) => { e.preventDefault(); document.body.setAttribute
   const nested = path.join(PARENT, 'other-site-app')
   const hoNest = await until(`${HO_DEST} === ${JSON.stringify(nested)} && (document.querySelector('.ddp-ho .moved') || {}).innerText`, 5000)
   check('转成代码：选了有别的东西的文件夹 → 改放进里面新建的 <设计名>-app，下面说一声', /已经有别的东西/.test(hoNest || '') && /other-site-app/.test(hoNest || ''), await page(`(document.querySelector('.ddp-ho') || {}).innerText || '没有面板'`))
+  const scopeButton = ".ddp-ho .dd-col .dd-seg [role=radio]:last-child"
+  const scopeAvailable = await page("!!document.querySelector(" + JSON.stringify(scopeButton) + ")")
+  if (scopeAvailable) await page("document.querySelector(" + JSON.stringify(scopeButton) + ").click()")
+  await page(closeSheet)
+  const codeEntry = ".dd-bar button[data-tip='转成代码']"
+  await page("document.querySelector(" + JSON.stringify(codeEntry) + ").focus()")
+  await page(openSheet('转成代码', 'code'))
+  const draftBack = await until(`${HO_DEST} === ${JSON.stringify(nested)} && /Vue/.test(document.querySelector('.ddp-ho .opt.on')?.textContent || '')`, 5000)
+  const scopeBack = !scopeAvailable || await page("document.querySelector(" + JSON.stringify(scopeButton) + ")?.getAttribute('aria-checked') === 'true'")
+  check('转代码关后再开能恢复目录、框架和选屏范围', draftBack && scopeBack)
+  // 等恢复后的分栏入场，再拍到真实可见的框架、目录和页面范围。
+  await page("document.querySelector('.ddp-ho .opt.on')?.focus()")
+  await sleep(850)
+  await shot('batch2-handoff-draft', await page(pane))
+  await page("document.querySelector('.ddp-ho .opt.on').focus();document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))")
+  check('转代码面板按一次 Esc 关闭并把焦点还给入口', await until("!document.querySelector('.dd-sheet') && document.activeElement?.matches(" + JSON.stringify(codeEntry) + ")", 3000))
+  await page(openSheet('转成代码', 'code'))
+  await until(`${HO_DEST} === ${JSON.stringify(nested)}`, 5000)
   await page(`document.querySelector('.ddp-ho .dd-sf .dd-bt.pri')?.click()`).catch(() => {})
   const goTxt = await until(`(() => { const t = ${composerText}; return t.includes(${JSON.stringify(nested)}) && t })()`, 5000)
   check('转成代码：点「加入对话」→ 交给模型的目录就是新建的那个', !!goTxt, String(await page(composerText)).slice(-300))
@@ -3177,7 +4404,12 @@ addEventListener('drop', (e) => { e.preventDefault(); document.body.setAttribute
   await chrome.cdp('Emulation.setFocusEmulationEnabled', { enabled: false }, sessionId).catch(() => {})
   // 这一屏打不开（1.0 出错卡）：画布上一屏跳到不存在的页面 → 红边卡片（重试 / 让模型改）、标签旁「打不开」；回到原来的页面卡片自己走
   {
-    await page(CANVAS) // 「打不开」挂在画布的屏名旁边：先回画布
+    // 这个用例在整套设计的画布里导航，显式打开目录。
+    await openAddr()
+    await page("(()=>{const e=document.querySelector('.ddp-top .ddp-input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,"+JSON.stringify(OTHER)+");e.dispatchEvent(new Event('input',{bubbles:true}));e.form.requestSubmit()})()")
+    await until("document.querySelector('.dd-pj b')?.textContent==='other-site'",4000)
+    await page(CANVAS)
+    await until("!!document.querySelector('.ddp-cell iframe.ddp-frame.cur')",5000)
     await sleep(1200)
     const was = await page(`(() => { const f = [...document.querySelectorAll('.ddp iframe.ddp-frame.cur')].find((x) => x.getBoundingClientRect().width > 60); if (!f) return ''; const s = f.getAttribute('src'); f.src = s.replace(/[^/?#]+\.html/, 'e2e-missing.html'); return s })()`)
     const card = await until(`(() => { const c = document.querySelector('.ddp-fail'); return c && c.innerText })()`, 10000)
@@ -3191,27 +4423,24 @@ addEventListener('drop', (e) => { e.preventDefault(); document.body.setAttribute
   }
   // ⑫ 首页风格面板不被下面的「接着做」盖住（issue #9）
   await page(`document.querySelector('.ddp-top .dd-logo').click(), 1`)
-  const homeUp = await until(`!!document.querySelector('.ddp-home .ddp-newbar')`, 20000)
+  const homeUp = await until(`!!document.querySelector('.ddp-home .ddp-newcard')`, 20000)
   if (check('工具栏回到设计台首页', homeUp, await page(`document.querySelector('.ddp') ? document.querySelector('.ddp').className : '没有 .ddp'`))) {
-    await page(`document.querySelector('.ddp-newbar .stylec').click(), 1`)
-    const popUp = await until(`!!document.querySelector('.ddp-askpop')`, 5000)
-    await page(`(document.querySelectorAll('.ddp .dd-msg .dd-x').forEach((b) => b.click()), 1)`) // 前一步留下的消息条（6 秒才走）先关掉，量的是面板自己有没有被盖住
+    await openNew()
+    await page(`document.querySelector('.new-style').click()`)
+    const popUp = await until(`!!document.querySelector('.new-styles .ddp-sc')`, 5000)
     await sleep(500)
-    const covered = popUp ? await page(`(() => { const p = document.querySelector('.ddp-askpop'); const r = p.getBoundingClientRect(); let bad = 0; for (const x of [.15, .5, .85]) for (const y of [.15, .5, .85]) { const e = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); if (!e || !p.contains(e)) bad++ } return bad })()`) : -1
+    const covered = popUp ? await page(`(() => { const p = document.querySelector('.ddp-newsheet'); const r = p.getBoundingClientRect(); let bad = 0; for (const x of [.15, .5, .85]) for (const y of [.15, .5, .85]) { const e = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); if (!e || !p.contains(e)) bad++ } return bad })()`) : -1
     check('首页风格面板：九个点都点得到面板（没被下面盖住）', covered === 0, `被盖住 ${covered} 个点`)
     await shot('11-home-pop')
-    // 套外框（#19 第 2 步）：选了这个类型，下面列出外框库里的外框，能挑一个
-    await page(`document.querySelector('.ddp-askpop') && document.querySelector('.ddp-newbar .stylec').click(), 1`)
-    await page(`document.querySelector('.ddp-newbar .kindc').click(), 1`)
-    await page(`(() => { const m = document.querySelector('.ddp-askkinds .more'); if (m && m.getAttribute('aria-expanded') !== 'true') m.click(); return 1 })()`)
-    await sleep(200)
-    await page(`[...document.querySelectorAll('.ddp-askkinds button')].find((b) => b.textContent.trim() === '自定义外壳').click(), 1`)
-    const frRow = await until(`(() => { const r = document.querySelector('.ddp-askframes'); return r ? [...r.querySelectorAll('button')].map((b) => b.textContent.trim()) : null })()`, 8000)
-    await page(`[...document.querySelectorAll('.ddp-askframes button')].find((b) => b.textContent.trim() === '示例弹窗')?.click(), 1`)
-    const frOn = await page(`(() => { const b = [...document.querySelectorAll('.ddp-askframes button')].find((x) => x.textContent.trim() === '示例弹窗'); return !!b && b.getAttribute('aria-checked') === 'true' })()`)
+    await page(`document.querySelector('.new-style').click()`)
+    await page("document.querySelector('.new-more-types[aria-expanded=false]')?.click()")
+    await page(`document.querySelector('[data-kind="framed"]').click()`)
+    const frRow = await until(`(() => { const r = document.querySelector('.new-frames'); return r ? [...r.querySelectorAll('button')].map((b) => b.textContent.trim()) : null })()`, 8000)
+    await page(`[...document.querySelectorAll('.new-frames button')].find((b) => b.textContent.trim() === '示例弹窗')?.click(), 1`)
+    const frOn = await page(`(() => { const b = [...document.querySelectorAll('.new-frames button')].find((x) => x.textContent.trim() === '示例弹窗'); return !!b && b.getAttribute('aria-pressed') === 'true' })()`)
     check('首页「套外框」：下面列出外框库里的外框（新外框 + 示例弹窗），点了选上', JSON.stringify(frRow) === JSON.stringify(['新外壳', '示例弹窗']) && frOn, JSON.stringify({ frRow, frOn }))
     await shot('11-home-frames')
-    await page(`[...document.querySelectorAll('.ddp-askkinds button')].find((b) => b.textContent.trim() === '自定义外壳').click(), 1`)
+    await closeNew()
     // 我的作品 › 外框 ⋯（1.0 补的入口）：改名（输入框，回车存进 frame.json）、删除（点两下，挪进外框库的 .trash）
     {
       const od = path.join(HOME, '.dsh', 'design-frames', 'old-side')
@@ -3221,7 +4450,7 @@ addEventListener('drop', (e) => { e.preventDefault(); document.body.setAttribute
     }
     await page(`(() => { const b = [...document.querySelectorAll('.ddp-home [role=tab]')].find((x) => x.innerText.trim() === '我的'); if (b) b.click(); return !!b })()`)
     await until(`!!document.querySelector('.ddp .mktabs')`, 8000)
-    await tabClick('.ddp-mineseg', '外壳')
+    await openFrames()
     await until(`document.querySelectorAll('.ddp-frm').length >= 2`, 8000)
     const frMenu = (name, item) => page(`(async () => { const c = [...document.querySelectorAll('.ddp-frm')].find((x) => x.querySelector('.nm b')?.textContent === ${JSON.stringify(name)}); if (!c) return 'no card'; c.querySelector('.dd-wkm>.ddp-btn').click(); await new Promise((r) => setTimeout(r, 250)); const it = [...document.querySelectorAll('.ddp [role=menuitem], .ddp .ddp-menu button')].find((b) => b.textContent.trim() === ${JSON.stringify(item)}); if (!it) return 'no item'; it.click(); await new Promise((r) => setTimeout(r, 250)); return 'ok' })()`)
     const frMenuItems = await page(`(async () => { const c = document.querySelector('.ddp-frm'); c.querySelector('.dd-wkm>.ddp-btn').click(); await new Promise((r) => setTimeout(r, 250)); const xs = [...document.querySelectorAll('.ddp [role=menuitem], .ddp .ddp-menu button')].filter((b) => b.getClientRects().length).map((b) => b.textContent.trim()); c.querySelector('.dd-wkm>.ddp-btn').click(); return xs.join('|') })()`)
@@ -3253,7 +4482,11 @@ addEventListener('drop', (e) => { e.preventDefault(); document.body.setAttribute
   if (process.env.E2E_REAL_TUNNEL === '1') await archiveCheck()
   logCheck()
 } catch (e) {
-  if (e !== MODE_DONE) check('没有异常', false, (e && e.stack) || e)
+  if (e !== MODE_DONE) {
+    check('没有异常', false, (e && e.stack) || e)
+    const lastErrors = (chrome?.events || []).filter(m => m.method === 'Runtime.exceptionThrown' || m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error').slice(-4)
+    for (const m of lastErrors) console.log(String(m.params.exceptionDetails?.exception?.description || m.params.args?.map(a => a.description || a.value).join(' ')).slice(0, 850))
+  }
 } finally {
   if (failed().length) console.log(`\n—— DSH 日志（最后 3000 字）——\n${webLog.slice(-3000)}`)
   if (chrome) await chrome.close()

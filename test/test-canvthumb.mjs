@@ -154,7 +154,8 @@ try {
   peak = 0
   hold = gate()
   const many = ['s3.html', 's4.html', 's5.html', 's6.html'].map((k) => get(q(k, '&dark=1')))
-  await wait(50)
+  const queueDeadline = Date.now() + 3000
+  while ((open !== 2 || thumbs.pending() !== 4) && Date.now() < queueDeadline) await wait(10)
   check('一次最多截两张（排着队的等着）', open === 2 && thumbs.pending() === 4, `open=${open} pending=${thumbs.pending()}`)
   hold.go(); hold = null
   await Promise.all(many)

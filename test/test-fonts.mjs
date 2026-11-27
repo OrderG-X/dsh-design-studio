@@ -179,6 +179,15 @@ let lib
   fs.writeFileSync(path.join(d, 'dsh-fonts', 'noto-serif-sc.woff2'), 'broken')
   lib.place(d, [index.fonts[0]], pinRoots([d]))
   check('坏了的换回对的', fs.readFileSync(path.join(d, 'dsh-fonts', 'noto-serif-sc.woff2')).equals(bytes('noto-serif-sc')))
+  const backupDir = path.join(d, '.dsh-font-backups')
+  const backups = fs.readdirSync(backupDir)
+  check('修复字体前保留可读的原文件', backups.length === 1 && fs.readFileSync(path.join(backupDir, backups[0]), 'utf8') === 'broken')
+  fs.writeFileSync(path.join(d, 'dsh-fonts', 'noto-serif-sc.woff2'), 'broken')
+  fs.writeFileSync(path.join(backupDir, backups[0]), 'damaged backup')
+  let refused = false
+  try { lib.place(d, [index.fonts[0]], pinRoots([d])) } catch { refused = true }
+  check('已有字体备份损坏时不覆盖原件', refused && fs.readFileSync(path.join(d, 'dsh-fonts', 'noto-serif-sc.woff2'), 'utf8') === 'broken')
+
   const d2 = path.join(tmp, 'd2')
   fs.mkdirSync(d2)
   const outside = path.join(tmp, 'outside')
@@ -201,9 +210,8 @@ let lib
   // 和 index.js tweakRoute 一样：存之前、之后各看一遍整套设计写着哪些库字体，这次换走了的才去掉
   const save = (vars) => {
     const picks = Object.values(vars).map((v) => libFontOf(index, v)).filter(Boolean)
-    if (picks.length) lib.place(d, picks, pinRoots([d]))
     const before = libFontsUsed(d, index)
-    const r = applyTweaks(d, {}, vars)
+    const r = applyTweaks(d, {}, vars, { beforeWrite: picks.length ? () => lib.place(d, picks, pinRoots([d])) : undefined })
     if (r.ok && r.files.length) {
       const after = libFontsUsed(d, index)
       r.files = [...new Set([...r.files, ...syncFonts(d, r.files, picks.map((f) => f.id), index, { drop: [...before].filter((id) => !after.has(id)) })])]

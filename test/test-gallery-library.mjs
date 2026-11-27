@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import zlib from 'node:zlib'
+import { mock } from 'node:test'
 import { writeZip, readZip, crc32 } from '../lib/gallery/zip.js'
 import { packDesign, zipOf, stripMeta, splitTitle, buildManifest } from '../lib/gallery/pack.js'
 import { imageMeta, localPathIn, checkPack, checkMarkup, inlineData, textFlags, checkManifest } from '../lib/gallery/policy.js'
@@ -15,7 +16,7 @@ import { createLibrary, sha256 } from '../lib/works.js'
 import { createInspiration } from '../lib/inspire.js'
 import { describeWork, createLibraryRoutes, shareHashOf } from '../lib/gallery/routes.js'
 import { listScreens } from '../lib/core.js'
-import { GhError } from '../lib/gallery/submit.js'
+import { GALLERY, GhError } from '../lib/gallery/submit.js'
 
 let pass = 0
 let fail = 0
@@ -854,6 +855,37 @@ fs.renameSync(r2.dir, path.join(work, 'moved'))
 library.move(r2.dir, path.join(work, 'moved'))
 check('作品库：重新定位后信任记号跟着走', library.get(path.join(work, 'moved')).trust === 'zip' && library.strictRoot(path.join(work, 'moved')) && !library.get(r2.dir))
 
+{
+  const local = createLibrary({ dir: path.join(tmp, 'relocate-library') })
+  const missing = path.join(tmp, 'relocate-missing')
+  const occupied = path.join(tmp, 'relocate-occupied')
+  const alias = path.join(tmp, 'relocate-alias')
+  fs.mkdirSync(occupied)
+  fs.symlinkSync(occupied, alias, 'junction')
+  const hashes = { 'home.html': sha256('original') }
+  local.put(missing, { title: '找回这件', trust: 'zip', hashes, pinned: true })
+  local.put(occupied, { title: '已有的作品', trust: 'market', kind: 'system' })
+  local.hide(occupied)
+  const before = fs.readFileSync(local.file, 'utf8')
+  const rev = local.trustRev()
+  const destinations = [occupied, alias]
+  const caseAlias = path.join(tmp, 'RELOCATE-OCCUPIED')
+  if (fs.existsSync(caseAlias)) destinations.push(caseAlias)
+  check('作品库：重新定位拒绝已有作品的目录和别名，隐藏记录也保留', destinations.every((to) => throwsCode(() => local.move(missing, to), 'workDestinationConflict'))
+    && fs.readFileSync(local.file, 'utf8') === before && local.get(missing)?.pinned && local.get(occupied)?.hidden && local.trustRev() === rev)
+  check('作品库：同一作品的路径别名可以重新定位', local.move(occupied, alias)?.title === '已有的作品'
+    && local.get(occupied)?.dir === alias && local.list().length === 2 && local.strictVersions(occupied))
+
+  const available = path.join(tmp, 'relocate-available')
+  fs.mkdirSync(available)
+  const disk = fs.readFileSync(local.file, 'utf8')
+  const failure = mock.method(fs, 'renameSync', () => { throw Object.assign(new Error('disk error'), { code: 'EIO' }) })
+  try {
+    check('作品库：重新定位写入失败时保留原索引和内存记录', throwsCode(() => local.move(missing, available), 'EIO')
+      && fs.readFileSync(local.file, 'utf8') === disk && local.get(missing)?.hashes['home.html'] === hashes['home.html'] && !local.get(available))
+  } finally { failure.mock.restore() }
+}
+
 // ── 分享到市场：打包路由 ──
 {
   const dl = path.join(tmp, 'dl')
@@ -868,6 +900,10 @@ check('作品库：重新定位后信任记号跟着走', library.get(path.join(
   const agree = { own: true, brand: true, private: true, rules: true }
   const info0 = await call({ info: true })
   check('分享预填：名字、授权、还没分享过', info0.code === 200 && info0.body.title === '晨光咖啡' && info0.body.license === 'CC0-1.0' && info0.body.share === null && info0.body.screens === 2, JSON.stringify(info0.body))
+  const manifestFile = path.join(r1.dir, 'design.json')
+  const ownManifest = { ...JSON.parse(fs.readFileSync(manifestFile)), shareToken: '3'.repeat(32), extension: { keep: ['this'] } }
+  const original = JSON.stringify(ownManifest, null, 4) + '\n'
+  fs.writeFileSync(manifestFile, original)
   const noAgree = await call({ share: true, title: '晨光', agree: { ...agree, rules: false } })
   check('分享：四个确认少勾一个就不打包', noAgree.code === 400 && noAgree.body.error === 'agree' && !fs.existsSync(dl))
   const sh1 = await call({ share: true, title: '晨光咖啡馆', description: '小咖啡馆两屏', agree })
@@ -875,13 +911,28 @@ check('作品库：重新定位后信任记号跟着走', library.get(path.join(
   const local1 = JSON.parse(fs.readFileSync(path.join(r1.dir, 'design.json'), 'utf8'))
   const m1 = sh1.body.path ? zipMan(sh1.body.path) : {}
   check('分享：包里带指纹不带记号，名字介绍用填的', sh1.code === 200 && sh1.body.ok && m1.shareHash === shareHashOf(local1.shareToken) && !('shareToken' in m1) && m1.title.zh === '晨光咖啡馆' && m1.description.zh === '小咖啡馆两屏', JSON.stringify(sh1.body).slice(0, 300))
-  check('分享：记号存在自己的 design.json（32 位），来源留着、不存指纹', /^[0-9a-f]{32}$/.test(local1.shareToken) && !('shareHash' in local1) && local1.from && local1.from.zip === '晨光咖啡.zip' && local1.title.zh === '晨光咖啡馆')
+  check('分享检查保留原始清单，包括自定义字段和旧包认领记号', fs.readFileSync(manifestFile, 'utf8') === original
+    && local1.from?.zip === '晨光咖啡.zip' && local1.extension.keep[0] === 'this' && !('shareHash' in local1))
   check('分享：回给向导短号和预填短名', sh1.body.share.ref === m1.shareHash.slice(0, 12) && sh1.body.share.title === '晨光咖啡馆' && sh1.body.share.slug === '')
   const sh2 = await call({ share: true, title: '晨光咖啡馆', agree })
   check('再分享：沿用同一个记号（市场认得出是同一套）', sh2.body.ok && sh2.body.share.ref === sh1.body.share.ref && sh2.body.path !== sh1.body.path && JSON.parse(fs.readFileSync(path.join(r1.dir, 'design.json'), 'utf8')).shareToken === local1.shareToken)
   const info1 = await call({ info: true })
   check('分享过：预填带上次的名字和短号', info1.body.title === '晨光咖啡馆' && info1.body.description === '小咖啡馆两屏' && info1.body.share.ref === sh1.body.share.ref)
-  check('分享过：作品卡片认得出', describeWork(library.get(r1.dir)).share.ref === sh1.body.share.ref)
+  const workList = {}
+  await routes.works({ method: 'GET' }, workList)
+  const card = workList.body.works.find(w => w.dir === r1.dir)
+  check('本地打包后只有准备状态，作品不会提前显示审核中', card.share === null && card.publication?.state === 'prepared' && card.publication.share.ref === sh1.body.share.ref)
+  check('重开分享向导可以找回检查好的包', info1.body.prepared.path === sh2.body.path && info1.body.prepared.share.pack === sh2.body.share.pack)
+  const marketRoutes = createLibraryRoutes({
+    admit: () => true, readBody: async req => req.body, json: (res, code, obj) => { res.code = code; res.body = obj },
+    library, storeLoad: () => ({}), catalog: () => ({ designs: [{ id: 'alice__cafe', shareHash: m1.shareHash }] }),
+  })
+  const listedWorks = {}
+  await marketRoutes.works({ method: 'GET' }, listedWorks)
+  check('已上架按市场实际记录和旧包认领指纹匹配', listedWorks.body.works.find(w => w.dir === r1.dir)?.publication?.entryId === 'alice__cafe')
+  const conflict = {}
+  await marketRoutes.works({ method: 'POST', body: { op: 'relocate', dir: r1.dir, to: path.join(work, 'moved') } }, conflict)
+  check('重定位占用冲突返回 409 和原文', conflict.code === 409 && conflict.body.error === 'workDestinationConflict' && conflict.body.msg === '所选目录已有作品，请重新选择。')
   {
     // 分类、标签、语言（gallery PR #33：一键投稿交上去的 design.json 没有这几项）：只收词表里有的，带进包和自己的 design.json，下次预填
     const seedMeta = JSON.parse(fs.readFileSync(new URL('../gallery-seed/index.json', import.meta.url), 'utf8')).metadata
@@ -901,7 +952,7 @@ check('作品库：重新定位后信任记号跟着走', library.get(path.join(
     const vi1 = await vcall({ info: true })
     check('分享过：下次预填带上选过的分类、标签、语言', JSON.stringify(vi1.body.categories) === '["food","retail"]' && JSON.stringify(vi1.body.tags) === '["menu"]' && vi1.body.designLang === 'both')
     const nv = await call({ share: true, title: '晨光咖啡馆', description: '小咖啡馆两屏', categories: [], agree })
-    const kept = JSON.parse(fs.readFileSync(path.join(r1.dir, 'design.json'), 'utf8'))
+    const kept = zipMan(nv.body.path)
     check('拿不到词表（没联网也没种子）：表单不显示这两栏，原来选的分类、标签留着', nv.body.ok && JSON.stringify(kept.categories) === '["food","retail"]' && JSON.stringify(kept.tags) === '["menu"]' && kept.lang === 'both', JSON.stringify({ c: kept.categories, t: kept.tags, l: kept.lang }))
     const cl = await vcall({ share: true, title: '晨光咖啡馆', description: '小咖啡馆两屏', categories: ['saas'], tags: [], agree })
     const cm = cl.body.path ? zipMan(cl.body.path) : {}
@@ -912,10 +963,10 @@ check('作品库：重新定位后信任记号跟着走', library.get(path.join(
     const man = JSON.parse(fs.readFileSync(path.join(r1.dir, 'design.json'), 'utf8'))
     fs.writeFileSync(path.join(r1.dir, 'design.json'), JSON.stringify({ ...man, title: { zh: '晨光咖啡馆', en: 'Morning Cafe' } }))
     const same = await call({ share: true, title: '晨光咖啡馆', description: '小咖啡馆两屏', agree })
-    const kept = JSON.parse(fs.readFileSync(path.join(r1.dir, 'design.json'), 'utf8')).title
+    const kept = zipMan(same.body.path).title
     check('再分享名字没改：英文名留着，投稿短名用英文', same.body.ok && kept.en === 'Morning Cafe' && kept.zh === '晨光咖啡馆' && same.body.share.slug === 'morning-cafe', JSON.stringify(kept) + same.body.share.slug)
     const changed = await call({ share: true, title: '晨光二店', agree })
-    const t2 = JSON.parse(fs.readFileSync(path.join(r1.dir, 'design.json'), 'utf8')).title
+    const t2 = zipMan(changed.body.path).title
     check('再分享改了中文名：只留新名字（旧英文名不再对得上）', changed.body.ok && t2.zh === '晨光二店' && !t2.en, JSON.stringify(t2))
   }
   const z1 = await call({})
@@ -924,24 +975,66 @@ check('作品库：重新定位后信任记号跟着走', library.get(path.join(
   {
     // 一键投稿：投的是这次查过的包；同一套内容重新打包指纹不变；zip 投之前被改过就不认
     const got = []
-    const r = createLibraryRoutes({
+    const progress = { stage: 'uploaded', login: 'Interrupted', branch: 'dsh-submit/demo-1', repo: 'Interrupted/dsh-design-gallery',
+      branchUrl: 'https://github.com/Interrupted/dsh-design-gallery/tree/dsh-submit/demo-1', zipUrl: 'https://github.com/Interrupted/dsh-design-gallery/raw/hash/submission.zip', canWithdraw: true }
+    const buildRoutes = () => createLibraryRoutes({
       admit: () => true, readBody: async (req) => req.body, json: (res, code, obj) => { res.code = code; res.body = obj },
       tracker: { snapshot: () => null, cwdOf: () => '' }, library, inspiration: null, studio: {}, open: () => {}, storeLoad: () => ({}), version: '0.11.0', exported: new Set(), downloads: dl,
-      github: { status: () => ({}), submit: async (o) => { got.push(o); if (o.as === 'Alice') throw new GhError('who', 'Bob'); return { url: 'https://github.com/x/y/issues/1', number: 1, login: 'a', fork: '' } } },
+      github: {
+        status: () => ({}),
+        submit: async (o) => {
+          if (o.as === 'Interrupted') throw Object.assign(new GhError('api', 'could not create issue'), { progress })
+          got.push(o)
+          if (o.as === 'Alice') throw new GhError('who', 'Bob')
+          return { url: `https://github.com/${GALLERY}/issues/1`, number: 1, login: 'a', fork: '' }
+        },
+        withdraw: async () => ({ ...progress, stage: 'withdrawn', zipUrl: '', canWithdraw: false }),
+        verify: async o => {
+          if (o.issue === 2) return { url: `https://github.com/${GALLERY}/issues/2`, number: 2, state: 'open', login: 'manual' }
+          if (o.previous?.number === 1) return { ...o.previous, state: 'closed' }
+          throw new GhError('issueMismatch')
+        },
+      },
     })
+    let r = buildRoutes()
     const pk = async () => { const res = {}; await r.pack({ method: 'POST', body: { dir: r1.dir, share: true, title: '晨光三店', agree } }, res); return res.body }
-    const sub = async (p, login) => { const res = {}; await r.submit({ method: 'POST', body: { path: p, ...(login ? { login } : {}) } }, res); return res }
+    const sub = async (p, opts) => { const res = {}; await r.submit({ method: 'POST', body: { path: p, ...opts } }, res); return res }
     const a = await pk()
-    await new Promise((ok) => setTimeout(ok, 1100)) // zip 里的时间换一秒
     const b = await pk()
-    const sa = await sub(a.path)
-    const sb = await sub(b.path)
-    check('一键投稿：投这次查过的包，带内容指纹（重新打包也一样），不带 zip 指纹', sa.code === 200 && sb.code === 200 && got.length === 2 && /^[0-9a-f]{64}$/.test(got[0].pack) && got[0].pack === got[1].pack && !('zipSha' in got[0]) && Buffer.isBuffer(got[0].zip) && got[0].ref === a.share.ref && a.share.license === 'CC0-1.0' && got[0].license === 'CC0-1.0', JSON.stringify(got.map((g) => ({ ...g, zip: g.zip && g.zip.length }))))
-    const sw = await sub(a.path, 'Alice')
-    check('一键投稿：面板的账号带给后端；对不上回 409 和现在的账号', got[2] && got[2].as === 'Alice' && sw.code === 409 && sw.body.error === 'who' && sw.body.msg === 'Bob', JSON.stringify(sw))
+    r = buildRoutes()
+    const sw = await sub(a.path, { login: 'Alice' })
+    check('一键投稿：面板的账号带给后端；对不上回 409 和现在的账号', got[0]?.as === 'Alice' && sw.code === 409 && sw.body.error === 'who' && sw.body.msg === 'Bob', JSON.stringify(sw))
     fs.appendFileSync(b.path, 'x')
     const sc = await sub(b.path)
-    check('一键投稿：zip 打好后被改过，不投（回去重新查）', sc.code === 404 && sc.body.error === 'notShared' && got.length === 3)
+    check('一键投稿：zip 打好后被改过，不投（回去重新查）', sc.code === 404 && sc.body.error === 'notShared' && got.length === 1)
+    const sa = await sub(a.path)
+    check('一键投稿：跨服务重启找到查过的包，按内容指纹投', sa.code === 200 && got.length === 2
+      && /^[0-9a-f]{64}$/.test(got[1].pack) && got[1].pack === b.share.pack && !('zipSha' in got[1])
+      && Buffer.isBuffer(got[1].zip) && got[1].ref === a.share.ref && got[1].license === 'CC0-1.0', JSON.stringify(sa))
+    const list = {}
+    await r.works({ method: 'GET' }, list)
+    check('成功收到了真实单号才进入审核中', list.body.works.find(w => w.dir === r1.dir)?.publication?.state === 'submitted' && sa.body.issue.number === 1)
+    const found = await sub(a.path, { op: 'status', refresh: true })
+    check('核对单号后已关闭投稿也会更新', found.body.issue.state === 'closed')
+    const interruptedPack = {}
+    await r.pack({ method: 'POST', body: { dir: r1.dir, share: true, title: '上传一半', agree } }, interruptedPack)
+    const interrupted = await sub(interruptedPack.body.path, { login: 'Interrupted' })
+    r = buildRoutes()
+    const info = {}
+    await r.pack({ method: 'POST', body: { dir: r1.dir, info: true } }, info)
+    check('部分上传回给界面公开链接，重开仍可看见且没有新增投稿单', interrupted.code === 502
+      && interrupted.body.progress?.canWithdraw && info.body.uploads.some(x => x.progress.zipUrl === progress.zipUrl)
+      && info.body.prepared.issue === null && info.body.prepared.progress.stage === 'uploaded')
+    fs.unlinkSync(interruptedPack.body.path)
+    const noLogin = await sub(interruptedPack.body.path, { op: 'withdraw' })
+    const undone = await sub(interruptedPack.body.path, { op: 'withdraw', login: 'Interrupted' })
+    check('撤回必须带上用户确认的账号，删除本地 ZIP 后仍可主动操作', noLogin.code === 400 && noLogin.body.error === 'loginRequired'
+      && undone.code === 200 && undone.body.progress.stage === 'withdrawn')
+    const res = {}
+    await r.pack({ method: 'POST', body: { dir: r1.dir, share: true, title: '网页投稿', agree } }, res)
+    const missing = await sub(res.body.path, { op: 'verify', issue: 100 })
+    const manual = await sub(res.body.path, { op: 'verify', issue: 2 })
+    check('网页投稿只记录核对成功的单号', missing.code === 409 && manual.body.issue.number === 2 && manual.body.issue.login === 'manual')
   }
   {
     const seen = []
@@ -992,6 +1085,11 @@ check('灵感：存我的风格', s1.type === 'style' && s1.style.head === 'SERI
 const sm = ins.addStyle({ name: '薄荷', style, mid: 'eve__mint' })
 check('灵感：从市场收藏的风格，同一张只存一份（刷新页面后再点也不重复）', sm.mid === 'eve__mint' && ins.addStyle({ name: '薄荷', style, mid: 'eve__mint' }).id === sm.id && ins.remove(sm.id))
 check('灵感：风格里塞 url() 拒收', (() => { try { ins.addStyle({ name: 'x', style: { ...style, bgImage: 'url(https://evil.example/x.png)' } }); return false } catch { return true } })())
+ins.trashImage(im.id)
+check('参考图移入回收站后不在收藏中，跨重开撤销能取回同一份图片', ins.trashList().some(it => it.id === im.id && it.name === im.name) && !ins.imageFile(im.id) && (() => {
+  createInspiration({ dir: libDir }).restoreImage(im.id)
+  return fs.readFileSync(ins.imageFile(im.id)).equals(png) && ins.list().some(item => item.id === im.id)
+})())
 check('灵感：删掉图片连文件一起删', ins.remove(im.id) && !ins.imageFile(im.id) && ins.list().length === 2)
 const f1 = ins.addMarket({ mid: 'alice__matcha-time', mtype: 'template', name: '抹茶时光' })
 check('灵感：收藏市场设计，同一套只记一次', f1.type === 'market' && ins.addMarket({ mid: 'alice__matcha-time', mtype: 'template', name: 'x' }).id === f1.id && ins.list().length === 3)
@@ -1002,6 +1100,71 @@ const jelly = ins.addComponent({ mid: 'like-jelly' })
 const reopened = createInspiration({ dir: libDir })
 check('组件收藏：重开后仍是同一条，取消收藏完整保留旧风格、网址和模板', jelly.type === 'component' && reopened.addComponent({ mid: jelly.mid }).id === jelly.id && reopened.remove(jelly.id) && JSON.stringify(reopened.list()) === JSON.stringify(previous))
 check('组件收藏：缺失的组件不会写进收藏', (() => { try { reopened.addComponent({ mid: 'missing-component' }); return false } catch { return reopened.list().length === previous.length } })())
+
+{
+  const dir = path.join(tmp, 'inspiration-capacity')
+  const cap = createInspiration({ dir })
+  const image = cap.addImage({ name: '旧参考图', data: png })
+  const url = cap.addUrl({ url: 'example.com/original' })
+  const savedStyle = cap.addStyle({ style, mid: 'eve__mint' })
+  const market = cap.addMarket({ mid: 'alice__matcha-time', mtype: 'template' })
+  const motion = cap.addComponent({ mid: 'like-jelly' })
+  for (let i = 0; i < 294; i++) cap.addUrl({ url: `example.com/${i}` })
+  const last = cap.addUrl({ url: 'example.com/last' })
+  check('灵感：第 300 项可以保存', cap.list().length === 300 && cap.list()[0].id === last.id)
+
+  const before = fs.readFileSync(cap.file, 'utf8')
+  const adds = [
+    () => cap.addImage({ data: png }),
+    () => cap.addUrl({ url: 'example.com/another' }),
+    () => cap.addStyle({ style }),
+    () => cap.addMarket({ mid: 'alice__other', mtype: 'template' }),
+    () => cap.addComponent({ mid: 'dock-magnify' }),
+  ]
+  check('灵感：达到上限时所有新增都拒绝，图片、网址和索引保持原样', adds.map((add) => throwsCode(add, 'inspirationFull')).every(Boolean)
+    && fs.readFileSync(cap.file, 'utf8') === before && fs.readFileSync(cap.imageFile(image.id)).equals(png)
+    && fs.readdirSync(path.join(dir, 'inspiration')).length === 1)
+  check('灵感：满收藏仍能返回重复的四类收藏', cap.addUrl({ url: url.url }).id === url.id
+    && cap.addStyle({ style, mid: savedStyle.mid }).id === savedStyle.id
+    && cap.addMarket({ mid: market.mid, mtype: market.mtype }).id === market.id
+    && cap.addComponent({ mid: motion.mid }).id === motion.id)
+
+  const routes = createLibraryRoutes({
+    admit: () => true, readBody: async (req) => req.body, json: (res, code, obj) => { res.code = code; res.body = obj },
+    tracker: {}, library, inspiration: cap, studio: {}, open: () => {}, storeLoad: () => ({}), exported: new Set(),
+  })
+  const response = {}
+  await routes.inspire({ method: 'POST', body: { op: 'addImage', data: png.toString('base64') } }, response)
+  check('灵感：接口如实返回收藏已满，释放一个位置后可以再存', response.code === 400 && response.body.code === 'inspirationFull' && response.body.error.includes('收藏已满')
+    && cap.remove(last.id) && !!cap.addImage({ data: png }) && cap.list().length === 300)
+
+  const legacyItems = cap.list()
+  const protectedItems = Array.from({ length: 300 }, (_, i) => ({ ...savedStyle, id: String(i).padStart(16, '0') }))
+  fs.writeFileSync(cap.file, JSON.stringify({ format: 1, items: protectedItems }))
+  const imageFiles = fs.readdirSync(path.join(dir, 'inspiration')).sort().join()
+  check('灵感：300 条保留型收藏时，新图片拒绝且不曾写盘', throwsCode(() => cap.addImage({ data: png }), 'inspirationFull')
+    && cap.list().length === 300 && fs.readdirSync(path.join(dir, 'inspiration')).sort().join() === imageFiles)
+
+  const overCapacity = [...legacyItems, ...protectedItems.slice(0, 2)]
+  fs.writeFileSync(cap.file, JSON.stringify({ format: 1, items: overCapacity }))
+  check('灵感：旧库已超额时，主动移除一项只移除选择的那项', cap.remove(url.id)
+    && cap.list().length === overCapacity.length - 1 && !!cap.imageFile(image.id)
+    && throwsCode(() => cap.addUrl({ url: 'example.com/still-full' }), 'inspirationFull'))
+}
+
+{
+  const dir = path.join(tmp, 'inspiration-save-failure')
+  const local = createInspiration({ dir })
+  const old = local.addImage({ data: png })
+  const before = fs.readFileSync(local.file, 'utf8')
+  const failure = mock.method(fs, 'renameSync', () => { throw Object.assign(new Error('disk error'), { code: 'EIO' }) })
+  try {
+    check('灵感：图片索引写入失败时清理本次文件，保留旧图和原索引', throwsCode(() => local.addImage({ data: png }), 'EIO')
+      && fs.readFileSync(local.file, 'utf8') === before && fs.readFileSync(local.imageFile(old.id)).equals(png)
+      && fs.readdirSync(path.join(dir, 'inspiration')).join() === old.file
+      && fs.readdirSync(dir).sort().join() === 'inspiration,inspiration.json')
+  } finally { failure.mock.restore() }
+}
 
 fs.rmSync(tmp, { recursive: true, force: true })
 console.log(`\n${pass} 通过，${fail} 失败`)

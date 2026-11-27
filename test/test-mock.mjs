@@ -446,13 +446,14 @@ window.last = () => { const g = window.got.filter((x) => x.d.type === 'data'); r
         r.fail = await p.eval(`got.some((x) => x.d.type === 'fail')`)
         await p.eval(`send({ type: 'reset' })`)
         r.reset = (await until(`last().data.count === 2 && 2`)) || (await p.eval(`last().data.count`))
+        r.ack = await until(`got.some(x => x.d.type === 'resetDone')`)
         r.pgReset = await untilF(`document.getElementById('cnt').textContent`, '共 2 个')
         return r
       })
       check('桥：打开就把数据和初始数据报上来（只发给 DSH 网页）', br.first && JSON.parse(br.first).name === '小王' && JSON.parse(br.first).init === '小王' && JSON.parse(br.first).o === eb.origin && !JSON.parse(br.first).err, JSON.stringify(br))
       check('桥：面板里改了 → 数据变了、开着的屏马上跟着变（状态也换）', br.set === 'onsite|interviewing' && br.pgSet === 'onsite|flex', JSON.stringify(br))
       check('桥：屏里点出来的变化，面板马上收到', br.fromPage === 'interviewing', JSON.stringify(br))
-      check('桥：碰原型的改法报错不执行；重置回到 mock.json、屏跟着回去', br.fail === true && br.reset === 2 && br.pgReset === '共 2 个', JSON.stringify(br))
+      check('桥：碰原型的改法报错不执行；重置回到 mock.json、屏跟着回去', br.fail === true && br.ack === true && br.reset === 2 && br.pgReset === '共 2 个', JSON.stringify(br))
       // 不认识的网页嵌进来：一个字都不发
       fs.writeFileSync(path.join(par, 'x.html'), `<!doctype html><html><head><title>x</title></head><body><iframe id="br" src="${eb.origin}/__dsh_design__/mock.html"></iframe>
 <script>window.got = 0; addEventListener('message', (e) => { if (e.data && e.data.ddpMock === 1) window.got++ }); setTimeout(() => document.getElementById('br').contentWindow.postMessage({ ddpMock: 1, type: 'get' }, '*'), 500)</script></body></html>`)

@@ -621,7 +621,7 @@ fs.writeFileSync(path.join(design, 'menu.html'), PAGE('菜单', '<header class="
   const redone = await buildHandoff(browser, { root, catalog, batch: 1, kind: 'app' })
   check('重截第一批后清掉过期提示', redone.pending.join() === '3,4,5,6' && !rowFor(redone.md, 2)?.includes('截图已过期'))
   const snapshot = {
-    target: { kind: 'file', root, file: path.join(root, key(1)) },
+    target: { kind: 'file', root, file: path.join(root, key(1)), directory: true },
     screens: catalog.slice(0, 60), origin, url: catalog[0].url, focus: key(1), kind: 'app', size: [390, 844],
   }
   const tracker = { snapshot: () => snapshot, stateOf: () => snapshot, cwdOf: () => tmp, versions: () => [], markHandoff: () => {} }
@@ -647,7 +647,7 @@ fs.writeFileSync(path.join(design, 'menu.html'), PAGE('菜单', '<header class="
     const smallRoot = path.join(tmp, 'two-screens')
     fs.mkdirSync(smallRoot)
     for (const name of ['index.html', 'detail.html']) fs.writeFileSync(path.join(smallRoot, name), '<title>小项目</title>')
-    snapshot.target = { kind: 'file', root: smallRoot, file: path.join(smallRoot, 'index.html') }
+    snapshot.target = { kind: 'file', root: smallRoot, file: path.join(smallRoot, 'index.html'), directory: true }
     snapshot.screens = handoffScreens(smallRoot, origin)
     studio.browser = {
       ...browser,
@@ -656,8 +656,10 @@ fs.writeFileSync(path.join(design, 'menu.html'), PAGE('菜单', '<header class="
         return browser.withPage(opts, run)
       },
     }
+    snapshot.pageSettings = { devices: ['390x844','884x1104','820x1180'] }
     const small = await handoffTool.execute({}, exec)
     const smallDoc = path.join(smallRoot, 'handoff', 'HANDOFF.md')
+    check('交接包列出用户选择的全部 CSS 视口', fs.readFileSync(smallDoc,'utf8').includes('390x844、884x1104、820x1180'))
     check('交接工具：12 屏以内也只回本批摘要、失败项和路径', small.text.includes('新增或更新 1 张截图')
       && small.text.includes(smallDoc) && small.text.includes(path.join(smallRoot, 'handoff', 'shots'))
       && small.text.includes('detail.html：详情截失败') && !small.text.includes('## 屏幕和路由') && !small.images
