@@ -168,6 +168,19 @@ check('社区风格按自身气质或已知标签归类，其余进入社区', [
   { style: { vibe: 'biz' } }, { tags: ['gallery', 'Eastern'] }, { tags: ['商业', 'min'] }, { tags: ['article'] }, {}
 ].map(mod._test.communityVibe).join(',') === 'biz,east,biz,community,community')
 {
+  const designs = ['web', 'slides', 'miniprogram'].map((kind) => ({ kind, title: { zh: '作品', en: 'Design' } }))
+  const groups = (q) => mod._test.assetRows(mod._test.makeT({}), 'templates', { designs }, [], [], [], q).map((r) => r.group).join(',')
+  const t = mod._test.makeT({})
+  check('模板、风格和组件的列表加载时不渲染全零筛选栏', ['templates', 'styles', 'components'].every(tab => {
+    const view = mod._test.LibraryView({ t, tab })
+    const toolbar = findEl(view, el => el.props?.className === 'ddp-mkbar')
+    return toolbar && !findEl(toolbar, el => el.props?.className === 'asset-inline-filters' || el.props?.className === 'asset-menu-filters')
+  }))
+  check('样板尚未加载时，模板仍按载体归类，搜索支持类型 ID、中英文类型名',
+    groups('') === 'web,slides,miniprogram' && groups('网页') === 'web' && groups('幻灯片') === 'slides' &&
+    groups('Mini program') === 'miniprogram' && groups('miniprogram') === 'miniprogram')
+}
+{
   let opened = ''
   const mine = mod._test.LibraryView({ t: mod._test.makeT({}), tab: 'works', setTab: (k) => { opened = k } })
   const tabs = findEl(mine, (el) => el.props?.className?.includes('ddp-mineseg'))

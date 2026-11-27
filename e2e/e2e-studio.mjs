@@ -797,6 +797,19 @@ try {
     await until(`!!document.querySelector('.ddp-assetseg')`, 5000)
     return tabClick('.ddp-assetseg', name)
   }
+  const hoverLibraryTip = async (selector) => {
+    const point = await page(`(() => { const b = document.querySelector(${JSON.stringify(selector)}), r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, name: b.dataset.tip, reason: b.dataset.tipD, disabled: b.getAttribute('aria-disabled') === 'true', opacity: Number(getComputedStyle(b).opacity) } })()`)
+    await chrome.cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: point.x, y: point.y }, sessionId)
+    const visible = await until(`(() => { const tip = document.querySelector('.ddp-libwrap>.ddp-tipbox.on'); return tip?.querySelector('b')?.textContent === ${JSON.stringify(point.name)} && (tip.querySelector('span')?.textContent || '') === ${JSON.stringify(point.reason || '')} })()`, 3000)
+    await chrome.cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 }, sessionId)
+    return visible && (!point.disabled || (!!point.reason && point.opacity < 1))
+  }
+  const showAssetFilters = async () => {
+    if (await page("!!document.querySelector('.asset-inline-filters')?.getClientRects().length")) return '.asset-inline-filters'
+    await page("document.querySelector('.asset-options>button[aria-expanded=false]')?.click()")
+    await until("!!document.querySelector('.asset-menu-filters')?.getClientRects().length", 3000)
+    return '.asset-menu-filters'
+  }
   const motionCheck = async () => {
     const files = fs.readdirSync(path.join(ROOT, 'assets', 'motion')).filter((f) => f.endsWith('.html')).length
     const go = await openAssets('组件')
@@ -834,10 +847,11 @@ try {
     await shot('16-motion-scrolled')
     await page(`(() => { const m = document.querySelector('.ddp-lib .bd, .ddp-libwrap .bd'); if (m) m.scrollTop = 0; return 1 })()`)
     // 分类：点「按钮」只剩按钮那几张，再点回「全部」
-    const nBtn = await page(`(() => { const b = [...document.querySelectorAll('.ddp-mtwrap .ddp-mkkinds button')].find((x) => /^按钮/.test(x.innerText.trim())); if (!b) return -1; b.click(); return +b.querySelector('em').textContent })()`)
+    const filters = await showAssetFilters()
+    const nBtn = await page(`(() => { const b = [...document.querySelectorAll('${filters} button')].find((x) => /^按钮/.test(x.innerText.trim())); if (!b) return -1; b.click(); return +b.querySelector('em').textContent })()`)
     await sleep(400)
     const shown = await page(`document.querySelectorAll('.ddp-mtwrap .ddp-assetcard').length`)
-    await page(`[...document.querySelectorAll('.ddp-mtwrap .ddp-mkkinds button')][0].click(), 1`)
+    await page(`[...document.querySelectorAll('${filters} button')][0].click(), 1`)
     await sleep(400)
     check('组件库：点「按钮」只剩按钮那几张，点回「全部」都回来', nBtn > 0 && shown === nBtn && await page(`document.querySelectorAll('.ddp-mtwrap .ddp-assetcard').length`) === files, JSON.stringify({ nBtn, shown }))
     // 放进对话：第一张（果冻点赞）→ 输入框里是「动效 · 果冻点赞」标签，整段带配方和源码路径；设计库不关（还能接着挑）
@@ -928,7 +942,7 @@ try {
     check('搜风格后留下匹配的小样', await until(`document.querySelectorAll('${cards}').length === 1 && document.querySelector('${cards}').dataset.id === 'swiss'`, 3000))
     await page(`(() => { const el = document.querySelector('${search}'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ''); el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
     await until(`document.querySelectorAll('${cards}').length >= ${want.length}`, 3000)
-    const moods = '.ddp-stylelib .ddp-swf1'
+    const moods = (await showAssetFilters()) + ' .ddp-swf1'
     const counts = await page(`[...document.querySelectorAll('${moods} button em')].map(e => Number(e.textContent))`)
     const partition = []
     for (let i = 1; i < counts.length; i++) {
@@ -938,7 +952,7 @@ try {
       partition.push(...subset)
     }
     await page(`document.querySelector('${moods} button').click()`)
-    check('只展示一排气质筛选，内置和社区风格各归入一组，计数总和与全部一致',
+    check('内置和社区风格各归入一组，计数总和与全部一致',
       counts[0] === ids.length && partition.length === ids.length && ids.every(id => partition.includes(id)) && await page(`document.querySelectorAll('${moods}').length === 1`))
     check('风格小样大字与风格名一致', await page(`[...document.querySelectorAll('${cards}')].every(c => c.querySelector('.specimen strong').textContent === c.querySelector('.identity b').textContent)`))
     const nm = await page(`document.querySelector('${cards} .asset-open').getAttribute('aria-label')`)
@@ -981,6 +995,7 @@ try {
     await sleep(1500)
     await shot('17-wall-detail')
     check('风格详情保留返回和整套样板，操作只有星标、试穿和加入对话', !!det && det.sc === first.samples[0].screens.length && det.back && det.acts.includes('试穿') && /^试穿到/.test(det.tryDesign || '') && det.acts.join() === '试穿,加入对话' && await page(`document.querySelectorAll('.ddp-swd .asset-actions button').length === 3`), JSON.stringify(det))
+    check('悬停试穿显示当前设计和说明，禁用时半透明并给出原因', await hoverLibraryTip('.ddp-swd .asset-actions [data-tip]'))
     // Esc 先关详情，首页还在
     await page(`document.querySelector('.ddp-libwrap .ddp-swd h2').click(), 1`)
     for (const type of ['keyDown', 'keyUp']) await chrome.cdp('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }, sessionId)
@@ -1076,6 +1091,26 @@ try {
       await page(`document.querySelector('.ddp-assethead .asset-back').click()`)
     }
     check('模板、风格、组件、设计系统的详情顶栏都有返回、标题、星标和对应主按钮', headers.length === 4 && headers.every(Boolean), JSON.stringify(headers))
+    await page(`document.querySelector('.asset-options>button').click()`)
+    const refresh = '.asset-options .ddp-menu button[aria-disabled=false]'
+    const refreshReady = await until(`document.querySelector('${refresh}')?.textContent === '刷新'`, 30000)
+    // 在点击前观察状态，缓存命中也能记录很短的「正在更新」。
+    const updating = refreshReady && await page(`(async () => {
+      const button = document.querySelector('${refresh}'), status = button.parentElement.querySelector('[role=status]')
+      const seen = new Promise(resolve => {
+        const observer = new MutationObserver(() => { if (status.textContent.includes('正在更新')) finish(true) })
+        const finish = value => { observer.disconnect(); clearTimeout(timer); resolve(value) }
+        const timer = setTimeout(() => finish(false), 3000)
+        observer.observe(status, { subtree:true, childList:true, characterData:true })
+      })
+      button.click()
+      return seen
+    })()`)
+    const outcome = updating && await until(`document.querySelector('${refresh}') && document.querySelector('.asset-options [role=status]')?.textContent.match(/已更新|更新失败/)?.[0]`, 45000)
+    const refreshTip = await page(`document.querySelector('.asset-options>button').dataset.tip`)
+    console.log('  目录刷新结果：' + outcome)
+    check('设计系统的排序和刷新按钮读出当前排序，刷新期间弹层保持打开并显示结果', updating && !!outcome && refreshTip.includes('排序和刷新') && refreshTip.includes('精选'), JSON.stringify({ updating, outcome, refreshTip }))
+    await page(`document.querySelector('.asset-options>button[aria-expanded=true]')?.click()`)
     await tab('.ddp-libwrap', '我的')
     const wk = await until(`document.querySelectorAll('.ddp-libwrap .ddp-workswrap .ddp-work').length`, 10000)
     await both('19-mine')
@@ -1128,6 +1163,10 @@ try {
     await until(`[...document.querySelectorAll('.ddp-recentcard img')].every(i => i.complete && i.naturalWidth > 0)`, 20000)
     await scrollTo(0); await both('home')
     await scrollTo(900); await both('home-featured')
+    await click('.ddp-newbar .kindc')
+    await click('.ddp-askkinds .more')
+    const homeTypes = await page(`[...document.querySelectorAll('.ddp-askkinds [role=radio]')].map(b => b.textContent.trim())`)
+    await click('.ddp-newbar .kindc')
     await openAssets('风格')
     await until(`document.querySelectorAll('.ddp-stylelib .ddp-assetcard').length >= 20`, 8000)
     await click('.ddp-stylelib .ddp-assetcard .fav')
@@ -1177,6 +1216,7 @@ try {
     // 我的：设计 / 外壳 / 收藏（存一个网址，收藏和风格上面已经有了）
     await click('.ddp-libwrap [role=tab]', '我的')
     await until(`document.querySelectorAll('.ddp-libwrap .ddp-workswrap .ddp-work').length`, 10000)
+    check('设计列表底部显示原说明', await page("document.querySelector('.ddp-workswrap .ddp-works + p:last-child')?.textContent === '设计台只记得最近 200 次对话里的设计，更早的找不回来。'"))
     await both('mine')
     await click('.ddp-libwrap .ddp-mineseg button', '外壳'); await both('mine-frames')
     await click('.ddp-libwrap .ddp-mineseg button', '收藏')
@@ -1200,8 +1240,68 @@ try {
     check('360px 品牌页读到已安装的系统', await until(`!!document.querySelector('.ddp-minebrand .dd-sysc')`, 5000))
     await both('narrow-mine-brand')
     await tabClick('.ddp-libwrap .ddp-homebar', '素材库')
-    await openAssets('模板'); await sleep(800); await pshot('narrow-market')
-    await openAssets('组件'); await sleep(2000); await pshot('narrow-motion')
+    const categories = []
+    for (const [label, shotName] of [['模板', 'market'], ['风格', 'library-styles'], ['组件', 'motion'], ['设计系统', 'systems']]) {
+      await openAssets(label)
+      await until("!!document.querySelector('.ddp-assetbrowser .asset-open')", 8000)
+      check('360px ' + label + '工具栏只有分段和搜索两行', await page(`(() => {
+        const bar = document.querySelector('.ddp-assetbrowser>.ddp-mkbar')
+        const [tabs, search, options] = ['.ddp-assetseg','.mkq','.asset-options'].map(s => bar.querySelector(s).getBoundingClientRect())
+        return tabs.bottom <= search.top && Math.abs(search.top + search.height/2 - options.top - options.height/2) <= 1 &&
+          search.right <= options.left && options.width <= 40 && options.width > 0 && search.width > 160 &&
+          bar.getBoundingClientRect().bottom <= search.bottom + 1 && !bar.querySelector('.asset-inline-filters')?.getClientRects().length
+      })()`))
+      await pshot('narrow-' + shotName)
+      if (label === '模板' || label === '风格') {
+        const wrap = await showAssetFilters()
+        const state = await page(`(() => {
+          const group = document.querySelector('${wrap} .ddp-swf1'), buttons = [...group.querySelectorAll('button')]
+          const rows = buttons.map(b => [b.firstChild.textContent, Number(b.querySelector('em').textContent)])
+          return { rows, wrapped: new Set(buttons.map(b => b.offsetTop)).size > 1 && group.scrollWidth <= group.clientWidth + 1,
+            total: document.querySelectorAll('.ddp-assetbrowser .asset-open').length,
+            status: document.querySelector('.asset-options .ft')?.textContent }
+        })()`)
+        categories.push(state.rows.map(([name]) => name).join(','))
+        const [name, count] = state.rows.find(([name, n], i) => i > 0 && n > 0)
+        await pshot('narrow-' + shotName + '-filters')
+        if (label === '模板') {
+          const clearCounts = () => page(`[...document.querySelectorAll('.asset-menu-filters button')].every(b => {
+            const em = getComputedStyle(b.querySelector('em'))
+            return em.color === getComputedStyle(b).color && Number(em.opacity) === 1
+          }) && getComputedStyle(document.querySelector('.asset-options .ft')).maxWidth === 'none'`)
+          const darkCounts = await clearCounts()
+          await theme(false); await sleep(350)
+          check('展开筛选时深浅色的数量都继承标签颜色，底部分隔线撑满弹层', darkCounts && await clearCounts())
+          await theme(true)
+        }
+        const point = await page(`(() => {
+          const chip = [...document.querySelectorAll('${wrap} button')].find(b => b.firstChild.textContent === ${JSON.stringify(name)})
+          const r = chip.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2
+          return { x, y, hit: document.elementFromPoint(x, y)?.closest('button') === chip }
+        })()`)
+        check('360px ' + label + '展开的筛选标签可直接点击', point.hit)
+        for (const type of ['mousePressed', 'mouseReleased']) await chrome.cdp('Input.dispatchMouseEvent', { type, x: point.x, y: point.y, button: 'left', clickCount: 1 }, sessionId)
+        check('360px ' + label + '分类换行且计数与卡片一致', state.wrapped && state.rows[0][1] === state.total &&
+          state.rows.slice(1).reduce((sum, [, n]) => sum + n, 0) === state.total && (label !== '模板' || !!state.status) &&
+          await until(`document.querySelectorAll('.ddp-assetbrowser .asset-open').length === ${count}`, 3000))
+        const keyboard = await page(`(() => {
+          const popup = document.querySelector('.asset-options [role=dialog]'), btn = document.activeElement
+          if (!popup?.contains(btn) || !popup.getAttribute('aria-label')) return false
+          btn.dispatchEvent(new KeyboardEvent('keydown', { bubbles:true, key:'ArrowDown' }))
+          return document.activeElement !== btn && popup.contains(document.activeElement)
+        })()`)
+        for (const type of ['keyDown', 'keyUp']) await chrome.cdp('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }, sessionId)
+        check('360px ' + label + '筛选支持方向键，Esc 收起后焦点、描边及当前条件都在按钮上', keyboard && await page(`(() => {
+          const b = document.querySelector('.asset-options>button'), tip = b?.getAttribute('aria-label') || ''
+          return b === document.activeElement && b.getAttribute('aria-expanded') === 'false' && b.classList.contains('has') &&
+            getComputedStyle(b).boxShadow.includes('inset') && b.dataset.tip === tip && tip.includes(${JSON.stringify(name)}) && tip.includes('精选')
+        })()`))
+      }
+    }
+    const kindsShown = categories[0].split(',').slice(1)
+    check('模板按新建条的载体顺序显示，风格保留气质', categories[0].startsWith('全部类型,') &&
+      kindsShown.includes('幻灯片') && kindsShown.includes('网页') && homeTypes.filter(k => kindsShown.includes(k)).join() === kindsShown.join() &&
+      categories[1] === '全部气质,极简,质感,潮流,商业,东方,社区', categories.join(' / '))
     for (const [label, type] of [['组件', 'component'], ['模板', 'template'], ['设计系统', 'system']]) {
       await openAssets(label)
       const sel = '.ddp-assetbrowser .ddp-assetcard[data-type="' + type + '"] .asset-open'
@@ -1234,6 +1334,12 @@ try {
         Math.abs(parseFloat(el.style.getPropertyValue('--x')) - active.offsetLeft) < 1 && Math.abs(parseFloat(el.style.getPropertyValue('--w')) - active.offsetWidth) < 1
     })()`))
     await click('.ddp-stylelib .asset-open'); await until(`!!document.querySelector('.ddp-libwrap .ddp-swd .strip .sc')`, 5000); await both('narrow-wall-detail')
+    check('详情右上角为 ×，悬停保留当前设计名，左边仍可返回列表', await page(`(() => {
+      const close = document.querySelector('.ddp-libwrap .ddp-homeback'), back = document.querySelector('.ddp-swd .asset-back')
+      return /^回到「.+」$/.test(close.dataset.tip) && close.getAttribute('aria-label') === close.dataset.tip &&
+        close.querySelector('path').getAttribute('d') === 'M6 6l12 12M18 6L6 18' && back.querySelector('path').getAttribute('d') !== close.querySelector('path').getAttribute('d')
+    })()`))
+    check('360px 悬停 × 出现回到当前设计的说明', await hoverLibraryTip('.ddp-libwrap .ddp-homeback'))
     check('360px 风格详情的三个操作同排', await page(`new Set([...document.querySelectorAll('.ddp-swd .asset-actions button')].map(b => Math.round(b.getBoundingClientRect().y + b.offsetHeight / 2))).size === 1`))
     await page(`document.querySelector('.ddp-swd .ddp-related')?.scrollIntoView({block:'end'})`)
     await both('narrow-wall-templates')
@@ -1242,6 +1348,52 @@ try {
     await page(`document.querySelector('.ddp-libwrap').closest('.ddp').style.removeProperty('max-width')`)
     await chrome.cdp('Emulation.clearDeviceMetricsOverride', {}, sessionId)
     await sleep(800)
+    await openAssets('模板')
+    await setFullPane(true)
+    const setLibraryWidth = w => page(`document.querySelector('.ddp-assetbrowser').closest('.ddp').style.maxWidth = '${w}px'`)
+    await setLibraryWidth(840)
+    await until("!!document.querySelector('.asset-inline-filters button')", 5000)
+    await click('.asset-inline-filters button', '幻灯片')
+    const sortButton = '.asset-options>button'
+    check('宽栏选择载体只高亮行内标签，排序按钮读出精选', await page(`(() => {
+      const b = document.querySelector('${sortButton}'), active = document.querySelector('.asset-inline-filters [aria-pressed=true]')
+      return active?.firstChild.textContent === '幻灯片' && !b.classList.contains('has') &&
+        b.dataset.tip === b.getAttribute('aria-label') && b.dataset.tip.includes('精选') && !/筛选|幻灯片/.test(b.dataset.tip)
+    })()`))
+    await click(sortButton)
+    await click('.asset-options .ddp-menu button', '最新')
+    check('宽栏换到最新后排序按钮高亮且读出最新', await page(`(() => { const b = document.querySelector('${sortButton}'); return b.classList.contains('has') && b.textContent === '最新' && b.dataset.tip.includes('最新') })()`))
+    await click('.asset-inline-filters button', '全部类型')
+    await typeInto('.ddp-mkbar .mkq input', '幻灯片')
+    check('搜索幻灯片后可见幻灯片模板', await until(`[...document.querySelectorAll('.ddp-market .ddp-assetcard .identity small')].some(b => b.textContent.includes('幻灯片'))`, 4000))
+    await openAssets('设计系统')
+    // 让同一测试浏览器以英文重新进入真实 DSH，新旧宿主均从浏览器语言启动。
+    await chrome.cdp('Emulation.setUserAgentOverride', { userAgent: await page('navigator.userAgent'), acceptLanguage: 'en-US,en' }, sessionId)
+    await chrome.cdp('Page.reload', {}, sessionId)
+    await until("document.documentElement.lang === 'en' && !!document.querySelector('.ddp-head')", 20000)
+    await page("document.querySelector('.ddp-head')?.click()")
+    await until("document.querySelector('.ddp-top .dd-logo') || document.querySelector('.ddp-homebar')", 12000)
+    if (!await page("!!document.querySelector('.ddp-homebar')")) await page("document.querySelector('.ddp-top .dd-logo')?.click()")
+    await tabClick('.ddp-homebar', 'Library')
+    const english = await tabClick('.ddp-assetseg[lang=en]', 'Templates')
+    if (!english) throw new Error('未能打开英文素材库')
+    await setFullPane(true)
+    await until("!!document.querySelector('.ddp-market .asset-open')", 5000)
+    const measured = []
+    const widths = [320, 360, 531, 600, 680, 720, 840]
+    for (const w of widths) {
+      await setLibraryWidth(w)
+      await sleep(300) // 等页签选中块的宽度过渡结束再量
+      const layout = await page(`(() => {
+        const bar = document.querySelector('.ddp-assetbrowser>.ddp-mkbar'), seg = bar.querySelector('.ddp-assetseg')
+        return { pane:bar.closest('.ddp').clientWidth, bar:bar.clientWidth, scroll:bar.scrollWidth, tabs:seg.scrollWidth - seg.clientWidth,
+          rows:seg.getBoundingClientRect().bottom <= bar.querySelector('.mkq').getBoundingClientRect().top }
+      })()`)
+      measured.push(layout)
+      if (w === 600) await pshot('en-600-assets')
+    }
+    check('英文素材库在 320–840px 无横向溢出，600px 工具栏排两行', english && measured.every((r,i) =>
+      r.pane === widths[i] && r.scroll <= r.bar && r.tabs <= 0) && measured[3].rows, JSON.stringify(measured))
     const pane0 = await page(pane)
     check('打磨截图：各页都拍到了', fs.readdirSync(SHOTS).filter((f) => f.startsWith('p-')).length >= 30 && pane0.w > 100 && !overflow.length, JSON.stringify(overflow))
   }
