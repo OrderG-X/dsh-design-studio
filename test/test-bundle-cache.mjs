@@ -79,7 +79,7 @@ const url = (key, extra = '') => `http://127.0.0.1:3080/dsh-design-studio/api/bu
 const sha = (s) => crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
 const htmlOf = (r) => { try { return JSON.parse(r.body).html || '' } catch { return '' } }
 
-await tracker.setTarget('t', { kind: 'file', file: path.join(design, 'a.html'), root: design }, { source: 'user', popup: false })
+await tracker.setTarget('t', { kind: 'file', file: path.join(design, 'a.html'), root: design, directory: true }, { source: 'user', popup: false })
 
 const first = await call(url('a.html'))
 const payload = first.status === 200 ? JSON.parse(first.body) : {}

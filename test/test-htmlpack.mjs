@@ -6,7 +6,9 @@
  * 别人做的页面加硬规矩、文件里没有本机地址；接口 /api/htmlpack；
  * 真浏览器从 file:// 打开：图标画出来了、点链接 / onclick / 脚本跳转换屏、页内锚点、存储跨屏、深色、调节值、外壳开关、手机上铺满。
  */
+import { pathToFileURL } from 'node:url'
 import fs from 'node:fs'
+import { sigOf } from '../lib/core.js'
 import os from 'node:os'
 import path from 'node:path'
 import http from 'node:http'
@@ -167,7 +169,7 @@ const call = (name, body) => new Promise((resolve, reject) => {
   r.on('error', reject)
   r.end(data)
 })
-const opened = await call('open', { session: 's1', target: path.join(site, 'home.html') })
+const opened = await call('open', { session: 's1', target: site })
 check('接口：先打开一个设计目录', opened.status === 200, JSON.stringify(opened.body))
 const target = `file|${site}`
 let r = await call('htmlpack', { session: 's1', target, name: '咖啡/外带', kind: 'app', w: 390, h: 844, screens: [{ key: 'home.html', label: '首页' }, { key: 'detail.html', label: '详情' }, { key: 'home.html', label: '重复' }, { key: '../x.html', label: '越界' }] })
@@ -191,13 +193,19 @@ check('接口：不是本地文件的设计拒', r.status === 400 && r.body.erro
   fs.mkdirSync(ed)
   fs.writeFileSync(path.join(ed, 'app.css'), '.voicebtn {\n  background: #3366ff;\n}\n')
   fs.writeFileSync(path.join(ed, 'home.html'), '<!doctype html><html><head><link rel="stylesheet" href="app.css"></head><body><a class="voicebtn">按住说话</a></body></html>')
-  const o = await call('open', { session: 's9', target: path.join(ed, 'home.html') })
+  const o = await call('open', { session: 's9', target: ed })
   const preStep = ons['agent/pre-step']
   const user = { id: 'u1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '把设计做进项目里' }] }
   const step = (id, base = { kind: 'enter', messages: [user] }) => preStep({ agent: { session: { id } }, messages: [user], turn: 1, step: 1, signal: { aborted: false } }, async () => base)
   let d = await step('s9')
-  check('手改通知：没改过就不加', typeof preStep === 'function' && d.messages.length === 1)
-  const e1 = await call('edit', { session: 's9', key: 'home.html', before: '按住说话', after: '按住开讲' })
+  check('手动打开设计后先送当前设计提示；未编辑时没有手改通知', typeof preStep === 'function' && d.messages.length === 2
+    && d.messages[1].source.summary === '当前设计 · home.html' && d.messages[1].content[0].text.includes(ed))
+  const source = { session: 's9', target: 'file|' + ed, key: 'home.html', sig: sigOf(fs.readFileSync(path.join(ed, 'home.html'))) }
+  const stale = await call('edit', { ...source, target: 'file|' + tmp, before: '按住说话', after: '错误' })
+  check('改字接口拒绝另一套设计的同名页面', stale.body.reason === 'moved')
+  const wrongDevice = await call('edit', { ...source, scope: '820x1180', device: '390x844', before: '按住说话', after: '错误' })
+  check('改字接口拒绝范围外的设备', wrongDevice.body.reason === 'scope')
+  const e1 = await call('edit', { ...source, before: '按住说话', after: '按住开讲' })
   const s1 = await call('style', { session: 's9', key: 'home.html', loc: { tag: 'a', n: 0, total: 1, cls: ['voicebtn'] }, css: { background: '#e8843c' }, name: 'a.voicebtn', rule: { href: `${o.body.origin}/app.css`, sel: '.voicebtn', n: 0, cls: 'voicebtn' } })
   const bad = await call('style', { session: 's9', key: 'home.html', loc: { tag: 'a', n: 0, total: 1 }, css: { color: '#fff' }, name: 'a', rule: { href: 'http://evil.example/app.css', sel: '.voicebtn', n: 0 } })
   check('各屏一起改：写进设计目录里的 app.css；别的源的样式表不写', e1.body.ok && s1.body.ok && s1.body.file === 'app.css' && /background: #e8843c;/.test(fs.readFileSync(path.join(ed, 'app.css'), 'utf8')) && bad.body.reason === 'no-rule', JSON.stringify([e1.body, s1.body, bad.body]))
@@ -207,8 +215,8 @@ check('接口：不是本地文件的设计拒', r.status === 400 && r.body.erro
   const n = d.messages[1]
   check('手改通知：加在用户这句后面，DSH 通知的样子，说清改了什么、叫模型先重读', d.messages.length === 2 && d.messages[0] === user && n.source.kind === 'design-studio' && n.source.form === 'notice' && /手改了 2 处/.test(n.source.summary) && /改字「按住说话」→「按住开讲」/.test(n.content[0].text) && /app\.css 的 \.voicebtn 规则/.test(n.content[0].text) && /先重新读/.test(n.content[0].text), JSON.stringify(n))
   d = await step('s9')
-  check('手改通知：说过一次就不再说', d.messages.length === 1)
-  await call('edit', { session: 's9', key: 'home.html', before: '按住开讲', after: '按住说话' })
+  check('手改通知：同一序号用同一消息 ID，实际读取前保留未读', d.messages[1]?.id === n.id && d.messages.length === 2)
+  await call('edit', { ...source, sig: e1.body.sig, before: '按住开讲', after: '按住说话' })
   d = await step('s9', { kind: 'reject' })
   const kept = await step('s9')
   check('手改通知：这一步被拒了不加，也不吞掉（留到下一步）', d.kind === 'reject' && kept.messages.length === 2)
@@ -416,6 +424,33 @@ else {
         check(`真浏览器：导出时是${scheme === 'light' ? '浅色' : '深色环境'}，对方电脑${osDark ? '深色' : '浅色'}，照导出时的显示`, got === want, got)
       })
     }
+    // Test the actual player viewport after navigation and browser history.
+    const mixed = path.join(tmp, 'mixed-pages')
+    fs.mkdirSync(mixed)
+    for (const [key, meta] of [['phone.html', 'app 390x844'], ['tab.html', 'tablet 820x1180']]) {
+      fs.writeFileSync(path.join(mixed, key), '<!doctype html><html><head><meta name="dsh-design" content="' + meta + '"></head><body>' + key + '</body></html>')
+    }
+    const mixedFile = path.join(outDir, 'mixed.html')
+    fs.writeFileSync(mixedFile, buildPack({ screens: ['phone.html', 'tab.html'].map(key => ({ key, label: key })), read: readOf(mixed), kind: 'app', w: 390, h: 844 }).html)
+    await b.withPage({ url: pathToFileURL(mixedFile).href, w: 1400, h: 1250 }, async p => {
+      const waitPage = async key => {
+        let actual = ''
+        for (let i = 0; i < 40; i++) {
+          actual = await p.eval("(() => { const f = document.querySelector('iframe');return f && [document.querySelector('.dev').className, f.clientWidth, f.clientHeight].join('|') })()")
+          if (actual === key) break
+          await sleep(75)
+        }
+        return actual
+      }
+      const phone = 'dev k-app|390|844', tablet = 'dev k-tablet|820|1180'
+      check('混排演示从手机开始按原画幅显示', await waitPage(phone) === phone)
+      await p.eval("document.getElementById('next').click()")
+      check('混排演示切换到平板时重建视口和外框', await waitPage(tablet) === tablet)
+      await p.eval('history.back()')
+      check('混排演示后退还原手机外框和尺寸', await waitPage(phone) === phone)
+      await p.eval('history.forward()')
+      check('混排演示前进再次显示平板尺寸', await waitPage(tablet) === tablet)
+    })
     // 手机上打开手机的设计：不套外壳、铺满，工具条收起来
     await b.withPage({ url, w: 390, h: 760 }, async (p) => {
       await sleep(900)

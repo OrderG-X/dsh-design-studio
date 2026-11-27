@@ -6,6 +6,7 @@
  * 自动弹出只在这个会话正显示时生效；选中内容整理成的文字格式对。
  */
 import fs from 'node:fs'
+import { readDropFolder } from '../lib/drop-folder.js'
 
 const src = fs.readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
 
@@ -33,6 +34,9 @@ let fail = 0
 function check(name, ok, extra = '') {
   if (ok) { pass++; console.log(`✓ ${name}`) } else { fail++; console.log(`✗ ${name} ${extra}`) }
 }
+
+const missingIcons = [...new Set([...src.matchAll(/\bI\.(\w+)/g)].map(match => match[1]))].filter(key => typeof mod._test.KIND_ICON[key] !== 'function')
+check('工具栏、菜单和素材库只使用已注册的图标', !missingIcons.length, missingIcons.join(', '))
 
 // ── 样式表结构：花括号配对、普通规则里不再套规则（漏一个 } 后面几百条样式全被吞掉，界面整个走样） ──
 {
@@ -124,7 +128,7 @@ check('还没拿到状态（DSH 刚启动）：先空着，不闪空状态', !lo
 mod._test.poller('sEmpty').state = { url: '' }
 const emptyView = body.comp({ ...body.opts.inject('sEmpty') })
 const emptyText = text(emptyView)
-check('首页（2.0）：新建条含类型、尺寸、风格、打开 HTML 和加入对话，首页没有大输入框', !emptyText.includes('想做点什么') && ['类型', '尺寸', '风格', '打开 HTML', '加入对话'].every(x => emptyText.includes(x)) && !findEl(emptyView, el => el.type === 'textarea') && emptyText.includes('精选') && !emptyText.includes('风格库') && !emptyText.includes('从模板开始') && !emptyText.includes('输入文件路径'), emptyText)
+check('空首页只显示一张键盘可达的新建卡', !!findEl(emptyView, el => el.type === 'button' && el.props?.className === 'ddp-newcard new-design' && el.props['aria-haspopup'] === 'dialog') && !['打开 HTML', '最近设计', '精选'].some(label => emptyText.includes(label)) && !findEl(emptyView, el => el.type === 'textarea'), emptyText)
 // 「＋ → 打开 HTML…」那块小面板：网页版只能输路径 / 端口，桌面版多一个「浏览…」
 const { OpenHtmlPanel } = mod._test
 const webPanel = text(OpenHtmlPanel({ t: mod._test.makeT('zh'), sid: 's', browse: null, onClose: () => {} }))
@@ -153,8 +157,7 @@ check('首页：顶上三个页签「首页 / 素材库 / 我的」，首页选�
 const startBox = findEl(homeView, (el) => el.props && el.props.className === 'ddp-start')
 const kids = startBox ? [].concat(startBox.children || startBox.props.children || []).flat() : []
 const at = (cls) => kids.findIndex((k) => k && typeof k === 'object' && ((k.props && k.props.className === cls) || (typeof k.type === 'function' && k.type.name === cls)))
-const order = ['NewDesignBar', 'HomeWorks', 'HomeFeatured'].map(at)
-check('首页：新建条 → 最近设计 → 精选；旧的大标题、从模板开始、收起的地址框都没了', order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])) && ['ddp-hero', 'TplStart', 'ddp-ways', 'StyleWall'].every((x) => at(x) < 0), JSON.stringify(order))
+check('首页只挂载最近设计区，顶栏有新建菜单按钮', at('HomeWorks') >= 0 && ['ddp-newentry', 'HomeFeatured'].every(k => at(k) < 0) && !!findEl(bar, el => el.type === 'button' && el.props?.['aria-haspopup'] === 'menu'))
 const { checkStyle } = await import('../lib/gallery/policy.js')
 const invalidFavorites = mod._test.STYLES.flatMap((x) => checkStyle(mod._test.savableStyle(x)).filter((p) => p.code !== 'contrast').map((p) => x.id + '/' + p.x))
 check('20 套自带风格都符合收藏文件格式', mod._test.STYLES.length === 20 && !invalidFavorites.length, invalidFavorites.join(', '))
@@ -163,7 +166,7 @@ check('从收藏使用内置风格保留同一个风格 ID、字体和材质', w
 const mirrored = { id: 'orderg-x__warm', style: { c: {} } }
 const extra = { ...mirrored, id: 'community__warm' }
 check('社区风格只去掉自带同源副本，保留其他作者和新风格', mod._test.communityStyles({ styles: [mirrored, extra, { ...extra, id: 'orderg-x__new' }, { id: 'empty' }] }).map((e) => e.id).join(',') === 'community__warm,orderg-x__new')
-check('新建条的样板确认使用本地动词，和加入对话区分', mod._test.ZH.styleUse === '选用' && mod._test.EN.styleUse === 'Use style')
+check('新建入口的样板确认使用本地动词，和加入对话区分', mod._test.ZH.styleUse === '选用' && mod._test.EN.styleUse === 'Use style')
 check('社区风格按自身气质或已知标签归类，其余进入社区', [
   { style: { vibe: 'biz' } }, { tags: ['gallery', 'Eastern'] }, { tags: ['商业', 'min'] }, { tags: ['article'] }, {}
 ].map(mod._test.communityVibe).join(',') === 'biz,east,biz,community,community')
@@ -186,9 +189,9 @@ check('社区风格按自身气质或已知标签归类，其余进入社区', [
   const tabs = findEl(mine, (el) => el.props?.className?.includes('ddp-mineseg'))
   const buttons = tabs?.children.flat() || []
   buttons.find((button) => text(button) === '品牌')?.props.onClick()
-  check('作品加载时也能从我的进入品牌，收藏和外壳入口同时可见', opened === 'brand' && buttons.map(text).join(',') === '设计,收藏,品牌,外壳')
+  check('作品加载时也能从我的进入品牌，收藏和外壳入口同时可见', opened === 'brand' && buttons.map(text).join(',') === '设计,收藏,品牌' && !!findEl(mine, el => el.props?.className?.includes('dd-mine-more')))
 }
-// 新建条把配置合成一个 DSH 标签。
+// 新建入口把配置合成一个 DSH 标签。
 function findComp(el, name) {
   if (el == null || el === false || typeof el !== 'object') return null
   if (Array.isArray(el)) { for (const x of el) { const r = findComp(x, name); if (r) return r } return null }
@@ -200,22 +203,36 @@ const emptyEd = { querySelector: () => null, children: [{ textContent: '' }] }
 globalThis.document = { querySelectorAll: () => [emptyEd] }
 const sent = []
 const iaNew = { captureInsertion: () => ({ start: 0, end: 0 }), insertText: (x) => { sent.push(x); return true }, submit: () => sent.push('<submit>') }
-const barFor = (ia, t = body.opts.inject('sEmpty').t) => findComp(body.comp({ sid: 'sEmpty', t, inputActions: ia }), 'NewDesignBar')
+const barFor = (ia, t = body.opts.inject('sEmpty').t) => findComp(body.comp({ sid: 'sEmpty', t, inputActions: ia }), 'NewDesignDialog')
 const newBar = barFor(iaNew)
-const plusNames = newBar.props.plus.map(x => typeof x === 'string' ? '|' : x[2]).join(' ')
-check('新建条保留＋的四个入口', plusNames === '打开 HTML… 从设计包开始… | 参考图… 品牌设计系统…', plusNames)
+const formProps = { ...newBar.props, open: true }
+const form = newBar.type(formProps)
+const initial = form.type(form.props)
+const types = []
+findEl(initial, el => { if (el.props?.['data-kind']) types.push(el.props['data-kind']); return false })
+check('新建先列常用类型并提供更多类型', types.join() === mod._test.ASK_KINDS.slice(0,6).join() && !!findEl(initial, el => el.props?.className?.includes('new-more-types')))
+check('初始选中网页、1280×800 和让 AI 挑，可加入对话', !!findEl(initial, el => el.props?.['data-kind'] === 'web' && el.props['aria-pressed']) &&
+  !!findEl(initial, el => el.type === 'button' && el.props['aria-pressed'] && el.props['aria-label'] === '默认 · 1280×800') && text(initial).includes('让 AI 挑') &&
+  !!findEl(initial, el => el.type === 'button' && !el.props.disabled && text(el) === '加入对话'))
+const plusNames = findComp(bar, 'HomeMore').props.items.map(x => x[1])
+check('首页顶栏含独立文件夹入口，新建面板有自己的参考图入口', plusNames.join(' ') === '新建设计 打开 HTML… 打开设计文件夹 从设计包开始… 参考图… 品牌设计系统…' && text(initial).includes(plusNames[4]) && [plusNames[3], plusNames[5]].every(name => !text(initial).includes(name)))
 for (const lang of ['zh', 'en']) {
   const t = mod._test.makeT(lang === 'zh' ? {} : { locale: { bind: () => key => mod._test.EN[key] } })
   const style = mod._test.STYLES.find(x => x.id === 'warm')
-  barFor(iaNew, t).props.onAdd({ kind: 'framed', size: [460, 640], style, frame: { id: 'demo-popup', name: 'Demo' } })
+  const references = ['a.png', 'b.png'].map(path => mod._test.formatRef(t, { path, w: 30, h: 40, palette: { colors: [], light: true }, kind: 'framed', hasDesign: false }).trim())
+  barFor(iaNew, t).props.onAdd({ references, kind: 'framed', size: [460, 640], style, frame: { id: 'demo-popup', name: 'Demo' } })
   const contents = sent.at(-1).trim()
   const chip = mod._test.chipOf(contents, t)
   const ranges = mod._test.chipRanges(contents + '\n\n补充说明')
   check('新设计整段识别为一个标签，保留尺寸、外壳和完整风格，用户补充在标签外（' + lang + '）',
-    t('lang') === lang && chip?.label.includes('460×640') && contents.includes('demo-popup') && contents.includes(style.c.primary) && ranges.length === 1 && ranges[0].end === contents.length, contents)
+    t('lang') === lang && chip?.label.includes('460×640') && references.every(ref => contents.includes(ref)) && contents.includes('demo-popup') && contents.includes(style.c.primary) && ranges.length === 1 && ranges[0].end === contents.length, contents)
 }
 await new Promise(r => setTimeout(r, 150))
 check('首页加入两次只插入两段，无自动发送', sent.length === 2 && !sent.includes('<submit>'), JSON.stringify(sent))
+sent.length = 0
+newBar.props.onAdd({ kind: 'web', size: [1280,800], devices: ['390x844','820x1180'], folder: '/Designs/Brand' })
+const deviceChip = mod._test.chipOf(sent[0], formProps.t)
+check('新设计标签显示设备数量，卡片和正文包含全部尺寸及存放目录', deviceChip?.label.includes('2 台设备') && JSON.stringify(deviceChip.items()).includes('390×844, 820×1180') && sent[0].includes('/Designs/Brand'))
 sent.length = 0
 newBar.props.onAdd({ kind: 'diagram', size: [1600, 1000], dg: 'proposal' })
 check('路线图包含所选图种', sent[0].includes('类型：路线图·导图 · 技术路线图（申报书）') && !sent[0].includes('〔风格〕'), sent[0])
@@ -265,8 +282,8 @@ let out = formatPick(el, fileSt)
 const lines = out.trim().split('\n')
 check('元素：第一行是标记 + 名字 + 文字', lines[0] === '〔选中元素〕a.btn-order「立即点单 →」', lines[0])
 check('元素：带文件、位置、HTML', lines[1].startsWith('文件：') && lines[2] === '位置：section.hero > div.actions > a.btn-order' && lines[3].startsWith('HTML：<a'))
-const styleLine = lines.find((l) => l.startsWith('样式：'))
-check('元素：样式带尺寸、最多 6 项、按常用顺序', styleLine.startsWith('样式：165×56 · color:') && styleLine.split(' · ').length === 7 && !styleLine.includes('gap'), styleLine)
+const styleLine = lines.find((l) => l.startsWith('元素样式：'))
+check('元素：样式带尺寸、最多 6 项、按常用顺序', styleLine.startsWith('元素样式：165×56 · color:') && styleLine.split(' · ').length === 7 && !styleLine.includes('gap'), styleLine)
 check('元素：没有组件信息就不写那行', !out.includes('组件：'))
 
 out = formatPick({ ...el, text: '一'.repeat(40), source: { component: 'OrderButton', file: 'src/Hero.tsx:42', framework: 'React' } }, proxySt)
@@ -324,6 +341,15 @@ check('首页风格面板不被下面的「接着做」盖住（入场动画留�
 check('页面 meta：类型 + 尺寸', JSON.stringify(parseMeta('poster 1080x1920')) === JSON.stringify({ kind: 'poster', size: '1080x1920', os: '' }))
 check('页面 meta：别名、乱写', parseMeta('mobile').kind === 'app' && parseMeta('hello').kind === '' && parseMeta('').size === '')
 check('嵌入式小屏：画幅每边 64 起，别的类型太小还是退回默认', sizeOf('160x80', 'embedded').join('x') === '160x80' && sizeOf('160x80', 'web').join('x') === '1280x800' && sizeOf('60x60', 'embedded').join('x') === '800x480')
+const { sizeOf: toolSize, designOf } = await import('../lib/look.js')
+{
+  const sizes = mod._test.pageSizes('embedded', [480,272])
+  check('480×272 页面仅把自己的尺寸标为默认，点选它会清除自定义', sizes.grid.filter(([w,h]) => sizes.isDefault(w,h)).length === 1 && sizes.pick(480,272) === '' && sizes.pick(800,480) === '800x480')
+  const odd = mod._test.pageSizes('embedded', [410,288])
+  check('页面默认尺寸在预设外时仍可点回', odd.grid.some(([w,h]) => w === 410 && h === 288) && odd.pick(410,288) === '')
+}
+check('画布、交接、比对接受相同的嵌入式尺寸', ['64x64','480x272','4096x2160','8000x8000'].every(s =>
+  [sizeOf(s,'embedded'),designOf({kind:'embedded'},() => s).size,toolSize(s,'embedded')].every(v => v.join('x') === s)) && !toolSize('8001x100','embedded') && sizeOf('8001x100','embedded').join('x') === '800x480')
 check('尺寸：没给就按类型默认', sizeOf('', 'app').join('x') === '390x844' && sizeOf('1080x1920', 'poster').join('x') === '1080x1920' && sizeOf('9x9', 'web').join('x') === '1280x800')
 let L = layoutGrid(4, 412, 866, 880, 570)
 check('四屏手机在宽舞台上排成一行', L.cols === 4 && L.rows === 1, JSON.stringify({ cols: L.cols, z: L.z }))
@@ -870,6 +896,7 @@ check('中文 / 英文翻译都拿得到', tZ('chipMark') === '标注图' && tE(
   check('文案：同一套里没有重复的键', !dup.length, dup.join(' '))
 }
 const W = '文件：/d/home.html'
+check('微调选项被模型移除后，仍可把草稿值加入对话', formatTweaks(tZ, [], { oldGap: 24 }).includes('oldGap → 24'))
 const issue = { type: 'contrast', sel: 'p.tip', text: '小字', fg: '#cccccc', bg: '#ffffff', ratio: 1.6, size: 12 }
 for (const [tt, lang] of [[tZ, '中文'], [tE, '英文']]) {
   const cases = [
@@ -1030,7 +1057,7 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
 {
   const { dragKind, droppedOf } = mod._test
   const it = (type, name, dir = false) => ({ kind: 'file', type, getAsFile: () => ({ name, type }), webkitGetAsEntry: () => ({ isDirectory: dir }) })
-  check('拖着时：网页版拖 HTML → web（提示输路径）', dragKind({ items: [it('text/html', 'a.html')] }) === 'web')
+  check('拖着时：网页版拖 HTML → page（读取内容）', dragKind({ items: [it('text/html', 'a.html')] }) === 'page')
   globalThis.__DSH_HOST_PATHS__ = { pathFor: () => '' }
   check('拖着时：桌面版拖 HTML → page；没类型的（文件夹）→ maybe；图片 → image；别的 → other',
     dragKind({ items: [it('text/html', 'a.html')] }) === 'page' && dragKind({ items: [it('', 'site', true)] }) === 'maybe'
@@ -1040,9 +1067,19 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
   const webImg = [{ kind: 'string', type: 'text/uri-list' }, { kind: 'string', type: 'text/html' }, it('', '')]
   check('拖着时：从网页拖一张图 → image（不是「打开这个页面」）；Finder 拖文件夹照旧 maybe', dragKind({ items: webImg }) === 'image' && dragKind({ items: [it('', 'site', true)] }) === 'maybe')
   delete globalThis.__DSH_HOST_PATHS__
+  const directory = (name, batches) => ({ name, isDirectory: true, createReader: () => {
+    let at = 0
+    return { readEntries: done => done(batches[at++] || []) }
+  } })
+  const file = name => ({ name, file: done => done({ name, size: 12 }) })
+  const files = await readDropFolder(directory('design', [[file('index.html'), directory('.git', [[file('config')]])],
+    [directory('images', [[file('my logo.svg')]])]]))
+  check('拖入文件夹读完多批次，保留嵌套资源路径', files.map(f => f.path).join('|') === 'index.html|images/my logo.svg')
   const d1 = droppedOf({ items: [it('image/png', 'ref.png'), it('', 'site', true)] })
   const d2 = droppedOf({ items: [it('', 'page.HTM')] })
   const d3 = droppedOf({ items: [it('text/plain', 'a.txt')] })
+  const mixed = droppedOf({ items: [it('', 'work', true), it('text/html', 'view.html'), it('application/zip', 'project.zip'), it('image/png', 'photo.png'), it('text/plain', 'notes.txt')] })
+  check('混合拖放列出所有设计、保留参考图，并列出不支持的文件', mixed.designs.map(d => d.page.name).join() === 'work,view.html,project.zip' && mixed.images[0]?.name === 'photo.png' && mixed.skipped.includes('notes.txt'))
   const d4 = droppedOf({ files: [{ name: 'b.html', type: 'text/html' }] })
   check('松手：文件夹优先打开、图片另记；.HTM 大写也认；别的文件什么都不开；没有 items 用 files',
     d1.page && d1.page.name === 'site' && d1.dir && d1.image && d1.image.name === 'ref.png'
@@ -1107,6 +1144,16 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
   check('边写边看：没有草稿 → 只有占位', !findComp(view({ url: '', turn: true, kind: 'app', tool: 'read_file' }), 'FitDraft'))
   check('边写边看：不在生成了（草稿是上一轮的）→ 不放', !findComp(view({ url: '', turn: false, kind: 'app', draft: { key: 'menu.html', url: DU } }), 'FitDraft'))
   check('占位拿到鼠标该不该动的拍子（pulse）', typeof findComp(vd, 'GhostDraw').props.pulse === 'number')
+  const media = globalThis.matchMedia
+  try {
+    globalThis.matchMedia = q => ({ matches: q === '(prefers-reduced-motion: reduce)' })
+    const still = view({ url: '', turn: true, kind: 'app', draft: { key: 'menu.html', url: DU } })
+    const image = findEl(still, el => el.type === 'img' && el.props.src?.endsWith('wait-creating.webp'))
+    check('减弱动效：静态插画替代等待光标，真实草稿仍覆盖在上层', !!image && !findComp(still, 'GhostDraw') && findComp(still, 'FitDraft')?.props.url === DU)
+  } finally {
+    if (media === undefined) delete globalThis.matchMedia
+    else globalThis.matchMedia = media
+  }
   // 整页一下子到（模型服务把参数憋到最后）：真文件马上落地，草稿先放完再换——画布上真的那块先不摆，草稿在占位那格里放
   const O = 'http://127.0.0.1:5'
   const cv = (x) => findComp(view({ url: O + '/home.html', turn: true, kind: 'app', view: 'canvas', target: { kind: 'file', root: '/d', file: '/d/home.html' }, origin: O,
@@ -1207,6 +1254,35 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
   check('试穿：没有公共样式表 → 一个都不认（界面上只能让 AI 换）', c.shared === 0 && c.n === 0)
   const d = tryOnVars([tk('--color-bg', '#fff'), tk('--color-olive', '#556b2f'), tk('--radius', '0px'), tk('--shadow-md', '0 1px 2px #000')], STYLES.find((x) => x.id === 'editorial'))
   check('试穿：主色变量名太特别认不出 → roles 里没有 primary（界面说主色不会变）；卡上没阴影就全去掉；设计没圆角时直接用卡上的', !d.roles.includes('primary') && d.vars['--shadow-md'] === 'none' && d.vars['--radius'] === '2px' && !('--color-olive' in d.vars), JSON.stringify(d))
+}
+
+{
+  const { selectedPages, directionalPage, positionedGrid, recordChange, undoHistory, replayChange, screenClip, designIdentity, designTarget } = mod._test
+  const t = mod._test.makeT({})
+  check('选屏 Shift 取消主选时回到最近成员', selectedPages(selectedPages(['a'],'b',true),'b',true).join()==='a' && selectedPages(['a'],'',false).length===0)
+  const cells = [{key:'a',x:0,y:0,w:60,h:80},{key:'b',x:120,y:0,w:80,h:40},{key:'c',x:120,y:40,w:80,h:40}]
+  check('方向键按混合画幅中心距离和稳定页序换屏', directionalPage(cells,'a','ArrowRight')==='b' && directionalPage(cells,'a','ArrowLeft')==='a')
+  const grid = positionedGrid({pos:[{x:0,y:0},{x:120,y:0}]}, cells.slice(0,2), [[60,80],[80,40]], {a:{x:120,y:-30}})
+  check('手工位置与新屏布局不重叠，负坐标参与适配', grid.y===-30 && grid.pos[1].x>=180 && grid.bw>=140)
+  const a=undoHistory('test-design-a'), b=undoHistory('test-design-b'), applied=[]
+  for (const id of ['text','ink','layout','layout']) recordChange({id, designId:'test-design-a',label:id})
+  check('写回回执按设计隔离，同一事务只记录一次',a.undo.length===3 && !b.undo.length)
+  try { await replayChange(a,false,()=>{ throw Error('changed') }) } catch {}
+  check('外部冲突保留撤销栈顶，释放写入锁',a.undo.at(-1).id==='layout' && !a.writing && !a.redo.length)
+  await replayChange(a,false,it=>applied.push(it.id))
+  await replayChange(a,false,it=>applied.push(it.id))
+  await replayChange(a,true,it=>applied.push(it.id))
+  recordChange({id:'settings',designId:'test-design-a'})
+  check('跨工具的操作按完成顺序撤销重做，新操作清重做',applied.join()==='layout,ink,ink' && a.undo.at(-1).id==='settings' && !a.redo.length)
+  const delayed = undoHistory('out-of-order')
+  for (const rev of [2,1]) recordChange({id:String(rev),designId:'out-of-order',afterRev:rev})
+  check('迟到的旧回执不会越过新事务',delayed.undo.map(x=>x.id).join()==='1,2')
+  await replayChange(delayed,false,()=>recordChange({id:'3',designId:'out-of-order',afterRev:3}))
+  check('撤销期间新写入使被分叉的重做失效',!delayed.redo.length && delayed.undo.at(-1).id==='3')
+  check('剪贴板使用本次实际数据，普通文本不触发屏粘贴',screenClip('','normal')==='' && screenClip('','dsh-studio-screens:v1:abc')==='abc' && screenClip('{"version":1,"clipId":"real"}','dsh-studio-screens:v1:stale')==='real')
+  check('稳定设计身份优先于会话，同目录单文件分别绑定',designIdentity({designId:'stable'})==='stable' && designTarget({targetKey:'opaque'})==='opaque' && designIdentity({target:{kind:'file',root:'/d',file:'/d/a.html'}})!==designIdentity({target:{kind:'file',root:'/d',file:'/d/b.html'}}))
+  check('品牌、设备入口名字各自说明结果',new Set(['sysApply','brandExtract','adaptSelected'].map(t)).size===3 && !['sysApply','brandExtract','adaptSelected'].some(k=>t(k)==='加入对话'))
+  check('结果提示精简，保留打包现用按钮名称',t('newPutDone')==='已加入对话' && t('fullFav').includes('300') && t('shSubErr_notShared').includes(t('shGo')) && t('attachedRefs',{names:'ref.png'}).includes('作为参考图'))
 }
 
 console.log(`\n${pass} 通过，${fail} 失败`)

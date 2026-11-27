@@ -167,7 +167,7 @@ const call = (name, body) => new Promise((resolve, reject) => {
 const site = path.join(tmp, 'site')
 fs.mkdirSync(site)
 fs.writeFileSync(path.join(site, 'home.html'), '<!doctype html><title>首页</title><p>hi</p>')
-const opened = await call('open', { session: 's1', target: path.join(site, 'home.html') })
+const opened = await call('open', { session: 's1', target: site })
 check('接口：先打开一个设计目录', opened.status === 200, JSON.stringify(opened.body))
 const page = { jpg: JPG.toString('base64'), w: 390, h: 844, title: '首页', links: [{ x: 0, y: 0, w: 100, h: 40, to: 1 }] }
 let r = await call('doc', { session: 's1', format: 'pdf', name: '咖啡/外带 App', pages: [page, page] })
@@ -242,10 +242,11 @@ check('接口：页面尺寸不像话就按图片的一半算', r.status === 200
     const t = new Date(Date.now() - (100 - i) * 1000)
     fs.utimesSync(f, t, t)
   }
-  await call('open', { session: 'm1', target: path.join(many, 's64.html') })
+  const openedMany = await call('open', { session: 'm1', target: many })
+  await call('view', { session: 'm1', targetKey: openedMany.body.targetKey, focus: 's64.html' })
   r = await call('hidden', { session: 'm1' })
   const hid = (r.body.list || []).filter((x) => x.hidden)
-  check('收起来的屏：给导出用的全部 65 屏，按先后、带标题和这套设计的 key，最早的 5 屏标着收起来', r.status === 200 && r.body.target === `file|${many}` && r.body.list.length === 65 && r.body.list[0].key === 's00.html' && r.body.list[0].title === '第 0 屏' && r.body.list[64].key === 's64.html' && hid.length === 5 && hid[4].key === 's04.html', JSON.stringify(r.body).slice(0, 300))
+  check('收起来的屏：给导出用的全部 65 屏，按先后、带标题和这套设计的 key，最早的 5 屏标着收起来', r.status === 200 && r.body.target === openedMany.body.targetKey && r.body.list.length === 65 && r.body.list[0].key === 's00.html' && r.body.list[0].title === '第 0 屏' && r.body.list[64].key === 's64.html' && hid.length === 5 && hid[4].key === 's04.html', JSON.stringify(r.body).slice(0, 300))
   fs.renameSync(path.join(many, 's02.html'), path.join(many, 's02b.html'))
   r = await call('hidden', { session: 'm1' })
   check('收起来的屏：改了名的马上认（不靠右侧栏记的）', r.body.list.some((x) => x.key === 's02b.html') && !r.body.list.some((x) => x.key === 's02.html') && r.body.list.length === 65, JSON.stringify(r.body.list.slice(0, 6)))

@@ -54,6 +54,7 @@
     "cordis.patch.yml",
     "README.md",
     "README.en.md",
+    "assets/art/*.webp",
     "assets/hero-sm.jpg",
     "assets/demo.gif", "assets/showcase", "assets/motion", "THIRD_PARTY_NOTICES.md",
     "gallery-seed"

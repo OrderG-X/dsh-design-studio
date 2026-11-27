@@ -206,7 +206,7 @@ if (process.platform !== 'win32') {
 {
   const history = createHistory({ base: path.join(tmp, 'history'), log: () => {} })
   const tracker = createTracker({ open: async () => ({ origin: 'http://127.0.0.1:1', url: 'http://127.0.0.1:1/home.html' }), log: () => {}, history, store: { load: () => ({}), save: () => {} }, alive: () => true })
-  await tracker.setTarget('s1', parseTarget(path.join(dir, 'home.html')), { source: 'user', popup: false })
+  await tracker.setTarget('s1', parseTarget(dir), { source: 'user', popup: false })
   const before = tracker.versions('s1').length
   const r = tracker.editDir('s1', (root) => applyTweaks(root, { density: 1.3 }), (x) => `调节：${x.changed.map((c) => c.label).join()}`)
   const vs = tracker.versions('s1')

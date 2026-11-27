@@ -1,0 +1,435 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { createLibrary } from '../lib/works.js'
+import { createLibraryRoutes } from '../lib/gallery/routes.js'
+import { createHub } from '../lib/serve.js'
+import { atomicWrite } from '../lib/design-transactions.js'
+import { createTracker, parseTarget } from '../lib/core.js'
+import { createHistory } from '../lib/history.js'
+import { applyTweaks } from '../lib/tweaks.js'
+import { savePages, patchPages, readPages } from '../lib/page-settings.js'
+import { packDesign, zipOf } from '../lib/gallery/pack.js'
+import { readZip } from '../lib/gallery/zip.js'
+import { preparePack, installPack } from '../lib/gallery/use.js'
+import { pickedDest, projectFor } from '../lib/handoff.js'
+
+const fixture = t => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'studio-edit-')))
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }))
+  const root = path.join(tmp, 'design')
+  fs.mkdirSync(root)
+  return { tmp, root, write: (key, bytes) => fs.writeFileSync(path.join(root, key), bytes) }
+}
+const page = (kind, title) => '<!doctype html><html><head><meta name="dsh-design" content="' + kind + '"><title>' + title + ' · Studio</title></head><body><p>Example</p></body></html>'
+const open = async () => ({ origin: 'http://127.0.0.1:46223' })
+
+test('a shared-rule edit and a token edit keep every original when one backup is unreadable', async t => {
+  const { tmp, root, write } = fixture(t)
+  const css = ':root{--brand:#123456}\n.thing{color:red}'
+  const html = '<html><body><p class="thing" style="color:blue">A</p></body></html>'
+  write('a.html', html)
+  write('tokens.css', css)
+  const history = createHistory({ base: path.join(tmp, 'versions') })
+  const tk = createTracker({ open, history })
+  await tk.setTarget('s', parseTarget(root), { source: 'user' })
+  const v = history.snapshot(root) || history.list(root)[0]
+  write('tokens.css', css + 'b{}')
+  history.snapshot(root)
+  write('tokens.css', css)
+  assert.ok(history.verifyBackup(root, ['a.html', 'tokens.css']), 'a matching older snapshot is enough')
+  const backup = history.fileOf(root, v.n, 'tokens.css')
+  fs.writeFileSync(backup, 'broken')
+  assert.equal(history.verifyBackup(root, ['a.html', 'tokens.css']), false)
+  const before = fs.readFileSync(path.join(root, 'tokens.css'), 'utf8')
+  const r = tk.editRule('s', { key: 'a.html', file: path.join(root, 'tokens.css'), sel: '.thing', css: { color: '#abcdef' }, loc: { tag: 'p', n: 0, total: 1, cls: ['thing'] } })
+  assert.equal(r.reason, 'backup')
+  assert.equal(fs.readFileSync(path.join(root, 'a.html'), 'utf8'), html)
+  let preparedFonts = false
+  const changeTokens = () => applyTweaks(root, {}, { '--brand': '#888888' }, { beforeWrite: () => { preparedFonts = true } })
+  assert.equal(tk.editDir('s', changeTokens, 'slide', root, -1).reason, 'changed')
+  assert.equal(tk.editDir('s', changeTokens, 'slide', root).reason, 'backup')
+  assert.equal(preparedFonts, false)
+  assert.equal(fs.readFileSync(path.join(root, 'tokens.css'), 'utf8'), before)
+  fs.renameSync(path.join(root, 'a.html'), path.join(root, 'moved.html'))
+  assert.equal(tk.editRule('s', { key: 'a.html', file: path.join(root, 'tokens.css'), sel: '.thing', css: { color: '#ffffff' } }).reason, 'changed')
+  assert.equal(fs.readFileSync(path.join(root, 'tokens.css'), 'utf8'), before)
+})
+
+test('local ZIP round trip retains validated settings for included pages and device conflicts are detected', t => {
+  const { tmp, root, write } = fixture(t)
+  const screens = ['a.html', 'b.html']
+  const a = { original: { kind: 'app', size: '390x844' }, current: { kind: 'app', size: '393x852' } }
+  const b = { original: { kind: 'tablet', size: '820x1180' }, followSource: true }
+  const devices = ['390x844', '820x1180']
+  write('a.html', page('app 390x844', 'Phone'))
+  write('b.html', page('tablet 820x1180', 'Tablet'))
+  const doc = { screens: { 'a.html': { ...a, privateDraft: 'secret' }, 'b.html': b, 'missing.html': a }, devices }
+  savePages(root, doc)
+  assert.throws(() => patchPages(doc, screens, { expectedDevices: ['884x1104'], devices: [] }), /设备组合已更新/)
+  assert.deepEqual(patchPages(doc, screens, { expectedDevices: devices, devices: [devices[1]] }).devices, [devices[1]])
+  const packed = packDesign(root, { screens })
+  assert.ok(packed.ok, JSON.stringify(packed.errors))
+  const files = readZip(zipOf(packed)).files
+  assert.ok(!files.some(f => f.path === 'page-settings.json'))
+  const m = files.find(f => f.path === 'design.json')
+  assert.ok(!m.data.includes('secret') && !m.data.includes('missing.html'))
+  assert.throws(() => preparePack(files, { localZip: false }))
+  const options = { base: tmp, name: 'Imported', trust: 'zip', from: { zip: 'input.zip' } }
+  const { dir } = installPack(preparePack(files), options)
+  assert.deepEqual(readPages(dir), { screens: { 'a.html': a, 'b.html': b }, devices })
+  const legacy = JSON.parse(m.data)
+  delete legacy.pageSettings
+  const old = installPack(preparePack(files.map(f => f === m ? { ...m, data: Buffer.from(JSON.stringify(legacy)) } : f)), options)
+  assert.deepEqual(readPages(old.dir), {})
+  assert.match(fs.readFileSync(path.join(old.dir, 'b.html'), 'utf8'), /tablet 820x1180/)
+})
+
+test('restoring a renamed page respects whether the user selected its folder or a single file', async t => {
+  const { root, write } = fixture(t)
+  write('a.html', page('app', 'Old'))
+  let saved
+  const store = { load: () => saved, save: value => { saved = structuredClone(value) } }
+  const tracker = createTracker({ open, store })
+  const old = path.join(root, 'a.html')
+  await tracker.setTarget('folder', parseTarget(root), { source: 'user' })
+  await tracker.setTarget('file', parseTarget(old), { source: 'user' })
+  fs.renameSync(old, path.join(root, 'renamed.html'))
+  const next = createTracker({ open, store })
+  next.snapshot('folder')
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(next.snapshot('folder').target.file, path.join(root, 'renamed.html'))
+  assert.equal(next.snapshot('file').target, null)
+  assert.equal(next.snapshot('file').missingTarget, old)
+  assert.equal(saved.file.target.file, old)
+})
+
+test('observable progress and a completed text question are distinct from a question card', () => {
+  let clock = 1000000
+  const tk = createTracker({ open, now: () => clock })
+  const emit = (type, data = {}) => tk.observe('s', { type, time: clock, data })
+  emit('turn/start')
+  clock += 31000
+  assert.equal(tk.snapshot('s').progressAt, 1000000)
+  emit('assistant/message', { message: { content: [{ type: 'text', text: '你想用蓝色吗？' }] } })
+  assert.equal(tk.snapshot('s').progressAt, clock)
+  emit('turn/end', { reason: { kind: 'completed' } })
+  assert.equal(tk.snapshot('s').textQuestion, true)
+  assert.equal(tk.snapshot('s').asking, false)
+  emit('turn/start')
+  assert.equal(tk.snapshot('s').textQuestion, false)
+})
+
+test('a handoff destination whose parent is now a file is replaced by a usable folder', t => {
+  const { tmp, root } = fixture(t)
+  const gone = path.join(tmp, 'now-a-file')
+  fs.mkdirSync(gone)
+  assert.equal(projectFor(gone).destExists, true)
+  fs.rmdirSync(gone)
+  assert.equal(projectFor(gone).destExists, false)
+  fs.writeFileSync(gone, 'content')
+  assert.equal(pickedDest(path.join(gone, 'child'), root).dest, path.join(tmp, 'design-app'))
+  assert.equal(pickedDest(path.join(tmp, 'new-code'), root).dest, path.join(tmp, 'new-code'))
+})
+
+test('file, sibling and directory have independent identities, settings, pages and histories', async t => {
+  const { tmp, root, write } = fixture(t)
+  write('a.html', '<meta name="dsh-design" content="app 390x844"><link rel="stylesheet" href="a.css"><img src="a.svg"><a href="b.html">A</a>')
+  write('b.html', page('web 1280x800', 'B'))
+  write('a.css', 'body{color:red}')
+  write('a.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>')
+  let data
+  const store = { load: () => data, save: value => { data = structuredClone(value) } }
+  const history = createHistory({ base: path.join(tmp, 'versions') })
+  const opts = { open, history, store, transactionBase: path.join(tmp, 'transactions') }
+  const tracker = createTracker(opts)
+  await tracker.setTarget('a', parseTarget(path.join(root, 'a.html')), { source: 'user' })
+  const a = tracker.snapshot('a')
+  assert.equal(a.scope, 'file')
+  assert.deepEqual(a.pages, ['a.html'])
+  assert.deepEqual(a.writableKeys, ['a.html'])
+  assert.equal(a.assetRoot, root)
+  assert.equal(fs.existsSync(path.join(root, 'page-settings.json')), false)
+  tracker.keepVersion('a', 'A')
+  const v1 = tracker.versions('a')[0]
+  assert.equal(v1.viewports['a.html'].kind, 'app')
+  assert.deepEqual([...history.contents(a.target, history.find(a.target, v1.n, v1.at)).keys()].sort(), ['a.css', 'a.html', 'a.svg'])
+  await tracker.setTarget('b', parseTarget(path.join(root, 'b.html')), { source: 'user' })
+  await tracker.setTarget('d', parseTarget(root), { source: 'user' })
+  assert.equal(new Set(['a', 'b', 'd'].map(id => tracker.snapshot(id).designId)).size, 3)
+  assert.deepEqual(tracker.snapshot('d').pages, ['a.html', 'b.html'])
+  const directorySettings = fs.readFileSync(path.join(root, 'page-settings.json'), 'utf8')
+  await tracker.setTarget('a', parseTarget(path.join(root, 'b.html')), { source: 'tool', kind: 'web' })
+  assert.equal(tracker.snapshot('a').designId, a.designId)
+  assert.equal(tracker.snapshot('a').focus, 'a.html')
+  assert.equal(tracker.editText('a', { key: 'b.html', before: 'Example', after: 'Wrong' }).reason, 'no-screen')
+  assert.equal(tracker.editDir('a', () => assert.fail('directory writer ran'), 'shared change', root).reason, 'scope')
+  await assert.rejects(tracker.setView('a', { focus: 'b.html' }), /没有这一屏/)
+  await assert.rejects(tracker.setView('a', { settings: { target: 'file|' + root, devices: [] } }), /设计已切换/)
+  const changed = await tracker.setView('a', { targetKey: a.targetKey, settings: { page: 'a.html', current: { kind: 'web', size: '1200x800' }, devices: [] } })
+  assert.equal(changed.change.designId, a.designId)
+  assert.equal(fs.readFileSync(path.join(root, 'page-settings.json'), 'utf8'), directorySettings)
+  assert.equal(tracker.versions('a')[0].viewports['a.html'].kind, 'web')
+  assert.deepEqual(tracker.versions('a')[0].devices, [])
+  assert.equal(tracker.versions('a')[1].viewports['a.html'].kind, 'app')
+  const rebuilt = createTracker(opts)
+  assert.equal((await rebuilt.readySnapshot('a')).pageSettings.screens['a.html'].current.kind, 'web')
+  assert.equal((await rebuilt.readySnapshot('b')).pageSettings.devices, undefined)
+  const alias = path.join(tmp, 'alias')
+  fs.symlinkSync(root, alias, 'dir')
+  await rebuilt.setTarget('alias', parseTarget(path.join(alias, 'a.html')), { source: 'user' })
+  assert.equal(rebuilt.snapshot('alias').designId, a.designId)
+})
+
+test('restore revalidates the inventory, archives owned pages and replays file bytes and focus', async t => {
+  const { tmp, root, write } = fixture(t)
+  write('a.html', page('app 390x844', 'A'))
+  const history = createHistory({ base: path.join(tmp, 'versions') })
+  const tracker = createTracker({ open, history, transactionBase: path.join(tmp, 'transactions') })
+  await tracker.setTarget('s', parseTarget(root), { source: 'user' })
+  const { targetKey } = tracker.snapshot('s')
+  tracker.keepVersion('s', 'old')
+  const old = tracker.versions('s')[0]
+  const version = { targetKey, at: old.at }
+  write('a.html', page('app 390x844', 'A changed'))
+  write('b.html', page('tablet 820x1180', 'B'))
+  write('private.txt', 'keep')
+  write('unregistered.html', '<p>other project</p>')
+  assert.throws(() => tracker.restoreVersion('s', old.n, { ...version, op: 'plan' }), /unregistered\.html/)
+  fs.unlinkSync(path.join(root, 'unregistered.html'))
+  tracker.changed(root, ['a.html', 'b.html'])
+  await tracker.setView('s', { focus: 'b.html', targetKey })
+  await tracker.setView('s', { targetKey, settings: { page: 'b.html', current: { kind: 'web', size: '1200x800' } } })
+  const plan = tracker.restoreVersion('s', old.n, { ...version, op: 'plan' })
+  assert.deepEqual(plan.archive, ['b.html'])
+  assert.deepEqual(plan.overwrite, ['a.html', 'page-settings.json'])
+  write('a.html', page('app 390x844', 'Raced edit'))
+  assert.throws(() => tracker.restoreVersion('s', old.n, { ...version, planId: plan.planId }), /范围已更新/)
+  const approved = tracker.restoreVersion('s', old.n, { ...version, op: 'plan' })
+  tracker.observe('s', { type: 'turn/start' })
+  assert.throws(() => tracker.restoreVersion('s', old.n, { ...version, planId: approved.planId }), /模型正在写/)
+  tracker.observe('s', { type: 'turn/end' })
+  const restored = tracker.restoreVersion('s', old.n, { ...version, planId: approved.planId, requestId: 'restore' })
+  assert.deepEqual(restored.state.pages, ['a.html'])
+  assert.equal(restored.state.focus, 'a.html')
+  assert.equal(fs.readFileSync(path.join(root, 'private.txt'), 'utf8'), 'keep')
+  assert.equal(fs.existsSync(path.join(root, 'b.html')), false)
+  const undo = { targetKey, changeId: restored.change.id, direction: 'undo', requestId: 'undo' }
+  const undone = tracker.replay('s', undo)
+  assert.equal(undone.state.focus, 'b.html')
+  assert.equal(undone.state.pageSettings.screens['b.html'].current.kind, 'web')
+  assert.equal(tracker.replay('s', undo).change.id, undone.change.id)
+  write('b.html', '<p>external edit</p>')
+  assert.equal(tracker.replay('s', { ...undo, direction: 'redo', requestId: 'redo' }).reason, 'changed')
+  assert.equal(fs.readFileSync(path.join(root, 'b.html'), 'utf8'), '<p>external edit</p>')
+  assert.equal(tracker.restoreVersion('s', old.n, { ...version, planId: approved.planId, requestId: 'restore' }).change.id, restored.change.id)
+})
+
+test('screen paste, layout and removing the last group are recoverable', async t => {
+  const { tmp, root, write } = fixture(t)
+  const source = '<meta name="dsh-design" content="app 390x844"><link rel="stylesheet" href="local.css"><a href="b.html">A</a>'
+  write('a.html', source)
+  write('b.html', page('web 1200x800', 'B'))
+  const history = createHistory({ base: path.join(tmp, 'versions') })
+  let data
+  const store = { load: () => data, save: value => { data = structuredClone(value) } }
+  const opts = { open, history, store, transactionBase: path.join(tmp, 'transactions') }
+  const tracker = createTracker(opts)
+  await tracker.setTarget('s', parseTarget(root), { source: 'user' })
+  const { targetKey } = tracker.snapshot('s')
+  const run = (op, fields) => tracker.screenop('s', { targetKey, expectedRev: tracker.snapshot('s').rev, op, ...fields })
+  const layout = tracker.layout('s', { targetKey, expectedLayoutRev: 0, requestId: 'layout-1', positions: { 'a.html': { x: 30, y: -20 } } })
+  assert.equal(layout.state.layoutRev, 1)
+  assert.equal(tracker.layout('s', { targetKey, expectedLayoutRev: 0, positions: {} }).reason, 'changed')
+  const copy = run('copy', { keys: ['b.html', 'a.html'] })
+  assert.deepEqual(copy.keys, ['a.html', 'b.html'])
+  const paste = run('paste', { clipId: copy.clipId, requestId: 'paste-one' })
+  assert.deepEqual(paste.newKeys, ['a-copy.html', 'b-copy.html'])
+  assert.equal(fs.readFileSync(path.join(root, 'a-copy.html'), 'utf8'), source)
+  assert.deepEqual(paste.state.positions['a-copy.html'], { x: 62, y: 12 })
+  assert.equal(run('paste', { clipId: copy.clipId, requestId: 'paste-one' }).change.id, paste.change.id)
+  const removed = run('remove', { keys: paste.state.pages, requestId: 'remove' })
+  assert.deepEqual(removed.state.pages, [])
+  assert.equal(removed.state.designId, targetKey)
+  const reopened = createTracker(opts)
+  assert.deepEqual((await reopened.readySnapshot('s')).pages, [])
+  assert.equal(reopened.replay('s', { targetKey, changeId: removed.change.id, direction: 'undo', requestId: 'revive' }).state.pages.length, 4)
+  assert.deepEqual(reopened.snapshot('s').positions['a.html'], { x: 30, y: -20 })
+})
+
+test('unread changes persist and only a matching successful tool result advances the cursor', async t => {
+  const { tmp, root, write } = fixture(t)
+  write('a.html', '<p>Hello</p>')
+  write('b.html', '<p>Hello</p>')
+  const history = createHistory({ base: path.join(tmp, 'versions') })
+  const opts = { open, history, transactionBase: path.join(tmp, 'transactions') }
+  const one = createTracker(opts)
+  const a = parseTarget(path.join(root, 'a.html'))
+  const b = parseTarget(path.join(root, 'b.html'))
+  await one.setTarget('first', a, { source: 'user' })
+  assert.ok(one.editText('first', { before: 'Hello', after: 'Saved' }).change)
+  const two = createTracker(opts)
+  await two.setTarget('second', b, { source: 'user' })
+  assert.deepEqual(two.unreadEdits('second'), [])
+  await two.setTarget('second', a, { source: 'user' })
+  const { targetKey } = two.snapshot('second')
+  const read = two.readChanges('second', { targetKey })
+  assert.equal(read.files['a.html'].text, '<p>Saved</p>')
+  const emit = (type, data) => two.observe('second', { type, data })
+  const toolCall = callId => emit('tool/call', { callId, name: 'read_design_changes', arguments: { targetKey } })
+  const toolResult = (callId, isError, receipt = read.receipt) => emit('tool/result', { callId, message: { isError, content: [{ type: 'text', text: JSON.stringify({ receipt }) }] } })
+  toolResult('unrelated', false)
+  toolCall('failed')
+  toolResult('failed', true)
+  assert.equal(two.unreadEdits('second').length, 1)
+  assert.ok(two.editText('second', { before: 'Saved', after: 'Later' }).change)
+  toolCall('ack')
+  toolResult('ack', false)
+  assert.deepEqual(two.unreadEdits('second').map(e => e.seq), [2])
+  assert.deepEqual(one.unreadEdits('first').map(e => e.seq), [1, 2])
+  const three = createTracker(opts)
+  await three.setTarget('second', a, { source: 'user' })
+  assert.deepEqual(three.unreadEdits('second').map(e => e.seq), [2])
+})
+
+test('a failed multi-file write rolls back byte-for-byte and a restarted tracker recovers a journal', async t => {
+  const { tmp, root, write } = fixture(t)
+  const oldA = page('app 390x844', 'A')
+  const oldB = page('app 390x844', 'B')
+  write('a.html', oldA)
+  write('b.html', oldB)
+  const base = path.join(tmp, 'versions')
+  const transactionBase = path.join(tmp, 'transactions')
+  const history = createHistory({ base })
+  const options = { open, history, transactionBase }
+  const source = createTracker({ ...options, transactionWrite: () => { throw Error('injected write failure') } })
+  await source.setTarget('s', parseTarget(root), { source: 'user' })
+  source.keepVersion('s', 'before')
+  const snap = source.snapshot('s')
+  const old = source.versions('s')[0]
+  const changedA = page('app 390x844', 'A edited')
+  const changedB = page('app 390x844', 'B edited')
+  write('a.html', changedA)
+  write('b.html', changedB)
+  const args = { targetKey: snap.targetKey, at: old.at }
+  const plan = source.restoreVersion('s', old.n, { ...args, op: 'plan' })
+  assert.throws(() => source.restoreVersion('s', old.n, { ...args, planId: plan.planId }), /injected/)
+  assert.equal(source.snapshot('s').rev, snap.rev)
+  assert.deepEqual(source.unreadEdits('s'), [])
+  assert.equal(fs.readFileSync(path.join(root, 'a.html'), 'utf8'), changedA)
+  const transactionFile = new URL('../lib/design-transactions.js', import.meta.url).href
+  const program = [
+    'import { createTransactions, atomicWrite } from ' + JSON.stringify(transactionFile),
+    'const [base,root,designId] = process.argv.slice(1)',
+    'let count = 0',
+    'const tx = createTransactions({base, write(file,data,mode) { atomicWrite(file,data,mode); if (++count === 1) process.exit(43) }})',
+    'tx.update({root,designId,scope:"directory"}, {kind:"dir",rev:0,writes:new Map([["a.html","partial write"],["b.html","should not be written"]])})',
+  ].join('\n')
+  const interrupted = spawnSync(process.execPath, ['--input-type=module', '-e', program, transactionBase, root, snap.designId])
+  assert.equal(interrupted.status, 43, interrupted.stderr.toString())
+  assert.equal(fs.readFileSync(path.join(root, 'a.html'), 'utf8'), 'partial write')
+  const reopened = createTracker(options)
+  await reopened.setTarget('s', parseTarget(root), { source: 'user' })
+  assert.equal(fs.readFileSync(path.join(root, 'a.html'), 'utf8'), changedA)
+  assert.equal(fs.readFileSync(path.join(root, 'b.html'), 'utf8'), changedB)
+  assert.deepEqual(reopened.unreadEdits('s'), [])
+  assert.equal(fs.existsSync(path.join(transactionBase, snap.designId, 'pending.json')), false)
+
+  let writes = 0
+  const later = createTracker({ ...options, transactionWrite(file, contents, mode) {
+    if (++writes === 2) throw Error('second file failed')
+    atomicWrite(file, contents, mode)
+  } })
+  await later.setTarget('s', parseTarget(root), { source: 'user' })
+  const redo = later.restoreVersion('s', old.n, { ...args, op: 'plan' })
+  assert.throws(() => later.restoreVersion('s', old.n, { ...args, planId: redo.planId }), /second file failed/)
+  assert.equal(fs.readFileSync(path.join(root, 'a.html'), 'utf8'), changedA)
+  assert.equal(fs.readFileSync(path.join(root, 'b.html'), 'utf8'), changedB)
+})
+
+test('relocated directory keeps verified history, security records, working sessions and ZIP versions', async t => {
+  const { tmp, root, write } = fixture(t)
+  const original = page('app 390x844', 'Original')
+  write('a.html', original)
+  const history = createHistory({ base: path.join(tmp, 'versions'), findDesign: folder => library.get(folder)?.designId })
+  const libDir = path.join(tmp, 'library')
+  const beforeMove = (work, target) => history.validateMove(work, target, work.scope)
+  let library = createLibrary({ dir: libDir, beforeMove: (work, target) => beforeMove({ ...work, root: work.dir }, target) })
+  const work = library.put(root, { trust: 'zip', kind: 'system', hashes: { a: 'f'.repeat(64) }, pinned: true })
+  let data
+  const store = { load: () => data, save: value => { data = structuredClone(value); library.sync(value) } }
+  const opts = { open, store, history, resolveDesign: (...args) => library.resolveTarget(...args), transactionBase: path.join(tmp, 'transactions') }
+  let tracker = createTracker(opts)
+  await tracker.setTarget('work', parseTarget(root), { source: 'user' })
+  const snap = tracker.snapshot('work')
+  await tracker.setView('work', { targetKey: snap.targetKey, settings: { page: 'a.html', current: { kind: 'app', size: '402x874' }, devices: [] } })
+  const before = tracker.versions('work')[0]
+  const update = tracker.editText('work', { before: 'Example', after: 'Changed' })
+  assert.ok(update.change)
+  const backup = history.fileOf(snap.target, before.n, 'a.html')
+  const moved = path.join(tmp, 'moved')
+  fs.renameSync(root, moved)
+  fs.writeFileSync(backup, 'corrupt')
+  assert.throws(() => library.move(root, moved), /文件不全/)
+  assert.equal(library.get(root).designId, work.designId)
+  fs.writeFileSync(backup, original)
+  const accepted = library.move(root, moved)
+  await tracker.relocate(accepted, root)
+  assert.equal(accepted.workId, work.workId)
+  assert.equal(tracker.snapshot('work').target.root, moved)
+  assert.equal(tracker.snapshot('work').designId, snap.designId)
+  assert.equal(library.strictVersions(moved), true)
+  assert.equal(library.list().length, 1)
+  assert.equal(history.fileOf(moved, before.n, 'a.html'), backup)
+  library = createLibrary({ dir: libDir })
+  tracker = createTracker(opts)
+  await tracker.readySnapshot('work')
+  assert.equal(tracker.versions('work').find(v => v.n === before.n).viewports['a.html'].w, 402)
+  assert.equal(tracker.unreadEdits('work').length, 2)
+  const roads = createLibraryRoutes({ tracker, library, history, admit: () => true, readBody: req => req.body,
+    json: (res, code, value) => Object.assign(res, { code, value }), inspiration: {}, studio: {}, open, storeLoad: store.load,
+    downloads: path.join(tmp, 'downloads'), exported: new Set() })
+  const zipRequest = { session: 'work', targetKey: snap.targetKey, n: before.n, at: before.at, dir: moved }
+  const res = {}
+  await roads.pack({ method: 'POST', body: zipRequest }, res)
+  assert.equal(res.code, 200, JSON.stringify(res.value))
+  assert.equal(res.value.ok, true, JSON.stringify(res.value))
+  const zip = readZip(fs.readFileSync(res.value.path)).files
+  assert.match(zip.find(file => file.path === 'a.html').data.toString(), /Example/)
+  assert.deepEqual(JSON.parse(zip.find(file => file.path === 'design.json').data).pageSettings.devices, [])
+  assert.equal(JSON.parse(zip.find(file => file.path === 'design.json').data).pageSettings.screens['a.html'].current.size, '402x874')
+  const bad = {}
+  fs.writeFileSync(backup, 'corrupt again')
+  await roads.pack({ method: 'POST', body: zipRequest }, bad)
+  assert.equal(bad.value.error, 'backup')
+  assert.match(bad.value.msg, /a\.html/)
+  assert.equal(fs.readdirSync(path.join(tmp, 'downloads')).length, 1)
+  assert.equal(tracker.replay('work', { targetKey: snap.targetKey, changeId: update.change.id, direction: 'undo' }).ok, true)
+  assert.equal(fs.readFileSync(path.join(moved, 'a.html'), 'utf8'), original)
+})
+
+test('the single-file preview serves relative assets while denying other pages and directories', async t => {
+  const { tmp, root, write } = fixture(t)
+  write('a.html', '<link rel="stylesheet" href="a.css"><p>open</p><a href="b.html">link</a>')
+  write('b.html', '<p>other</p>')
+  write('a.css', 'p{color:red}')
+  fs.mkdirSync(path.join(root, 'other'))
+  write('other/index.html', '<p>nested page</p>')
+  const history = createHistory({ base: path.join(tmp, 'versions') })
+  const hub = createHub({ history })
+  t.after(() => hub.closeAll())
+  const tracker = createTracker({ open: target => hub.open(target), history })
+  await tracker.setTarget('a', parseTarget(path.join(root, 'a.html')), { source: 'user' })
+  tracker.keepVersion('a', 'initial')
+  const { origin } = tracker.snapshot('a')
+  const pageAt = async url => fetch(origin + url)
+  assert.equal((await pageAt('/a.html')).status, 200)
+  assert.equal(await (await pageAt('/a.css')).text(), 'p{color:red}')
+  assert.equal((await pageAt('/b.html')).status, 404)
+  assert.equal((await pageAt('/other/')).status, 404)
+  assert.equal((await pageAt('/__dsh_design__/v/1/b.html')).status, 404)
+  assert.equal(await (await pageAt('/__dsh_design__/v/1/a.css')).text(), 'p{color:red}')
+})

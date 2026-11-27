@@ -92,8 +92,55 @@ const put = (root, files) => { for (const [rel, text] of Object.entries(files)) 
   let err = ''
   try { implUrl(plain, tmp) } catch (e) { err = e.message }
   check('比对地址：普通文件夹还是说要 index.html，并提 LVGL / QML 给工程目录', /index\.html/.test(err) && /LVGL \/ QML 给工程目录/.test(err), err)
-  const r = await renderEmbedded({ dir: plain, w: 320, h: 240, screen: 'home', out: path.join(tmp, 'x.bmp') })
+  const r = await renderEmbedded({ dir: plain, w: 320, h: 240, screen: 'home', out: path.join(tmp, 'x.bmp') }, { workspace: tmp })
   check('出图：不是嵌入式工程就说清楚', /不像 LVGL \/ QML 工程/.test(r.error || ''), JSON.stringify(r))
+}
+
+// No compiler or Qt installation is needed to exercise the permission boundary.
+{
+  const { withProjectCopy, createRenderConsent } = await import('../lib/embedded-trust.js')
+  const { compareTool, studio } = await import('../lib/index.js')
+  const dir = put(path.join(tmp, 'mixed'), { 'qml/Main.qml': 'import QtQuick\nItem {}', 'index.html': '<p>docs</p>' })
+  const doc = path.join(dir, 'index.html')
+  check('混合工程：嵌入式按工程出图，显式 HTML 和网页设计按网页比', implUrl(dir,tmp,'embedded') !== implUrl(doc,tmp,'embedded') && implUrl(dir,tmp,'web') === implUrl(doc,tmp,'embedded'))
+  const args = { dir, w: 480, h: 272, screen: 'home', state: 'alarm', out: path.join(tmp, 'never.png') }
+  const consent = createRenderConsent()
+  const scope = ['session', 'design', 'home.html']
+  const capture = () => withProjectCopy(dir, tmp, async project => ({ dir: project.dir, fingerprint: project.fingerprint }))
+  const first = await capture()
+  const pending = consent(first, scope)
+  check('同意绑定工程、会话和指纹', !pending.allowed && !consent(first, ['other'], pending.ticket).allowed && consent(first,scope,pending.ticket).allowed && consent(first,scope).allowed)
+  put(dir, { 'qml/Main.qml': 'import QtQuick\nItem { width: 480 }' })
+  const changed = await capture()
+  check('内容改变后必须重新确认', !consent(changed,scope,pending.ticket).allowed)
+  const denied = await renderEmbedded(args, { workspace: tmp, authorize: async () => ({ allowed: false }) })
+  check('未获同意不出图', denied.error.includes('需要你在设计台里确认') && !fs.existsSync(args.out))
+  const outside = await renderEmbedded(args, { workspace: path.join(tmp,'plain'), authorize: () => { throw Error('unexpected') } })
+  check('工作区外拒绝，先于审批', outside.error.includes('当前工作区'))
+  const linked = path.join(tmp,'mixed','other')
+  fs.symlinkSync(path.join(tmp,'plain'), linked)
+  const escaped = await renderEmbedded(args, { workspace: tmp })
+  check('工程内指向外部的链接不能作为已确认的输入', escaped.error.includes('工程链接指向'))
+  fs.unlinkSync(linked)
+  const lv = await renderEmbedded({ ...args, dir:path.join(tmp,'pio'), w:4097 }, { workspace:tmp })
+  check('超过 LVGL 出图上限时给出具体尺寸', lv.error.includes('4096×4096'))
+  const prev = { tracker: studio.tracker, browser: studio.browser, queueRender: studio.queueRender }
+  const screen = put(path.join(tmp,'approval-design'), { 'home.html':'<meta name="dsh-design" content="embedded 480x272">' })
+  const snap = { target:{ kind:'file', file:path.join(screen,'home.html'), root:screen }, url:'http://localhost:8000/home.html', origin:'http://localhost:8000', focus:'home.html', kind:'embedded' }
+  const exec = { agent:{session:{id:'test',header:{cwd:tmp}}}, callId:'test' }
+  try {
+    studio.tracker = { snapshot:() => snap, cwdOf:() => tmp }
+    studio.browser = { available:() => true }
+    let ask
+    const queued = []
+    studio.queueRender = (...args) => queued.push(args)
+    const host = { get:key => key === 'approval' ? { request: async req => { ask = req; return 'rejected' } } : null }
+    const denied = await compareTool.execute({ url:dir, ticket:pending.ticket },exec,host)
+    check('宿主已拒绝时面板不再发起审批', queued.length === 0)
+    const noHost = await compareTool.execute({ url:dir, allowed:true },exec)
+    check('宿主缺少审批时面板收到绑定的目录、参数与确认请求', queued.length === 1 && queued[0][2].screen === 'home.html' && queued[0][3].dir === fs.realpathSync(dir) && !!queued[0][3].ticket)
+    check('模型只通过宿主审批，拒绝和缺少答复都不执行', ask?.agent === exec.agent && ask.reason.includes(dir) && ask.reason.includes('qml_shot.py') && [denied,noHost].every(r => r.text === '需要你在设计台里确认后才能出图'))
+  } finally { Object.assign(studio, prev) }
 }
 
 // ── 真编 LVGL ──
@@ -140,8 +187,12 @@ for (const [major, env] of [[9, 'DSH_TEST_LVGL9'], [8, 'DSH_TEST_LVGL8']]) {
   const b = await renderLvgl({ dir, project, w: 320, h: 240, screen: 'second', state: 'alarm', out: out('alarm') })
   check(`LVGL ${major}.x：屏和状态传给 ui_dev_show（第二屏的报警状态是红的），LVGL 库用缓存`,
     b.file && near(bmpPixel(b.file, 100, 100), [255, 0, 0]) && b.built === false, JSON.stringify(b))
-  if (major >= 9) {
-    put(dir, { 'ui/tools/ui_dev.c': UI['ui/tools/ui_dev.c'].replace('void ui_dev_show(const char * screen, const char * state) {', '#include "lvgl.h"\nvoid ui_dev_show(const char * screen, const char * state) { lv_display_set_color_format(lv_display_get_default(), (lv_color_format_t)0x1B);') })
+  const hasSwapped = major >= 9 && ['src/misc/lv_color.h', 'include/lvgl/draw/lv_color.h'].some(header => {
+    const file = path.join(lvgl, header)
+    return fs.existsSync(file) && /\bLV_COLOR_FORMAT_RGB565_SWAPPED\b/.test(fs.readFileSync(file, 'utf8'))
+  })
+  if (hasSwapped) {
+    put(dir, { 'ui/tools/ui_dev.c': UI['ui/tools/ui_dev.c'].replace('void ui_dev_show(const char * screen, const char * state) {', '#include "lvgl.h"\nvoid ui_dev_show(const char * screen, const char * state) { lv_display_set_color_format(lv_display_get_default(), LV_COLOR_FORMAT_RGB565_SWAPPED);') })
     const sw = await renderLvgl({ dir, project, w: 320, h: 240, screen: 'second', state: 'alarm', out: out('swapped') })
     check(`LVGL ${major}.x：显示是高低字节交换的 RGB565（SPI 屏）时颜色也解对（还是红的）`, sw.file && near(bmpPixel(sw.file, 100, 100), [255, 0, 0]), JSON.stringify(sw) + (sw.file ? JSON.stringify(bmpPixel(sw.file, 100, 100)) : ''))
     put(dir, { 'ui/tools/ui_dev.c': UI['ui/tools/ui_dev.c'] })
@@ -201,8 +252,9 @@ else {
 {
   const { implRefill } = await import('../lib/index.js')
   const rec = { url: 'file:///p', size: [480, 272], at: 'bottom', dark: true, whole: true, state: 'alarm', by: 'model' }
-  const a = implRefill(rec, 'file:///p', 'home.html')
+  const a = implRefill(rec, 'file:///p', 'home.html', 'alarm')
   check('面板补图：沿用上次比的尺寸、深色、整页、对齐、状态，谁比的不改', Array.isArray(a.args.size) && a.args.size.join('x') === '480x272' && a.args.dark === true && a.args.whole === true && a.args.at === 'bottom' && a.args.state === 'alarm' && a.by === 'model' && a.sizeGiven === true, JSON.stringify(a))
+  check('面板补图：首次填目录用正在看的报警态；切回默认不沿用历史报警态', implRefill(null, rec.url, 'home.html', 'alarm').args.state === 'alarm' && implRefill(rec, rec.url, 'home.html', '').args.state === '')
   const small = implRefill({ ...rec, size: [128, 128] }, 'file:///p', 'home.html')
   check('面板补图：128×128 这类小屏尺寸原样带上（不走文字尺寸的下限）', Array.isArray(small.args.size) && small.args.size.join('x') === '128x128' && small.sizeGiven, JSON.stringify(small))
   const b = implRefill(rec, 'file:///other', 'home.html')
@@ -232,17 +284,18 @@ else {
       studio.tracker = { snapshot: () => snapshot, stateOf: () => snapshot, cwdOf: () => tmp, versions: () => [], markHandoff: () => {} }
       studio.browser = browser
       studio.impl = null
-      const exec = { agent: { session: { id: 'emb-shot' } } }
+      const exec = { agent: { session: { id: 'emb-shot', header: { cwd: tmp } } } }
       // 真工程里 LVGL 在工程目录下的 lvgl/：拷一份进来（不拷测试、文档、示例）
       fs.cpSync(lvgl, path.join(proj, 'lvgl'), { recursive: true, filter: (src) => !/[\\/](?:tests|docs|examples|demos|\.git)$/.test(src) })
       const t = embeddedTarget(proj)
       check('compare_design 准备：工程目录认成 LVGL', t?.framework === 'lvgl' && t.project.lvgl.major === major, JSON.stringify(t))
-      const r = await compareTool.execute({ url: proj, screen: 'home', size: '320x240' }, exec)
+      const ctx = { get: key => key === 'approval' ? { request: async () => 'allowed-once' } : null }
+      const r = await compareTool.execute({ url: proj, screen: 'home', size: '320x240' }, exec, ctx)
       check('compare_design：url 填工程目录 → 插件编好出图再比，和设计一样', /在电脑上编好出了图/.test(r.text) && /基本一致|一致/.test(r.text), r.text.slice(0, 600))
-      const s = await compareTool.execute({ url: proj, screen: 'home', size: '320x240', state: 'alarm' }, exec)
+      const s = await compareTool.execute({ url: proj, screen: 'home', size: '320x240', state: 'alarm' }, exec, ctx)
       check('compare_design：state 传给 ui_dev_show（报警状态整屏是红的，和设计的报警状态不一样 → 差很多）', /在电脑上编好出了图/.test(s.text) && !/基本一致/.test(s.text), s.text.slice(0, 600))
       const fileOf = (x) => (/出了图[^：]*：(\S+\.bmp)/.exec(x) || [])[1] || ''
-      const r2 = await compareTool.execute({ url: proj, screen: 'home', size: '320x240' }, exec)
+      const r2 = await compareTool.execute({ url: proj, screen: 'home', size: '320x240' }, exec, ctx)
       const f1 = fileOf(r.text), f2 = fileOf(r2.text), fa = fileOf(s.text)
       check('compare_design：每次出图用自己的文件（同屏再比、带状态的都不覆盖前一张）', f1 && f2 && fa && new Set([f1, f2, fa]).size === 3 && fs.existsSync(f1) && fs.existsSync(f2) && fs.existsSync(fa), [f1, f2, fa].join('\n'))
       const bad = await compareTool.execute({ url: proj, screen: 'home', size: '320x240', state: 'nope' }, exec)

@@ -372,8 +372,13 @@ fs.mkdirSync(work)
 let target = null
 const tracker = { setTarget: async (sid, t) => { target = t }, snapshot: () => ({ ok: 1 }), cwdOf: () => work }
 const sysDir = path.join(tmp, 'systems')
-const routes = createMarketRoutes({ admit: () => true, readBody: async (req) => req.body, json: (res, code, body) => { res.code = code; res.body = body }, tracker, library, market: m, open: async () => ({ origin: 'http://127.0.0.1:1' }), systemsDir: sysDir })
+const routes = createMarketRoutes({ admit: () => true, readBody: async (req) => req.body, json: (res, code, body) => { res.code = code; res.body = body }, tracker, library, market: m, open: async () => ({ origin: 'http://127.0.0.1:1' }), renderMarketThumb: async (staged, first) => Buffer.from(first), systemsDir: sysDir })
 const call = async (name, body, url = '/x') => { const res = {}; await routes[name]({ method: body ? 'POST' : 'GET', url, body }, res); return res }
+for (const [index, expected] of [[0, shotJpg], [1, Buffer.from('menu.html')]]) {
+  const res = { writeHead(code) { this.code = code }, end(data) { this.data = data } }
+  await routes.mthumb({ method: 'GET', url: '/x?id=' + tplEntry.id + '&r=' + tplEntry.rev + '&i=' + index }, res)
+  check('模板逐屏预览：' + (index ? '缺图时用实际页面生成缩略图' : '优先读取已校验的截图'), res.code === 200 && res.data?.equals(expected))
+}
 let r = await call('muse', { session: 's1', id: 'alice__matcha' })
 check('用这个开始：落到会话目录下新文件夹，画布打开第一屏', r.code === 200 && r.body.dir === path.join(work, '抹茶时光') && target && target.file === path.join(r.body.dir, 'home.html'), JSON.stringify(r.body).slice(0, 200))
 const w = library.get(r.body.dir)
