@@ -290,6 +290,7 @@ check('画幅探测：和 look.js 一样的规则', mod._test.autoSize([[1440, 8
 check('首页风格面板不被下面的「接着做」盖住（入场动画留下的 transform 让每块自成一层）', src.includes('.ddp-home .ddp-start>.ddp-askwrap{position:relative;z-index:5}'))
 check('页面 meta：类型 + 尺寸', JSON.stringify(parseMeta('poster 1080x1920')) === JSON.stringify({ kind: 'poster', size: '1080x1920', os: '' }))
 check('页面 meta：别名、乱写', parseMeta('mobile').kind === 'app' && parseMeta('hello').kind === '' && parseMeta('').size === '')
+check('嵌入式小屏：画幅每边 64 起，别的类型太小还是退回默认', sizeOf('160x80', 'embedded').join('x') === '160x80' && sizeOf('160x80', 'web').join('x') === '1280x800' && sizeOf('60x60', 'embedded').join('x') === '800x480')
 check('尺寸：没给就按类型默认', sizeOf('', 'app').join('x') === '390x844' && sizeOf('1080x1920', 'poster').join('x') === '1080x1920' && sizeOf('9x9', 'web').join('x') === '1280x800')
 let L = layoutGrid(4, 412, 866, 880, 570)
 check('四屏手机在宽舞台上排成一行', L.cols === 4 && L.rows === 1, JSON.stringify({ cols: L.cols, z: L.z }))
