@@ -120,11 +120,11 @@ function text(el) {
   return text(el.props && el.props.children) + (el.children || []).map(text).join('')
 }
 const loading = text(body.comp({ ...body.opts.inject('sEmpty') }))
-check('还没拿到状态（DSH 刚启动）：先空着，不闪空状态', !loading.includes('风格：自动'), loading)
+check('还没拿到状态（DSH 刚启动）：先空着，不闪空状态', !loading.includes('打开 HTML'), loading)
 mod._test.poller('sEmpty').state = { url: '' }
 const emptyView = body.comp({ ...body.opts.inject('sEmpty') })
 const emptyText = text(emptyView)
-check('首页（2.0）：没有大标题，大输入框（风格、类型）+ 风格库；「打开 HTML」收在「＋」里', !emptyText.includes('想做点什么') && emptyText.includes('风格：自动') && emptyText.includes('小程序') && emptyText.includes('风格库') && !emptyText.includes('从模板开始') && !emptyText.includes('输入文件路径'), emptyText)
+check('首页（2.0）：新建条含类型、尺寸、风格、打开 HTML 和加入对话，首页没有大输入框', !emptyText.includes('想做点什么') && ['类型', '尺寸', '风格', '打开 HTML', '加入对话'].every(x => emptyText.includes(x)) && !findEl(emptyView, el => el.type === 'textarea') && emptyText.includes('精选') && !emptyText.includes('风格库') && !emptyText.includes('从模板开始') && !emptyText.includes('输入文件路径'), emptyText)
 // 「＋ → 打开 HTML…」那块小面板：网页版只能输路径 / 端口，桌面版多一个「浏览…」
 const { OpenHtmlPanel } = mod._test
 const webPanel = text(OpenHtmlPanel({ t: mod._test.makeT('zh'), sid: 's', browse: null, onClose: () => {} }))
@@ -149,13 +149,33 @@ const homeView = body.comp({ ...body.opts.inject('sEmpty') })
 const bar = findEl(homeView, (el) => el.props && el.props.className === 'ddp-homebar')
 const barTabs = []
 findEl(bar, (el) => { if (el.type === 'button' && el.props && el.props.role === 'tab') barTabs.push(el); return false })
-check('首页：顶上四个页签「风格库 / 组件库 / 市场 / 我的」，风格库（首页）选中', barTabs.length === 4 && barTabs[0].props['aria-selected'] === true && barTabs.map(text).join(',') === '风格库,组件库,市场,我的', barTabs.map(text).join(','))
+check('首页：顶上三个页签「首页 / 素材库 / 我的」，首页选中', barTabs.length === 3 && barTabs[0].props['aria-selected'] === true && barTabs.map(text).join(',') === '首页,素材库,我的', barTabs.map(text).join(','))
 const startBox = findEl(homeView, (el) => el.props && el.props.className === 'ddp-start')
 const kids = startBox ? [].concat(startBox.children || startBox.props.children || []).flat() : []
 const at = (cls) => kids.findIndex((k) => k && typeof k === 'object' && ((k.props && k.props.className === cls) || (typeof k.type === 'function' && k.type.name === cls)))
-const order = ['HomeAsk', 'HomeWorks', 'StyleWall'].map(at)
-check('首页：大输入框 → 接着做 → 风格库；旧的大标题、从模板开始、收起的地址框都没了', order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])) && ['ddp-hero', 'TplStart', 'ddp-ways'].every((x) => at(x) < 0), JSON.stringify(order))
-// 大输入框发出去：放进 DSH 输入框（带类型）再直接发；旧版 DSH 没有 submit 就只放进去
+const order = ['NewDesignBar', 'HomeWorks', 'HomeFeatured'].map(at)
+check('首页：新建条 → 最近设计 → 精选；旧的大标题、从模板开始、收起的地址框都没了', order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])) && ['ddp-hero', 'TplStart', 'ddp-ways', 'StyleWall'].every((x) => at(x) < 0), JSON.stringify(order))
+const { checkStyle } = await import('../lib/gallery/policy.js')
+const invalidFavorites = mod._test.STYLES.flatMap((x) => checkStyle(mod._test.savableStyle(x)).filter((p) => p.code !== 'contrast').map((p) => x.id + '/' + p.x))
+check('20 套自带风格都符合收藏文件格式', mod._test.STYLES.length === 20 && !invalidFavorites.length, invalidFavorites.join(', '))
+const warmFavorite = mod._test.myStyleOf({ id: 'favorite', mid: 'orderg-x__warm', name: '温暖手作', style: mod._test.savableStyle(mod._test.STYLES.find((x) => x.id === 'warm')) })
+check('从收藏使用内置风格保留同一个风格 ID、字体和材质', warmFavorite.mine === 'favorite' && warmFavorite.id === 'warm' && warmFavorite.head === mod._test.STYLES.find((x) => x.id === 'warm').head)
+const mirrored = { id: 'orderg-x__warm', style: { c: {} } }
+const extra = { ...mirrored, id: 'community__warm' }
+check('社区风格只去掉自带同源副本，保留其他作者和新风格', mod._test.communityStyles({ styles: [mirrored, extra, { ...extra, id: 'orderg-x__new' }, { id: 'empty' }] }).map((e) => e.id).join(',') === 'community__warm,orderg-x__new')
+check('新建条的样板确认使用本地动词，和加入对话区分', mod._test.ZH.styleUse === '选用' && mod._test.EN.styleUse === 'Use style')
+check('社区风格按自身气质或已知标签归类，其余进入社区', [
+  { style: { vibe: 'biz' } }, { tags: ['gallery', 'Eastern'] }, { tags: ['商业', 'min'] }, { tags: ['article'] }, {}
+].map(mod._test.communityVibe).join(',') === 'biz,east,biz,community,community')
+{
+  let opened = ''
+  const mine = mod._test.LibraryView({ t: mod._test.makeT({}), tab: 'works', setTab: (k) => { opened = k } })
+  const tabs = findEl(mine, (el) => el.props?.className?.includes('ddp-mineseg'))
+  const buttons = tabs?.children.flat() || []
+  buttons.find((button) => text(button) === '品牌')?.props.onClick()
+  check('作品加载时也能从我的进入品牌，收藏和外壳入口同时可见', opened === 'brand' && buttons.map(text).join(',') === '设计,收藏,品牌,外壳')
+}
+// 新建条把配置合成一个 DSH 标签。
 function findComp(el, name) {
   if (el == null || el === false || typeof el !== 'object') return null
   if (Array.isArray(el)) { for (const x of el) { const r = findComp(x, name); if (r) return r } return null }
@@ -167,44 +187,40 @@ const emptyEd = { querySelector: () => null, children: [{ textContent: '' }] }
 globalThis.document = { querySelectorAll: () => [emptyEd] }
 const sent = []
 const iaNew = { captureInsertion: () => ({ start: 0, end: 0 }), insertText: (x) => { sent.push(x); return true }, submit: () => sent.push('<submit>') }
-const homeAsk = findComp(body.comp({ ...body.opts.inject('sEmpty'), inputActions: iaNew }), 'HomeAsk')
-const plusNames = homeAsk ? homeAsk.props.plus.map((x) => (typeof x === 'string' ? '|' : x[2])).join(' ') : ''
-check('首页：有大输入框，「+」里是 打开 HTML… / 从设计包开始… | 参考图… / 品牌设计系统…', plusNames === '打开 HTML… 从设计包开始… | 参考图… 品牌设计系统…', plusNames)
-homeAsk.props.onSend({ text: '做个面馆点单', kind: 'miniprogram', style: null })
-await new Promise((r) => setTimeout(r, 150))
-check('首页：发出去 = 放进输入框（带类型）+ 自动挑的风格卡 + 直接发', sent.length === 3 && sent[0].includes('做个面馆点单') && sent[0].includes('类型：小程序') && /^〔风格〕/.test(sent[1]) && /自动挑的/.test(sent[1]) && sent[2] === '<submit>', JSON.stringify(sent))
+const barFor = (ia, t = body.opts.inject('sEmpty').t) => findComp(body.comp({ sid: 'sEmpty', t, inputActions: ia }), 'NewDesignBar')
+const newBar = barFor(iaNew)
+const plusNames = newBar.props.plus.map(x => typeof x === 'string' ? '|' : x[2]).join(' ')
+check('新建条保留＋的四个入口', plusNames === '打开 HTML… 从设计包开始… | 参考图… 品牌设计系统…', plusNames)
+for (const lang of ['zh', 'en']) {
+  const t = mod._test.makeT(lang === 'zh' ? {} : { locale: { bind: () => key => mod._test.EN[key] } })
+  const style = mod._test.STYLES.find(x => x.id === 'warm')
+  barFor(iaNew, t).props.onAdd({ kind: 'framed', size: [460, 640], style, frame: { id: 'demo-popup', name: 'Demo' } })
+  const contents = sent.at(-1).trim()
+  const chip = mod._test.chipOf(contents, t)
+  const ranges = mod._test.chipRanges(contents + '\n\n补充说明')
+  check('新设计整段识别为一个标签，保留尺寸、外壳和完整风格，用户补充在标签外（' + lang + '）',
+    t('lang') === lang && chip?.label.includes('460×640') && contents.includes('demo-popup') && contents.includes(style.c.primary) && ranges.length === 1 && ranges[0].end === contents.length, contents)
+}
+await new Promise(r => setTimeout(r, 150))
+check('首页加入两次只插入两段，无自动发送', sent.length === 2 && !sent.includes('<submit>'), JSON.stringify(sent))
+sent.length = 0
+newBar.props.onAdd({ kind: 'diagram', size: [1600, 1000], dg: 'proposal' })
+check('路线图包含所选图种', sent[0].includes('类型：路线图·导图 · 技术路线图（申报书）') && !sent[0].includes('〔风格〕'), sent[0])
+sent.length = 0
+barFor({ insertText: iaNew.insertText }).props.onAdd({ kind: 'web', size: [1280, 800], dg: 'arch' })
+check('旧版 DSH 插入完整文字，其他类型忽略上次选的图种', sent.length === 1 && sent[0].includes('类型：网页') && !sent[0].includes('架构图'), sent[0])
 {
-  const tree = homeAsk.type({ ...homeAsk.props, draft: { current: { kind: 'diagram', dg: 'framework' } } })
-  const row = findEl(tree, (el) => el.props && /ddp-askdg/.test(el.props.className || ''))
-  const btns = row ? [].concat(row.props.children || row.children || []).flat().filter((x) => x && x.props) : []
-  const ta = findEl(tree, (el) => el.type === 'textarea')
-  const kindRow = findEl(tree, (el) => el.props && el.props.className === 'ddp-askkinds')
-  check('首页：选了路线图·导图 → 下面一排五种图，挑着的那种亮，占位换成它的例子；类型行平时就有它', btns.length === 5 && btns.map(text).join('|') === '技术路线图（申报书）|研究框架图|架构图|思维导图|产品路线图' && btns[1].props['aria-checked'] === true && /研究框架图/.test(ta.props.placeholder) && /路线图·导图/.test(text(kindRow)), btns.map(text).join('|') + ' / ' + (ta && ta.props.placeholder))
+  let copied = ''
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { value: { clipboard: { writeText: async text => { copied = text } } }, configurable: true })
+  try {
+    barFor(null).props.onAdd({ kind: 'poster', size: [1080, 1350] })
+    check('没有 DSH 输入接口时，复制完整新设计配置', copied.includes('〔新设计〕') && copied.includes('类型：海报') && copied.includes('1080×1350'), copied)
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'navigator', previous)
+    else delete globalThis.navigator
+  }
 }
-// 路线图·导图：挑了「技术路线图（申报书）」→ 类型后面跟上具体哪种图；申报书那种不挑风格卡（用炫酷样式）
-sent.length = 0
-homeAsk.props.onSend({ text: '城市内涝预警课题', kind: 'diagram', style: null, dg: 'proposal' })
-await new Promise((r) => setTimeout(r, 150))
-check('首页：路线图·导图挑了具体哪种 → 类型行带上，申报书那种不附风格卡', sent.length === 2 && sent[0].includes('类型：路线图·导图 · 技术路线图（申报书）') && sent[1] === '<submit>', JSON.stringify(sent))
-sent.length = 0
-homeAsk.props.onSend({ text: '社区团购系统', kind: 'web', style: null, dg: 'arch' })
-await new Promise((r) => setTimeout(r, 150))
-check('首页：不是路线图·导图时，带过来的图种不算', sent[0] && sent[0].includes('类型：网页') && !sent[0].includes('架构图'), JSON.stringify(sent))
-// 输入框里本来就有引用标签（读不出纯文字）/ 分屏有两个输入框：只放进去，不替用户发
-for (const [name, eds] of [['有引用标签', [{ querySelector: () => ({}), children: [] }]], ['分屏两个输入框', [emptyEd, emptyEd]], ['找不到输入框', []]]) {
-  globalThis.document = { querySelectorAll: () => eds }
-  const got = []
-  const ia = { captureInsertion: () => ({ start: 0, end: 0 }), insertText: (x) => { got.push(x); return true }, submit: () => got.push('<submit>') }
-  findComp(body.comp({ ...body.opts.inject('sEmpty'), inputActions: ia }), 'HomeAsk').props.onSend({ text: '做个海报', kind: '', style: null })
-  await new Promise((r) => setTimeout(r, 150))
-  check('首页：' + name + ' → 只放进去，不直接发，也不自动挑风格（可能已有风格卡 / 参考图）', got.length === 1 && !got.includes('<submit>'), JSON.stringify(got))
-}
-globalThis.document = { querySelectorAll: () => [emptyEd] }
-const sentOld = []
-const iaOld = { captureInsertion: () => ({ start: 0, end: 0 }), insertText: (x) => { sentOld.push(x); return true } }
-findComp(body.comp({ ...body.opts.inject('sEmpty'), inputActions: iaOld }), 'HomeAsk').props.onSend({ text: '做个海报', kind: '', style: null })
-await new Promise((r) => setTimeout(r, 150))
-check('首页：旧版 DSH（没有 submit）只放进输入框，不带类型行', sentOld.length === 2 && !sentOld[0].includes('类型'), JSON.stringify(sentOld))
 delete globalThis.document
 delete globalThis.__DSH_HOST_PATHS__
 check('打开 HTML 面板：网页版树里没有「浏览…」按钮', !findEl(OpenHtmlPanel({ t: mod._test.makeT('zh'), sid: 's', browse: null, onClose: () => {} }), isBrowse))
@@ -680,7 +696,7 @@ const { chipOf, makeT, ZH: LZ, EN: LE, formatCheck, formatTweaks, formatTpl, for
   check('命令面板：旧叫法（体检 / 外观 / 画笔 / 试用 / Play / 改字 / 调样式）还搜得到', !oldMiss.length && ['体检', '外观', '画笔', '试用', 'Play', '改字', '调样式', '公网链接', '和做出来的比'].every(oldHas), oldMiss.join())
   // 申报书、研究框架图按图种 id 跳过风格卡，不看翻译后的字（中英文界面一样）
   check('首页：哪种图跳过风格卡按 id 认（申报书、研究框架图）', T.DG_SUBS.filter((x) => x.prop).map((x) => x.id).join() === 'proposal,framework')
-  const lack = T.KIND_LIST.flatMap((k) => [['KIND_KEY', T.KIND_KEY], ['FRAME', T.FRAME], ['SHOW_COLS', T.SHOW_COLS], ['ASK_EX', T.ASK_EX], ['图标', T.KIND_ICON]].filter(([, m]) => !m[k]).map(([n]) => `${n} 缺 ${k}`))
+  const lack = T.KIND_LIST.flatMap((k) => [['KIND_KEY', T.KIND_KEY], ['FRAME', T.FRAME], ['SHOW_COLS', T.SHOW_COLS], ['图标', T.KIND_ICON]].filter(([, m]) => !m[k]).map(([n]) => `${n} 缺 ${k}`))
   if (T.ASK_KINDS.slice().sort().join() !== T.KIND_LIST.slice().sort().join()) lack.push('ASK_KINDS 和 KIND_LIST 不一样')
   for (const k of Object.keys(T.FIXED)) if (!T.KIND_LIST.includes(k)) lack.push('FIXED 里有不认识的 ' + k)
   const LZk = makeT({})
@@ -857,6 +873,7 @@ for (const [tt, lang] of [[tZ, '中文'], [tE, '英文']]) {
     ['style', 'chipTwMake', tt('twMakeText') + '\n'],
     ['style', 'chipTwFix', tt('twFixText', { errs: 'gap 没有 var；radius 超出范围' }) + '\n'],
     ['look', 'chipSysEx', tt('sysExtractText', { src: 'https://example.com' }) + '\n'],
+    ['look', 'chipSysNew', tt('sysNewText', { name: 'Acme', dir: '/Users/me/品牌 (2026)/acme' }) + '\n'],
     ['look', 'chipSysAp', tt('sysApplyText', { name: 'Acme', dir: '/Users/me/.dsh/design-systems/acme' }) + '\n'],
     ['look', 'chipLook', formatStyle(tt, STYLES.find((x) => x.id === 'warm'), false)],
     ['look', 'chipLook', formatStyle(tt, STYLES.find((x) => x.id === 'glass'), true)],
@@ -910,7 +927,7 @@ for (const tt of [tZ, tE]) {
     if (ns.length !== 3 || !chip || msg.slice(chip.start, chip.end) !== body) bad.push(`${c.id}: 消息里没整段收起`)
     if (chipOf(body + '改大一点', tt)) bad.push(`${c.id}: 后面多了字也认`)
   }
-  check(`组件库标签（${tt('lang')}）：放进对话的整段认成一个「动效」标签`, !bad.length, bad.join(' | '))
+  check(`组件库标签（${tt('lang')}）：加入对话的整段认成一个「动效」标签`, !bad.length, bad.join(' | '))
 }
 check('组件库：标签图标登记了（DSH 认得出这种标签）', /motion: 'M/.test(src))
 check('组件库：九个分类都有文案', Object.values(mod._test.MT_CAT).every((k) => LZ[k] && LE[k]))

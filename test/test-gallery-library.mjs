@@ -979,6 +979,12 @@ const f1 = ins.addMarket({ mid: 'alice__matcha-time', mtype: 'template', name: '
 check('灵感：收藏市场设计，同一套只记一次', f1.type === 'market' && ins.addMarket({ mid: 'alice__matcha-time', mtype: 'template', name: 'x' }).id === f1.id && ins.list().length === 3)
 check('灵感：收藏的 id 不像市场的、类型不对都拒', ['../x', 'alice', 'Alice__x1x'].every((mid) => { try { ins.addMarket({ mid, mtype: 'template' }); return false } catch { return true } }) && (() => { try { ins.addMarket({ mid: 'eve__mint', mtype: 'style' }); return false } catch { return true } })())
 
+const previous = ins.list()
+const jelly = ins.addComponent({ mid: 'like-jelly' })
+const reopened = createInspiration({ dir: libDir })
+check('组件收藏：重开后仍是同一条，取消收藏完整保留旧风格、网址和模板', jelly.type === 'component' && reopened.addComponent({ mid: jelly.mid }).id === jelly.id && reopened.remove(jelly.id) && JSON.stringify(reopened.list()) === JSON.stringify(previous))
+check('组件收藏：缺失的组件不会写进收藏', (() => { try { reopened.addComponent({ mid: 'missing-component' }); return false } catch { return reopened.list().length === previous.length } })())
+
 fs.rmSync(tmp, { recursive: true, force: true })
 console.log(`\n${pass} 通过，${fail} 失败`)
 if (fail) process.exit(1)
