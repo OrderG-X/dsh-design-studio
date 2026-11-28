@@ -3272,6 +3272,42 @@ try {
     throw MODE_DONE
   }
   if (MODE_ONLY) { await modeCheck(); logCheck(); throw MODE_DONE }
+  if (argv.includes('--only-impl-narrow')) { // 只跑「还原度对比」窄栏：报错消息条还在时打开「⋯」，每项都点得到（不被消息条盖住）
+    await say('DESIGN-OPEN 做一个咖啡 App')
+    await until(`!!document.querySelector('.ddp-top .dd-logo')`, 30000)
+    fs.mkdirSync(IMPL, { recursive: true })
+    fs.copyFileSync(path.join(DESIGN, 'tokens.css'), path.join(IMPL, 'tokens.css'))
+    fs.writeFileSync(path.join(IMPL, 'menu.html'), fs.readFileSync(path.join(DESIGN, 'menu.html'), 'utf8').replace('<li>桂花燕麦拿铁 ¥26</li>', ''))
+    const srv = http.createServer((q, r) => { const f = path.join(IMPL, path.basename(new URL(q.url, 'http://x').pathname)); fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); return r.end() } r.writeHead(200, { 'Content-Type': f.endsWith('.css') ? 'text/css' : 'text/html; charset=utf-8' }); r.end(b) }) })
+    await new Promise((r) => srv.listen(0, '127.0.0.1', r))
+    IMPL_PORT = srv.address().port
+    await say('IMPL-CMP 比一下菜单')
+    await until(`[...document.querySelectorAll('.ddp-toast')].map((x) => x.textContent).find((x) => /模型刚和实际页面比过/.test(x)) || ''`, 60000)
+    await page(`[...document.querySelectorAll('.ddp-toast button')].find((x) => x.textContent === '还原度对比').click()`)
+    await until(`!!document.querySelector('.ddp-ibar .ddp-iurl')`, 15000)
+    const iroot = "document.querySelector('.ddp-ibar').closest('.ddp')"
+    await page("document.querySelector('.ddp-ibar .ddp-iurl').click()")
+    await until("!!document.querySelector('.ddp-iform input')", 3000)
+    await page(`(() => { const i = document.querySelector('.ddp-iform input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'https://example.com/'); i.dispatchEvent(new Event('input', { bubbles: true })); i.form.requestSubmit() })()`)
+    await sleep(1500)
+    await page(`document.querySelector('.ddp-iform input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`)
+    await sleep(300)
+    await page(`[...document.querySelectorAll('.ddp-ibar .ddp-imode button')].find((x) => x.textContent === '叠加').click()`)
+    for (const w of [400, 320]) {
+      await page(`${iroot}.style.maxWidth = '${w}px'`)
+      await sleep(600)
+      await page("document.querySelector('.ddp-ibar .dd-imore>.ddp-btn').click()")
+      await sleep(600)
+      const info = await page(`(() => { const mu = document.querySelector('.ddp-ibar .dd-imore .ddp-menu'); if (!mu) return 'no menu'
+        return [...mu.querySelectorAll('button')].map(b => { const q = b.getBoundingClientRect(), e = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return b.textContent + ' @' + Math.round(q.left) + ',' + Math.round(q.top) + ' ' + Math.round(q.width) + 'x' + Math.round(q.height) + ' -> ' + (e ? [e, e.parentElement, e.parentElement && e.parentElement.parentElement, e.closest('[class*=ddp-],[class*=dd-]')].map(x => x ? x.tagName + '.' + String(x.className).slice(0, 60) + ' z' + getComputedStyle(x).zIndex : '-').join(' < ') : 'null') }).join(' || ') + ' || menu ' + JSON.stringify(mu.getBoundingClientRect()) + ' op ' + getComputedStyle(mu).opacity + ' vis ' + getComputedStyle(mu).visibility + ' pe ' + getComputedStyle(mu).pointerEvents })()`)
+      check(`还原度对比 ${w}px 叠加、报错条还在：「⋯」每项都点得到`, !/dd-msg|no menu/.test(info) && /差异高亮/.test(info) && /重新比/.test(info), info)
+      await shot('impl-menu-' + w, await page(pane))
+      await page("document.querySelector('.ddp-ibar .dd-imore>.ddp-btn').click()")
+      await sleep(400)
+    }
+    logCheck()
+    throw MODE_DONE
+  }
   if (ONLY_POLISH || ONLY_ONBOARDING) {
     // DSH 在发出第一条消息后挂载会话标题栏。先建一个没有设计的会话，再从标题栏进插件。
     await page("window.ddBootFetch=window.fetch;window.fetch=async(...args)=>{const response=await window.ddBootFetch(...args);return String(args[0]).includes('/api/state?session=')?new Response(JSON.stringify({...await response.clone().json(),url:'',loading:true}),{headers:{'Content-Type':'application/json'}}):response}")
