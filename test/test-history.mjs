@@ -164,13 +164,14 @@ check('askOf：只认用户打的字，取第一行', askOf({ source: { kind: 'u
 check('askOf：系统注入的不算、太长截断', askOf({ source: { kind: 'agent-instructions' }, content: 'x' }) === '' && askOf({ source: { kind: 'user' }, content: '一'.repeat(50) }).length === 41)
 const u = (text) => ({ source: { kind: 'user' }, content: [{ type: 'text', text }] })
 const PICK = '〔选中元素〕em「3.2 km」\n文件：/a/home.html\n位置：main > em\nHTML：<em>3.2 km</em>\n样式：12×20 · color: red\n'
-check('askOf：点选块换成短名字，后面跟用户的话', askOf(u(PICK + '\n改成绿色')) === '「3.2 km」 · 改成绿色')
-check('askOf：块紧贴在用户那句话后面也认得', askOf(u('把这个距离文字改成绿色（只改这一处）' + PICK)) === '「3.2 km」 · 把这个距离文字改成绿色（只改这一处）')
+check('askOf：点选块换成短名字，后面跟用户的话', askOf(u(PICK + '\n改成绿色')) === '「3.2 km」，改成绿色')
+check('askOf：英文指令用英文逗号', askOf(u(PICK + '\n\nmake it green')) === '「3.2 km」, make it green')
+check('askOf：块紧贴在用户那句话后面也认得', askOf(u('把这个距离文字改成绿色（只改这一处）' + PICK)) === '「3.2 km」，把这个距离文字改成绿色（只改这一处）')
 check('askOf：只点选没说话 → 改「…」', askOf(u(PICK)) === '改「3.2 km」')
-check('askOf：点选标签发出去的样子（前后空行、后面的话带空格）也认得', askOf(u(PICK.trim() + '\n\n 改成绿色')) === '「3.2 km」 · 改成绿色' && askOf(u('改成绿色\n\n' + PICK.trim())) === '「3.2 km」 · 改成绿色', askOf(u(PICK.trim() + '\n\n 改成绿色')))
+check('askOf：点选标签发出去的样子（前后空行、后面的话带空格）也认得', askOf(u(PICK.trim() + '\n\n 改成绿色')) === '「3.2 km」，改成绿色' && askOf(u('改成绿色\n\n' + PICK.trim())) === '「3.2 km」，改成绿色', askOf(u(PICK.trim() + '\n\n 改成绿色')))
 check('askOf：没字的元素用元素名', askOf(u('〔选中元素〕img\n文件：/a/b.html\n位置：img\n')) === '改img')
-check('askOf：区域 / 两个元素', askOf(u('〔选中区域〕页面上 (1, 2) 起 3×4 的一块\n页面：http://x/\n包含：\n- div「a」\n\n挪到右边')) === '选中区域 · 挪到右边'
-  && askOf(u(PICK + '\n〔选中元素〕button「领养」\n位置：b\n对齐一下')) === '「3.2 km」、「领养」 · 对齐一下')
+check('askOf：区域 / 两个元素', askOf(u('〔选中区域〕页面上 (1, 2) 起 3×4 的一块\n页面：http://x/\n包含：\n- div「a」\n\n挪到右边')) === '选中区域，挪到右边'
+  && askOf(u(PICK + '\n〔选中元素〕button「领养」\n位置：b\n对齐一下')) === '「3.2 km」、「领养」，对齐一下')
 check('askOf：设计变量、参考图、改字请求', askOf(u('〔设计变量〕--brand: #f60\n文件：/a/tokens.css\n')) === '改--brand'
   && askOf(u('〔参考图〕/a/refs/1.png（800×600，浅色）\n主要颜色：#fff #000\n照这张参考图的风格改现在的设计：先把配色…\n')) === '照参考图改'
   && askOf(u('把页面上的「来杯什么？」改成「喝点什么」（只改这一处文字，别的不动）。\n页面：http://localhost:5199/\n')) === '改字「来杯什么？」→「喝点什么」')

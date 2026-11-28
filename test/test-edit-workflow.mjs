@@ -433,3 +433,165 @@ test('the single-file preview serves relative assets while denying other pages a
   assert.equal((await pageAt('/__dsh_design__/v/1/b.html')).status, 404)
   assert.equal(await (await pageAt('/__dsh_design__/v/1/a.css')).text(), 'p{color:red}')
 })
+
+test('preview_page reports the pinned file and leaves its devices alone', async t => {
+  const { previewTool, studio } = await import('../lib/index.js')
+  const { root, write } = fixture(t)
+  for (const k of ['a', 'b']) write(k + '.html', page('app', k))
+  const tracker = createTracker({ open })
+  await tracker.setTarget('s', parseTarget(path.join(root, 'a.html')), { source: 'user' })
+  const previous = studio.tracker
+  studio.tracker = tracker
+  t.after(() => { studio.tracker = previous })
+  const reply = await previewTool.execute({ target: path.join(root, 'b.html'), devices: ['390x844'] }, { agent: { session: { id: 's' } } })
+  assert.equal(tracker.snapshot('s').pageSettings.devices, undefined)
+  assert.match(reply.url, /a\.html$/)
+  assert.match(reply.text, /a\.html/)
+  assert.match(reply.text, /打开 HTML.*b\.html/s)
+  assert.match(reply.text, /没有切换到.*b\.html/)
+  assert.match(reply.text, /左上.*a\.html.*更多.*打开 HTML….*打开设计文件夹/s)
+  const folder = await previewTool.execute({ target: root }, { agent: {session:{id:'s'}} })
+  assert.match(folder.text, /没有切换到.*更多.*打开设计文件夹/s)
+  const hit = await previewTool.execute({ target: path.join(root, 'a.html'), devices: ['390x844'] }, { agent: { session: { id: 's' } } })
+  assert.match(hit.text, /这个文件一改就自动刷新/)
+  assert.deepEqual(tracker.snapshot('s').pageSettings.devices, ['390x844'])
+})
+
+test('folder restore follows archived dependencies and preserves unowned files through undo', async t => {
+  const { tmp, root, write } = fixture(t)
+  write('a.html', '<link rel="stylesheet" href="site.css"><!-- <link rel="stylesheet" href="other.css"> --><script>const example=\'<img src="other.css">\'</script><p>A</p>')
+  write('site.css', '@import "theme.css"; /* url(other.css) */body{color:red;background:url(missing.png)}')
+  write('theme.css', 'p{color:red}')
+  write('other.css', '/* private old */')
+  const history = createHistory({ base: path.join(tmp, 'versions') })
+  const old = history.snapshot(root)
+  write('a.html', '<p>A2</p>')
+  write('site.css', 'body{color:blue}')
+  write('theme.css', 'p{color:blue}')
+  write('other.css', '/* private current */')
+  const tracker = createTracker({ open, history })
+  await tracker.setTarget('s', parseTarget(root), { source: 'user' })
+  const { targetKey } = tracker.snapshot('s')
+  const plan = tracker.restoreVersion('s', old.n, { targetKey, at: old.at, op: 'plan' })
+  assert.deepEqual(plan.overwrite.sort(), ['a.html', 'site.css', 'theme.css'])
+  assert.deepEqual(plan.missing, ['missing.png'])
+  assert.deepEqual(plan.skipped, ['other.css'])
+  const restored = tracker.restoreVersion('s', old.n, { targetKey, at: old.at, planId: plan.planId })
+  assert.equal(restored.restored, 3)
+  assert.deepEqual(restored.missing, ['missing.png'])
+  assert.deepEqual(restored.skipped, ['other.css'])
+  assert.equal(fs.readFileSync(path.join(root,'theme.css'),'utf8'), 'p{color:red}')
+  assert.equal(fs.readFileSync(path.join(root,'other.css'),'utf8'), '/* private current */')
+  assert.ok(tracker.replay('s', { targetKey, changeId: restored.change.id, direction:'undo' }).ok)
+  assert.equal(fs.readFileSync(path.join(root,'theme.css'),'utf8'), 'p{color:blue}')
+})
+
+test('legacy folder scope follows the saved order or the entry in directory history', async t => {
+  const { tmp, root, write } = fixture(t)
+  write('a.html', page('web', 'A'))
+  const target = { kind:'file', root, file:path.join(root,'a.html') }
+  const history = createHistory({ base:path.join(tmp,'versions') })
+  history.snapshot(root)
+  const tagged = { ...target, scope: 'file', designId: 'file-0123456789abcdef' }
+  let records = {
+    one: { target, source: 'tool', order: ['a.html'] },
+    two: { target, source: 'user', order: ['b.html', 'a.html'] },
+    wrong: { target: tagged, source: 'tool', order: ['a.html'] },
+    single: { target: tagged, source: 'user', order: ['a.html'] },
+  }
+  const opts = { open, history, store: { load: () => structuredClone(records), save: value => { records = structuredClone(value) } } }
+  const tracker = createTracker(opts)
+  assert.equal((await tracker.readySnapshot('one')).scope, 'directory')
+  assert.equal(tracker.versions('one').length, 1)
+  write('b.html', page('app', 'B'))
+  const two = await tracker.readySnapshot('two')
+  assert.deepEqual(two.screens.map(s=>s.key), ['b.html','a.html'])
+  assert.equal(two.focus,'a.html')
+  const wrong = await tracker.readySnapshot('wrong')
+  assert.equal(wrong.scope, 'directory')
+  assert.notEqual(wrong.designId, tagged.designId)
+  assert.equal((await createTracker(opts).readySnapshot('wrong')).designId, wrong.designId)
+  const single = await tracker.readySnapshot('single')
+  assert.equal(single.scope, 'file')
+  assert.equal(single.designId, tagged.designId)
+  await tracker.setTarget('explicit',parseTarget(target.file),{source:'user'})
+  assert.equal(tracker.snapshot('explicit').scope,'file')
+})
+
+async function editableSet(t) {
+  const { tmp, root, write } = fixture(t)
+  for (const name of ['a','b','c']) write(name+'.html',page('app',name))
+  const tracker = createTracker({open,history:createHistory({base:path.join(tmp,'versions')})})
+  await tracker.setTarget('s',parseTarget(root),{source:'user',order:['b.html','c.html','a.html']})
+  const state = tracker.snapshot('s')
+  const remove = () => tracker.screenop('s',{op:'remove',keys:['b.html'],expectedRev:state.rev,targetKey:state.targetKey})
+  const replay = (change,direction) => tracker.replay('s',{changeId:change.id,targetKey:state.targetKey,direction})
+  return { tracker, state, root, remove, replay }
+}
+
+test('undoing the first removal restores the displayed order and the archived order',async t => {
+  const { tracker, state, remove, replay } = await editableSet(t)
+  const restored = replay(remove().change,'undo')
+  assert.deepEqual(restored.state.screens,state.screens)
+  assert.deepEqual(tracker.versions('s')[0].screens,state.screens.map(s=>s.key))
+})
+
+test('undoing the first paste or version restore uses the full prior page order', async t => {
+  for (const operation of ['paste', 'restore']) {
+    const { tracker, state, root, replay } = await editableSet(t)
+    const { targetKey, rev } = state
+    let change
+    let before = state.screens.map(sc => sc.key)
+    if (operation === 'paste') {
+      const { clipId } = tracker.screenop('s', { op: 'copy', keys: ['c.html'], targetKey, expectedRev: rev })
+      change = tracker.screenop('s', { op: 'paste', clipId, targetKey, expectedRev: rev }).change
+    } else {
+      tracker.keepVersion('s', 'old')
+      const old = tracker.versions('s')[0]
+      fs.writeFileSync(path.join(root, 'd.html'), page('app', 'D'))
+      tracker.changed(root, ['d.html'])
+      before = tracker.snapshot('s').screens.map(sc => sc.key)
+      const plan = tracker.restoreVersion('s', old.n, { targetKey, at: old.at, op: 'plan' })
+      change = tracker.restoreVersion('s', old.n, { targetKey, at: old.at, planId: plan.planId }).change
+    }
+    assert.deepEqual(replay(change, 'undo').state.screens.map(sc => sc.key), before, operation)
+  }
+})
+
+test('an empty stored order is rebased when new pages arrive after the last removal', async t => {
+  const { tracker, state, root, replay } = await editableSet(t)
+  const { targetKey } = state
+  const remove = keys => tracker.screenop('s', { op:'remove', keys, targetKey, expectedRev:tracker.snapshot('s').rev })
+  assert.ok(remove(state.pages).ok)
+  for (const key of ['first.html', 'second.html']) fs.writeFileSync(path.join(root, key), page('app', key))
+  tracker.changed(root, ['first.html', 'second.html'])
+  const before = tracker.snapshot('s').screens.map(sc => sc.key)
+  const restored = replay(remove([before[0]]).change, 'undo')
+  assert.deepEqual(restored.state.screens.map(sc => sc.key), before)
+})
+
+test('edit notice reports replay direction and the saved page settings',async t => {
+  const { editsNotice } = await import('../lib/edits.js')
+  const { tracker,state,replay } = await editableSet(t)
+  const { change } = await tracker.setView('s',{targetKey:state.targetKey,settings:{page:'a.html',current:{kind:'web',size:'1200x800'},devices:['390x844']}})
+  replay(change,'undo'); replay(change,'redo')
+  assert.match(editsNotice(tracker.unreadEdits('s'), 'en').text,/Undid Page settings/)
+  const notice = editsNotice(tracker.unreadEdits('s')).text
+  for (const match of [/a\.html.*1200.*800/,/390.*844/,/撤销了.*页面设置/,/重做了.*页面设置/]) assert.match(notice,match)
+})
+
+test('version previews return their own display settings',async t => {
+  const {tracker,state} = await editableSet(t)
+  for (const dark of [true,false]) await tracker.setView('s',{targetKey:state.targetKey,display:{dark,fit:!dark}})
+  assert.deepEqual(tracker.versions('s').slice(0,2).map(v=>v.display),[{dark:false,fit:true},{dark:true,fit:false}])
+})
+
+test('replayed versions identify undo and redo separately',async t => {
+  const {tracker,remove,replay} = await editableSet(t)
+  const {change} = remove()
+  replay(change,'undo'); replay(change,'redo')
+  const names=tracker.versions('s').slice(0,3).map(v=>v.label)
+  assert.match(names[0],/重做.*移除屏幕/)
+  assert.match(names[1],/撤销.*移除屏幕/)
+  assert.doesNotMatch(names[2],/撤销|重做/)
+})

@@ -682,7 +682,7 @@ check('类型：认得标准名', parseKind('app') === 'app' && parseKind('Slide
 check('类型：常见别名', parseKind('mobile') === 'app' && parseKind('ppt') === 'slides' && parseKind('social') === 'poster' && parseKind('website') === 'web')
 check('类型：认不出 → 空', parseKind('banana') === '' && parseKind('') === '')
 check('类型：小程序和它的别名（miniapp 以前算 App）', ['miniprogram', 'MiniProgram', '小程序', 'weapp', 'miniapp', 'wechat'].every((k) => parseKind(k) === 'miniprogram'))
-check('类型：图表和它的别名（思维导图、路线图、架构图）', ['diagram', 'Diagram', 'mindmap', '思维导图', '导图', 'roadmap', '路线图', '技术路线图', 'architecture', '架构图', '图表', '路线图·导图'].every((k) => parseKind(k) === 'diagram'))
+check('类型：图表和它的别名（思维导图、路线图、架构图）', ['diagram', 'Diagram', 'mindmap', '思维导图', '导图', 'roadmap', '路线图', '技术路线图', 'architecture', '架构图', '图表', '路线图·导图', '路线图与导图'].every((k) => parseKind(k) === 'diagram'))
 check('类型：界面上的新叫法「自定义外壳」「外壳」也认成 framed', ['自定义外壳', '外壳', '套外框'].every((k) => parseKind(k) === 'framed'))
 check('类型：桌面软件和它的别名；dashboard 还是网页', ['desktop', 'Desktop', '桌面软件', 'electron', 'tauri', 'windows', 'mac'].every((k) => parseKind(k) === 'desktop') && parseKind('dashboard') === 'web')
 check('尺寸：x / × 都认', parseSize('1080x1920') === '1080x1920' && parseSize(' 1080 × 1350 ') === '1080x1350')
@@ -982,7 +982,7 @@ await tE.setTarget('sE', parseTarget(path.join(editDir, 'c.html')), { source: 't
 snaps.length = 0
 er = tE.editStyle('sE', { key: 'c.html', loc: { tag: 'button', n: 0, total: 1, cls: ['go'] }, css: { 'border-radius': '20px' }, name: 'button.go' })
 check('调样式：写回文件，改前改后各存一版', er.ok && fs.readFileSync(path.join(editDir, 'c.html'), 'utf8').includes('<button class="go" style="border-radius: 20px">') &&
-  JSON.stringify(snaps) === JSON.stringify(['', '调样式「button.go」']), JSON.stringify([er, snaps]))
+  JSON.stringify(snaps) === JSON.stringify(['', '调样式「按钮」']), JSON.stringify([er, snaps]))
 check('调样式：找不到元素就说找不到（右侧栏改成交给模型）', tE.editStyle('sE', { key: 'c.html', loc: { tag: 'a', n: 0, total: 1 }, css: { color: 'red' } }).reason === 'not-found')
 check('调样式：目录外的文件不改', tE.editStyle('sE', { key: '../index.html', loc: { tag: 'p', n: 0, total: 1 }, css: { color: 'red' } }).reason === 'no-screen')
 // 别的会话预览同一个目录、它的模型正在干活：这边也不写（会被它整份重写盖掉）
