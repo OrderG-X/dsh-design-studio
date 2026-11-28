@@ -2,7 +2,7 @@
   "id": "dsh",
   "name": "DSH 插件",
   "nameEn": "DSH plugin",
-  "desc": "DeepSeek Harness 桌面端的外框（照 DSH 0.2.2 量的），插件只设计槽位里那块",
+  "desc": "DeepSeek Harness 桌面端的外壳（照 DSH 0.2.2 量的），插件只设计槽位里那块",
   "size": [1280, 800],
   "css": "dsh-shell.css",
   "themes": ["light", "dark"],

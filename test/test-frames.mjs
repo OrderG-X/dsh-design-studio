@@ -233,7 +233,7 @@ if (!bin) {
     check('用外框：从库里复制、只写槽位，浅色深色都不报外框', ok.every((x) => Array.isArray(x.issues) && frameIssues(x).length === 0), JSON.stringify(ok.map((x) => x.error || frameIssues(x))))
     const ed = frameIssues(await run('edit.html'))
     check('用外框：改了外框里的字 → 报「外框被改动」（结构）', ed.length === 1 && ed[0].what === 'dom' && ed[0].frame === 'chrome-popup/popup', JSON.stringify(ed))
-    check('用外框：给模型的字说从外框库重新复制', ed[0] && /外框库/.test(detailOf(ed[0])) && !/dsh-shell/.test(detailOf(ed[0])), ed[0] && detailOf(ed[0]))
+    check('用外壳：给模型的字说从外壳库重新复制', ed[0] && /外壳库/.test(detailOf(ed[0])) && !/dsh-shell/.test(detailOf(ed[0])), ed[0] && detailOf(ed[0]))
     const lk = frameIssues(await run('leak.html'))
     check('用外框：不带前缀的 span 样式漏到外框的字上 → 报（样式）；button 盖不过外框自己的 class、不算', lk.length === 1 && lk[0].what === 'style' && lk[0].prop === 'font-weight', JSON.stringify(lk))
     const lkd = frameIssues(await run('leak.html', true))

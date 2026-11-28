@@ -22,7 +22,7 @@
 
 1. **先定类型和画幅**（拿不准就按用户说的场景选）：
 
-   | kind | 画幅 | 外框 | 细则 |
+   | kind | 画幅 | 外壳 | 细则 |
    | --- | --- | --- | --- |
    | `web` | 1280×800 起，自适应 | 浏览器窗口 | `references/web.md` |
    | `app` | 390×844（iPhone） | 手机 + 灵动岛 | `references/app.md` |
@@ -34,8 +34,8 @@
    | `slides` | 1280×720（16:9） | 卡片 | `references/slides.md` |
    | `email` | 640×960（内容宽 600） | 卡片 | `references/email.md` |
    | `diagram` | 1600×1000 起，图多大画幅跟着多大 | 卡片 | `references/diagram.md`（思维导图、技术路线图、产品路线图、架构图；连线自动排，先读） |
-   | `dshplugin` | 1280×800（DSH 桌面端） | 卡片（外框是页面自己带的） | `references/dshplugin.md`（DSH 插件：4 个位置的外框，只写槽位，先读） |
-   | `framed` | 跟外框走（如 400×600） | 卡片（外框是页面自己带的） | `references/frames.md`（套外框库里用户自己的外框，或照截图先做一个外框；只写槽位，先读） |
+   | `dshplugin` | 1280×800（DSH 桌面端） | 卡片（外壳是页面自己带的） | `references/dshplugin.md`（DSH 插件：4 个位置的外壳，只写槽位，先读） |
+   | `framed` | 跟外壳走（如 400×600） | 卡片（外壳是页面自己带的） | `references/frames.md`（套外壳库里用户自己的外壳，或照截图先做一个外壳；只写槽位，先读） |
 
    新建设计时，输入里的「适配设备」是用户选定的 CSS 视口。第一次调 `preview_page` 时把这些尺寸传给 `devices`（如 `["390x844","884x1104","820x1180"]`）。已有设计从目录内 `page-settings.json` 读取 `devices` 和每屏 `screens[文件名].current`，保留已保存的页面类型、画幅和设备选择。通知或工具返回指出设置有冲突时，以右侧已保存的设置为准。用户明确要改设备时，请让用户在右侧「多设备」中保存。同一个 HTML 要能在所选设备间响应式重排。App 从所选预设识别使用场景：390×844 标准手机适合单列和底部操作，884×1104 大折叠内屏适合横向双区同时操作，820×1180 平板竖屏适合侧栏导航和纵向内容。两种大屏都选中时，每一屏都要在导航位置、内容分组、列数或阅读顺序中做出至少一项可见的结构差异。边距、字号和栏宽的微调不算。具体 CSS 写法见 `references/app.md`。用 `check_design` 不填 sizes 逐设备验收；交接时照 HANDOFF.md 的设备尺寸落地。
 
@@ -48,7 +48,7 @@
 3. **一屏一个 HTML 文件，放同一个目录**。新做一套设计时先建这套设计自己的文件夹（英文短名，如 `murmur-landing/`；工作区里已有项目就放在 `design/` 下），`tokens.css`、每一屏都放进去。**不要把文件直接写在工作区最外层**——用户的项目里很可能已经有 `index.html`、`style.css`，会被覆盖。按用户会看的顺序一屏一屏写（画布按创建顺序排：登录 → 首页 → 详情 → …）。文件名用英文小写（`login.html`、`home.html`），`<title>` 写「屏名 · 产品名」，用界面的语言（如「首页 · 梅林练」「Home · Pedal」，每屏的产品名写成一样的）：画布上只显示屏名，导出整套展示图时产品名做大标题。临时试验的页面用 `_` 开头（`_test.html`），不会上画布。每屏 `<head>` 里写：
 
    ```html
-   <meta name="dsh-design" content="app">          <!-- 类型；小程序写 miniprogram；Windows 软件写 desktop windows；海报可带尺寸：poster 1080x1920；图表写 diagram 1600x1000；DSH 插件写 dshplugin 1280x800；嵌入式屏幕写 embedded 480x272；套外框照外框里写好的那行，别改 -->
+   <meta name="dsh-design" content="app">          <!-- 类型；小程序写 miniprogram；Windows 软件写 desktop windows；海报可带尺寸：poster 1080x1920；图表写 diagram 1600x1000；DSH 插件写 dshplugin 1280x800；嵌入式屏幕写 embedded 480x272；套外壳照外壳里写好的那行，别改 -->
    ```
 
    **几屏共用的东西只写一份**：样式放 `tokens.css` 和公共的 `app.css`；图标、书封这类 SVG 放进 `icons.svg`（每个图标一个 `<symbol id="…">`），用 `<svg><use href="icons.svg#cart"></use></svg>` 引用——换风格时改一处所有屏一起变，不会漏改。**4 屏以上、同一块出现在 2 屏以上**（标签栏、顶栏、卡片、列表项、按钮组等），先在 `components/` 下写组件（`components/<名>.html`，组件文件只放 `components/` 下），各屏用 `<c-名>` 引用，改组件所有屏一起变；3 屏以内或只出现一次的块照常写（用户明确要抽组件、或要把老设计改成组件时照做），共用样式放 `app.css`，别在各屏 `<style>` 里各写一份（`check_design` 会提醒「部件各屏写得不一样」）。详细规则见 `references/components.md`，最小例子（上为组件文件，下为页面用法）：
