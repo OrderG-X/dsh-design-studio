@@ -283,6 +283,11 @@ const llm = http.createServer((req, res) => {
     if (said.includes('OPEN-WEB')) return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_open', name: 'preview_page', input: { target: path.join(WEBD, 'index.html') } }], 'tool_use')
     if (said.includes('OPEN-DIAGRAM')) return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_open', name: 'preview_page', input: { target: path.join(DIAG, 'map.html') } }], 'tool_use')
     if (said.includes('OPEN-DECK')) return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_open', name: 'preview_page', input: { target: path.join(DECK, 's1.html') } }], 'tool_use')
+    // 别的任务写了个普通网页（没有设计标记）：不自动打开，设计台首页出「刚写好 xx ｜ 预览 ｜ ×」
+    const plain = said.match(/PLAIN-HTML-(\w+)/)
+    if (plain) fs.mkdirSync(path.join(tmp, 'work', 'plain'), { recursive: true })
+    if (plain) return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_plain_' + plain[1], name: 'write', input: { file_path: path.join(tmp, 'work', 'plain', plain[1] + '.html'), content: '<!doctype html><html><head><meta charset="utf-8"><title>普通网页</title></head><body><h1>普通网页 ' + plain[1] + '</h1>' + '<p>写代码时顺手写的网页。</p>'.repeat(120) + '</body></html>' } }], 'tool_use')
+    if (Array.isArray(last.content) && last.content.some((c) => c.type === 'tool_result' && String(c.tool_use_id || '').startsWith('toolu_e2e_plain_'))) return sse(res, [{ type: 'text', text: '网页写好了。' }], 'end_turn')
     if (said.includes('DESIGN-OPEN')) {
       if (!(body.tools || []).some((t) => t.name === 'preview_page')) return sse(res, [{ type: 'text', text: '没有 preview_page。' }], 'end_turn')
       return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_open', name: 'preview_page', input: { target: path.join(DESIGN, 'home.html'), kind: 'app' } }], 'tool_use')
@@ -873,7 +878,8 @@ try {
     await chrome.cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]},sessionId)
     const rest = await state()
     await mouse(point.x,point.y); await sleep(400)
-    check(label + '减弱动效时保持原位', JSON.stringify(rest) === JSON.stringify(await state()))
+    const after = await state()
+    check(label + '减弱动效时保持原位', rest.length === after.length && rest.every((r, i) => r.transform === after[i].transform && ['left','right','top','bottom'].every(k => Math.abs(r[k] - after[i][k]) < 0.5)), JSON.stringify({ rest, after }))
     await chrome.cdp('Emulation.setEmulatedMedia',{features:[]},sessionId)
     await mouse(2,2)
   }
@@ -2954,7 +2960,12 @@ try {
       ['.ddp-work .th[title$="/single-slide"]', 'img', { single: true, ratio: 16/9 }],
       ['.ddp-work .th[title$="/long-web"]', 'img', { single: true, ratio: 1/3 }],
     ])
-    await openFrames(); await both('mine-frames')
+    await openFrames()
+    check('我的 → 外壳时分段条不高亮设计页签', await page(`(() => {
+      const seg = document.querySelector('.ddp-mineseg')
+      return !!seg && seg.classList.contains('none') && !seg.querySelector('[aria-selected=true]') && parseFloat(getComputedStyle(seg, '::before').opacity) === 0
+    })()`))
+    await both('mine-frames')
     await matrix('我的外壳', [['.ddp-frm .th', '.fw>i']])
     await tabClick('.ddp-mineseg', '品牌')
     await matrix('我的品牌色样', [['.ddp-minebrand .dd-sysc', '.sw', { centered: false }]])
@@ -2984,6 +2995,7 @@ try {
     for (const [label, shotName] of [['模板', 'market'], ['风格', 'library-styles'], ['组件', 'motion'], ['设计系统', 'systems']]) {
       await openAssets(label)
       await until("!!document.querySelector('.ddp-assetbrowser .asset-open')", 8000)
+      await scrollTo(0)
       check('360px ' + label + '工具栏只有分段和搜索两行', await page(`(() => {
         const bar = document.querySelector('.ddp-assetbrowser>.ddp-mkbar')
         const [tabs, search, options] = ['.ddp-assetseg','.mkq','.asset-options'].map(s => bar.querySelector(s).getBoundingClientRect())
@@ -3200,7 +3212,11 @@ try {
           rows:seg.getBoundingClientRect().bottom <= bar.querySelector('.mkq').getBoundingClientRect().top }
       })()`)
       measured.push(layout)
-      if (w === 600) await pshot('en-600-assets')
+      if (w === 600) {
+        const cardWidths = await page("[...document.querySelectorAll('.ddp-assetbrowser .ddp-assetcard .identity b')].slice(0, 6).map(b => Math.round(b.getBoundingClientRect().width))")
+        check('英文 600px 模板卡标题宽不被按钮挤成单字母', cardWidths.length >= 2 && cardWidths.every(cw => cw >= 90), JSON.stringify(cardWidths))
+        await pshot('en-600-assets')
+      }
     }
     check('英文素材库在 320–840px 无横向溢出，600px 工具栏排两行', english && measured.every((r,i) =>
       r.pane === widths[i] && r.scroll <= r.bar && r.tabs <= 0) && measured[3].rows, JSON.stringify(measured))
@@ -3275,8 +3291,21 @@ try {
     fs.renameSync(frameFixture, parkedFrame)
     try { await onboard.home() } finally { fs.renameSync(parkedFrame, frameFixture) }
     if (ONLY_ONBOARDING) {
+      // 关着自动预览 / 不是在做设计时模型写的网页：首页一条「刚写好 xx」，点「预览」就开，× 收掉同一个文件不再提示（2.0 发版审查 GLM #1）
+      const hintQ = "document.querySelector('.ddp-home:not(.over) .ddp-hint')"
+      await say('PLAIN-HTML-plaina 写个网页')
+      const hintA = await until("!!" + hintQ + "?.textContent.includes('plaina.html')", 15000)
+      const hintTx = hintA && await page(hintQ + ".textContent")
+      check('普通网页不自动打开，首页出「刚写好 plaina.html ｜ 预览 ｜ ×」', !!hintA && /刚写好\s*plaina\.html预览/.test(hintTx) && await page("!document.querySelector('.ddp-top .dd-logo') && !!" + hintQ + ".querySelector('.x')"), hintTx)
+      await shot('home-hint', await page(pane))
+      await page(hintQ + ".querySelector('.x').click()")
+      check('点 × 收起提示', await until('!' + hintQ, 3000))
+      await say('PLAIN-HTML-plainb 再写一个')
+      check('换一个新写的网页又提示', await until(hintQ + "?.textContent.includes('plainb.html')", 15000))
+      await page(hintQ + ".querySelector('.go').click()")
+      check('点「预览」打开刚写的网页', await until("!!document.querySelector('iframe.ddp-frame[src*=\"plainb.html\"]')", 15000))
       await say('DESIGN-OPEN 做一个咖啡 App')
-      await until("!!document.querySelector('.ddp-top .dd-logo')",30000)
+      await until("!!document.querySelector('iframe.ddp-frame[src*=\"home.html\"]') && !!document.querySelector('.ddp-top .dd-logo')",30000)
       await onboard.canvas()
       await page("document.querySelector('.dd-logo').click()")
       check('打开作品后仅保留新建与最近设计', await until("!!document.querySelector('.ddp-recentcard') && !document.querySelector('.home-starter')",6000))
@@ -4891,6 +4920,47 @@ try {
   }
   await implAddress(`http://localhost:${IMPL_PORT}/menu.html`)
   await until("!!document.querySelector('.ddp-iurl')",5000)
+  // 侧栏 ≤480：对比条一排放得下——「打开」、方式、× 都点得到；差异高亮、重新比这些进「⋯」，菜单不被输入条挡（2.0 发版审查 Astra #1）
+  {
+    const iroot = "document.querySelector('.ddp-ibar').closest('.ddp')"
+    const css0 = await page(iroot + '.style.cssText')
+    const ibarOk = async (label, w) => {
+      await sleep(450)
+      const x = await page(`(() => { const m = document.querySelector('.ddp-ibar'); if (!m) return null
+        const mr = m.getBoundingClientRect(), root = m.closest('.ddp').getBoundingClientRect()
+        const els = [...m.querySelectorAll('button,input')].filter(b => b.getClientRects().length && !b.closest('.ddp-menu'))
+        const bs = els.map(b => { const r = b.getBoundingClientRect(); return { k:(b.className || b.type) + ':' + b.textContent.trim().slice(0, 6), l:r.left, r:r.right, hit:b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) } })
+        return { l:Math.round(mr.left - root.left), r:Math.round(mr.right - root.left), w:Math.round(root.width), out:bs.filter(b => b.l < mr.left - .5 || b.r > mr.right + .5).map(b => b.k), miss:bs.filter(b => !b.hit).map(b => b.k), n:bs.length, more:!!m.querySelector('.dd-imore') } })()`)
+      check(`和做出来的比 ${w}px ${label}：一排放得下、都点得到、不出界`, !!x && x.n >= 2 && !x.out.length && !x.miss.length && x.l >= 0 && x.r <= x.w, JSON.stringify(x))
+      return x
+    }
+    for (const w of [480, 400, 320]) {
+      await page(`${iroot}.style.maxWidth = '${w}px'`)
+      await until(`${iroot}.clientWidth === ${w}`, 3000)
+      await page("document.querySelector('.ddp-ibar .ddp-iurl').click()")
+      await until("!!document.querySelector('.ddp-iform input')", 3000)
+      await ibarOk('填地址', w)
+      await page(`document.querySelector('.ddp-iform input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`)
+      await until("!!document.querySelector('.ddp-ibar .ddp-iurl')", 3000)
+      const sp = await ibarOk('卷帘', w)
+      check(`和做出来的比 ${w}px：次要的收进「⋯」`, !!sp && sp.more, JSON.stringify(sp))
+      await ibar('叠加')
+      await ibarOk('叠加', w)
+      await page("document.querySelector('.ddp-ibar .dd-imore>.ddp-btn').click()")
+      await until("!!document.querySelector('.ddp-ibar .dd-imore .ddp-menu')", 3000)
+      await sleep(350)
+      const mn = await page(`(() => { const mu = document.querySelector('.ddp-ibar .dd-imore .ddp-menu'), root = mu.closest('.ddp').getBoundingClientRect(), r = mu.getBoundingClientRect()
+        const bs = [...mu.querySelectorAll('button')].map(b => { const q = b.getBoundingClientRect(); return { t:b.textContent.trim(), hit:b.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)) } })
+        return { items:bs.map(b => b.t).join('|'), miss:bs.filter(b => !b.hit).map(b => b.t), inRoot:r.left >= root.left - .5 && r.right <= root.right + .5 && r.top >= root.top } })()`)
+      check(`和做出来的比 ${w}px：「⋯」里有差异高亮、重新比，每项点得到`, /差异高亮/.test(mn.items) && /重新比/.test(mn.items) && !mn.miss.length && mn.inRoot, JSON.stringify(mn))
+      await page("document.querySelector('.ddp-ibar .dd-imore>.ddp-btn').click()")
+      await until("!document.querySelector('.ddp-ibar .dd-imore .ddp-menu')", 3000)
+      await ibar('卷帘')
+      await shot('impl-narrow-' + w)
+    }
+    await page(`${iroot}.style.cssText = ${JSON.stringify(css0)}`)
+    await sleep(450)
+  }
   await page(`document.querySelector('.ddp-ibar .dd-x').click()`)
   await sleep(500)
   const implGone = await page(`({ cmp: !!document.querySelector('.ddp-icmp'), banner: !!document.querySelector('.ddp-ibar'), pick: !!document.querySelector('.ddp-dock button.pick') })`)

@@ -112,6 +112,16 @@ export async function dockChecks({ lang, dir, html, say, page, until, check, sho
     await width(w)
     const g = await checkRow('画布 ' + w + 'px', { zoom:true, extra: g => g.ver || (g.fc && g.dock && near(g.dock.l, g.fc.l) && near(g.dock.r, g.fc.r) && !g.zoom) })
     await snap('idle-' + w)
+    if (w === 320 || w === 400) {
+      const topWhere = await page(`(() => {
+        const w = document.querySelector('.ddp-top .dd-where'), a = w?.querySelector('.ddp-addr'), lb = a?.querySelector('.lb2')
+        if (!w || !a) return null
+        const wr = w.getBoundingClientRect(), ar = a.getBoundingClientRect()
+        return { aw:ar.width, inside:ar.left >= wr.left - .5 && ar.right <= wr.right + .5, hit:a.contains(document.elementFromPoint(ar.left + ar.width / 2, ar.top + ar.height / 2)),
+          lbHidden:!lb || getComputedStyle(lb).display === 'none' }
+      })()`)
+      check(lang + ' 窄栏 ' + w + 'px：顶栏切屏下拉按钮完整可点、屏名不竖切', !!topWhere && topWhere.aw >= 20 && topWhere.inside && topWhere.hit && topWhere.lbHidden, JSON.stringify(topWhere))
+    }
     if (!g.ver) {
       narrowSeen = true
       await openMore()
@@ -144,10 +154,11 @@ export async function dockChecks({ lang, dir, html, say, page, until, check, sho
   const modeOk = async (label, w) => {
     await sleep(450)
     const x = await page(`(() => { const m = document.querySelector('.dd-pres:not(.out)>.dd-mode'); if (!m) return null
-      const mr = m.getBoundingClientRect(), root = m.closest('.ddp').getBoundingClientRect()
+      const mr = m.getBoundingClientRect(), root = m.closest('.ddp').getBoundingClientRect(), b = m.querySelector('.dd-mt>b')
       const bs = [...m.querySelectorAll('button')].map(b => { const r = b.getBoundingClientRect(); return { l:r.left, r:r.right, hit:b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) } })
-      return { h:mr.height, l:mr.left - root.left, r:mr.right - root.left, w:root.width, inside:bs.every(b => b.l >= mr.left - .5 && b.r <= mr.right + .5), hit:bs.every(b => b.hit), n:bs.length } })()`)
-    check(lang + ' ' + label + ' ' + w + 'px：条高 ' + barH(w) + '、按钮都在条里点得到、不出界', !!x && x.n >= 2 && x.inside && x.hit && x.l >= -.5 && x.r <= x.w + .5 && near(x.h, barH(w)), JSON.stringify(x))
+      return { h:mr.height, l:mr.left - root.left, r:mr.right - root.left, w:root.width, inside:bs.every(b => b.l >= mr.left - .5 && b.r <= mr.right + .5), hit:bs.every(b => b.hit), n:bs.length,
+        titleOk:!b || b.scrollWidth <= b.clientWidth + 1, title:b?.textContent || '' } })()`)
+    check(lang + ' ' + label + ' ' + w + 'px：条高 ' + barH(w) + '、按钮都在条里点得到、不出界、版本号完整', !!x && x.n >= 2 && x.inside && x.hit && x.titleOk && x.l >= -.5 && x.r <= x.w + .5 && near(x.h, barH(w)), JSON.stringify(x))
   }
   await width(320)
   await menuClick(T.history)
@@ -175,6 +186,22 @@ export async function dockChecks({ lang, dir, html, say, page, until, check, sho
   await until("!document.querySelector('.dd-pres:not(.out)>.dd-mode')", 3000)
 
   // ③ 宽过 1000、右边开着面板：输入条和底栏一起让到左边那块，左右照样对齐、不压面板
+  const tabsOk = async (label) => {
+    const info = await page(`(() => {
+      const sh = document.querySelector('.dd-pres:not(.out)>.dd-sheet'), bar = sh?.querySelector('.dd-sh>.dd-tabs')
+      if (!sh || !bar) return null
+      const sr = sh.getBoundingClientRect(), br = bar.getBoundingClientRect()
+      const tabs = [...bar.querySelectorAll('button')].map(b => {
+        const r = b.getBoundingClientRect(), sp = b.querySelector('span')
+        return { text:b.textContent.trim(), l:r.left, r:r.right, hit:b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)),
+          ell:!sp || getComputedStyle(sp).textOverflow === 'ellipsis', full:!sp || sp.scrollWidth <= sp.clientWidth }
+      })
+      return { n:tabs.length, barFit:br.right <= sr.right - 6 && bar.scrollWidth <= bar.clientWidth + 1,
+        allHit:tabs.every(t => t.hit && t.l >= sr.left && t.r <= sr.right - 6 && t.ell),
+        shortFull:tabs.filter(t => t.text.length <= 7).every(t => t.full), tabs }
+    })()`)
+    check(lang + ' ' + label + '：5 个页签全在面板内可点、短词不截断、长词右侧省略', !!info && info.n === 5 && info.barFit && info.allHit && info.shortFull, JSON.stringify(info))
+  }
   await width(1100)
   await click('.ddp-dock button[data-tip="' + T.look + '"]')
   await wait(q('.dd-pres:not(.out)>.dd-sheet'))
@@ -182,6 +209,7 @@ export async function dockChecks({ lang, dir, html, say, page, until, check, sho
   const side = await checkRow('1100px 右边开着面板', { zoom:true })
   const panelGap = await page(`(() => { const s = document.querySelector('.dd-pres:not(.out)>.dd-sheet').getBoundingClientRect(), f = document.querySelector('.ddp-floatchat').getBoundingClientRect(); return s.left - f.right })()`)
   check(lang + ' 1100px 右边面板不压输入条和底栏', panelGap >= 8 && side.row.every(b => b.r <= side.w - 330), String(panelGap))
+  await tabsOk('1100px 整套主题页签')
   await snap('side-1100')
   await pressKey('Escape', 27)
   await until("!document.querySelector('.dd-pres:not(.out)>.dd-sheet')", 3000)
@@ -193,6 +221,7 @@ export async function dockChecks({ lang, dir, html, say, page, until, check, sho
   await sleep(500)
   const drawerGap = await page(`(() => { const s = document.querySelector('.dd-pres:not(.out)>.dd-sheet').getBoundingClientRect(), f = document.querySelector('.ddp-floatchat').getBoundingClientRect(); return f.top - s.bottom })()`)
   check(lang + ' 400px 抽屉底边在输入条上面隔一档', drawerGap >= 7 && drawerGap <= 20, String(drawerGap))
+  await tabsOk('400px 整套主题页签')
   await snap('drawer-400')
   await pressKey('Escape', 27)
   await until("!document.querySelector('.dd-pres:not(.out)>.dd-sheet')", 3000)
@@ -227,6 +256,19 @@ export async function dockChecks({ lang, dir, html, say, page, until, check, sho
   await width(900)
   await checkRow('单屏没有缩放 900px', { extra: g => !g.zoomEl })
   await snap('single-900')
+  await page("window.__dkHist=window.fetch;window.fetch=async(...a)=>{if(String(a[0]).includes('/api/history'))await new Promise(r=>setTimeout(r,350));return window.__dkHist(...a)}")
+  try {
+    await click('.dd-mini')
+    await wait(q('.dd-pres:not(.out)>.dd-sheet[data-sheet="ver"]'))
+    const stale = await page("document.querySelectorAll('.dd-sheet[data-sheet=\"ver\"] .dd-vc:not(.now)').length")
+    check(lang + ' 切设计后版本列表已清空：未拉回前不露出上一套设计的旧版本', stale === 0 && await page("!document.querySelector('.dd-pres:not(.out)>.dd-mode')"), String(stale))
+    await sleep(450)
+    await snap('ver-switch')
+  } finally {
+    await page("if(window.__dkHist){window.fetch=window.__dkHist;delete window.__dkHist}")
+  }
+  await pressKey('Escape', 27)
+  await until("!document.querySelector('.dd-pres:not(.out)>.dd-sheet')", 3000)
   const textTool = '.ddp-dock button[data-tip="' + T.text + '"]'
   await click(textTool)
   const bar = '.dd-pres:not(.out)>.dd-edbar'
