@@ -53,8 +53,8 @@ body{display:grid;place-items:center;background:var(--color-bg);font-family:var(
   const MSG = [ // 虚构内容
     ['包裹已到驿站', '取件码 6-2-18', 'var(--color-warning,#ffb340)', ic('<path d="M2.5 5 8 2.2 13.5 5v6L8 13.8 2.5 11zM2.5 5 8 7.8 13.5 5M8 7.8v6"/>')],
     ['小满', '周末一起去爬山吗？', 'var(--color-primary,#0a84ff)', ic('<path d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7l-3 2.5v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z"/>')],
-    ['照片已备份', '128 张 · 刚刚', 'var(--color-success,#30c25a)', ic('<path d="M4.5 12.5a3 3 0 0 1-.4-6 4 4 0 0 1 7.8 0 3 3 0 0 1-.4 6zM6 9.2l1.5 1.5L10.2 8"/>')],
-    ['设计周会', '10 分钟后 · 3 号会议室', 'var(--color-danger,#ff375f)', ic('<rect x="2.5" y="3.5" width="11" height="10" rx="2"/><path d="M2.5 7h11M5.5 2v3m5-3v3"/>')],
+    ['照片已备份', '刚刚备份了 128 张', 'var(--color-success,#30c25a)', ic('<path d="M4.5 12.5a3 3 0 0 1-.4-6 4 4 0 0 1 7.8 0 3 3 0 0 1-.4 6zM6 9.2l1.5 1.5L10.2 8"/>')],
+    ['设计周会', '10 分钟后，3 号会议室', 'var(--color-danger,#ff375f)', ic('<rect x="2.5" y="3.5" width="11" height="10" rx="2"/><path d="M2.5 7h11M5.5 2v3m5-3v3"/>')],
   ]
   document.querySelectorAll('.c-toast-stack').forEach((el) => {
     const list = el.querySelector('.ts-list'); let n = 0

@@ -199,7 +199,7 @@ check('接口：不是本地文件的设计拒', r.status === 400 && r.body.erro
   const step = (id, base = { kind: 'enter', messages: [user] }) => preStep({ agent: { session: { id } }, messages: [user], turn: 1, step: 1, signal: { aborted: false } }, async () => base)
   let d = await step('s9')
   check('手动打开设计后先送当前设计提示；未编辑时没有手改通知', typeof preStep === 'function' && d.messages.length === 2
-    && d.messages[1].source.summary === '当前设计 · home.html' && d.messages[1].content[0].text.includes(ed))
+    && d.messages[1].source.summary === '当前设计：home.html' && d.messages[1].content[0].text.includes(ed))
   const source = { session: 's9', target: 'file|' + ed, key: 'home.html', sig: sigOf(fs.readFileSync(path.join(ed, 'home.html'))) }
   const stale = await call('edit', { ...source, target: 'file|' + tmp, before: '按住说话', after: '错误' })
   check('改字接口拒绝另一套设计的同名页面', stale.body.reason === 'moved')

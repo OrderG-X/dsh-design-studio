@@ -6,6 +6,7 @@
  * 自动弹出只在这个会话正显示时生效；选中内容整理成的文字格式对。
  */
 import fs from 'node:fs'
+import { versionAction } from '../lib/edits.js'
 import { readDropFolder } from '../lib/drop-folder.js'
 
 const src = fs.readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
@@ -33,6 +34,84 @@ let pass = 0
 let fail = 0
 function check(name, ok, extra = '') {
   if (ok) { pass++; console.log(`✓ ${name}`) } else { fail++; console.log(`✗ ${name} ${extra}`) }
+}
+
+
+{
+  const pages = [{ key:'phone.html' }, { key:'desktop.html' }]
+  const savedSizes = { 'phone.html':[390,844], 'desktop.html':[1280,800] }
+  let mounted
+  const stamp = { current:1 }
+  const exporter = mod._test.makeExporter({
+    shown:pages, canvas:false, focus:pages[0].key, kind:'app', size:savedSizes['phone.html'],
+    t:k=>k, say:()=>{}, ik:sc=>sc.key, apis:{current:new Map()}, designSeq:stamp,
+    designNow:{current:'design'}, ghostApis:{current:new Map()}, ghostBatch:{current:0}, ghostQueue:{current:Promise.resolve()},
+    setBackFrames: frames => { if (frames) { mounted=frames; stamp.current++ } },
+  })
+  await exporter.exportShots('pptx',null,{keys:pages.map(sc=>sc.key)})
+  check('整套文档导出为后台桌面屏使用自己的画幅',mounted?.list.length===2 && mounted.perPage===true)
+}
+{
+  const key = 'old-session|directory-0123456789abcdef', old = 'old-session|file|/design'
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const values = new Map([['ddp-fit-for',JSON.stringify({[old]:'1200x800'})]])
+  Object.defineProperty(globalThis, 'localStorage', { configurable:true, value:{ getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v) } })
+  try {
+    check('旧会话的独立画幅偏好跟随已确认的设计身份',mod._test.fitForOf(key,old)==='1200x800')
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original)
+    else delete globalThis.localStorage
+  }
+}
+
+{
+  const { replayLabel, replayTitle, deviceCount, makeT, EN } = mod._test
+  const en = makeT({locale:{bind:()=>key=>EN[key]}}), zh = makeT({})
+  const style = { kind:'style', label:'调样式「a.go」' }, edit = { kind:'text', label:'改字「Coffee menu」' }
+  check('R4 中英文历史按事务类型命名',replayLabel?.(en,false,{kind:'settings',label:'页面设置'})==='Undo Page Setup' &&
+    replayLabel?.(zh,true,{kind:'screen-remove',label:'移除屏幕'})==='重做移除屏幕')
+  check('R5 长文字只在悬停显示，旧样式记录的选择器转为角色',replayLabel?.(zh,true,edit)==='重做改字' &&
+    replayTitle?.(en,true,edit)?.includes('Coffee menu') && replayTitle?.(en,false,style)?.toLowerCase().includes('link') &&
+    !replayTitle?.(zh,false,style)?.includes('a.go'))
+  check('中英文文案和独立计数', [0, 1, 2].map(n => en('edN', { n })).join(',') === '0 edits,1 edit,2 edits' &&
+    en('checkSum', { n: 1, s: 2 }) === '1 problem in 2 screens' && en('checkSum', { n: 2, s: 1 }) === '2 problems in 1 screen' &&
+    en('checkSumOk', { s: 1 }) === '1 screen looks good' && en('checkSumOk', { s: 2 }) === 'All 2 screens look good' &&
+    en('xoPages', { n: 1 }) === '1 page' && en('xoSlides', { n: 2 }) === '2 slides' && en('chipCheck', { n: 1 }) === 'Check: 1 problem' && en('xoOver', { n:1 }).startsWith('1 page is') &&
+    !Object.values(EN).some(text => /\(s\)/.test(text)) && zh('chipLook', {name:'青瓷'}) === '风格：青瓷')
+  check('旧版设计摘要里的连接符在显示时更新', mod._test.versionCaption(zh, { by:'ai', label:'「购买」 · 改成绿色' }).includes('「购买」，改成绿色') &&
+    mod._test.versionCaption(en, { by:'ai', label:'Buy · Change the color' }).includes('Buy, Change the color') &&
+    mod._test.versionCaption(zh, { by:'ai', label:'路线图·导图 · 重新排版' }).includes('路线图与导图，重新排版') &&
+    mod._test.versionCaption(zh, { by:'ai', label:'「米·兰」 · 改名' }).includes('「米·兰」，改名'))
+  check('R8 英文设备数 0、1、2 和中文设备数',deviceCount && [0,1,2].map(n=>deviceCount(en,n)).join()==='0 devices,1 device,2 devices' && deviceCount(zh,1)==='1 台设备')
+}
+
+{
+  const { makeT, EN, postDesign, replayTitle } = mod._test
+  const en = makeT({locale:{bind:()=>key=>EN[key]}}), zh = makeT({})
+  const original = globalThis.fetch
+  try {
+    for (const route of ['view','screenop','layout','restore','replay']) {
+      const failures = []
+      const reasons = { busy:'designBusy', changed:({layout:'layoutChanged',restore:'restoreChanged',replay:'replayChanged'})[route] || 'screenChanged',
+        moved:'designMoved', gone:({replay:'changeGone',restore:'versionGone',screenop:'clipGone'})[route] || 'screenGone',
+        scope:'changeScope', backup:'changeBackup', unexpected:'changeFailed' }
+      for (const [reason,key] of Object.entries(reasons)) {
+        for (const status of [200,400]) {
+          globalThis.fetch = async () => new Response(JSON.stringify({ok:false,reason,error:'服务端原文',msg:'内部详情'}),{status})
+          const message = async t => {
+            try { await postDesign(t,route,route==='screenop' ? {op:'paste'} : {}); return '' }
+            catch(e) { return e.message }
+          }
+          if (await message(zh)!==zh(key) || await message(en)!==en(key) || !/[一-龥]/.test(zh(key)) || /[一-龥]/.test(en(key))) {
+            failures.push(reason+'/'+status)
+          }
+        }
+      }
+      check('S4/S5 '+route+' 在两种响应状态下翻译六种原因与未知错误',!failures.length,failures.join(', '))
+    }
+  } finally { globalThis.fetch = original }
+  const tweak = {kind:'dir', label:'调节：Radius 12px、Gap 8px'}
+  check('S8 多项微调在历史悬停按界面语言分隔',replayTitle(en,false,tweak).includes('Radius 12px, Gap 8px') && replayTitle(zh,false,tweak).includes('Radius 12px、Gap 8px'))
 }
 
 const missingIcons = [...new Set([...src.matchAll(/\bI\.(\w+)/g)].map(match => match[1]))].filter(key => typeof mod._test.KIND_ICON[key] !== 'function')
@@ -214,7 +293,7 @@ const types = []
 findEl(initial, el => { if (el.props?.['data-kind']) types.push(el.props['data-kind']); return false })
 check('新建先列常用类型并提供更多类型', types.join() === mod._test.ASK_KINDS.slice(0,6).join() && !!findEl(initial, el => el.props?.className?.includes('new-more-types')))
 check('初始选中网页、1280×800 和让 AI 挑，可加入对话', !!findEl(initial, el => el.props?.['data-kind'] === 'web' && el.props['aria-pressed']) &&
-  !!findEl(initial, el => el.type === 'button' && el.props['aria-pressed'] && el.props['aria-label'] === '默认 · 1280×800') && text(initial).includes('让 AI 挑') &&
+  !!findEl(initial, el => el.type === 'button' && el.props['aria-pressed'] && el.props['aria-label'] === '默认 1280×800') && text(initial).includes('让 AI 挑') &&
   !!findEl(initial, el => el.type === 'button' && !el.props.disabled && text(el) === '加入对话'))
 const plusNames = findComp(bar, 'HomeMore').props.items.map(x => x[1])
 check('首页顶栏含独立文件夹入口，新建面板有自己的参考图入口', plusNames.join(' ') === '新建设计 打开 HTML… 打开设计文件夹 从设计包开始… 参考图… 品牌设计系统… 怎么用' && text(initial).includes(plusNames[4]) && [plusNames[3], plusNames[5]].every(name => !text(initial).includes(name)))
@@ -237,7 +316,7 @@ const deviceChip = mod._test.chipOf(sent[0], formProps.t)
 check('新设计标签显示设备数量，卡片和正文包含全部尺寸及存放目录', deviceChip?.label.includes('2 台设备') && JSON.stringify(deviceChip.items()).includes('390×844, 820×1180') && sent[0].includes('/Designs/Brand'))
 sent.length = 0
 newBar.props.onAdd({ kind: 'diagram', size: [1600, 1000], dg: 'proposal' })
-check('路线图包含所选图种', sent[0].includes('类型：路线图·导图 · 技术路线图（申报书）') && !sent[0].includes('〔风格〕'), sent[0])
+check('路线图包含所选图种', sent[0].includes('类型：路线图与导图，技术路线图（申报书）') && !sent[0].includes('〔风格〕'), sent[0])
 sent.length = 0
 barFor({ insertText: iaNew.insertText }).props.onAdd({ kind: 'web', size: [1280, 800], dg: 'arch' })
 check('旧版 DSH 插入完整文字，其他类型忽略上次选的图种', sent.length === 1 && sent[0].includes('类型：网页') && !sent[0].includes('架构图'), sent[0])
@@ -285,12 +364,12 @@ const lines = out.trim().split('\n')
 check('元素：第一行是标记 + 名字 + 文字', lines[0] === '〔选中元素〕a.btn-order「立即点单 →」', lines[0])
 check('元素：带文件、位置、HTML', lines[1].startsWith('文件：') && lines[2] === '位置：section.hero > div.actions > a.btn-order' && lines[3].startsWith('HTML：<a'))
 const styleLine = lines.find((l) => l.startsWith('元素样式：'))
-check('元素：样式带尺寸、最多 6 项、按常用顺序', styleLine.startsWith('元素样式：165×56 · color:') && styleLine.split(' · ').length === 7 && !styleLine.includes('gap'), styleLine)
+check('元素：样式带尺寸、最多 6 项、按常用顺序', styleLine.startsWith('元素样式：165×56，color:') && styleLine.split('，').length === 7 && !styleLine.includes('gap'), styleLine)
 check('元素：没有组件信息就不写那行', !out.includes('组件：'))
 
 out = formatPick({ ...el, text: '一'.repeat(40), source: { component: 'OrderButton', file: 'src/Hero.tsx:42', framework: 'React' } }, proxySt)
 check('元素：长文字截到 24 个字', out.split('\n')[0].includes('「' + '一'.repeat(24) + '…」'))
-check('元素：有组件就带上组件和源码位置', out.includes('组件：OrderButton（src/Hero.tsx:42） · React'))
+check('元素：有组件就带上组件和源码位置', out.includes('组件：OrderButton（src/Hero.tsx:42），React'))
 check('元素：开发服务器写页面地址', out.includes('页面：http://localhost:5173/index.html'))
 
 out = formatPick({
@@ -582,7 +661,7 @@ check('调样式：没设背景（透明）说透明，不说成 #000000', JSON.
 const ask = formatStyleAsk(ts, sty, { target: { kind: 'file', file: '/d/home.html', root: '/d' } })
 check('调样式：交给模型的字带元素、选择器、改动和文件', ask.startsWith('〔调样式〕button.go（main > button.go）：字号 15px → 17px；上下内边距 10px → 14px；圆角 8px → var(--r-md)。') && ask.includes('/d/home.html'), ask)
 {
-  const own = { ruleFrom: '- {props}：现在由 {sel} 决定（{at}）', ruleInline: '- {props}：现在写在元素的行内 style 上{over}', ruleOver: '，盖过了 {sel}（{at}）', ruleAt: '{file} 第 {line} 行',
+  const own = { sep:'、', ruleFrom: '- {props}：现在由 {sel} 决定（{at}）', ruleInline: '- {props}：现在写在元素的行内 style 上{over}', ruleOver: '，盖过了 {sel}（{at}）', ruleAt: '{file} 第 {line} 行',
     styleAskText: '〔调样式〕{name}（{sel}）：{list}。{rules}改进样式表。\n{where}\n' }
   const tr = (k, v = {}) => (k in own ? own[k].replace(/\{(\w+)\}/g, (_, x) => v[x] ?? '') : ts(k, v))
   const H = 'http://127.0.0.1:9/'
@@ -989,7 +1068,7 @@ check('标签：用户自己打的像开头的字不认', ['〔标注〕看看�
 const mkc = chipOf(tZ('mkAsk', { path: '/d/refs/markup-home.png', where: 'home', notes: tZ('mkNotes', { notes: '「这里改大」' }) }), tZ)
 check('标签：标注图的悬停卡片有图上写的字和文件名', JSON.stringify(mkc.items().filter((x) => x && x[1])) === JSON.stringify([['b', '标注图'], ['p', '「这里改大」'], ['span', 'home'], ['span', 'markup-home.png']]), JSON.stringify(mkc.items()))
 const ck = chipOf(formatCheck(tZ, [{ label: '首页', url: 'http://127.0.0.1:9/home.html', issues: [issue, issue, issue, issue, issue] }], fileSt), tZ)
-check('标签：体检写几个问题，悬停列前 4 个', ck.label === '检查 · 5 个问题' && ck.items().filter((x) => x && x[0] === 'span').length === 5, JSON.stringify(ck.items()))
+check('标签：体检写几个问题，悬停列前 4 个', ck.label === '检查：5 个问题' && ck.items().filter((x) => x && x[0] === 'span').length === 5, JSON.stringify(ck.items()))
 // 0.9.0 及以前插成字发出去的（没有固定收尾）：历史消息照原样显示，不收成标签
 const oldMsgs = [
   '把页面上的「a」改成「b」（只改这一处文字，别的不动）。\n文件：/d/home.html只改 home.html',
@@ -1126,7 +1205,7 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
   check('生成中：第一屏还没出来时写文件 = 正在做第 1 屏', say({ tool: 'write' }).text === '正在做第 1 屏')
   const w1 = say({ tool: 'write', writing: 'menu.html', lines: 120 })
   const w2 = say({ tool: 'write', writing: 'tokens.css', lines: 4 })
-  check('生成中：流里认出了文件 → 说做第几屏、带文件名和写了几行（不到 10 行不说行数）', w1.text === '正在做第 1 屏' && w1.sub === 'menu.html · 已写 120 行' && w2.text === '正在写 tokens.css' && !w2.sub, JSON.stringify([w1, w2]))
+  check('生成中：流里认出了文件 → 说做第几屏、带文件名和写了几行（不到 10 行不说行数）', w1.text === '正在做第 1 屏' && w1.sub === 'menu.html，已写 120 行' && w2.text === '正在写 tokens.css' && !w2.sub, JSON.stringify([w1, w2]))
   const ask = say({ asking: true, tool: 'ask_user_question' })
   check('生成中：在等用户回答就直说（不闪光、没有进度线）', ask.asking === true && ask.text === '模型在等你回答（在对话里）' && !text(findComp(view({ url: '', turn: true, asking: true }), 'StatusCap')).includes('undefined'))
   const v = view({ url: '', turn: true, kind: 'app', tool: '' })
@@ -1276,6 +1355,23 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
   await replayChange(a,true,it=>applied.push(it.id))
   recordChange({id:'settings',designId:'test-design-a'})
   check('跨工具的操作按完成顺序撤销重做，新操作清重做',applied.join()==='layout,ink,ink' && a.undo.at(-1).id==='settings' && !a.redo.length)
+  const bound = undoHistory('bound-actions')
+  for (const id of ['remove','move']) recordChange({id, designId:'bound-actions'})
+  let calls = 0
+  await replayChange(bound,false,()=>calls++,'remove')
+  check('U3 过期按钮不能重放另一条记录',calls===0 && bound.undo.at(-1)?.id==='move' && !bound.redo.length)
+  const { restoreResult, versionCaption, restoreName } = mod._test
+  check('G3 单文件还原标题使用实际文件名',restoreName?.({scope:'file',target:{file:'/design/a.html',root:'/design'}})==='a.html')
+  check('G4 仅设置、单复数和缺失旧资源分别提示',restoreResult?.(tE,7,{restored:0})==='Restored to version 7' &&
+    restoreResult(tE,7,{restored:1,skipped:['b'],missing:['m']})==='Restored to version 7 (1 file), 1 other file unchanged, 1 archived asset missing' &&
+    restoreResult(tE,7,{restored:2,skipped:['a','b'],missing:['m','n']})==='Restored to version 7 (2 files), 2 other files unchanged, 2 archived assets missing')
+  const stored = label => ({by:'me', label, ...versionAction({by:'me',label})})
+  check('G5 旧版本记录按界面语言显示重放和操作名称',versionCaption?.(tE,stored('撤销：移除屏幕'))==='Undo Remove Screens' &&
+    versionCaption(tE,stored('重做：回到第 7 版'))==='Redo Return to Version 7' &&
+    versionCaption(tZ,stored('撤销：页面设置'))==='撤销页面设置')
+  const tweaks = stored('重做：调节：Radius 12px、Gap 8px')
+  check('S8 版本列表里的旧微调记录按界面语言分隔',versionCaption(tE,tweaks)==='Redo Adjust: Radius 12px, Gap 8px' &&
+    versionCaption(tZ,tweaks)==='重做调节：Radius 12px、Gap 8px')
   const delayed = undoHistory('out-of-order')
   for (const rev of [2,1]) recordChange({id:String(rev),designId:'out-of-order',afterRev:rev})
   check('迟到的旧回执不会越过新事务',delayed.undo.map(x=>x.id).join()==='1,2')
