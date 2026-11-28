@@ -128,15 +128,16 @@ check('还没拿到状态（DSH 刚启动）：先空着，不闪空状态', !lo
 mod._test.poller('sEmpty').state = { url: '' }
 const emptyView = body.comp({ ...body.opts.inject('sEmpty') })
 const emptyText = text(emptyView)
-check('空首页只显示一张键盘可达的新建卡', !!findEl(emptyView, el => el.type === 'button' && el.props?.className === 'ddp-newcard new-design' && el.props['aria-haspopup'] === 'dialog') && !['打开 HTML', '最近设计', '精选'].some(label => emptyText.includes(label)) && !findEl(emptyView, el => el.type === 'textarea'), emptyText)
+check('首页加载作品期间保留键盘可达的新建卡', !!findEl(emptyView, el => el.type === 'button' && el.props?.className === 'ddp-newcard new-design' && el.props['aria-haspopup'] === 'dialog') && !['打开 HTML', '最近设计', '精选'].some(label => emptyText.includes(label)) && !findEl(emptyView, el => el.type === 'textarea'), emptyText)
 // 「＋ → 打开 HTML…」那块小面板：网页版只能输路径 / 端口，桌面版多一个「浏览…」
 const { OpenHtmlPanel } = mod._test
-const webPanel = text(OpenHtmlPanel({ t: mod._test.makeT('zh'), sid: 's', browse: null, onClose: () => {} }))
-check('打开 HTML 面板：网页版（没有桌面版的桥）不显示「浏览…」，提示能输路径或本地端口', !webPanel.includes('浏览…') && webPanel.includes('输入文件路径，或本地端口'), webPanel)
+const webTree = OpenHtmlPanel({ t: mod._test.makeT('zh'), sid: 's', browse: null, onClose: () => {} })
+const webPanel = text(webTree)
+check('打开 HTML 面板：网页版（没有桌面版的桥）不显示「浏览…」，占位给出文件路径和端口', !webPanel.includes('浏览…') && /html.*5173/.test(findEl(webTree, el => el.type === 'input')?.props.placeholder) && !findEl(webTree, el => el.type === 'p'), webPanel)
 globalThis.__DSH_HOST_PATHS__ = { pathFor: (f) => '/Users/me/site/' + f.name }
 const deskPanel = OpenHtmlPanel({ t: mod._test.makeT('zh'), sid: 's', browse: () => {}, onClose: () => {} })
 const deskText = text(deskPanel)
-check('打开 HTML 面板：桌面版有「浏览…」，提示说能选、能拖', deskText.includes('浏览…') && deskText.includes('直接拖进来'), deskText)
+check('打开 HTML 面板：桌面版有「浏览…」，保留路径输入框和选文件按钮', deskText.includes('浏览…') && !!findEl(deskPanel, el => el.type === 'input' && /html.*5173/.test(el.props.placeholder)) && !findEl(deskPanel, el => el.type === 'p'), deskText)
 // 按钮本身：找树里 className 是 ddp-browse 的按钮（不光看字）
 function findEl(el, ok) {
   if (el == null || el === false || typeof el !== 'object') return null
@@ -207,7 +208,8 @@ const barFor = (ia, t = body.opts.inject('sEmpty').t) => findComp(body.comp({ si
 const newBar = barFor(iaNew)
 const formProps = { ...newBar.props, open: true }
 const form = newBar.type(formProps)
-const initial = form.type(form.props)
+const openedForm = form.children[0]
+const initial = openedForm.type(openedForm.props)
 const types = []
 findEl(initial, el => { if (el.props?.['data-kind']) types.push(el.props['data-kind']); return false })
 check('新建先列常用类型并提供更多类型', types.join() === mod._test.ASK_KINDS.slice(0,6).join() && !!findEl(initial, el => el.props?.className?.includes('new-more-types')))
@@ -215,7 +217,7 @@ check('初始选中网页、1280×800 和让 AI 挑，可加入对话', !!findEl
   !!findEl(initial, el => el.type === 'button' && el.props['aria-pressed'] && el.props['aria-label'] === '默认 · 1280×800') && text(initial).includes('让 AI 挑') &&
   !!findEl(initial, el => el.type === 'button' && !el.props.disabled && text(el) === '加入对话'))
 const plusNames = findComp(bar, 'HomeMore').props.items.map(x => x[1])
-check('首页顶栏含独立文件夹入口，新建面板有自己的参考图入口', plusNames.join(' ') === '新建设计 打开 HTML… 打开设计文件夹 从设计包开始… 参考图… 品牌设计系统…' && text(initial).includes(plusNames[4]) && [plusNames[3], plusNames[5]].every(name => !text(initial).includes(name)))
+check('首页顶栏含独立文件夹入口，新建面板有自己的参考图入口', plusNames.join(' ') === '新建设计 打开 HTML… 打开设计文件夹 从设计包开始… 参考图… 品牌设计系统… 怎么用' && text(initial).includes(plusNames[4]) && [plusNames[3], plusNames[5]].every(name => !text(initial).includes(name)))
 for (const lang of ['zh', 'en']) {
   const t = mod._test.makeT(lang === 'zh' ? {} : { locale: { bind: () => key => mod._test.EN[key] } })
   const style = mod._test.STYLES.find(x => x.id === 'warm')
@@ -1283,6 +1285,32 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
   check('稳定设计身份优先于会话，同目录单文件分别绑定',designIdentity({designId:'stable'})==='stable' && designTarget({targetKey:'opaque'})==='opaque' && designIdentity({target:{kind:'file',root:'/d',file:'/d/a.html'}})!==designIdentity({target:{kind:'file',root:'/d',file:'/d/b.html'}}))
   check('品牌、设备入口名字各自说明结果',new Set(['sysApply','brandExtract','adaptSelected'].map(t)).size===3 && !['sysApply','brandExtract','adaptSelected'].some(k=>t(k)==='加入对话'))
   check('结果提示精简，保留打包现用按钮名称',t('newPutDone')==='已加入对话' && t('fullFav').includes('300') && t('shSubErr_notShared').includes(t('shGo')) && t('attachedRefs',{names:'ref.png'}).includes('作为参考图'))
+}
+
+{
+  const store = new Map([['ddp-mk-coach','1']])
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const dispatch = window.dispatchEvent
+  try {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+      getItem: key => store.get(key), setItem: (key,value) => store.set(key,value), removeItem: key => store.delete(key),
+    } })
+    window.dispatchEvent = () => {}
+    const { readOnboard, updateOnboard } = mod._test
+    const first = readOnboard()
+    check('旧画笔记录只迁移标注，首页和其他工具保留首次引导', first.version === 1 && !first.welcome && first.tools.mark && !first.tools.pick &&
+      !store.has('ddp-mk-coach') && JSON.parse(store.get('ddp-onboard-v1')).tools.mark)
+    updateOnboard(s => ({ ...s, welcome: true }))
+    check('损坏的存储值不打断工作台', (store.set('ddp-onboard-v1', '{'), readOnboard().tools.mark))
+    store.set('ddp-onboard-v1', JSON.stringify({version:1,welcome:true,tools:{mark:true}}))
+    globalThis.localStorage.setItem = () => { throw Error('quota') }
+    updateOnboard(s => ({ ...s, tools: { ...s.tools, pick:true } }))
+    check('存储被拒时本次会话仍能关闭工具提示', readOnboard().tools.pick && readOnboard().welcome)
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
+    else delete globalThis.localStorage
+    window.dispatchEvent = dispatch
+  }
 }
 
 console.log(`\n${pass} 通过，${fail} 失败`)
