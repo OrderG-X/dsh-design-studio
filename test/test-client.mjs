@@ -1102,6 +1102,15 @@ const hoAny = chipOf(tZ('hoText', { fw: '微信原生小程序', dest: '/p/other
 check('标签：手改了目录（没认过是不是原生小程序）→ 收尾一句照 HANDOFF.md 验收，也认成标签', !!hoAny && /HANDOFF\.md/.test(tZ('hoCheckAny')) && /微信开发者工具/.test(tZ('hoCheckAny')) && /HANDOFF\.md/.test(tE('hoCheckAny')), JSON.stringify(hoAny && hoAny.items()))
 const hoOld = chipOf('〔转成代码〕把右侧的设计做成真项目的代码。\n- 用：React + Vite\n- 放在：/p/app\n- 范围：全部 3 屏\n先调 handoff_design（framework: react，dest: /p/app）拿交接说明，照 HANDOFF.md 一屏一屏做；每屏做完把开发服务器跑起来，用 compare_design 和设计稿比，差异降到 3% 以下再做下一屏。设计目录里的文件别改。', tZ)
 check('标签：转成代码原生小程序版（不让比对）和旧版整段都认成标签', !!hoWx && !!hoOld && JSON.stringify(hoWx.items()[1]) === JSON.stringify(['code', '微信原生小程序']) && JSON.stringify(hoOld.items()[2]) === JSON.stringify(['span', '/p/app']) && /微信开发者工具/.test(tZ('hoCheckWx')) && !/compare_design/.test(tZ('hoCheckWx')), JSON.stringify([hoWx && hoWx.items(), hoOld && hoOld.items()]))
+// 1.5.0 发出去的「准备分享」中文末句是「体检一遍」，老对话里的也认成标签（2.0 发版审查 Sol/Astra）
+for (const n of [1, 2, 3]) {
+  const list = Array.from({ length: n }, (_, i) => `- 问题 ${i + 1}：文字溢出`).join('\n')
+  const old = `〔准备分享〕打包前查出 ${n} 个问题，照着改（改完我再打包）：\n${list}\n只改这些地方，别动别的设计；改完调 check_design 体检一遍。`
+  const c = chipOf(old, tZ)
+  check(`标签：1.5.0 的「准备分享」（${n} 个问题）还认成标签`, !!c, JSON.stringify(c && c.items()))
+}
+const prepEn = chipOf(tE('prepText', { n: 1, list: '- one problem' }), tE)
+check('标签：英文「准备分享」1 个问题（单数写法）也认成标签', !!prepEn, tE('prepText', { n: 1, list: '- one problem' }))
 const longHo = tZ('hoText', { fw: 'React', dest: '/a', scope: 'x', key: 'react', only: '' }).replace('/a）', 'x'.repeat(100000) + '）').replace('设计目录里的文件别改。', '')
 const t0 = Date.now()
 mod._test.chipRanges(longHo)
@@ -1381,6 +1390,17 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
   check('稳定设计身份优先于会话，同目录单文件分别绑定',designIdentity({designId:'stable'})==='stable' && designTarget({targetKey:'opaque'})==='opaque' && designIdentity({target:{kind:'file',root:'/d',file:'/d/a.html'}})!==designIdentity({target:{kind:'file',root:'/d',file:'/d/b.html'}}))
   check('品牌、设备入口名字各自说明结果',new Set(['sysApply','brandExtract','adaptSelected'].map(t)).size===3 && !['sysApply','brandExtract','adaptSelected'].some(k=>t(k)==='加入对话'))
   check('结果提示精简，保留打包现用按钮名称',t('newPutDone')==='已加入对话' && t('fullFav').includes('300') && t('shSubErr_notShared').includes(t('shGo')) && t('attachedRefs',{names:'ref.png'}).includes('作为参考图'))
+  {
+    const en = mod._test.makeT({ locale: { bind: () => key => mod._test.EN[key] } })
+    check('英文单复数补齐六处词典',
+      en('hoAll', { n: 1 }) === '1 screen' && en('hoAll', { n: 3 }) === 'All 3 screens' &&
+      en('xoAll', { n: 1 }) === '1 screen' && en('xoAll', { n: 4 }) === 'All 4 screens' &&
+      en('implBoxN', { n: 1 }) === '1 diff box' && en('implBoxN', { n: 2 }) === '2 diff boxes' &&
+      en('dfMore', { n: 1 }) === '1 more part like this' && en('dfMore', { n: 3 }) === '3 more parts like this' &&
+      en('xoCut', { n: 1 }).includes('the last 1 was left out') && en('xoCut', { n: 2 }).includes('the last 2 were left out') &&
+      en('styleSavedOthers', { sel: '.btn', file: 'a.css', n: 1 }).includes('On 1 other screen ') &&
+      en('styleSavedOthers', { sel: '.btn', file: 'a.css', n: 2 }).includes('On 2 other screens '))
+  }
 }
 
 {

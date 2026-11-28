@@ -174,7 +174,11 @@ studio.tracker = saved
     const next = path.join(fakeHome, 'opened-b')
     for (const dir of [first, next]) {
       fs.mkdirSync(dir)
-      for (const key of ['home.html', 'detail.html']) fs.writeFileSync(path.join(dir, key), '<meta name="dsh-design" content="app 390x844"><title>测试</title>')
+      // 屏按创建时间排：两个文件隔开一点再建（Windows 上同一瞬间建的分不出先后，会按名字排）
+      for (const key of ['home.html', 'detail.html']) {
+        fs.writeFileSync(path.join(dir, key), '<meta name="dsh-design" content="app 390x844"><title>测试</title>')
+        await new Promise((r) => setTimeout(r, 50))
+      }
     }
     const session = 'sDesignNotice'
     const modelExec = { agent: { session: { id: session } } }
