@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>折线趋势</title>
+<script type="application/json" id="meta">{"id":"chart-line","zh":"折线趋势","en":"Line Trend","cat":"chart","desc":"本周与上周双折线对比，划过自动吸附节点，竖线与浮卡同步读数","desc_en":"Dual-series trend lines; hover snaps a crosshair and reads out both values","needs":"js","play":"hover","hint":"划过看数","hint_en":"Hover points","source":null,"prompt":"双系列折线趋势图：宽 296px 高 168px、圆角 16px 的 --color-surface 卡片。顶部左标题右双色图例（本周 --color-primary 实线，上周 --color-success 虚线）。绘图区 240×86 内联 SVG 含 3 条参考横线、两条平滑贝塞尔折线与每日节点。鼠标划过绘图区按横坐标吸附最近一天，展示竖向标线、放大双节点圆点，并在不遮挡的一侧浮出高对比双系列数值卡。","prompt_en":"Dual-series line trend chart, 296x168 --color-surface card with 16px radius. Header pairs title with two legend keys (current week in solid --color-primary, last week in dashed --color-success). Inline SVG plots 3 horizontal gridlines, two smooth Bezier curves, and daily nodes. Hovering snaps a vertical crosshair to the nearest day, enlarges both dots, and reveals a flip-aware value card."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 折线趋势 双系列平滑曲线与悬停吸附标线。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-success */
+.c-chart-line{box-sizing:border-box;width:296px;height:168px;padding:11px 14px 9px;border-radius:16px;display:flex;flex-direction:column;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(20,20,19,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.28);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-chart-line .cl-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.c-chart-line .cl-hd b{font-size:13px;font-weight:600}
+.c-chart-line .cl-leg{display:flex;align-items:center;gap:10px;font-size:10.5px;color:var(--color-muted,#76756f)}
+.c-chart-line .cl-leg span{display:inline-flex;align-items:center;gap:4px}
+.c-chart-line .cl-leg i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.c-chart-line .cl-body{flex:1;display:flex;gap:4px;min-height:0}
+.c-chart-line .cl-y{width:24px;display:flex;flex-direction:column;justify-content:space-between;padding:4px 0 18px;font-size:9.5px;color:var(--color-muted,#76756f);text-align:right;font-variant-numeric:tabular-nums}
+.c-chart-line .cl-main{flex:1;display:flex;flex-direction:column;min-width:0}
+.c-chart-line .cl-plot{position:relative;flex:1;cursor:crosshair}
+.c-chart-line .cl-svg{width:100%;height:100%;display:block;overflow:visible}
+.c-chart-line .cl-grid line{stroke:var(--color-line,rgba(20,20,19,.1));stroke-width:1}
+.c-chart-line .cl-la{fill:none;stroke:var(--color-primary,#0a84ff);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.c-chart-line .cl-lb{fill:none;stroke:var(--color-success,#30b35a);stroke-width:1.8;stroke-dasharray:4 3;stroke-linecap:round;stroke-linejoin:round}
+.c-chart-line .cl-cross{stroke:color-mix(in srgb,var(--color-text,#141413) 26%,transparent);stroke-width:1;stroke-dasharray:2 2;opacity:0;transition:opacity .14s}
+.c-chart-line.is-on .cl-cross{opacity:1}
+.c-chart-line .cl-pt{stroke:var(--color-surface,#fff);stroke-width:1.6;transition:r .2s,opacity .16s}
+.c-chart-line .cl-pa{fill:var(--color-primary,#0a84ff)}
+.c-chart-line .cl-pb{fill:var(--color-success,#30b35a)}
+.c-chart-line .cl-pt.is-hi{stroke-width:2}
+.c-chart-line .cl-tip{position:absolute;top:2px;left:6px;padding:4px 7px;border-radius:7px;font-size:10px;line-height:1.35;font-variant-numeric:tabular-nums;background:var(--color-text,#141413);color:var(--color-surface,#fff);box-shadow:0 4px 12px -2px rgba(0,0,0,.24);visibility:hidden;opacity:0;transform:translateY(3px);transition:opacity .15s,transform .2s cubic-bezier(.2,.9,.3,1),visibility .15s;pointer-events:none;white-space:nowrap}
+.c-chart-line.is-on .cl-tip{visibility:visible;opacity:1;transform:none}
+.c-chart-line .cl-tip.is-r{left:auto;right:6px}
+.c-chart-line .cl-tip b{display:block;font-size:10.5px;margin-bottom:1px}
+.c-chart-line .cl-tip em{font-style:normal;display:inline-flex;align-items:center;gap:3px;margin-right:6px}
+.c-chart-line .cl-tip em:last-child{margin-right:0}
+.c-chart-line .cl-tip i{width:6px;height:6px;border-radius:50%;display:inline-block}
+.c-chart-line .cl-x{display:flex;justify-content:space-between;padding:3px 4px 0;font-size:9.5px;color:var(--color-muted,#76756f)}
+.c-chart-line .cl-x span.is-hi{color:var(--color-text,#141413);font-weight:600}
+@media (prefers-reduced-motion:reduce){.c-chart-line *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-chart-line" data-comp="chart-line">
+  <div class="cl-hd"><b>活跃趋势</b><div class="cl-leg"><span><i style="background:var(--color-primary,#0a84ff)"></i>本周</span><span><i style="background:var(--color-success,#30b35a)"></i>上周</span></div></div>
+  <div class="cl-body">
+    <div class="cl-y"><span>800</span><span>400</span><span>0</span></div>
+    <div class="cl-main">
+      <div class="cl-plot" aria-label="本周与上周日活跃对比">
+        <svg class="cl-svg" viewBox="0 0 240 86" aria-hidden="true">
+          <g class="cl-grid"><line x1="0" y1="14" x2="240" y2="14"/><line x1="0" y1="48" x2="240" y2="48"/><line x1="0" y1="82" x2="240" y2="82"/></g>
+          <line class="cl-cross" x1="156" y1="6" x2="156" y2="82"/>
+          <path class="cl-lb" d="M12.0,52.7 C18.0,51.9 36.0,48.8 48.0,47.7 C60.0,46.6 72.0,47.1 84.0,46.0 C96.0,44.9 108.0,42.5 120.0,41.0 C132.0,39.4 144.0,37.9 156.0,36.8 C168.0,35.7 180.0,35.3 192.0,34.3 C204.0,33.3 222.0,31.5 228.0,30.9"/>
+          <path class="cl-la" d="M12.0,46.8 C18.0,45.4 36.0,39.2 48.0,38.5 C60.0,37.8 72.0,44.6 84.0,42.7 C96.0,40.7 108.0,30.5 120.0,26.7 C132.0,23.0 144.0,20.3 156.0,20.0 C168.0,19.8 180.0,25.8 192.0,25.1 C204.0,24.4 222.0,17.4 228.0,15.9"/>
+          <circle class="cl-pt cl-pb" data-i="0" cx="12.0" cy="52.7" r="2.6"/><circle class="cl-pt cl-pb" data-i="1" cx="48.0" cy="47.7" r="2.6"/><circle class="cl-pt cl-pb" data-i="2" cx="84.0" cy="46.0" r="2.6"/><circle class="cl-pt cl-pb" data-i="3" cx="120.0" cy="41.0" r="2.6"/><circle class="cl-pt cl-pb" data-i="4" cx="156.0" cy="36.8" r="2.6"/><circle class="cl-pt cl-pb" data-i="5" cx="192.0" cy="34.3" r="2.6"/><circle class="cl-pt cl-pb" data-i="6" cx="228.0" cy="30.9" r="2.6"/>
+          <circle class="cl-pt cl-pa" data-i="0" cx="12.0" cy="46.8" r="3"/><circle class="cl-pt cl-pa" data-i="1" cx="48.0" cy="38.5" r="3"/><circle class="cl-pt cl-pa" data-i="2" cx="84.0" cy="42.7" r="3"/><circle class="cl-pt cl-pa" data-i="3" cx="120.0" cy="26.7" r="3"/><circle class="cl-pt cl-pa" data-i="4" cx="156.0" cy="20.0" r="3"/><circle class="cl-pt cl-pa" data-i="5" cx="192.0" cy="25.1" r="3"/><circle class="cl-pt cl-pa" data-i="6" cx="228.0" cy="15.9" r="3"/>
+        </svg>
+        <div class="cl-tip"><b>周五</b><em><i style="background:var(--color-primary,#0a84ff)"></i>740</em><em><i style="background:var(--color-success,#30b35a)"></i>540</em></div>
+      </div>
+      <div class="cl-x"><span data-i="0">周一</span><span data-i="1">周二</span><span data-i="2">周三</span><span data-i="3">周四</span><span data-i="4">周五</span><span data-i="5">周六</span><span data-i="6">周日</span></div>
+    </div>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 折线趋势：划过绘图区按横坐标吸附最近一天，更新竖线、节点半径与双系列浮卡 */
+(() => {
+  const DAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+  const A = [420, 520, 470, 660, 740, 680, 790]
+  const B = [350, 410, 430, 490, 540, 570, 610]
+  const XS = DAYS.map((_, i) => 12 + i * 36)
+  document.querySelectorAll('.c-chart-line').forEach((el) => {
+    const plot = el.querySelector('.cl-plot')
+    const cross = el.querySelector('.cl-cross')
+    const tip = el.querySelector('.cl-tip')
+    const tipTitle = tip.querySelector('b')
+    const tipVals = tip.querySelectorAll('em')
+    const pa = [...el.querySelectorAll('.cl-pa')]
+    const pb = [...el.querySelectorAll('.cl-pb')]
+    const xl = [...el.querySelectorAll('.cl-x span')]
+    const pick = (idx) => {
+      const on = idx >= 0
+      el.classList.toggle('is-on', on)
+      el.dataset.idx = on ? String(idx) : ''
+      pa.forEach((c, i) => { c.classList.toggle('is-hi', i === idx); c.setAttribute('r', i === idx ? '4.8' : '3') })
+      pb.forEach((c, i) => { c.classList.toggle('is-hi', i === idx); c.setAttribute('r', i === idx ? '4.2' : '2.6') })
+      xl.forEach((s, i) => s.classList.toggle('is-hi', i === idx))
+      if (!on) return
+      cross.setAttribute('x1', XS[idx]); cross.setAttribute('x2', XS[idx])
+      tipTitle.textContent = DAYS[idx]
+      tipVals[0].lastChild.textContent = String(A[idx])
+      tipVals[1].lastChild.textContent = String(B[idx])
+      tip.classList.toggle('is-r', idx < 3)
+    }
+    plot.addEventListener('pointermove', (e) => {
+      const r = plot.getBoundingClientRect()
+      const f = Math.max(0, Math.min(1, (e.clientX - r.left) / (r.width || 1)))
+      pick(Math.round(f * 6))
+    })
+    plot.addEventListener('pointerleave', () => pick(-1))
+    el.clPick = pick
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.clPick(-1) },
+    loop (later) {
+      later(() => el.clPick(1), 400)
+      later(() => el.clPick(3), 1450)
+      later(() => el.clPick(4), 2450)
+      later(() => el.clPick(6), 3450)
+      later(() => el.clPick(-1), 4150)
+      later(() => DEMO.loop(later), 4750)
+    },
+    stop () { el.clPick(-1) },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

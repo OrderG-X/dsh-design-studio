@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>墨滴开关</title>
+<script type="application/json" id="meta">{"id":"um-ink-switch","zh":"墨滴开关","en":"Ink Switch","cat":"input","desc":"拨动开关时墨滴从滑钮里散开，圆面晕染整条轨道并溅出三颗墨点","desc_en":"Toggling floods the track with a circular ink spread and three tiny splashes","needs":"js","play":"press","hint":"点一下","hint_en":"Tap to toggle","source":{"name":"UI Moments","url":"https://github.com/guanmo-ai/ui-moments/blob/main/gallery/originals/index.html","license":"MIT","author":"2026 guanmo-ai"},"prompt":"墨滴开关：84×46 圆角 23px 胶囊轨道，内嵌 36×36 圆形滑钮（距边 5px，滑距 38px）。关闭时滑钮中央有一滴水滴形墨点；开启后滑钮带挤压拉长（520ms）弹到右侧，同时主色圆面用 clip-path 从左端扩张到半径 80px 晕染全轨（640ms），三颗 5px 墨点按 -60°/0°/60° 溅出淡出（460ms）；关闭时圆面从右端收拢（460ms），墨点重新弹回滑钮中央。颜色读 --color-surface / --color-text / --color-line / --color-primary，减少动效直接切态。","prompt_en":"Ink switch: 84x46 track (23px radius) with a 36x36 knob (5px inset, 38px travel). Off shows an ink teardrop inside the knob. On springs the knob across (520ms) as a --color-primary circle clip-path floods to 80px (640ms) and three 5px drops splash at -60/0/60 deg (460ms); off contracts it (460ms). Reads --color-surface / --color-text / --color-line / --color-primary; reduced motion snaps."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 墨滴开关：改写自 UI Moments（MIT，© 2026 guanmo-ai，https://github.com/guanmo-ai/ui-moments）的 gallery/originals/index.html（#ink-switch）：保留 84×46 尺寸、clip-path 圆形扩散、三颗墨点飞溅与滑钮形变数值，改接设计变量并适配舞台。
+   读 --color-surface / --color-text / --color-line / --color-primary */
+.c-um-ink-switch{--is-acc:var(--color-primary,#0a84ff);--is-rail:color-mix(in srgb,var(--color-text,#141413) 13%,transparent);--is-sp:cubic-bezier(.3,1.45,.5,1);position:relative;box-sizing:border-box;width:84px;height:46px;padding:0;border:0;border-radius:23px;background:var(--is-rail);box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.09)),inset 0 1px 3px rgba(0,0,0,.08);overflow:hidden;isolation:isolate;cursor:pointer;font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent}
+.c-um-ink-switch:focus-visible{outline:2px solid var(--is-acc);outline-offset:4px}
+.c-um-ink-switch .is-fill{position:absolute;inset:0;background:var(--is-acc);clip-path:circle(0 at 23px 50%)}
+.c-um-ink-switch[aria-checked="true"] .is-fill{clip-path:circle(80px at 61px 50%)}
+.c-um-ink-switch .is-knob{position:absolute;top:5px;left:5px;width:36px;height:36px;border-radius:18px;background:var(--color-surface,#fff);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 0 0 .5px var(--color-line,rgba(0,0,0,.09)),0 1px 2px rgba(0,0,0,.1),0 6px 18px rgba(0,0,0,.12);transition:translate .52s var(--is-sp),scale .12s,box-shadow .25s}
+.c-um-ink-switch .is-knob::after{content:"";position:absolute;inset:12px;border-radius:50% 50% 50% 50%/58% 58% 42% 42%;background:var(--is-acc);transition:scale .42s var(--is-sp) .26s}
+.c-um-ink-switch[aria-checked="true"] .is-knob{translate:38px 0}
+.c-um-ink-switch[aria-checked="true"] .is-knob::after{scale:0;transition-delay:0s;transition-duration:.22s}
+.c-um-ink-switch .is-splash i{position:absolute;top:50%;left:23px;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:var(--is-acc);opacity:0;pointer-events:none}
+.c-um-ink-switch:hover .is-knob{box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 0 0 .5px var(--color-line,rgba(0,0,0,.09)),0 1px 2px rgba(0,0,0,.1),0 6px 18px rgba(0,0,0,.12),0 0 0 4px color-mix(in srgb,var(--is-acc) 16%,transparent)}
+.c-um-ink-switch:active .is-knob{scale:.92}
+@media (prefers-reduced-motion:reduce){.c-um-ink-switch,.c-um-ink-switch *,.c-um-ink-switch *::after{transition-duration:0s!important;transition-delay:0s!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<button class="c-um-ink-switch" data-comp="um-ink-switch" type="button" role="switch" aria-checked="true" aria-label="墨滴开关">
+  <span class="is-fill" aria-hidden="true"></span>
+  <span class="is-splash" aria-hidden="true"><i></i><i></i><i></i></span>
+  <span class="is-knob" aria-hidden="true"></span>
+</button>
+</div>
+<script data-comp>
+/* 墨滴开关逻辑：点击切换开关，驱动滑钮挤压回弹、墨色圆形扩散与三颗墨点飞溅 */
+(() => {
+  const rm = matchMedia('(prefers-reduced-motion: reduce)')
+  const ok = () => !rm.matches && !document.documentElement.classList.contains('paused')
+  document.querySelectorAll('.c-um-ink-switch').forEach((el) => {
+    const fill = el.querySelector('.is-fill')
+    const knob = el.querySelector('.is-knob')
+    const splash = [...el.querySelectorAll('.is-splash i')]
+    let motions = []
+    const cancel = () => { motions.forEach((m) => m.cancel()); motions = [] }
+    rm.addEventListener('change', cancel)
+    el.isSet = (on, anim = true) => {
+      el.setAttribute('aria-checked', String(on))
+      el.dataset.on = on ? '1' : '0'
+      cancel()
+      if (!anim || !ok()) return
+      motions.push(knob.animate(
+        [{ scale: '1 1' }, { scale: '1.3 .84', offset: .32 }, { scale: '.94 1.06', offset: .68 }, { scale: '1 1' }],
+        { duration: 520, easing: 'cubic-bezier(.3,.7,.4,1)' }
+      ))
+      if (on) {
+        motions.push(fill.animate(
+          [{ clipPath: 'circle(0px at 23px 50%)' }, { clipPath: 'circle(14px at 23px 50%)', offset: .18 }, { clipPath: 'circle(80px at 23px 50%)' }],
+          { duration: 640, easing: 'cubic-bezier(.2,.75,.25,1)' }
+        ))
+        splash.forEach((drop, i) => {
+          const a = (-60 + i * 60) * Math.PI / 180
+          const x = Math.cos(a) * (22 + i * 4), y = Math.sin(a) * 14
+          motions.push(drop.animate([
+            { opacity: 1, transform: 'translate(0,0) scale(1)' },
+            { opacity: 1, transform: `translate(${x}px,${y}px) scale(.9)`, offset: .55 },
+            { opacity: 0, transform: `translate(${x * 1.25}px,${y * 1.25}px) scale(0)` },
+          ], { duration: 460, delay: 40 + i * 30, easing: 'cubic-bezier(.2,.8,.3,1)' }))
+        })
+      } else {
+        motions.push(fill.animate(
+          [{ clipPath: 'circle(80px at 61px 50%)' }, { clipPath: 'circle(18px at 61px 50%)', offset: .7 }, { clipPath: 'circle(0px at 61px 50%)' }],
+          { duration: 460, easing: 'cubic-bezier(.5,0,.3,1)' }
+        ))
+      }
+    }
+    el.isStop = cancel
+    el.addEventListener('click', () => {
+      el.isSet(el.getAttribute('aria-checked') !== 'true', true)
+      el.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.isSet(true, false) },
+    loop (later) {
+      later(() => el.isSet(false, true), 500)
+      later(() => el.isSet(true, true), 2100)
+      later(() => DEMO.loop(later), 3500)
+    },
+    stop () { el.isStop() },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>首屏横幅</title>
+<script type="application/json" id="meta">{"id":"web-hero","zh":"首屏横幅","en":"Hero Banner","cat":"web","desc":"居中大标题配主色强调词与双按钮，点主按钮弹回并切换已开启态","desc_en":"Centered hero headline with a highlighted keyword and two buttons; the main button morphs on tap","needs":"css","play":"press","hint":"点主按钮","hint_en":"Tap primary CTA","source":{"name":"HyperUI","url":"https://github.com/markmead/hyperui/blob/main/public/examples/marketing/banners/1.html","license":"MIT","author":"Mark Mead"},"prompt":"网站首屏居中横幅：宽 298px 高 166px 圆角 16px 的 --color-surface 卡片，顶部铺一层柔和的 --color-primary 径向微光。结构照 HyperUI banners/1.html 居中排布：小号版本胶囊、两行大标题（关键词用 --color-primary 高亮）、一行简短副标题、底部「立即体验」实心主按钮与「查看演示」描边次按钮。点主按钮时压扁回弹并切为 --color-success「已开启体验」，同时顶部微光切柔和绿光。纯 CSS（checkbox）。","prompt_en":"Centered web hero banner, 298x166, 16px-radius --color-surface card with a soft radial --color-primary top glow. Adapts HyperUI banners/1.html: compact release pill, bold two-line headline with a --color-primary accent word, concise subtitle, filled primary CTA and outlined secondary button. Tapping the primary CTA squishes and springs into a --color-success confirmed state while shifting the ambient glow. Pure CSS checkbox."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 首屏横幅 改写自 HyperUI（MIT，© Mark Mead，https://github.com/markmead/hyperui）的 marketing/banners/1.html：居中大标题、强调词与双行动按钮层次；去 Tailwind，加微光背景与点击反馈态。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-success */
+.c-web-hero{--hr-sp:linear(0,.07,.245,.475,.716,.931,1.1,1.212,1.267,1.272,1.239,1.184,1.118,1.054,.999,.958,.934,.925,.928,.94,.956,.975,.992,1.005,1.015,1.02,1.021,1.019,1.015,1.01,1.005,1.001,.997,.995,.994,.994,.995,.996,.998,.999,1);position:relative;box-sizing:border-box;width:298px;height:166px;padding:15px 18px 14px;border-radius:16px;overflow:hidden;display:grid;justify-items:center;align-content:center;gap:7px;text-align:center;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-web-hero::before{content:"";position:absolute;inset:-24px -16px auto;height:110px;background:radial-gradient(ellipse at 50% 0,color-mix(in srgb,var(--color-primary,#0a84ff) 24%,transparent),transparent 72%);pointer-events:none;transition:opacity .35s}
+.c-web-hero::after{content:"";position:absolute;inset:-24px -16px auto;height:110px;background:radial-gradient(ellipse at 50% 0,color-mix(in srgb,var(--color-success,#30b35a) 26%,transparent),transparent 72%);opacity:0;pointer-events:none;transition:opacity .35s}
+.c-web-hero:has(input:checked)::before{opacity:0}
+.c-web-hero:has(input:checked)::after{opacity:1}
+.c-web-hero .hr-cta{position:relative}
+.c-web-hero input{position:absolute;opacity:0;pointer-events:none}
+.c-web-hero .hr-badge{position:relative;display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 9px;border-radius:10px;font-size:10px;font-weight:600;color:var(--color-primary,#0a84ff);background:color-mix(in srgb,var(--color-primary,#0a84ff) 12%,transparent);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--color-primary,#0a84ff) 24%,transparent);transition:color .28s,background-color .28s}
+.c-web-hero .hr-dot{width:5px;height:5px;border-radius:50%;background:currentColor}
+.c-web-hero h2{position:relative;margin:0;font-size:18px;line-height:1.25;font-weight:800;letter-spacing:-.02em}
+.c-web-hero h2 strong{color:var(--color-primary,#0a84ff);font-weight:800}
+.c-web-hero p{position:relative;margin:0;font-size:11px;line-height:1.45;color:var(--color-muted,#76756f);max-width:240px}
+.c-web-hero .hr-acts{position:relative;display:flex;align-items:center;gap:8px;margin-top:3px}
+.c-web-hero .hr-cta,.c-web-hero .hr-sec{height:29px;padding:0 13px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:11.5px;font-weight:600;cursor:pointer;transition:transform .42s var(--hr-sp),background-color .26s,box-shadow .26s}
+.c-web-hero .hr-cta{min-width:96px;color:#fff;background:var(--color-primary,#0a84ff);box-shadow:0 6px 14px -6px color-mix(in srgb,var(--color-primary,#0a84ff) 70%,transparent)}
+.c-web-hero .hr-cta:active,.c-web-hero.is-press .hr-cta{transform:scale(.92);transition:transform .1s}
+.c-web-hero .hr-cta .hr-s2{display:none}
+.c-web-hero:has(input:checked) .hr-acts .hr-cta{background:var(--color-success,#30b35a);box-shadow:0 6px 14px -6px color-mix(in srgb,var(--color-success,#30b35a) 70%,transparent)}
+.c-web-hero:has(input:checked) .hr-acts .hr-cta .hr-s1{display:none}
+.c-web-hero:has(input:checked) .hr-acts .hr-cta .hr-s2{display:inline-flex;align-items:center;gap:4px}
+.c-web-hero:has(input:checked) .hr-badge{color:var(--color-success,#30b35a);background:color-mix(in srgb,var(--color-success,#30b35a) 13%,transparent);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--color-success,#30b35a) 28%,transparent)}
+.c-web-hero:has(input:focus-visible) .hr-acts .hr-cta{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+.c-web-hero .hr-sec{color:var(--color-text,#141413);background:color-mix(in srgb,var(--color-text,#141413) 5%,transparent);box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.14))}
+.c-web-hero .hr-sec:active{transform:scale(.95)}
+@media (prefers-reduced-motion:reduce){.c-web-hero::before,.c-web-hero::after,.c-web-hero *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-web-hero" data-comp="web-hero">
+  <span class="hr-badge"><i class="hr-dot"></i>新版 2.4 已发布</span>
+  <h2>让每一次页面搭建<br><strong>更快</strong>落地上线</h2>
+  <p>零配置网页区块库，深浅配色开箱即用</p>
+  <span class="hr-acts">
+    <label class="hr-cta"><input type="checkbox" aria-label="立即体验"><span class="hr-s1">立即体验 →</span><span class="hr-s2">✓ 已开启体验</span></label>
+    <span class="hr-sec">查看演示</span>
+  </span>
+</div>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const box = el.querySelector('input')
+  const tap = (later) => { el.classList.add('is-press'); later(() => { el.classList.remove('is-press'); box.checked = !box.checked }, 140) }
+  const DEMO = {
+    settle () { box.checked = false; el.classList.remove('is-press') },
+    loop (later) {
+      later(() => tap(later), 900)
+      later(() => tap(later), 2900)
+      later(() => DEMO.loop(later), 4400)
+    },
+    stop () { el.classList.remove('is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

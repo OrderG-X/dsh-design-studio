@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>字母索引</title>
+<script type="application/json" id="meta">{"id":"app-index","zh":"字母索引","en":"Index Bar","cat":"mobile","desc":"按住右侧字母条上下滑动，左侧浮现水滴气泡，联系人列表同步跳转","desc_en":"Drag the right-edge alphabet rail to show a teardrop indicator and jump across contact groups","needs":"js","play":"drag","hint":"拖右侧字母","hint_en":"Drag letters","source":{"name":"Framework7","url":"https://github.com/framework7io/framework7/blob/master/src/core/components/list-index/list-index.less","license":"MIT","author":"2014 Vladimir Kharlampidi"},"prompt":"通讯录字母索引条：宽 276px 高 172px 圆角 18px 的 --color-surface 卡片，参照 Framework7 list-index.less 与 list-index-ios.less 的右侧竖排字母条及旋转 45° 的水滴形高亮气泡。左侧为按 A 到 Z 分组的联系人列表（带首字彩色头像与头衔），右侧 22px 宽字母条排列 7 个首字母，当前选中项显示 15px --color-primary 圆形底。点击或按住字母条上下拖，水滴气泡紧随手指位置弹出显示当前字母，联系人列表同步平滑定位到对应分组。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary。","prompt_en":"Contact alphabet index bar: 276x172 --color-surface card (18px radius) adapted from Framework7 list-index.less and list-index-ios.less, with a right-edge letter rail and 45deg rotated teardrop indicator. Dragging or tapping along the 20px rail highlights the active letter in a --color-primary circle, pops the teardrop bubble beside the pointer, and jumps the contact list to that group. Reads --color-surface / --color-text / --color-muted / --color-line / --color-primary."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 字母索引 改写自 Framework7（MIT，© 2014 Vladimir Kharlampidi，https://github.com/framework7io/framework7）的 list-index.less 与 list-index-ios.less：右侧居中竖排字母条与旋转 45° 水滴形提示气泡；补写分组列表联动与指针拖拽。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary */
+.c-app-index{position:relative;width:276px;height:172px;border-radius:18px;overflow:hidden;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-app-index .ix-list{position:absolute;inset:0 26px 0 0;overflow:hidden;scroll-behavior:smooth}
+.c-app-index .ix-hd{padding:4px 12px;font-size:10.5px;font-weight:700;color:var(--color-primary,#0a84ff);background:color-mix(in srgb,var(--color-text,#141413) 4%,var(--color-surface,#fff));border-bottom:.5px solid var(--color-line,rgba(0,0,0,.07))}
+.c-app-index .ix-row{display:flex;align-items:center;gap:9px;padding:7px 12px;position:relative}
+.c-app-index .ix-row+.ix-row::before{content:"";position:absolute;left:47px;right:8px;top:0;height:.5px;background:var(--color-line,rgba(0,0,0,.08))}
+.c-app-index .ix-av{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:11.5px;font-weight:700;color:#fff;background:var(--k)}
+.c-app-index .ix-tx{min-width:0;display:grid;gap:1px}
+.c-app-index .ix-tx b{font-size:12px;font-weight:600;line-height:1.2}
+.c-app-index .ix-tx span{font-size:10px;color:var(--color-muted,#76756f)}
+.c-app-index .ix-rail{position:absolute;right:4px;top:10px;bottom:10px;width:20px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:6px 0;box-sizing:border-box;border-radius:10px;background:color-mix(in srgb,var(--color-text,#141413) 4%,transparent);touch-action:none;cursor:ns-resize;z-index:3}
+.c-app-index .ix-rail:focus-visible{outline:2px solid var(--color-primary,#0a84ff)}
+.c-app-index .ix-let{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font-size:9.5px;font-weight:700;color:var(--color-primary,#0a84ff);transition:background-color .16s,color .16s,transform .16s}
+.c-app-index .ix-let.is-on{background:var(--color-primary,#0a84ff);color:#fff;transform:scale(1.08)}
+.c-app-index .ix-bub{position:absolute;right:34px;top:0;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:700;color:#fff;background:var(--color-primary,#0a84ff);box-shadow:0 6px 16px -4px color-mix(in srgb,var(--color-primary,#0a84ff) 55%,transparent);pointer-events:none;z-index:4;opacity:0;transform:translateY(var(--y,12px)) scale(.5);transition:opacity .16s,transform .18s cubic-bezier(.2,1.2,.4,1)}
+.c-app-index .ix-bub::before{content:"";position:absolute;inset:0;border-radius:50% 0 50% 50%;background:inherit;transform:rotate(45deg);z-index:-1}
+.c-app-index.is-pop .ix-bub{opacity:1;transform:translateY(var(--y,12px)) scale(1)}
+@media (prefers-reduced-motion:reduce){.c-app-index *{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-app-index" data-comp="app-index">
+  <div class="ix-list" aria-label="联系人列表"><div class="ix-grp" data-l="A"><div class="ix-hd">A</div><div class="ix-row"><i class="ix-av" style="--k:#0a84ff">安</i><div class="ix-tx"><b>安宁</b><span>产品经理</span></div></div><div class="ix-row"><i class="ix-av" style="--k:#5e5ce6">安</i><div class="ix-tx"><b>安然</b><span>插画师</span></div></div></div><div class="ix-grp" data-l="C"><div class="ix-hd">C</div><div class="ix-row"><i class="ix-av" style="--k:#30b35a">陈</i><div class="ix-tx"><b>陈明</b><span>研发顾问</span></div></div><div class="ix-row"><i class="ix-av" style="--k:#f97316">程</i><div class="ix-tx"><b>程远</b><span>视觉设计</span></div></div></div><div class="ix-grp" data-l="H"><div class="ix-hd">H</div><div class="ix-row"><i class="ix-av" style="--k:#ec4899">何</i><div class="ix-tx"><b>何清</b><span>活动策划</span></div></div><div class="ix-row"><i class="ix-av" style="--k:#14b8a6">黄</i><div class="ix-tx"><b>黄晓</b><span>音频编辑</span></div></div></div><div class="ix-grp" data-l="L"><div class="ix-hd">L</div><div class="ix-row"><i class="ix-av" style="--k:#ff375f">林</i><div class="ix-tx"><b>林小满</b><span>咖啡主理人</span></div></div><div class="ix-row"><i class="ix-av" style="--k:#6366f1">陆</i><div class="ix-tx"><b>陆寻</b><span>摄影师</span></div></div></div><div class="ix-grp" data-l="S"><div class="ix-hd">S</div><div class="ix-row"><i class="ix-av" style="--k:#eab308">沈</i><div class="ix-tx"><b>沈知意</b><span>图书编辑</span></div></div><div class="ix-row"><i class="ix-av" style="--k:#0ea5e9">苏</i><div class="ix-tx"><b>苏杭</b><span>建筑师</span></div></div></div><div class="ix-grp" data-l="W"><div class="ix-hd">W</div><div class="ix-row"><i class="ix-av" style="--k:#10b981">王</i><div class="ix-tx"><b>王思远</b><span>前端工程师</span></div></div><div class="ix-row"><i class="ix-av" style="--k:#8b5cf6">吴</i><div class="ix-tx"><b>吴悠</b><span>交互设计</span></div></div></div><div class="ix-grp" data-l="Z"><div class="ix-hd">Z</div><div class="ix-row"><i class="ix-av" style="--k:#f43f5e">周</i><div class="ix-tx"><b>周明远</b><span>项目负责人</span></div></div><div class="ix-row"><i class="ix-av" style="--k:#3b82f6">赵</i><div class="ix-tx"><b>赵溪</b><span>运营经理</span></div></div></div></div>
+  <div class="ix-bub" aria-hidden="true">A</div>
+  <div class="ix-rail" tabindex="0" role="slider" aria-label="字母索引" aria-valuemin="0" aria-valuemax="6" aria-valuenow="0"><span class="ix-let is-on" data-i="0">A</span><span class="ix-let" data-i="1">C</span><span class="ix-let" data-i="2">H</span><span class="ix-let" data-i="3">L</span><span class="ix-let" data-i="4">S</span><span class="ix-let" data-i="5">W</span><span class="ix-let" data-i="6">Z</span></div>
+</div>
+</div>
+<script data-comp>
+/* 字母索引：点按或拖右侧字母条，弹出水滴气泡并把对应分组滚到顶部 */
+(() => {
+  document.querySelectorAll('.c-app-index').forEach((el) => {
+    const list = el.querySelector('.ix-list')
+    const rail = el.querySelector('.ix-rail')
+    const lets = [...rail.querySelectorAll('.ix-let')]
+    const grps = [...list.querySelectorAll('.ix-grp')]
+    const bub = el.querySelector('.ix-bub')
+    let cur = 0, down = false, hideT = 0
+    const go = (i, pop = false, instant = false) => {
+      i = Math.max(0, Math.min(lets.length - 1, i))
+      cur = i
+      lets.forEach((l, k) => l.classList.toggle('is-on', k === i))
+      rail.setAttribute('aria-valuenow', i)
+      const ch = lets[i].textContent
+      bub.textContent = ch
+      const y = 12 + (i / (lets.length - 1)) * 116
+      bub.style.setProperty('--y', y.toFixed(1) + 'px')
+      el.classList.toggle('is-pop', pop)
+      if (instant) list.style.scrollBehavior = 'auto'
+      list.scrollTop = grps[i].offsetTop
+      if (instant) { void list.offsetHeight; list.style.scrollBehavior = '' }
+    }
+    const atY = (cy) => {
+      const r = rail.getBoundingClientRect()
+      const f = Math.max(0, Math.min(.999, (cy - r.top) / (r.height || 1)))
+      return Math.floor(f * lets.length)
+    }
+    rail.addEventListener('pointerdown', (e) => {
+      clearTimeout(hideT); down = true
+      rail.setPointerCapture(e.pointerId)
+      go(atY(e.clientY), true, true)
+    })
+    rail.addEventListener('pointermove', (e) => { if (down) go(atY(e.clientY), true, true) })
+    const end = () => {
+      if (!down) return; down = false
+      hideT = setTimeout(() => el.classList.remove('is-pop'), 260)
+    }
+    rail.addEventListener('pointerup', end); rail.addEventListener('pointercancel', end)
+    rail.addEventListener('keydown', (e) => {
+      const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]
+      if (!d) return; e.preventDefault()
+      clearTimeout(hideT); go(cur + d, true, false)
+      hideT = setTimeout(() => el.classList.remove('is-pop'), 500)
+    })
+    el.ixGo = go
+    el.ixClear = () => { clearTimeout(hideT); el.classList.remove('is-pop') }
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.ixClear(); el.ixGo(0, false, true) },
+    loop (later) {
+      later(() => el.ixGo(1, true, false), 650)
+      later(() => el.ixGo(3, true, false), 1450)
+      later(() => el.ixGo(5, true, false), 2250)
+      later(() => el.ixClear(), 3450)
+      later(() => el.ixGo(0, false, false), 4100)
+      later(() => DEMO.loop(later), 4900)
+    },
+    stop () { el.ixClear() },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

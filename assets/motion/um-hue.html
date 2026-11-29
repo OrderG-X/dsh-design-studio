@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>色环取色</title>
+<script type="application/json" id="meta">{"id":"um-hue","zh":"色环取色","en":"Hue Orbit","cat":"slider","desc":"绕 12 枚色点滑动选色，选中色点放大并亮出描边环，中心主色球随之回弹变色","desc_en":"Drag around twelve color swatches; the active dot pops with a ring and pulses the glowing core","needs":"js","play":"drag","hint":"绕圈拖取色","hint_en":"Circle to pick","source":{"name":"UI Moments","url":"https://github.com/guanmo-ai/ui-moments/blob/main/gallery/originals/color.html","license":"MIT","author":"2026 guanmo-ai"},"prompt":"色环取色器：150×150 圆形色环，外圈半径 62px 等距排布 12 枚 16px 色点（每 30° 一档，oklch(.72 .15 var(--h))），中央 70×70 色球自带同色柔光阴影。按住拖转或方向键切换色相时按 30° 吸附，按压态色球轻缩至 0.96，当前色点弹簧放大至 1.45 倍并套双层外环，换色瞬间中央色球弹跳（1.12 回 1，320ms）。外环底色读 --color-bg / --color-surface 兜底，减少动效直接切色。","prompt_en":"Hue orbit picker: 150x150 circular slider with twelve 16px OKLCH swatches spaced every 30 deg on a 62px orbit around a 70x70 glowing core. Dragging or arrow keys snap in 30 deg steps; pressing scales the core to .96, the active swatch springs to 1.45x with a double halo, and each step pulses the core to 1.12 (320ms). Halo cutout reads --color-bg / --color-surface; reduced motion snaps."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 色环取色：改写自 UI Moments（MIT，© 2026 guanmo-ai，https://github.com/guanmo-ai/ui-moments）的 gallery/originals/color.html（#hue-orbit）：保留 150×150 尺寸、12 枚 30° OKLCH 色点、1.45× 选中外环与 320ms 核心弹跳，外环改读舞台背景变量并预渲染静态节点。
+   读 --color-bg / --color-surface / --color-primary */
+.c-um-hue{--hu-sp:cubic-bezier(.3,1.45,.5,1);--hue:270;position:relative;width:150px;height:150px;border-radius:50%;cursor:grab;touch-action:none;font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent}
+.c-um-hue[data-drag]{cursor:grabbing}
+.c-um-hue[data-drag] .hu-core{scale:.96}
+.c-um-hue:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:6px}
+.c-um-hue i{position:absolute;top:50%;left:50%;width:16px;height:16px;margin:-8px;border-radius:50%;background:oklch(.72 .15 var(--h));transform:rotate(var(--h)) translateY(-62px) scale(var(--s,1));transition:transform .35s var(--hu-sp),box-shadow .3s;pointer-events:none}
+.c-um-hue i[data-on]{--s:1.45;box-shadow:0 0 0 3px var(--color-bg,var(--color-surface,#fff)),0 0 0 4.5px oklch(.72 .15 var(--h))}
+.c-um-hue .hu-core{position:absolute;inset:40px;border-radius:50%;background:oklch(.72 .15 var(--hue));box-shadow:inset 0 1px 1px rgba(255,255,255,.35),0 10px 28px -6px oklch(.6 .17 var(--hue)/.65);transition:background .25s,box-shadow .25s,scale .13s cubic-bezier(.2,.9,.34,1.16);pointer-events:none}
+@media (prefers-reduced-motion:reduce){.c-um-hue *{transition-duration:0s!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-um-hue" data-comp="um-hue" role="slider" tabindex="0" aria-label="色环取色" aria-valuemin="0" aria-valuemax="330" aria-valuenow="270" aria-valuetext="色相 270 度" style="--hue:270">
+  <i style="--h:0deg"></i>
+  <i style="--h:30deg"></i>
+  <i style="--h:60deg"></i>
+  <i style="--h:90deg"></i>
+  <i style="--h:120deg"></i>
+  <i style="--h:150deg"></i>
+  <i style="--h:180deg"></i>
+  <i style="--h:210deg"></i>
+  <i style="--h:240deg"></i>
+  <i style="--h:270deg" data-on></i>
+  <i style="--h:300deg"></i>
+  <i style="--h:330deg"></i>
+  <span class="hu-core" aria-hidden="true"></span>
+</div>
+</div>
+<script data-comp>
+/* 色环取色逻辑：按指针相对圆心角度按 30° 吸附选色，支持方向键微调 */
+(() => {
+  const rm = matchMedia('(prefers-reduced-motion: reduce)')
+  const ok = () => !rm.matches && !document.documentElement.classList.contains('paused')
+  document.querySelectorAll('.c-um-hue').forEach((el) => {
+    const core = el.querySelector('.hu-core'), dots = [...el.querySelectorAll('i')]
+    let hue = 270, active = false, pop = null
+    const set = (next, pulse = true) => {
+      next = ((Math.round(next / 30) * 30) % 360 + 360) % 360
+      const ch = next !== hue
+      hue = next
+      el.style.setProperty('--hue', hue)
+      el.dataset.hue = String(hue)
+      el.setAttribute('aria-valuenow', hue)
+      el.setAttribute('aria-valuetext', `色相 ${hue} 度`)
+      dots.forEach((d, i) => d.toggleAttribute('data-on', i * 30 === hue))
+      if (ch && pulse && ok()) {
+        pop?.cancel()
+        pop = core.animate([{ scale: '1' }, { scale: '1.12' }, { scale: '1' }], { duration: 320, easing: 'cubic-bezier(.3,1.5,.5,1)' })
+      }
+    }
+    const pick = (e) => {
+      const r = el.getBoundingClientRect()
+      set(Math.atan2(e.clientX - (r.left + r.width / 2), -(e.clientY - (r.top + r.height / 2))) * 180 / Math.PI)
+    }
+    el.huSet = set
+    el.huStop = () => { pop?.cancel() }
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return
+      active = true; el.dataset.drag = ''; el.setPointerCapture(e.pointerId); pick(e)
+    })
+    el.addEventListener('pointermove', (e) => { if (active) pick(e) })
+    const end = () => { active = false; delete el.dataset.drag }
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end)
+    el.addEventListener('keydown', (e) => {
+      const d = { ArrowRight: 30, ArrowUp: 30, ArrowLeft: -30, ArrowDown: -30 }[e.key]
+      if (d === undefined) return
+      e.preventDefault(); set(hue + d)
+    })
+    set(270, false)
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const seq = [330, 30, 150, 210, 270]; let k = 0
+  const DEMO = {
+    settle () { el.huSet(270, false) },
+    loop (later) {
+      later(() => { el.huSet(seq[k++ % seq.length], true); DEMO.loop(later) }, 1050)
+    },
+    stop () { el.huStop() },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

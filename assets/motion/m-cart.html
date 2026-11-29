@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>购物车条目</title>
+<script type="application/json" id="meta">{"id":"m-cart","zh":"购物车条目","en":"Cart Items","cat":"shop","desc":"勾选商品、加减数量，底部全选和合计实时算","desc_en":"Check items and step quantities while Select All and the total recalculate live","needs":"js","play":"press","hint":"点勾选加减","hint_en":"Check or step","source":{"name":"TDesign 零售模板","url":"https://github.com/Tencent/tdesign-miniprogram-starter-retail/blob/main/pages/cart/components/cart-group/index.wxml","license":"MIT","author":"2021-present TDesign"},"prompt":"购物车清单卡：298×170 圆角 16px 的 --color-surface 卡片，含两条商品行与底部结算栏（不做左滑）。每行左侧 18px 圆形勾选（选中填 --color-danger 打勾）、42px 纯 CSS 缩略图、商品名与规格、--color-danger 单价和胶囊步进器（− 数量 +，到 1 减号变灰）。底部栏左侧联动「全选」勾选，右侧实时计算已选合计金额（变化时轻弹）与「结算(件数)」胶囊按钮，未选任何商品时按钮变灰禁用。减少动效时直接更新数字。","prompt_en":"Cart card (298×170, 16px radius, --color-surface) with two item rows and a bottom settlement bar (no swipe). Each row has an 18px round checkbox (--color-danger when checked), 42px CSS thumb, title and spec, --color-danger price, and a pill stepper (minus dims at 1). Footer links Select All, live total that pops on change, and a Checkout(count) pill that disables at zero. Reduced motion updates without animation."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 购物车条目 改写自 TDesign 小程序零售模板（MIT，© 2021-present TDesign，https://github.com/Tencent/tdesign-miniprogram-starter-retail）的 cart-group 与 cart-bar：圆形勾选、数量步进器与底部全选合计栏；去掉左滑删除，缩略图改用 CSS 绘制。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-danger */
+.c-m-cart{width:298px;border-radius:16px;overflow:hidden;display:grid;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-m-cart button{font:inherit;border:0;background:none;color:inherit;cursor:pointer;padding:0}
+.c-m-cart button:focus-visible,.c-m-cart input:focus-visible+.ct-box{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+.c-m-cart .ct-row{position:relative;display:flex;align-items:center;gap:9px;height:63px;padding:0 12px}
+.c-m-cart .ct-row+.ct-row::before{content:"";position:absolute;left:40px;right:12px;top:0;border-top:.5px solid var(--color-line,rgba(0,0,0,.1))}
+.c-m-cart .ct-chk{position:relative;flex:none;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.c-m-cart .ct-chk input{position:absolute;opacity:0;pointer-events:none}
+.c-m-cart .ct-box{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 1.4px color-mix(in srgb,var(--color-muted,#76756f) 60%,transparent);transition:background-color .2s,box-shadow .2s,transform .28s cubic-bezier(.3,1.6,.5,1)}
+.c-m-cart .ct-box svg{width:11px;height:11px;fill:none;stroke:#fff;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(.5);transition:opacity .16s,transform .25s cubic-bezier(.3,1.5,.5,1)}
+.c-m-cart .ct-chk input:checked+.ct-box{background:var(--color-danger,#ff375f);box-shadow:none;transform:scale(1.04)}
+.c-m-cart .ct-chk input:checked+.ct-box svg{opacity:1;transform:scale(1)}
+.c-m-cart .ct-pic{flex:none;width:42px;height:42px;border-radius:9px;box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.08))}
+.c-m-cart .ct-pic.a{background:radial-gradient(circle closest-side at 44% 43%,rgba(255,255,255,.55) 0 11%,transparent 13%),radial-gradient(circle closest-side at 57% 55%,rgba(255,232,160,.85) 0 5%,transparent 6.5%),radial-gradient(circle closest-side at 47% 57%,rgba(255,232,160,.75) 0 4%,transparent 5.5%),radial-gradient(circle closest-side at 50% 50%,#efc168 0 46%,#d48f32 54%,transparent 56%),radial-gradient(circle closest-side at 50% 50%,#fffdf8 0 65%,#e4cfb0 68% 72%,transparent 74%),radial-gradient(circle closest-side at 52% 58%,rgba(120,76,20,.2) 0 70%,transparent 88%),linear-gradient(150deg,#fdf6e7,#ebd8b4)}
+.c-m-cart .ct-pic.b{background:radial-gradient(circle closest-side at 45% 44%,rgba(255,255,255,.8) 0 5%,transparent 6.5%),radial-gradient(circle closest-side at 56% 54%,rgba(255,255,255,.72) 0 4%,transparent 5.5%),radial-gradient(circle closest-side at 50% 50%,#fae0a2 0 32%,#e3a446 34% 47%,#c98129 49% 54%,transparent 56%),radial-gradient(circle closest-side at 50% 50%,#ffffff 0 68%,#cfdded 70% 74%,transparent 76%),radial-gradient(circle closest-side at 52% 58%,rgba(60,86,122,.18) 0 72%,transparent 88%),linear-gradient(150deg,#edf3fc,#d5e2f4)}
+.c-m-cart .ct-info{flex:1;min-width:0;display:grid;gap:1px}
+.c-m-cart .ct-name{font-size:12.5px;font-weight:600;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-m-cart .ct-spec{font-size:10.5px;line-height:13px;color:var(--color-muted,#76756f)}
+.c-m-cart .ct-sub{display:flex;align-items:center;justify-content:space-between;margin-top:1px}
+.c-m-cart .ct-price{font-size:13.5px;font-weight:700;color:var(--color-danger,#ff375f);font-variant-numeric:tabular-nums}
+.c-m-cart .ct-price small{font-size:10.5px}
+.c-m-cart .ct-step{display:flex;align-items:center;height:22px;border-radius:11px;background:color-mix(in srgb,var(--color-text,#141413) 6%,transparent)}
+.c-m-cart .ct-step button{width:22px;height:22px;border-radius:50%;font-size:14px;line-height:1;transition:transform .15s}
+.c-m-cart .ct-step button:active{transform:scale(.84)}
+.c-m-cart .ct-step button:disabled{opacity:.3;cursor:default;transform:none}
+.c-m-cart .ct-step output{min-width:16px;text-align:center;font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.c-m-cart .ct-bar{display:flex;align-items:center;gap:8px;height:44px;padding:0 10px 0 12px;border-top:.5px solid var(--color-line,rgba(0,0,0,.1));background:color-mix(in srgb,var(--color-text,#141413) 2.5%,var(--color-surface,#fff))}
+.c-m-cart .ct-all-tx{font-size:12px;color:var(--color-muted,#76756f)}
+.c-m-cart .ct-sum{margin-left:auto;display:flex;align-items:baseline;gap:3px;font-size:11.5px;color:var(--color-muted,#76756f)}
+.c-m-cart .ct-total{display:inline-block;font-size:15.5px;font-weight:700;color:var(--color-danger,#ff375f);font-variant-numeric:tabular-nums}
+.c-m-cart .ct-total small{font-size:11px}
+.c-m-cart .ct-total.is-pop{animation:m-cart-pop .32s cubic-bezier(.3,1.65,.5,1)}
+.c-m-cart .ct-go{height:28px;padding:0 12px;border-radius:14px;font-size:12px;font-weight:600;color:#fff;background:var(--color-danger,#ff375f);font-variant-numeric:tabular-nums;transition:transform .18s,background-color .2s,opacity .2s}
+.c-m-cart .ct-go:active{transform:scale(.94)}
+.c-m-cart .ct-go:disabled{background:color-mix(in srgb,var(--color-text,#141413) 22%,transparent);opacity:.65;cursor:default;transform:none}
+@keyframes m-cart-pop{from{transform:scale(1.18)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.c-m-cart *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-m-cart" data-comp="m-cart">
+  <div class="ct-row" data-price="18">
+    <label class="ct-chk"><input type="checkbox" class="ct-item" checked aria-label="选中桂花乌龙茶"><i class="ct-box"><svg viewBox="0 0 12 12"><path d="M2.4 6.2 5 8.8 9.6 3.5"/></svg></i></label>
+    <i class="ct-pic a" aria-hidden="true"></i>
+    <div class="ct-info">
+      <div class="ct-name">桂花乌龙茶</div>
+      <div class="ct-spec">大杯 少糖</div>
+      <div class="ct-sub"><span class="ct-price"><small>¥</small>18</span><div class="ct-step"><button type="button" class="ct-minus" data-d="-1" aria-label="减一件" disabled>−</button><output>1</output><button type="button" class="ct-plus" data-d="1" aria-label="加一件">+</button></div></div>
+    </div>
+  </div>
+  <div class="ct-row" data-price="24">
+    <label class="ct-chk"><input type="checkbox" class="ct-item" checked aria-label="选中海盐黄油卷"><i class="ct-box"><svg viewBox="0 0 12 12"><path d="M2.4 6.2 5 8.8 9.6 3.5"/></svg></i></label>
+    <i class="ct-pic b" aria-hidden="true"></i>
+    <div class="ct-info">
+      <div class="ct-name">海盐黄油卷</div>
+      <div class="ct-spec">原味 两枚装</div>
+      <div class="ct-sub"><span class="ct-price"><small>¥</small>24</span><div class="ct-step"><button type="button" class="ct-minus" data-d="-1" aria-label="减一件" disabled>−</button><output>1</output><button type="button" class="ct-plus" data-d="1" aria-label="加一件">+</button></div></div>
+    </div>
+  </div>
+  <div class="ct-bar">
+    <label class="ct-chk"><input type="checkbox" class="ct-all" checked aria-label="全选"><i class="ct-box"><svg viewBox="0 0 12 12"><path d="M2.4 6.2 5 8.8 9.6 3.5"/></svg></i><span class="ct-all-tx">全选</span></label>
+    <span class="ct-sum">合计<b class="ct-total" aria-live="polite"><small>¥</small><span>42</span></b></span>
+    <button class="ct-go" type="button">结算(2)</button>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 购物车条目：单项勾选、数量步进与底部全选联动，实时计算合计金额和件数。支持一页多实例。 */
+(() => {
+  document.querySelectorAll('.c-m-cart').forEach((el) => {
+    const rows = [...el.querySelectorAll('.ct-row')]
+    const allBox = el.querySelector('.ct-all'), totalEl = el.querySelector('.ct-total'), goBtn = el.querySelector('.ct-go')
+    const state = rows.map(() => 1)
+    const paint = (pop) => {
+      let sum = 0, cnt = 0, all = true
+      rows.forEach((r, i) => {
+        const checked = r.querySelector('.ct-item').checked
+        r.querySelector('output').textContent = state[i]
+        r.querySelector('.ct-minus').disabled = state[i] <= 1
+        if (checked) { sum += Number(r.dataset.price) * state[i]; cnt += state[i] } else all = false
+      })
+      allBox.checked = all
+      totalEl.querySelector('span').textContent = sum
+      goBtn.textContent = '结算(' + cnt + ')'; goBtn.disabled = cnt === 0
+      if (pop) { totalEl.classList.remove('is-pop'); void totalEl.offsetWidth; totalEl.classList.add('is-pop') }
+    }
+    el.addEventListener('change', (e) => {
+      if (e.target === allBox) rows.forEach((r) => { r.querySelector('.ct-item').checked = allBox.checked })
+      paint(true)
+    })
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-d]'); if (!b || b.disabled) return
+      const i = rows.indexOf(b.closest('.ct-row')); if (i < 0) return
+      state[i] = Math.max(1, Math.min(9, state[i] + Number(b.dataset.d)))
+      paint(true)
+    })
+    el.ctReset = () => { rows.forEach((r, i) => { state[i] = 1; r.querySelector('.ct-item').checked = true }); paint(false) }
+    paint(false)
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const items = el.querySelectorAll('.ct-item'), plus = el.querySelectorAll('.ct-plus'), all = el.querySelector('.ct-all')
+  const DEMO = {
+    settle () { el.ctReset() },
+    loop (later) {
+      el.ctReset()
+      later(() => plus[0].click(), 400)
+      later(() => items[1].click(), 1050)
+      later(() => all.click(), 2200)
+      later(() => plus[1].click(), 2750)
+      later(() => DEMO.loop(later), 4200)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

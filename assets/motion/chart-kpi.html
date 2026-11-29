@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>指标卡</title>
+<script type="application/json" id="meta">{"id":"chart-kpi","zh":"指标卡","en":"KPI Card","cat":"chart","desc":"核心数字配环比涨跌与迷你趋势线，划过曲线查看每日营收","desc_en":"Headline KPI with delta badge and mini sparkline; hover to inspect daily values","needs":"css","play":"hover","hint":"划过曲线","hint_en":"Hover sparkline","source":{"name":"daisyUI","url":"https://github.com/saadeghi/daisyui/blob/master/packages/daisyui/src/components/stat.css","license":"MIT","author":"2020 Pouya Saadeghi"},"prompt":"数据指标卡：宽 296px 高 168px、圆角 16px 的 --color-surface 卡片，参照 daisyUI stat 的标题、大数字和环比副文层次排版。左上小标题与右上 --color-success 涨幅胶囊，中间 26px 等宽大数字与对比差值，下半部为 264×52 内联 SVG 曲线和 14% 透明面积填充。上方叠加 7 个等宽纯 CSS 悬停区，划过时出现竖向引导线、带外环的 --color-primary 节点圆点，以及高对比气泡显示当日金额。","prompt_en":"KPI metric card, 296x168 --color-surface card with 16px radius, adapted from daisyUI stat hierarchy (title, 26px tabular value, comparison subtext) paired with a --color-success growth pill. The lower 264x52 inline SVG plots a smooth 7-day curve and translucent fill under 7 pure-CSS hover columns that reveal a vertical guide, ringed --color-primary dot, and high-contrast daily value pill."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 指标卡 改写自 daisyUI（MIT，© 2020 Pouya Saadeghi，https://github.com/saadeghi/daisyui）的 stat.css：指标标题、核心数值与说明行的信息层级，并扩展纯 CSS 交互迷你趋势线与悬停气泡。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-success */
+.c-chart-kpi{box-sizing:border-box;width:296px;height:168px;padding:13px 16px 11px;border-radius:16px;display:flex;flex-direction:column;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(20,20,19,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.28);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-chart-kpi .kp-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.c-chart-kpi .kp-title{font-size:12px;font-weight:500;color:var(--color-muted,#76756f)}
+.c-chart-kpi .kp-delta{display:inline-flex;align-items:center;gap:2px;padding:2px 7px;border-radius:99px;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--color-success,#30b35a);background:color-mix(in srgb,var(--color-success,#30b35a) 14%,transparent)}
+.c-chart-kpi .kp-val{margin-top:3px;font-size:26px;font-weight:700;line-height:1.12;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.c-chart-kpi .kp-sub{margin-top:2px;font-size:11px;color:var(--color-muted,#76756f);font-variant-numeric:tabular-nums}
+.c-chart-kpi .kp-spark{position:relative;margin-top:auto;width:264px;height:52px}
+.c-chart-kpi .kp-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.c-chart-kpi .kp-area{fill:var(--color-primary,#0a84ff);fill-opacity:.14}
+.c-chart-kpi .kp-line{fill:none;stroke:var(--color-primary,#0a84ff);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.c-chart-kpi .kp-hits{position:absolute;inset:0;display:flex}
+.c-chart-kpi .kp-hit{position:relative;flex:1;height:100%;cursor:crosshair;outline:none}
+.c-chart-kpi .kp-guide{position:absolute;left:50%;top:4px;bottom:0;width:1px;background:color-mix(in srgb,var(--color-primary,#0a84ff) 40%,transparent);opacity:0;transform:translateX(-.5px);transition:opacity .16s;pointer-events:none}
+.c-chart-kpi .kp-dot{position:absolute;left:50%;top:var(--y);width:8px;height:8px;border-radius:50%;background:var(--color-primary,#0a84ff);box-shadow:0 0 0 2px var(--color-surface,#fff),0 0 0 4px color-mix(in srgb,var(--color-primary,#0a84ff) 28%,transparent);opacity:0;transform:translate(-50%,-50%) scale(.5);transition:opacity .16s,transform .32s linear(0,.07,.245,.475,.716,.931,1.1,1.212,1.267,1.272,1.239,1.184,1.118,1.054,.999,.958,.934,.925,.928,.94,.956,.975,.992,1.005,1.015,1.02,1.021,1.019,1.015,1.01,1.005,1.001,.997,.995,.994,.994,.995,.996,.998,.999,1);pointer-events:none}
+.c-chart-kpi .kp-peak .kp-dot{opacity:1;transform:translate(-50%,-50%) scale(.82)}
+.c-chart-kpi .kp-hits:hover .kp-peak:not(:hover) .kp-dot{opacity:.35}
+.c-chart-kpi .kp-tip{position:absolute;left:50%;bottom:calc(100% - var(--y) + 9px);padding:3px 7px;border-radius:6px;white-space:nowrap;font-size:10.5px;font-weight:600;line-height:1.25;font-variant-numeric:tabular-nums;background:var(--color-text,#141413);color:var(--color-surface,#fff);box-shadow:0 4px 10px -2px rgba(0,0,0,.22);visibility:hidden;opacity:0;transform:translate(-50%,4px);transition:opacity .16s,transform .22s cubic-bezier(.2,.9,.3,1),visibility .16s;pointer-events:none;z-index:3}
+.c-chart-kpi .kp-l .kp-tip{left:0;transform:translate(0,4px)}
+.c-chart-kpi .kp-r .kp-tip{left:auto;right:0;transform:translate(0,4px)}
+.c-chart-kpi .kp-hit:hover .kp-guide,.c-chart-kpi .kp-hit:focus-visible .kp-guide,.c-chart-kpi .kp-hit.is-hi .kp-guide{opacity:1}
+.c-chart-kpi .kp-hit:hover .kp-dot,.c-chart-kpi .kp-hit:focus-visible .kp-dot,.c-chart-kpi .kp-hit.is-hi .kp-dot{opacity:1;transform:translate(-50%,-50%) scale(1.12)}
+.c-chart-kpi .kp-hit:hover .kp-tip,.c-chart-kpi .kp-hit:focus-visible .kp-tip,.c-chart-kpi .kp-hit.is-hi .kp-tip{visibility:visible;opacity:1;transform:translate(-50%,0)}
+.c-chart-kpi .kp-l:hover .kp-tip,.c-chart-kpi .kp-l:focus-visible .kp-tip,.c-chart-kpi .kp-l.is-hi .kp-tip,.c-chart-kpi .kp-r:hover .kp-tip,.c-chart-kpi .kp-r:focus-visible .kp-tip,.c-chart-kpi .kp-r.is-hi .kp-tip{transform:translate(0,0)}
+.c-chart-kpi .kp-foot{display:flex;justify-content:space-between;margin-top:4px;font-size:10px;color:var(--color-muted,#76756f)}
+@media (prefers-reduced-motion:reduce){.c-chart-kpi *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-chart-kpi" data-comp="chart-kpi">
+  <div class="kp-top"><span class="kp-title">本周营收</span><span class="kp-delta"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8.5L6 4.5L8.5 7L10.5 3.5M8 3.5h2.5V6"/></svg>+14.8%</span></div>
+  <div class="kp-val">¥129,460</div>
+  <div class="kp-sub">较上周增加 ¥16,680</div>
+  <div class="kp-spark" aria-label="近七日营收趋势">
+    <svg class="kp-svg" viewBox="0 0 264 52" aria-hidden="true"><path class="kp-area" d="M18.9,40.4 C25.1,38.8 44.0,31.3 56.6,30.8 C69.1,30.3 81.7,38.1 94.3,37.2 C106.9,36.3 119.4,27.1 132.0,25.6 C144.6,24.1 157.1,29.4 169.7,28.4 C182.3,27.4 194.9,22.0 207.4,19.6 C220.0,17.2 238.9,15.1 245.1,14.2 L245.1,52 L18.9,52 Z"/><path class="kp-line" d="M18.9,40.4 C25.1,38.8 44.0,31.3 56.6,30.8 C69.1,30.3 81.7,38.1 94.3,37.2 C106.9,36.3 119.4,27.1 132.0,25.6 C144.6,24.1 157.1,29.4 169.7,28.4 C182.3,27.4 194.9,22.0 207.4,19.6 C220.0,17.2 238.9,15.1 245.1,14.2"/></svg>
+    <div class="kp-hits">
+    <span class="kp-hit kp-l" style="--y:40.4px" tabindex="0"><i class="kp-guide"></i><i class="kp-dot"></i><b class="kp-tip">周一 ¥15,400</b></span>
+    <span class="kp-hit" style="--y:30.8px" tabindex="0"><i class="kp-guide"></i><i class="kp-dot"></i><b class="kp-tip">周二 ¥17,800</b></span>
+    <span class="kp-hit" style="--y:37.2px" tabindex="0"><i class="kp-guide"></i><i class="kp-dot"></i><b class="kp-tip">周三 ¥16,200</b></span>
+    <span class="kp-hit" style="--y:25.6px" tabindex="0"><i class="kp-guide"></i><i class="kp-dot"></i><b class="kp-tip">周四 ¥19,100</b></span>
+    <span class="kp-hit" style="--y:28.4px" tabindex="0"><i class="kp-guide"></i><i class="kp-dot"></i><b class="kp-tip">周五 ¥18,400</b></span>
+    <span class="kp-hit" style="--y:19.6px" tabindex="0"><i class="kp-guide"></i><i class="kp-dot"></i><b class="kp-tip">周六 ¥20,600</b></span>
+    <span class="kp-hit kp-r kp-peak" style="--y:14.2px" tabindex="0"><i class="kp-guide"></i><i class="kp-dot"></i><b class="kp-tip">周日 ¥21,960</b></span>
+    </div>
+  </div>
+  <div class="kp-foot"><span>周一</span><span>周四</span><span>周日</span></div>
+</div>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const hits = [...el.querySelectorAll('.kp-hit')]
+  const mark = (k) => hits.forEach((h, i) => h.classList.toggle('is-hi', i === k))
+  const DEMO = {
+    settle () { mark(-1) },
+    loop (later) {
+      later(() => mark(1), 400)
+      later(() => mark(3), 1450)
+      later(() => mark(5), 2450)
+      later(() => mark(6), 3450)
+      later(() => mark(-1), 4150)
+      later(() => DEMO.loop(later), 4750)
+    },
+    stop () { mark(-1) },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

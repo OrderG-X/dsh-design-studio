@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>物流时间轴</title>
+<script type="application/json" id="meta">{"id":"m-timeline","zh":"物流时间轴","en":"Tracking Timeline","cat":"shop","desc":"最新物流带呼吸亮点，点「查看全部」展开其余节点","desc_en":"Latest tracking step pulses with a ring; tap Expand to reveal earlier hops","needs":"css","play":"press","hint":"点查看全部","hint_en":"Tap expand","source":{"name":"TDesign 小程序","url":"https://github.com/Tencent/tdesign-miniprogram/blob/develop/packages/components/step-item/step-item.less","license":"MIT","author":"2021-present TDesign"},"prompt":"竖向物流时间轴卡片：宽 296px、圆角 16px，展开后总高不超过 170px。左侧 16px 锚点列画竖线与圆点，最新节点（派送中）圆点用 --color-primary 并带 2s 扩散呼吸环，标题高亮右对齐时间，下方一行假地址；下方收起区用 CSS grid-template-rows: 0fr 到 1fr 平滑展开另外两条历史节点，底部按钮文字与箭头在「查看全部」和「收起」间切换。纯 CSS（label 包 checkbox）。","prompt_en":"Vertical tracking timeline card (296px, 16px radius, max 170px expanded). Left 16px anchor column draws vertical lines and dots; the newest step uses --color-primary with a 2s breathing pulse ring, bold title, right-aligned time and address line. Tapping toggles grid-template-rows from 0fr to 1fr to reveal two older nodes and flips the chevron. Pure CSS checkbox."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 物流时间轴：竖向锚点与连线结构改写自 TDesign 小程序（MIT，© 2021-present TDesign，https://github.com/Tencent/tdesign-miniprogram）的 step-item.less；呼吸点与纯 CSS 折叠展开为新做。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary */
+.c-m-timeline{box-sizing:border-box;display:block;width:296px;padding:10px 14px 8px;border-radius:16px;cursor:pointer;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-m-timeline input{position:absolute;opacity:0;pointer-events:none}
+.c-m-timeline .tl-node{position:relative;display:flex;gap:10px;padding-bottom:7px}
+.c-m-timeline .tl-node::before{content:"";position:absolute;left:5.5px;top:13px;bottom:-3px;width:1px;background:var(--color-line,rgba(0,0,0,.12))}
+.c-m-timeline .tl-node.is-last{padding-bottom:2px}
+.c-m-timeline .tl-node.is-last::before{display:none}
+.c-m-timeline .tl-node.is-edge::before{background:linear-gradient(180deg,var(--color-line,rgba(0,0,0,.14)),transparent)}
+.c-m-timeline input:checked~.tl-list .tl-node.is-edge::before{background:var(--color-line,rgba(0,0,0,.12))}
+.c-m-timeline .tl-dot{position:relative;flex:none;width:12px;height:12px;margin-top:2px;display:grid;place-items:center}
+.c-m-timeline .tl-dot::before{content:"";width:7px;height:7px;border-radius:50%;background:color-mix(in srgb,var(--color-muted,#76756f) 45%,var(--color-surface,#fff))}
+.c-m-timeline .tl-node.is-now .tl-dot::before{width:8px;height:8px;background:var(--color-primary,#0a84ff)}
+.c-m-timeline .tl-node.is-now .tl-dot::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--color-primary,#0a84ff);opacity:.4;animation:m-timeline-pulse 2s ease-out infinite}
+.c-m-timeline .tl-body{flex:1;min-width:0}
+.c-m-timeline .tl-hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;line-height:16px}
+.c-m-timeline .tl-hd b{font-size:12.5px;font-weight:600}
+.c-m-timeline .tl-node.is-now .tl-hd b{color:var(--color-primary,#0a84ff)}
+.c-m-timeline .tl-hd time{flex:none;font-size:10.5px;color:var(--color-muted,#76756f);font-variant-numeric:tabular-nums}
+.c-m-timeline .tl-desc{margin-top:2px;font-size:11px;line-height:14px;color:var(--color-muted,#76756f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-m-timeline .tl-more{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .34s cubic-bezier(.3,1.2,.4,1),opacity .24s}
+.c-m-timeline .tl-more-in{overflow:hidden}
+.c-m-timeline .tl-more .tl-node{padding-bottom:6px}
+.c-m-timeline .tl-more .tl-node.is-last{padding-bottom:1px}
+.c-m-timeline .tl-more .tl-hd b{font-size:11.5px;font-weight:500;color:var(--color-muted,#76756f)}
+.c-m-timeline .tl-more .tl-sub{margin-left:5px;font-weight:400}
+.c-m-timeline input:checked~.tl-list .tl-more{grid-template-rows:1fr;opacity:1}
+.c-m-timeline .tl-btn{display:flex;justify-content:center;align-items:center;gap:4px;margin-top:5px;padding-top:6px;border-top:.5px solid var(--color-line,rgba(0,0,0,.1));font-size:11.5px;font-weight:600;color:var(--color-primary,#0a84ff);transition:opacity .18s,transform .18s}
+.c-m-timeline:active .tl-btn{transform:scale(.96)}
+.c-m-timeline .tl-btn::before{content:"查看全部"}
+.c-m-timeline input:checked~.tl-btn::before{content:"收起物流"}
+.c-m-timeline .tl-btn i{width:6px;height:6px;margin-top:-2px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);transition:transform .3s}
+.c-m-timeline input:checked~.tl-btn i{margin-top:2px;transform:rotate(225deg)}
+.c-m-timeline input:focus-visible~.tl-btn{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px;border-radius:6px}
+@keyframes m-timeline-pulse{0%{transform:scale(.75);opacity:.55}80%,100%{transform:scale(2);opacity:0}}
+@media (prefers-reduced-motion:reduce){.c-m-timeline *,.c-m-timeline *::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<label class="c-m-timeline" data-comp="m-timeline">
+  <input type="checkbox" aria-label="展开全部物流节点">
+  <span class="tl-list" style="display:block">
+    <span class="tl-node is-now"><i class="tl-dot"></i><span class="tl-body"><span class="tl-hd"><b>正在派送</b><time>今天 14:20</time></span><span class="tl-desc" style="display:block">青松路网点配送员周师傅正在派件</span></span></span>
+    <span class="tl-node is-edge"><i class="tl-dot"></i><span class="tl-body"><span class="tl-hd"><b>到达分拨站</b><time>今天 08:15</time></span><span class="tl-desc" style="display:block">已抵达云溪转运中心，准备发往网点</span></span></span>
+    <span class="tl-more"><span class="tl-more-in">
+      <span class="tl-node"><i class="tl-dot"></i><span class="tl-body"><span class="tl-hd"><b>运输中<span class="tl-sub">离开临湖中转场</span></b><time>昨天 21:40</time></span></span></span>
+      <span class="tl-node is-last"><i class="tl-dot"></i><span class="tl-body"><span class="tl-hd"><b>已揽收<span class="tl-sub">山南仓打包发出</span></b><time>昨天 16:05</time></span></span></span>
+    </span></span>
+  </span>
+  <span class="tl-btn"><i></i></span>
+</label>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const box = el.querySelector('input')
+  const DEMO = {
+    settle () { box.checked = true },
+    loop (later) {
+      later(() => { box.checked = true }, 700)
+      later(() => { box.checked = false }, 2800)
+      later(() => DEMO.loop(later), 3800)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

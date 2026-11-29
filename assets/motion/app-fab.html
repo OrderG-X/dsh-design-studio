@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>悬浮按钮</title>
+<script type="application/json" id="meta">{"id":"app-fab","zh":"悬浮按钮","en":"Speed Dial FAB","cat":"mobile","desc":"右下角悬浮主按钮，点击旋转展开三个带标签的快捷操作，再点收起","desc_en":"Floating action button that rotates and fans out three staggered labeled speed-dial actions","needs":"js","play":"press","hint":"点加号展开","hint_en":"Tap to expand","source":{"name":"Framework7","url":"https://github.com/framework7io/framework7/blob/master/src/core/components/fab/fab.less","license":"MIT","author":"2014 Vladimir Kharlampidi"},"prompt":"移动端右下角悬浮按钮（Speed Dial）：宽 256px 高 172px 圆角 18px 的 --color-surface 预览屏，参照 Framework7 fab.less 的 .fab-opened 展开结构、双图标旋转切换与子项错峰 45ms 延迟弹出。主按钮直径 40px 锚定右下角，点击后加号旋转 45° 切换关闭态，背景轻压暗，上方错峰扇出三个带说明胶囊的彩色圆形动作按钮（新建笔记、拍一张、扫一扫）。点击任一动作会轻提示并收起菜单。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-warning / --color-success。","prompt_en":"Mobile speed-dial FAB: 256x172 --color-surface card (18px radius) adapted from Framework7 fab.less (.fab-opened icon morph and 45ms staggered actions). A 40px bottom-right --color-primary FAB rotates 45deg, dims the backdrop, and fans out three labeled circular actions upward. Tapping an action updates the top badge and collapses. Reads --color-surface / --color-text / --color-line / --color-primary / --color-warning / --color-success."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 悬浮按钮 改写自 Framework7（MIT，© 2014 Vladimir Kharlampidi，https://github.com/framework7io/framework7）的 fab.less：.fab-opened 主按钮图标旋转切换与 .fab-buttons 错峰延迟弹出；补写左侧文字胶囊与微预览背景。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-warning / --color-success */
+.c-app-fab{--fb-sp:linear(0,.07,.245,.475,.716,.931,1.1,1.212,1.267,1.272,1.239,1.184,1.118,1.054,.999,.958,.934,.925,.928,.94,.956,.975,.992,1.005,1.015,1.02,1.021,1.019,1.015,1.01,1.005,1.001,.997,.995,.994,.994,.995,.996,.998,.999,1);position:relative;width:256px;height:172px;border-radius:18px;overflow:hidden;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-app-fab .fb-bg{padding:12px 14px;display:grid;gap:10px}
+.c-app-fab .fb-hdr{display:flex;align-items:center;justify-content:space-between}
+.c-app-fab .fb-hdr b{font-size:13px;font-weight:700}
+.c-app-fab .fb-pill{padding:2px 8px;border-radius:9px;font-size:10px;font-weight:600;color:var(--color-primary,#0a84ff);background:color-mix(in srgb,var(--color-primary,#0a84ff) 12%,transparent)}
+.c-app-fab .fb-skel{display:grid;gap:8px}
+.c-app-fab .fb-card{height:36px;border-radius:10px;padding:8px 10px;box-sizing:border-box;display:flex;align-items:center;gap:8px;background:color-mix(in srgb,var(--color-text,#141413) 4%,var(--color-surface,#fff));box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.07))}
+.c-app-fab .fb-card i{width:18px;height:18px;border-radius:6px;background:color-mix(in srgb,var(--color-text,#141413) 10%,transparent)}
+.c-app-fab .fb-card span{height:7px;width:var(--w);border-radius:4px;background:color-mix(in srgb,var(--color-text,#141413) 12%,transparent)}
+.c-app-fab .fb-mask{position:absolute;inset:0;background:color-mix(in srgb,var(--color-surface,#fff) 62%,rgba(0,0,0,.35));backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:opacity .22s;z-index:2}
+.c-app-fab.is-open .fb-mask{opacity:1;pointer-events:auto}
+.c-app-fab .fb-dial{position:absolute;right:14px;bottom:60px;z-index:3;display:flex;flex-direction:column;align-items:flex-end;gap:7px;pointer-events:none}
+.c-app-fab.is-open .fb-dial{pointer-events:auto}
+.c-app-fab .fb-item{display:inline-flex;align-items:center;gap:7px;border:0;padding:0;background:none;cursor:pointer;opacity:0;transform:translate3d(0,12px,0) scale(.6);transform-origin:right center;transition:transform .38s var(--fb-sp),opacity .18s}
+.c-app-fab.is-open .fb-item{opacity:1;transform:none}
+.c-app-fab.is-open .fb-item:nth-child(3){transition-delay:0ms}
+.c-app-fab.is-open .fb-item:nth-child(2){transition-delay:45ms}
+.c-app-fab.is-open .fb-item:nth-child(1){transition-delay:90ms}
+.c-app-fab .fb-item:active .fb-ci{transform:scale(.86)}
+.c-app-fab .fb-item:focus-visible,.c-app-fab .fb-main:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+.c-app-fab .fb-lb{padding:4px 9px;border-radius:9px;font-size:11px;font-weight:600;color:var(--color-text,#141413);background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 4px 12px -4px rgba(0,0,0,.22)}
+.c-app-fab .fb-ci{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--k);box-shadow:0 4px 10px -2px color-mix(in srgb,var(--k) 55%,transparent);transition:transform .18s}
+.c-app-fab .fb-ci svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.c-app-fab .fb-main{position:absolute;right:12px;bottom:12px;z-index:4;width:40px;height:40px;border:0;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--color-primary,#0a84ff);box-shadow:0 6px 16px -4px color-mix(in srgb,var(--color-primary,#0a84ff) 60%,transparent);cursor:pointer;transition:transform .34s var(--fb-sp),background-color .22s}
+.c-app-fab .fb-main:active{transform:scale(.88)}
+.c-app-fab .fb-main svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;transition:transform .38s var(--fb-sp)}
+.c-app-fab.is-open .fb-main svg{transform:rotate(45deg)}
+@media (prefers-reduced-motion:reduce){.c-app-fab *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-app-fab is-open" data-comp="app-fab">
+  <div class="fb-bg">
+    <div class="fb-hdr"><b>灵感收集箱</b><span class="fb-pill">快捷入口</span></div>
+    <div class="fb-skel">
+      <div class="fb-card"><i></i><span style="--w:64%"></span></div>
+      <div class="fb-card"><i></i><span style="--w:48%"></span></div>
+      <div class="fb-card"><i></i><span style="--w:56%"></span></div>
+    </div>
+  </div>
+  <div class="fb-mask"></div>
+  <div class="fb-dial">
+    <button class="fb-item" type="button" data-a="扫一扫"><span class="fb-lb">扫一扫</span><span class="fb-ci" style="--k:var(--color-success,#30b35a)"><svg viewBox="0 0 20 20"><path d="M4 7V5a1 1 0 0 1 1-1h2m6 0h2a1 1 0 0 1 1 1v2m0 6v2a1 1 0 0 1-1 1h-2m-6 0H5a1 1 0 0 1-1-1v-2M4 10h12"/></svg></span></button>
+    <button class="fb-item" type="button" data-a="拍一张"><span class="fb-lb">拍一张</span><span class="fb-ci" style="--k:var(--color-warning,#ffb340)"><svg viewBox="0 0 20 20"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h1.8l1.2-1.8h4L13.2 6H15a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 15 16H5a1.5 1.5 0 0 1-1.5-1.5z"/><circle cx="10" cy="11" r="2.6"/></svg></span></button>
+    <button class="fb-item" type="button" data-a="写笔记"><span class="fb-lb">写笔记</span><span class="fb-ci" style="--k:var(--color-primary,#0a84ff)"><svg viewBox="0 0 20 20"><path d="M13.5 4.2l2.3 2.3-8.6 8.6H4.9v-2.3z"/></svg></span></button>
+  </div>
+  <button class="fb-main" type="button" aria-label="展开快捷动作" aria-expanded="true"><svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg></button>
+</div>
+</div>
+<script data-comp>
+/* 悬浮按钮：点主按钮展开/收起错峰动作，点动作后更新状态胶囊并收起 */
+(() => {
+  document.querySelectorAll('.c-app-fab').forEach((el) => {
+    const main = el.querySelector('.fb-main'), pill = el.querySelector('.fb-pill')
+    let open = el.classList.contains('is-open')
+    const setOpen = (v) => {
+      open = !!v
+      el.classList.toggle('is-open', open)
+      main.setAttribute('aria-expanded', open)
+    }
+    main.addEventListener('click', () => setOpen(!open))
+    el.querySelector('.fb-mask').addEventListener('click', () => setOpen(false))
+    el.querySelectorAll('.fb-item').forEach((b) => b.addEventListener('click', () => {
+      pill.textContent = '已选 ' + b.dataset.a
+      setOpen(false)
+    }))
+    el.fbSet = (v, txt) => { setOpen(v); if (txt) pill.textContent = txt }
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.fbSet(true, '快捷入口') },
+    loop (later) {
+      el.fbSet(false, '快捷入口')
+      later(() => el.fbSet(true), 650)
+      later(() => el.fbSet(false, '已选 写笔记'), 2400)
+      later(() => el.fbSet(true), 3400)
+      later(() => DEMO.loop(later), 4900)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

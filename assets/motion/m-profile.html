@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>个人中心头</title>
+<script type="application/json" id="meta">{"id":"m-profile","zh":"个人中心头","en":"Profile Header","cat":"shop","desc":"我的页顶部带会员等级条和订单角标，点一项高亮","desc_en":"Account header with a tier progress bar and badged order shortcuts; tap to highlight","needs":"css","play":"press","hint":"点订单项","hint_en":"Tap tab","source":{"name":"TDesign 零售模板","url":"https://github.com/Tencent/tdesign-miniprogram-starter-retail/blob/main/pages/usercenter/components/order-group/index.wxml","license":"MIT","author":"2021-present TDesign"},"prompt":"个人中心头部卡片：宽 296px、圆角 18px。顶部柔和渐变区放 44px 自绘头像、昵称、金色会员胶囊和 LV.3 成长进度条（72% 填充）；下方 0.5px --color-line 分隔后放 4 列订单入口（待付款、待发货、待收货、售后），带 --color-danger 圆形数字角标。点某一项整格亮起 --color-primary 浅底，图标轻弹放大，角标回弹。纯 CSS（form 包 4 个 radio，同页多放不串组）。","prompt_en":"Mobile account header card (296px, 18px radius): tinted top with a 44px SVG avatar, nickname, warning-tinted tier pill, and a 72% LV.3 progress bar; below a .5px --color-line divider sit 4 order tabs with --color-danger badges. Tapping a tab highlights it with a --color-primary tint and springs the icon. Pure CSS radios scoped in a form."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 个人中心头：结构改写自 TDesign 小程序零售模板（MIT，© 2021-present TDesign，https://github.com/Tencent/tdesign-miniprogram-starter-retail）的 user-center-card 与 order-group：头像昵称头与四格带角标订单入口；头像、会员等级条与点选高亮为新画。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-danger / --color-warning */
+.c-m-profile{width:296px;border-radius:18px;overflow:hidden;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-m-profile .pf-top{display:flex;align-items:center;gap:11px;padding:12px 14px 11px;background:linear-gradient(155deg,color-mix(in srgb,var(--color-primary,#0a84ff) 13%,var(--color-surface,#fff)),var(--color-surface,#fff) 78%)}
+.c-m-profile .pf-av{flex:none;width:44px;height:44px;border-radius:50%;overflow:hidden;background:linear-gradient(135deg,#ffd59e,#ff9a76);box-shadow:0 0 0 2px var(--color-surface,#fff),0 2px 8px rgba(0,0,0,.12)}
+.c-m-profile .pf-av svg{display:block;width:100%;height:100%}
+.c-m-profile .pf-info{flex:1;min-width:0;display:grid;gap:5px}
+.c-m-profile .pf-row{display:flex;align-items:center;gap:6px}
+.c-m-profile .pf-name{font-size:15px;font-weight:700;line-height:18px}
+.c-m-profile .pf-vip{padding:1.5px 6px;border-radius:9px;font-size:10px;font-weight:600;line-height:13px;color:color-mix(in srgb,var(--color-warning,#ffb340) 85%,#7a4200);background:color-mix(in srgb,var(--color-warning,#ffb340) 20%,transparent)}
+.c-m-profile .pf-lv{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--color-muted,#76756f);font-variant-numeric:tabular-nums}
+.c-m-profile .pf-lv b{font-size:10px;font-weight:700;color:var(--color-primary,#0a84ff)}
+.c-m-profile .pf-bar{flex:1;height:5px;border-radius:3px;overflow:hidden;background:color-mix(in srgb,var(--color-text,#141413) 10%,transparent)}
+.c-m-profile .pf-bar i{display:block;width:72%;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--color-primary,#0a84ff),var(--color-warning,#ffb340))}
+.c-m-profile .pf-hd{display:flex;justify-content:space-between;align-items:center;padding:7px 14px 3px;border-top:.5px solid var(--color-line,rgba(0,0,0,.1));font-size:11.5px}
+.c-m-profile .pf-hd b{font-weight:600}
+.c-m-profile .pf-hd span{color:var(--color-muted,#76756f);font-size:11px}
+.c-m-profile .pf-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px 8px 10px}
+.c-m-profile .pf-it{position:relative;display:grid;justify-items:center;align-content:center;gap:4px;height:52px;border-radius:12px;cursor:pointer;transition:background-color .22s,transform .18s}
+.c-m-profile .pf-it:active{transform:scale(.93)}
+.c-m-profile .pf-it input{position:absolute;opacity:0;pointer-events:none}
+.c-m-profile .pf-ic{position:relative;width:24px;height:24px;display:grid;place-items:center;color:var(--color-muted,#76756f);transition:color .22s,transform .35s cubic-bezier(.3,1.6,.5,1)}
+.c-m-profile .pf-ic svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.c-m-profile .pf-bdg{position:absolute;top:-4px;right:-6px;min-width:15px;height:15px;padding:0 4px;border-radius:8px;box-sizing:border-box;display:grid;place-items:center;font-size:9.5px;font-weight:700;font-style:normal;line-height:1;color:#fff;background:var(--color-danger,#ff375f);box-shadow:0 0 0 1.5px var(--color-surface,#fff);font-variant-numeric:tabular-nums;transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
+.c-m-profile .pf-lb{font-size:11px;line-height:13px;color:var(--color-muted,#76756f);transition:color .22s}
+.c-m-profile .pf-it:has(input:checked){background:color-mix(in srgb,var(--color-primary,#0a84ff) 11%,transparent)}
+.c-m-profile .pf-it:has(input:checked) .pf-ic{color:var(--color-primary,#0a84ff);transform:translateY(-1.5px) scale(1.1)}
+.c-m-profile .pf-it:has(input:checked) .pf-bdg{transform:scale(1.12)}
+.c-m-profile .pf-it:has(input:checked) .pf-lb{color:var(--color-primary,#0a84ff);font-weight:600}
+.c-m-profile .pf-it:has(input:focus-visible){outline:2px solid var(--color-primary,#0a84ff);outline-offset:-2px}
+@media (prefers-reduced-motion:reduce){.c-m-profile *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<form class="c-m-profile" data-comp="m-profile">
+  <div class="pf-top">
+    <div class="pf-av" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="19" r="8.5" fill="#fff"/><path d="M11 42c1.5-8 6.8-12 13-12s11.5 4 13 12" fill="#fff"/></svg></div>
+    <div class="pf-info">
+      <div class="pf-row"><span class="pf-name">林小满</span><span class="pf-vip">金卡会员</span></div>
+      <div class="pf-lv"><b>LV.3</b><span class="pf-bar"><i></i></span><span>720/1000</span></div>
+    </div>
+  </div>
+  <div class="pf-hd"><b>我的订单</b><span>全部</span></div>
+  <div class="pf-grid">
+    <label class="pf-it"><input type="radio" name="pf" checked><span class="pf-ic"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10.5h18M15 15h3"/></svg><i class="pf-bdg">2</i></span><span class="pf-lb">待付款</span></label>
+    <label class="pf-it"><input type="radio" name="pf"><span class="pf-ic"><svg viewBox="0 0 24 24"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5zM12 13V20M4 8.5 12 13l8-4.5"/></svg><i class="pf-bdg">1</i></span><span class="pf-lb">待发货</span></label>
+    <label class="pf-it"><input type="radio" name="pf"><span class="pf-ic"><svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7.5" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/></svg><i class="pf-bdg">3</i></span><span class="pf-lb">待收货</span></label>
+    <label class="pf-it"><input type="radio" name="pf"><span class="pf-ic"><svg viewBox="0 0 24 24"><path d="M4 13a8 8 0 0 1 16 0v3a2 2 0 0 1-2 2h-2v-6h4M4 13v3a2 2 0 0 0 2 2h2v-6H4"/></svg></span><span class="pf-lb">售后</span></label>
+  </div>
+</form>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const tabs = el.querySelectorAll('input')
+  const DEMO = {
+    settle () { tabs[0].checked = true },
+    loop (later) {
+      later(() => { tabs[1].checked = true }, 700)
+      later(() => { tabs[2].checked = true }, 1600)
+      later(() => { tabs[3].checked = true }, 2500)
+      later(() => { tabs[0].checked = true }, 3400)
+      later(() => DEMO.loop(later), 4200)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

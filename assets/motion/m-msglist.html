@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>消息列表</title>
+<script type="application/json" id="meta">{"id":"m-msglist","zh":"消息列表","en":"Message List","cat":"mobile","desc":"会话条目带未读红点和数字角标，点一条红点缩回消失","desc_en":"Conversation rows with unread badges and dots; tapping marks read with press feedback","needs":"css","play":"press","hint":"点未读消息","hint_en":"Tap row","source":{"name":"Vant","url":"https://github.com/youzan/vant/blob/main/packages/vant/src/cell/index.less","license":"MIT","author":"Youzan, Chen Jiahan and other contributors"},"prompt":"手机消息会话列表：宽 296px、圆角 16px，3 条高 54px 的会话行，行间从文字左侧起画 0.5px --color-line 底线（参考 Vant cell）。每行左侧 38px 彩色圆头像右上角贴 --color-danger 未读数字角标或 8px 红点（参考 Vant badge，外描 --color-surface 边）；右侧名称、时间与单行省略预览。按下整行浅灰反馈并轻缩，点中后角标缩小淡出变为已读。纯 CSS（checkbox）。","prompt_en":"Mobile inbox list (296px, 16px radius) with three 54px rows separated by inset .5px --color-line hairlines (adapted from Vant cell/badge). Each row pairs a 38px avatar and top-right --color-danger count badge or 8px dot with name, timestamp, and truncated preview. Press tints and scales slightly; tapping shrinks the badge away. Pure CSS checkboxes."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 消息列表：单元格底线、按下底色与右上角角标定位改写自 Vant（MIT，© Youzan, Chen Jiahan and other contributors，https://github.com/youzan/vant）的 cell/index.less 与 badge/index.less；头像与点击消红点动效为新做。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-danger */
+.c-m-msglist{width:296px;border-radius:16px;overflow:hidden;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-m-msglist .ml-row{position:relative;display:flex;align-items:center;gap:11px;height:54px;padding:0 13px;cursor:pointer;transition:background-color .18s}
+.c-m-msglist .ml-row+.ml-row::before{content:"";position:absolute;left:62px;right:13px;top:0;border-top:.5px solid var(--color-line,rgba(0,0,0,.1))}
+.c-m-msglist .ml-row:active{background:color-mix(in srgb,var(--color-text,#141413) 6%,transparent)}
+.c-m-msglist .ml-row input{position:absolute;opacity:0;pointer-events:none}
+.c-m-msglist .ml-av{position:relative;flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:14px;font-weight:700;color:#fff;background:var(--k);transition:transform .18s}
+.c-m-msglist .ml-row:active .ml-av{transform:scale(.93)}
+.c-m-msglist .ml-av svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.c-m-msglist .ml-bdg{position:absolute;top:0;right:0;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:999px;display:grid;place-items:center;font-size:10px;font-weight:700;font-style:normal;line-height:1;color:#fff;background:var(--color-danger,#ff375f);border:1.5px solid var(--color-surface,#fff);font-variant-numeric:tabular-nums;transform:translate(32%,-32%) scale(1);transition:transform .32s cubic-bezier(.3,1.5,.5,1),opacity .22s}
+.c-m-msglist .ml-bdg.is-dot{min-width:0;width:10px;height:10px;padding:0}
+.c-m-msglist .ml-main{flex:1;min-width:0;display:grid;gap:3px}
+.c-m-msglist .ml-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.c-m-msglist .ml-name{font-size:13.5px;font-weight:600;line-height:17px;transition:font-weight .2s}
+.c-m-msglist .ml-time{flex:none;font-size:10.5px;color:var(--color-muted,#76756f);font-variant-numeric:tabular-nums}
+.c-m-msglist .ml-txt{font-size:12px;line-height:15px;color:var(--color-muted,#76756f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-m-msglist input:checked+.ml-av .ml-bdg{transform:translate(32%,-32%) scale(0);opacity:0}
+.c-m-msglist input:checked~.ml-main .ml-name{font-weight:500}
+.c-m-msglist .ml-row:has(input:focus-visible){outline:2px solid var(--color-primary,#0a84ff);outline-offset:-2px}
+@media (prefers-reduced-motion:reduce){.c-m-msglist *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-m-msglist" data-comp="m-msglist">
+  <label class="ml-row"><input type="checkbox" aria-label="标为已读林夏"><span class="ml-av" style="--k:linear-gradient(135deg,#ff9a76,#f06c5b)">夏<i class="ml-bdg">3</i></span><span class="ml-main"><span class="ml-top"><span class="ml-name">林夏</span><span class="ml-time">14:28</span></span><span class="ml-txt">方案定稿发你邮箱了，有空看下</span></span></label>
+  <label class="ml-row"><input type="checkbox" aria-label="标为已读周明远"><span class="ml-av" style="--k:linear-gradient(135deg,#5aa9ff,#3b6ef6)">周<i class="ml-bdg is-dot"></i></span><span class="ml-main"><span class="ml-top"><span class="ml-name">周明远</span><span class="ml-time">11:05</span></span><span class="ml-txt">明早十点二楼会议室过一遍流程</span></span></label>
+  <label class="ml-row"><input type="checkbox" checked aria-label="标为已读设计讨论组"><span class="ml-av" style="--k:linear-gradient(135deg,#38c996,#1f9d78)"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><path d="M4 18c.6-3 2.5-4.5 5-4.5s4.4 1.5 5 4.5M15.5 7.5a2.5 2.5 0 0 1 0 5M16.5 14c1.8.4 3 1.7 3.5 4"/></svg><i class="ml-bdg">5</i></span><span class="ml-main"><span class="ml-top"><span class="ml-name">设计讨论组</span><span class="ml-time">昨天</span></span><span class="ml-txt">新版图标已经传进共享目录了</span></span></label>
+</div>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const boxes = el.querySelectorAll('input')
+  const DEMO = {
+    settle () { boxes[0].checked = false; boxes[1].checked = false; boxes[2].checked = true },
+    loop (later) {
+      later(() => { boxes[0].checked = true }, 700)
+      later(() => { boxes[1].checked = true }, 1700)
+      later(() => { boxes[0].checked = false; boxes[1].checked = false }, 3300)
+      later(() => DEMO.loop(later), 4200)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

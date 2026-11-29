@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>价格方案</title>
+<script type="application/json" id="meta">{"id":"web-pricing","zh":"价格方案","en":"Pricing Cards","cat":"web","desc":"两栏价格卡片配月付年付开关，切换时数字上下滚动更新","desc_en":"Two-tier pricing cards with a billing switch that rolls prices smoothly","needs":"css","play":"press","hint":"切月付年付","hint_en":"Toggle billing","source":{"name":"HyperUI","url":"https://github.com/markmead/hyperui/blob/main/public/examples/marketing/pricing/1.html","license":"MIT","author":"Mark Mead"},"prompt":"紧凑两栏价格方案：宽 298px，顶部是「月付 / 年付 省20%」胶囊开关，滑块用弹簧曲线滑动（0.45s）。下方两张圆角 14px 的 --color-surface 方案卡：左基础版 ¥19/月（年付 ¥15），右专业版带 --color-primary 1.5px 描边和「推荐」标签、¥49/月（年付 ¥39）。含 3 条内联勾选权益与底部操作按钮，切换计费周期时价格数字像滚轮上下滚动。纯 CSS（checkbox），读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-success。","prompt_en":"Compact two-tier pricing block, 298px wide: top monthly/yearly pill switch with a spring-sliding thumb (0.45s) and a 20% off tag. Below, two 14px-radius --color-surface cards: Basic (¥19/mo, ¥15 yearly) and Pro highlighted with a 1.5px --color-primary ring and Recommended badge (¥49/mo, ¥39 yearly), each with three SVG check perks and a CTA button. Prices roll vertically on toggle. Pure CSS checkbox reading --color-surface/text/muted/line/primary/success."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 价格方案 改写自 HyperUI（MIT，© Mark Mead，https://github.com/markmead/hyperui）的 marketing/pricing/1.html：两栏定价与主推档描边高亮结构；去 Tailwind，缩成紧凑卡并增加月付年付滚轮切价。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-success */
+.c-web-pricing{--pr-sp:linear(0,.07,.245,.475,.716,.931,1.1,1.212,1.267,1.272,1.239,1.184,1.118,1.054,.999,.958,.934,.925,.928,.94,.956,.975,.992,1.005,1.015,1.02,1.021,1.019,1.015,1.01,1.005,1.001,.997,.995,.994,.994,.995,.996,.998,.999,1);box-sizing:border-box;width:298px;display:grid;gap:6px;font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-web-pricing input{position:absolute;opacity:0;pointer-events:none}
+.c-web-pricing .pr-top{display:flex;justify-content:center}
+.c-web-pricing .pr-sw{position:relative;display:grid;grid-template-columns:56px 96px;align-items:center;height:24px;padding:2px;box-sizing:border-box;border-radius:12px;background:color-mix(in srgb,var(--color-text,#141413) 8%,var(--color-surface,#fff));box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.1));cursor:pointer;font-size:11px;font-weight:600}
+.c-web-pricing .pr-thumb{position:absolute;left:2px;top:2px;width:56px;height:20px;border-radius:10px;background:var(--color-surface,#fff);box-shadow:0 1px 3px rgba(0,0,0,.14);transition:transform .45s var(--pr-sp),width .32s}
+.c-web-pricing .pr-sw span{position:relative;z-index:1;text-align:center;color:var(--color-muted,#76756f);transition:color .22s}
+.c-web-pricing .pr-sw em{font-style:normal;margin-left:3px;padding:1px 4px;border-radius:6px;font-size:9px;color:var(--color-success,#30b35a);background:color-mix(in srgb,var(--color-success,#30b35a) 15%,transparent)}
+.c-web-pricing:not(:has(input:checked)) .pr-top .pr-m,.c-web-pricing:has(input:checked) .pr-top .pr-y{color:var(--color-text,#141413)}
+.c-web-pricing:has(input:checked) .pr-top .pr-thumb{width:96px;transform:translateX(56px)}
+.c-web-pricing:has(input:focus-visible) .pr-top .pr-sw{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+.c-web-pricing .pr-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.c-web-pricing .pr-card{position:relative;box-sizing:border-box;padding:8px 9px;border-radius:14px;display:grid;gap:4px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);transition:transform .22s}
+.c-web-pricing .pr-card.is-pro{box-shadow:0 0 0 1.5px var(--color-primary,#0a84ff),0 4px 12px -4px color-mix(in srgb,var(--color-primary,#0a84ff) 32%,transparent),0 10px 22px -12px rgba(0,0,0,.22);background:linear-gradient(180deg,color-mix(in srgb,var(--color-primary,#0a84ff) 7%,var(--color-surface,#fff)),var(--color-surface,#fff) 54%)}
+.c-web-pricing .pr-hd{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700}
+.c-web-pricing .pr-tag{padding:1px 6px;border-radius:9px;font-size:9.5px;font-weight:600;color:#fff;background:var(--color-primary,#0a84ff)}
+.c-web-pricing .pr-price{display:flex;align-items:baseline;gap:2px;font-variant-numeric:tabular-nums}
+.c-web-pricing .pr-price small{font-size:11px;font-weight:600;color:var(--color-muted,#76756f)}
+.c-web-pricing .pr-roll{display:inline-block;height:20px;overflow:hidden;vertical-align:bottom}
+.c-web-pricing .pr-roll b{display:block;font-size:19px;line-height:20px;font-weight:800;transition:transform .45s var(--pr-sp)}
+.c-web-pricing:has(input:checked) .pr-grid .pr-roll b{transform:translateY(-20px)}
+.c-web-pricing .pr-list{margin:0;padding:0;list-style:none;display:grid;gap:2px;font-size:10.5px;line-height:13px;color:var(--color-muted,#76756f)}
+.c-web-pricing .pr-list li{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.c-web-pricing .pr-list svg{flex:none;width:12px;height:12px;fill:none;stroke:var(--color-primary,#0a84ff);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.c-web-pricing .pr-btn{height:23px;margin-top:2px;border-radius:7px;display:grid;place-items:center;font-size:11px;font-weight:600;cursor:pointer;transition:transform .18s,background-color .2s}
+.c-web-pricing .pr-btn-sub{color:var(--color-text,#141413);background:color-mix(in srgb,var(--color-text,#141413) 6%,transparent);box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.12))}
+.c-web-pricing .pr-btn-main{color:#fff;background:var(--color-primary,#0a84ff)}
+.c-web-pricing .pr-card:active .pr-btn{transform:scale(.95)}
+@media (prefers-reduced-motion:reduce){.c-web-pricing *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-web-pricing" data-comp="web-pricing">
+  <div class="pr-wrap" style="display:contents">
+    <div class="pr-top"><label class="pr-sw"><input type="checkbox" checked aria-label="切换年付优惠"><i class="pr-thumb"></i><span class="pr-m">月付</span><span class="pr-y">年付<em>省20%</em></span></label></div>
+    <div class="pr-grid">
+      <div class="pr-card">
+        <div class="pr-hd"><span>基础版</span></div>
+        <div class="pr-price"><small>¥</small><span class="pr-roll"><b>19</b><b>15</b></span><small>/月</small></div>
+        <ul class="pr-list"><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg>3 个在线项目</li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg>5 GB 云端空间</li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg>基础导出格式</li></ul>
+        <span class="pr-btn pr-btn-sub">免费试用</span>
+      </div>
+      <div class="pr-card is-pro">
+        <div class="pr-hd"><span>专业版</span><span class="pr-tag">推荐</span></div>
+        <div class="pr-price"><small>¥</small><span class="pr-roll"><b>49</b><b>39</b></span><small>/月</small></div>
+        <ul class="pr-list"><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg>无限协作项目</li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg>100 GB 空间</li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg>全格式无损导出</li></ul>
+        <span class="pr-btn pr-btn-main">立即开通</span>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const box = el.querySelector('input')
+  const DEMO = {
+    settle () { box.checked = true },
+    loop (later) {
+      later(() => { box.checked = false }, 700)
+      later(() => { box.checked = true }, 2400)
+      later(() => DEMO.loop(later), 4200)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>搜索历史</title>
+<script type="application/json" id="meta">{"id":"app-searchhist","zh":"搜索历史","en":"Search History","cat":"mobile","desc":"顶部搜索栏加历史词胶囊，点历史词自动填入并前置，支持清空与点热搜回填","desc_en":"Mobile search bar with history tag chips: tap to fill and promote, clear all, or tap hot tags","needs":"js","play":"press","hint":"点历史标签","hint_en":"Tap a tag","source":null,"prompt":"移动端搜索历史面板：宽 296px 高 168px 圆角 16px 的 --color-surface 卡片。顶部圆角搜索框含放大镜图标、输入框、清空小叉与 --color-primary 搜索按钮；中间「最近搜索」区排列流式圆角历史标签，右侧带一键清空按钮；底部附「猜你想搜」热词胶囊。点击任意历史词会立刻填入输入框、高亮并置顶；清空后显示柔和空提示，点击底部热词或输入提交都会把新词插到历史首位。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-danger。","prompt_en":"Mobile search history panel: 296x168 --color-surface card (16px radius). Top bar holds a search input, clear icon, and --color-primary Search button. Below sit wrapping history chips with a clear-all button and a bottom row of hot tags. Tapping a chip fills the input and promotes it to first; clearing shows an empty prompt that hot tags or submits refill. Reads --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-danger."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 搜索历史：搜索输入、最近搜索流式胶囊、清空与热词推荐。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-danger */
+.c-app-searchhist{box-sizing:border-box;width:296px;height:168px;padding:10px 12px;border-radius:16px;display:flex;flex-direction:column;gap:6px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-app-searchhist .sh-bar{display:flex;align-items:center;gap:6px}
+.c-app-searchhist .sh-box{flex:1;height:30px;padding:0 8px 0 9px;border-radius:15px;display:flex;align-items:center;gap:6px;background:color-mix(in srgb,var(--color-text,#141413) 6%,var(--color-surface,#fff));box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.08))}
+.c-app-searchhist .sh-box:focus-within{box-shadow:inset 0 0 0 1.5px var(--color-primary,#0a84ff)}
+.c-app-searchhist .sh-box svg{flex:none;width:14px;height:14px;fill:none;stroke:var(--color-muted,#76756f);stroke-width:2;stroke-linecap:round}
+.c-app-searchhist .sh-in{flex:1;min-width:0;border:0;outline:0;background:none;font:500 12px/1 var(--font-sans,system-ui);color:var(--color-text,#141413)}
+.c-app-searchhist .sh-in::placeholder{color:var(--color-muted,#76756f)}
+.c-app-searchhist .sh-x{width:16px;height:16px;border:0;border-radius:50%;padding:0;display:none;place-items:center;background:color-mix(in srgb,var(--color-text,#141413) 18%,transparent);color:var(--color-surface,#fff);font:700 10px/1 var(--font-sans,system-ui);cursor:pointer}
+.c-app-searchhist.has-val .sh-x{display:grid}
+.c-app-searchhist .sh-go{height:30px;padding:0 11px;border:0;border-radius:15px;background:var(--color-primary,#0a84ff);color:#fff;font:600 12px/1 var(--font-sans,system-ui);cursor:pointer;transition:transform .16s}
+.c-app-searchhist .sh-go:active{transform:scale(.92)}
+.c-app-searchhist .sh-hd{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:700;color:var(--color-muted,#76756f)}
+.c-app-searchhist .sh-clr{border:0;padding:1px 4px;background:none;color:var(--color-muted,#76756f);display:inline-flex;align-items:center;gap:3px;font:500 10.5px/1 var(--font-sans,system-ui);cursor:pointer;border-radius:6px;transition:color .16s}
+.c-app-searchhist .sh-clr:hover{color:var(--color-danger,#ff375f)}
+.c-app-searchhist .sh-clr svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.c-app-searchhist .sh-list{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;height:54px;padding:1px 0;box-sizing:border-box;overflow:hidden}
+.c-app-searchhist .sh-chip{max-width:132px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;height:23px;padding:0 10px;border:0;border-radius:12px;background:color-mix(in srgb,var(--color-text,#141413) 6%,var(--color-surface,#fff));box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.07));color:var(--color-text,#141413);font:500 11px/1 var(--font-sans,system-ui);cursor:pointer;transition:transform .22s cubic-bezier(.3,1.4,.5,1),background-color .18s,color .18s}
+.c-app-searchhist .sh-chip:active{transform:scale(.9)}
+.c-app-searchhist .sh-chip.is-hit{background:color-mix(in srgb,var(--color-primary,#0a84ff) 14%,var(--color-surface,#fff));color:var(--color-primary,#0a84ff);font-weight:600}
+.c-app-searchhist .sh-empty{font-size:11px;color:var(--color-muted,#76756f);padding:6px 2px}
+.c-app-searchhist .sh-hot{margin-top:auto;display:flex;align-items:center;gap:6px;padding-top:5px;border-top:.5px solid var(--color-line,rgba(0,0,0,.08))}
+.c-app-searchhist .sh-hot span{font-size:10.5px;font-weight:700;color:var(--color-danger,#ff375f);flex:none}
+.c-app-searchhist .sh-hot button{height:22px;padding:0 8px;border:0;border-radius:11px;background:color-mix(in srgb,var(--color-danger,#ff375f) 10%,transparent);color:var(--color-danger,#ff375f);font:600 10.5px/1 var(--font-sans,system-ui);cursor:pointer;transition:transform .16s}
+.c-app-searchhist .sh-hot button:active{transform:scale(.9)}
+.c-app-searchhist button:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){.c-app-searchhist *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-app-searchhist" data-comp="app-searchhist">
+  <div class="sh-bar">
+    <div class="sh-box"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="8" cy="8" r="5"/><path d="M12 12l3.5 3.5"/></svg><input class="sh-in" type="text" placeholder="搜好物、菜谱或笔记" aria-label="搜索关键词"><button class="sh-x" type="button" aria-label="清除输入">×</button></div>
+    <button class="sh-go" type="button">搜索</button>
+  </div>
+  <div class="sh-hd"><span>最近搜索</span><button class="sh-clr" type="button" aria-label="清空历史"><svg viewBox="0 0 16 16"><path d="M3 4.5h10M6 4.5V3h4v1.5M5 4.5l.6 8.5h4.8l.6-8.5"/></svg>清空</button></div>
+  <div class="sh-list"><button class="sh-chip" type="button">桂花乌龙</button><button class="sh-chip" type="button">露营装备</button><button class="sh-chip" type="button">蓝牙耳机</button><button class="sh-chip" type="button">轻食沙拉</button><button class="sh-chip" type="button">手冲壶</button></div>
+  <div class="sh-hot"><span>热搜</span><button type="button" data-w="极简桌面">极简桌面</button><button type="button" data-w="秋日徒步">秋日徒步</button><button type="button" data-w="低糖烘焙">低糖烘焙</button></div>
+</div>
+</div>
+<script data-comp>
+/* 搜索历史：点词填入并置顶，支持输入提交、一键清空与点热词回填 */
+(() => {
+  const INIT = ['桂花乌龙', '露营装备', '蓝牙耳机', '轻食沙拉', '手冲壶']
+  document.querySelectorAll('.c-app-searchhist').forEach((el) => {
+    const input = el.querySelector('.sh-in'), list = el.querySelector('.sh-list')
+    let items = [...INIT], hit = ''
+    const paint = () => {
+      el.classList.toggle('has-val', input.value.trim().length > 0)
+      const make = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; n.textContent = text; if (tag === 'button') n.type = 'button'; return n }
+      if (!items.length) { list.replaceChildren(make('span', 'sh-empty', '暂无最近搜索记录')); return }
+      list.replaceChildren(...items.map((w) => make('button', 'sh-chip' + (w === hit ? ' is-hit' : ''), w))) // 用户打的词只当文字
+    }
+    const pick = (w) => {
+      const s = w.trim(); if (!s) return
+      hit = s; input.value = s
+      items = [s, ...items.filter((x) => x !== s)].slice(0, 6)
+      paint()
+    }
+    list.addEventListener('click', (e) => { const b = e.target.closest('.sh-chip'); if (b) pick(b.textContent) })
+    el.querySelector('.sh-hot').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) pick(b.dataset.w) })
+    el.querySelector('.sh-go').addEventListener('click', () => pick(input.value || '极简桌面'))
+    el.querySelector('.sh-x').addEventListener('click', () => { input.value = ''; hit = ''; paint() })
+    el.querySelector('.sh-clr').addEventListener('click', () => { items = []; hit = ''; input.value = ''; paint() })
+    input.addEventListener('input', () => el.classList.toggle('has-val', input.value.trim().length > 0))
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) pick(input.value) })
+    el.shPick = pick
+    el.shClear = () => { items = []; hit = ''; input.value = ''; paint() }
+    el.shReset = () => { items = [...INIT]; hit = ''; input.value = ''; paint() }
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.shReset() },
+    loop (later) {
+      el.shReset()
+      later(() => el.shPick('露营装备'), 750)
+      later(() => el.shPick('极简桌面'), 1900)
+      later(() => el.shClear(), 3100)
+      later(() => el.shReset(), 4100)
+      later(() => DEMO.loop(later), 4900)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

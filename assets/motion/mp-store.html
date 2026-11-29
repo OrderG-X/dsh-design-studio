@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>门店选择</title>
+<script type="application/json" id="meta">{"id":"mp-store","zh":"门店选择","en":"Store Picker","cat":"shop","desc":"手绘矢量小地图配门店列表，点门店或图钉联动路线和高亮","desc_en":"Vector mini-map with selectable store cards; tapping either switches pin and route","needs":"js","play":"press","hint":"选门店","hint_en":"Pick store","source":{"name":"Vant","url":"https://github.com/youzan/vant/blob/main/packages/vant/src/address-list/index.less","license":"MIT","author":"Youzan, Chen Jiahan and other contributors"},"prompt":"门店选择卡片：宽 298px、圆角 16px。上部 56px 高内联 SVG 矢量地图（不联网、纯线条画路网与河道），标出当前位置蓝点、两枚可点门店图钉和一条虚线步行路线；下部 2 张门店选择项改写自 Vant address-list 卡片结构，含门店名、「营业中」绿标、距离和虚构地址。点门店或地图图钉，对应图钉弹簧放大亮 --color-primary，路线平滑切到该店，列表项亮起选中态。","prompt_en":"Store picker card (298px, 16px radius): top 56px inline SVG street map (offline, roads and river) with a user dot, two clickable pins, and a dashed walking path. Bottom adapts Vant address-list cards with store name, open badge, distance, and fictional address. Tapping either a card or pin pops the active --color-primary pin, switches the route line, and highlights the row."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 门店选择：门店条目卡片层次、状态标签与单选反馈改写自 Vant（MIT，© Youzan, Chen Jiahan and other contributors，https://github.com/youzan/vant）的 address-list；内联 SVG 矢量地图、图钉与步行路线为新做。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-success / --color-danger */
+.c-mp-store{box-sizing:border-box;width:298px;padding:7px;border-radius:16px;display:grid;gap:5px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-mp-store button{font:inherit;border:0;padding:0;background:none;color:inherit;cursor:pointer;text-align:left}
+.c-mp-store button:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+.c-mp-store .st-map{position:relative;height:56px;border-radius:10px;overflow:hidden;background:color-mix(in srgb,var(--color-primary,#0a84ff) 7%,var(--color-surface,#fff));box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.1))}
+.c-mp-store .st-map svg{display:block;width:100%;height:100%}
+.c-mp-store .st-road{fill:none;stroke:color-mix(in srgb,var(--color-surface,#fff) 85%,var(--color-text,#141413) 10%);stroke-linecap:round}
+.c-mp-store .st-river{fill:none;stroke:color-mix(in srgb,var(--color-primary,#0a84ff) 20%,transparent);stroke-linecap:round}
+.c-mp-store .st-park{fill:color-mix(in srgb,var(--color-success,#30b35a) 18%,transparent)}
+.c-mp-store .st-route{fill:none;stroke:var(--color-primary,#0a84ff);stroke-width:2;stroke-dasharray:4 3;stroke-linecap:round;opacity:.18;transition:opacity .28s}
+.c-mp-store .st-route.on{opacity:.95}
+.c-mp-store .st-pin{position:absolute;transform:translate(-50%,-100%);display:inline-flex;align-items:center;gap:3px;height:19px;padding:0 7px;border-radius:10px;font-size:10px;font-weight:700;color:var(--color-text,#141413);background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.14)),0 3px 8px rgba(0,0,0,.18);transition:transform .34s cubic-bezier(.3,1.7,.5,1),background-color .22s,color .22s}
+.c-mp-store .st-pin::after{content:"";position:absolute;left:50%;bottom:-3.5px;margin-left:-3.5px;border:3.5px solid transparent;border-top-color:var(--color-surface,#fff);transition:border-top-color .22s}
+.c-mp-store .st-pin.on{z-index:2;color:#fff;background:var(--color-primary,#0a84ff);transform:translate(-50%,-106%) scale(1.06)}
+.c-mp-store .st-pin.on::after{border-top-color:var(--color-primary,#0a84ff)}
+.c-mp-store .st-me{position:absolute;left:22%;top:68%;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:var(--color-primary,#0a84ff);box-shadow:0 0 0 2px var(--color-surface,#fff),0 0 0 5.5px color-mix(in srgb,var(--color-primary,#0a84ff) 25%,transparent)}
+.c-mp-store .st-list{display:grid;gap:5px}
+.c-mp-store .st-item{display:flex;align-items:center;gap:8px;padding:5px 9px;border-radius:10px;background:color-mix(in srgb,var(--color-text,#141413) 4%,transparent);box-shadow:inset 0 0 0 1px transparent;transition:background-color .22s,box-shadow .22s,transform .16s}
+.c-mp-store .st-item:active{transform:scale(.98)}
+.c-mp-store .st-item[aria-pressed=true]{background:color-mix(in srgb,var(--color-primary,#0a84ff) 10%,transparent);box-shadow:inset 0 0 0 1.2px var(--color-primary,#0a84ff)}
+.c-mp-store .st-info{flex:1;min-width:0;display:grid;gap:1px}
+.c-mp-store .st-r1{display:flex;align-items:center;gap:5px}
+.c-mp-store .st-r1 strong{font-size:12px;line-height:15px;font-weight:600}
+.c-mp-store .st-open{padding:1px 5px;border-radius:5px;font-size:9px;line-height:12px;font-weight:600;color:var(--color-success,#30b35a);background:color-mix(in srgb,var(--color-success,#30b35a) 15%,transparent)}
+.c-mp-store .st-addr{font-size:10px;line-height:13px;color:var(--color-muted,#76756f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-mp-store .st-dist{flex:none;font-size:11px;font-weight:600;color:var(--color-muted,#76756f);font-variant-numeric:tabular-nums}
+.c-mp-store .st-item[aria-pressed=true] .st-dist{color:var(--color-primary,#0a84ff)}
+.c-mp-store .st-chk{flex:none;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 1.4px color-mix(in srgb,var(--color-muted,#76756f) 45%,transparent);transition:background-color .22s,box-shadow .22s}
+.c-mp-store .st-chk svg{width:10px;height:10px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(.5);transition:opacity .2s,transform .26s cubic-bezier(.3,1.7,.5,1)}
+.c-mp-store .st-item[aria-pressed=true] .st-chk{background:var(--color-primary,#0a84ff);box-shadow:none}
+.c-mp-store .st-item[aria-pressed=true] .st-chk svg{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.c-mp-store *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-mp-store" data-comp="mp-store">
+  <div class="st-map" aria-label="周边门店地图">
+    <svg viewBox="0 0 284 56" aria-hidden="true">
+      <rect class="st-park" x="108" y="29" width="52" height="20" rx="7"/>
+      <path class="st-river" d="M-8 12 Q70 23 148 13 T292 18" stroke-width="9"/>
+      <path class="st-road" d="M0 38 H284 M64 0 V56 M190 0 V56 M124 0 L152 56" stroke-width="5.5"/>
+      <path class="st-route on" data-r="0" d="M62 38 H142 V24"/>
+      <path class="st-route" data-r="1" d="M62 38 H224 V26"/>
+    </svg>
+    <span class="st-me" aria-hidden="true"></span>
+    <button class="st-pin on" type="button" data-i="0" style="left:50%;top:46%">青松店</button>
+    <button class="st-pin" type="button" data-i="1" style="left:79%;top:50%">滨河店</button>
+  </div>
+  <div class="st-list" role="group" aria-label="选择自提门店">
+    <button class="st-item" type="button" data-i="0" aria-pressed="true">
+      <span class="st-info"><span class="st-r1"><strong>青松路店</strong><span class="st-open">营业中</span></span><span class="st-addr">示例市青松路 66 号一楼</span></span>
+      <span class="st-dist">320m</span>
+      <span class="st-chk"><svg viewBox="0 0 14 14"><path d="M3 7.5 6 10.5 11.2 4"/></svg></span>
+    </button>
+    <button class="st-item" type="button" data-i="1" aria-pressed="false">
+      <span class="st-info"><span class="st-r1"><strong>滨河广场店</strong><span class="st-open">营业中</span></span><span class="st-addr">示例市滨河路 108 号东座</span></span>
+      <span class="st-dist">860m</span>
+      <span class="st-chk"><svg viewBox="0 0 14 14"><path d="M3 7.5 6 10.5 11.2 4"/></svg></span>
+    </button>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 门店选择：点地图图钉或门店条目，联动切换激活图钉、SVG 虚线路径与单选态 */
+(() => {
+  document.querySelectorAll('.c-mp-store').forEach((el) => {
+    const pins = [...el.querySelectorAll('.st-pin')], items = [...el.querySelectorAll('.st-item')], routes = [...el.querySelectorAll('.st-route')]
+    el.stPick = (idx) => {
+      pins.forEach((p, i) => p.classList.toggle('on', i === idx))
+      items.forEach((it, i) => it.setAttribute('aria-pressed', i === idx))
+      routes.forEach((r, i) => r.classList.toggle('on', i === idx))
+    }
+    el.addEventListener('click', (e) => {
+      const t = e.target.closest('[data-i]')
+      if (t) el.stPick(Number(t.dataset.i))
+    })
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.stPick(0) },
+    loop (later) {
+      el.stPick(0)
+      later(() => el.stPick(1), 1100)
+      later(() => el.stPick(0), 2900)
+      later(() => DEMO.loop(later), 4200)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>划线清单</title>
+<script type="application/json" id="meta">{"id":"um-stroke-check","zh":"划线清单","en":"Stroke Checklist","cat":"input","desc":"勾选待办时方框弹跳填满并一笔画出对勾，文字随之从左到右划出删除线","desc_en":"Checking an item pops the box, draws a tick stroke, and sweeps a strikethrough left to right","needs":"css","play":"press","hint":"勾选任务","hint_en":"Check an item","source":{"name":"UI Moments","url":"https://github.com/guanmo-ai/ui-moments/blob/main/gallery/originals/inputs.html","license":"MIT","author":"2026 guanmo-ai"},"prompt":"划线清单：纯 CSS（原生 checkbox + :checked）三行待办卡片，宽 216px、圆角 16px、--color-surface 底面配发丝边。每行左侧 20×20 圆角 6px 复选框，勾选时弹跳（scale 0.7 到 1.15 回 1，400ms）填满 --color-primary，内部白色对勾沿路径描出（300ms、延迟 50ms）；右侧文字变 --color-muted 并从左向右拉出 1.6px 删除线（380ms、延迟 120ms）。颜色读 --color-surface / --color-text / --color-muted / --color-line / --color-primary，减少动效直接切态。","prompt_en":"Stroke checklist: pure CSS (native checkbox + :checked) three-item list in a 216px --color-surface card (16px radius). Checking pops the 20x20 box (scale .7 to 1.15 to 1, 400ms) in --color-primary, strokes a white checkmark (300ms, 50ms delay), dims the label to --color-muted, and sweeps a 1.6px strikethrough left to right (380ms, 120ms delay). Reads --color-surface / --color-text / --color-muted / --color-line / --color-primary; reduced motion snaps."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 划线清单：改写自 UI Moments（MIT，© 2026 guanmo-ai，https://github.com/guanmo-ai/ui-moments）的 gallery/originals/inputs.html（#stroke-checklist）：纯 CSS 复选框弹跳、对勾路径描边与从左到右删除线，改中文任务并配卡片底面与设计变量。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary */
+.c-um-stroke-check{--sc-acc:var(--color-primary,#0a84ff);--sc-sp:cubic-bezier(.3,1.45,.5,1);--sc-ea:cubic-bezier(.16,1,.3,1);box-sizing:border-box;display:grid;gap:2px;width:216px;margin:0;padding:8px;border:0;border-radius:16px;background:var(--color-surface,#fff);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 0 0 .5px var(--color-line,rgba(0,0,0,.09)),0 1px 2px rgba(0,0,0,.1),0 6px 18px rgba(0,0,0,.12);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-um-stroke-check label{position:relative;display:flex;align-items:center;gap:11px;padding:8px 10px;border-radius:10px;cursor:pointer;transition:background-color .2s}
+.c-um-stroke-check label:hover{background:color-mix(in srgb,var(--sc-acc) 8%,transparent)}
+.c-um-stroke-check input{position:absolute;opacity:0;pointer-events:none}
+.c-um-stroke-check .sc-box{display:grid;place-items:center;flex:none;width:20px;height:20px;box-sizing:border-box;border:1.6px solid var(--color-muted,#76756f);border-radius:6px;transition:background-color .25s,border-color .25s,transform .12s}
+.c-um-stroke-check label:active .sc-box{transform:scale(.88)}
+.c-um-stroke-check .sc-box svg{width:14px;height:14px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:18;stroke-dashoffset:18;transition:stroke-dashoffset .3s var(--sc-ea) .05s}
+.c-um-stroke-check .sc-txt{position:relative;font-size:14px;line-height:1.35;transition:color .3s}
+.c-um-stroke-check .sc-txt::after{content:"";position:absolute;left:-2px;right:-2px;top:52%;height:1.6px;border-radius:2px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .38s var(--sc-ea) .12s}
+.c-um-stroke-check input:checked+.sc-box{background:var(--sc-acc);border-color:var(--sc-acc);animation:um-stroke-check-pop .4s var(--sc-sp)}
+.c-um-stroke-check input:checked+.sc-box svg{stroke-dashoffset:0}
+.c-um-stroke-check input:checked~.sc-txt{color:var(--color-muted,#76756f)}
+.c-um-stroke-check input:checked~.sc-txt::after{transform:scaleX(1)}
+.c-um-stroke-check input:focus-visible+.sc-box{outline:2px solid var(--sc-acc);outline-offset:3px}
+@keyframes um-stroke-check-pop{0%{scale:.7}60%{scale:1.15}100%{scale:1}}
+@media (prefers-reduced-motion:reduce){.c-um-stroke-check *,.c-um-stroke-check *::after{animation:none!important;transition-duration:0s!important;transition-delay:0s!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-um-stroke-check" data-comp="um-stroke-check" role="group" aria-label="今日清单">
+  <label><input type="checkbox"><span class="sc-box"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="sc-txt">确认页面需求</span></label>
+  <label><input type="checkbox" checked><span class="sc-box"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="sc-txt">绘制交互线框</span></label>
+  <label><input type="checkbox"><span class="sc-box"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="sc-txt">整理设计交付</span></label>
+</div>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const boxes = [...el.querySelectorAll('input')]
+  const DEMO = {
+    settle () { boxes.forEach((b, i) => { b.checked = i === 1 }) },
+    loop (later) {
+      DEMO.settle()
+      later(() => { boxes[0].checked = true }, 700)
+      later(() => { boxes[2].checked = true }, 1900)
+      later(() => { boxes[0].checked = false; boxes[2].checked = false }, 3300)
+      later(() => DEMO.loop(later), 4200)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>确认弹窗</title>
+<script type="application/json" id="meta">{"id":"m-dialog","zh":"确认弹窗","en":"Confirm Dialog","cat":"mobile","desc":"点删除订单弹出居中确认框，蒙层淡入、框体轻微放大弹出","desc_en":"Tap Delete Order to fade in the backdrop and pop a centered confirm dialog","needs":"css","play":"press","hint":"点删除订单","hint_en":"Tap delete","source":{"name":"WeUI","url":"https://github.com/Tencent/weui/blob/master/src/style/widget/weui-tips/weui-dialog.less","license":"MIT","author":"2017 THL A29 Limited (Tencent)"},"prompt":"移动端居中确认弹窗：248×172 圆角 22px 的小屏幕内，底层是一张订单摘要和「删除订单」描边红按钮。点击后半透明黑色蒙层淡入（.24s），12px 圆角的 --color-surface 确认框从 0.88 倍轻微放大弹出（.3s 弹簧曲线），内含标题、说明文字、顶部 0.5px --color-line 分隔线与左右均分的「取消」（--color-muted）和「确定」（--color-danger）按钮，中间竖线分隔，按下变浅灰；点按钮或蒙层关闭。纯 CSS（label 包 checkbox）。","prompt_en":"Mobile confirm dialog in a 248×172 screen (22px radius): an order card and outlined red Delete Order button sit underneath. Tapping fades in a dim backdrop (.24s) and pops a 12px-radius --color-surface dialog from 0.88× scale (.3s spring) with title, body, hairline top border, and equal Cancel (--color-muted) and Confirm (--color-danger) buttons split by a hairline. Tapping buttons or backdrop closes it. Pure CSS checkbox."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 确认弹窗 改写自 WeUI（MIT，© 2017 THL A29 Limited，https://github.com/Tencent/weui）的 weui-dialog.less：居中圆角框、标题正文与底部分栏双按钮；增加蒙层淡入与框体轻微放大弹出，改用纯 CSS 开关。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-danger */
+.c-m-dialog{position:relative;display:block;cursor:pointer;width:248px;height:172px;border-radius:22px;overflow:hidden;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-m-dialog input{position:absolute;opacity:0;pointer-events:none}
+.c-m-dialog .dg-page,.c-m-dialog .dg-mask,.c-m-dialog .dg-box,.c-m-dialog .dg-hd,.c-m-dialog .dg-bd,.c-m-dialog .dg-ft{display:block}
+.c-m-dialog .dg-page{position:absolute;inset:0;padding:16px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+.c-m-dialog .dg-card{width:100%;padding:10px;box-sizing:border-box;border-radius:13px;display:flex;align-items:center;gap:10px;background:color-mix(in srgb,var(--color-text,#141413) 4.5%,var(--color-surface,#fff));box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.08))}
+.c-m-dialog .dg-pic{flex:none;width:40px;height:40px;border-radius:9px;background:radial-gradient(circle closest-side at 44% 43%,rgba(255,255,255,.55) 0 11%,transparent 13%),radial-gradient(circle closest-side at 57% 55%,rgba(255,232,160,.85) 0 5%,transparent 6.5%),radial-gradient(circle closest-side at 47% 57%,rgba(255,232,160,.75) 0 4%,transparent 5.5%),radial-gradient(circle closest-side at 50% 50%,#efc168 0 46%,#d48f32 54%,transparent 56%),radial-gradient(circle closest-side at 50% 50%,#fffdf8 0 65%,#e4cfb0 68% 72%,transparent 74%),radial-gradient(circle closest-side at 52% 58%,rgba(120,76,20,.2) 0 70%,transparent 88%),linear-gradient(150deg,#fdf6e7,#ebd8b4)}
+.c-m-dialog .dg-lines{display:grid;gap:3px}
+.c-m-dialog .dg-lines b{font-size:13px;font-weight:600}
+.c-m-dialog .dg-lines span{font-size:11px;color:var(--color-muted,#76756f)}
+.c-m-dialog .dg-open{height:32px;padding:0 20px;margin-bottom:4px;border-radius:16px;display:inline-grid;place-items:center;font-size:13px;font-weight:600;color:var(--color-danger,#ff375f);background:color-mix(in srgb,var(--color-danger,#ff375f) 10%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--color-danger,#ff375f) 42%,transparent);transition:transform .18s}
+.c-m-dialog:active input:not(:checked)~.dg-page .dg-open{transform:scale(.94)}
+.c-m-dialog .dg-mask{position:absolute;inset:0;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .24s ease}
+.c-m-dialog .dg-box{position:absolute;left:22px;right:22px;top:50%;border-radius:12px;overflow:hidden;text-align:center;background:var(--color-surface,#fff);box-shadow:inset 0 .5px 0 rgba(255,255,255,.16),0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 14px 30px -10px rgba(0,0,0,.42);opacity:0;pointer-events:none;transform:translateY(-50%) scale(.88);transition:opacity .22s ease,transform .3s cubic-bezier(.3,1.28,.5,1)}
+.c-m-dialog .dg-hd{padding:13px 14px 4px;font-size:14px;font-weight:600;line-height:1.35}
+.c-m-dialog .dg-bd{padding:0 14px 12px;font-size:11.5px;line-height:1.45;color:var(--color-muted,#76756f)}
+.c-m-dialog .dg-ft{display:flex;border-top:.5px solid var(--color-line,rgba(0,0,0,.1))}
+.c-m-dialog .dg-btn{flex:1;height:34px;display:grid;place-items:center;font-size:13px;font-weight:600;transition:background-color .15s}
+.c-m-dialog .dg-btn+.dg-btn{border-left:.5px solid var(--color-line,rgba(0,0,0,.1))}
+.c-m-dialog .dg-cancel{color:var(--color-muted,#76756f)}
+.c-m-dialog .dg-ok{color:var(--color-danger,#ff375f)}
+.c-m-dialog .dg-btn:active{background:color-mix(in srgb,var(--color-text,#141413) 7%,transparent)}
+.c-m-dialog input:checked~.dg-mask{opacity:1;pointer-events:auto}
+.c-m-dialog input:checked~.dg-box{opacity:1;pointer-events:auto;transform:translateY(-50%) scale(1)}
+.c-m-dialog input:focus-visible~.dg-page .dg-open{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.c-m-dialog *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<label class="c-m-dialog" data-comp="m-dialog">
+  <input type="checkbox" aria-label="删除订单">
+  <span class="dg-page">
+    <span class="dg-card"><i class="dg-pic" aria-hidden="true"></i><span class="dg-lines"><b>桂花乌龙奶茶</b><span>已完成 实付 ¥42</span></span></span>
+    <span class="dg-open">删除订单</span>
+  </span>
+  <span class="dg-mask"></span>
+  <span class="dg-box" role="dialog" aria-label="删除订单确认">
+    <span class="dg-hd">删除订单</span>
+    <span class="dg-bd">删除后订单记录无法恢复<br>确认要删除吗？</span>
+    <span class="dg-ft"><span class="dg-btn dg-cancel">取消</span><span class="dg-btn dg-ok">确定</span></span>
+  </span>
+</label>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const box = el.querySelector('input')
+  const DEMO = {
+    settle () { box.checked = true },
+    loop (later) {
+      box.checked = false
+      later(() => { box.checked = true }, 450)
+      later(() => { box.checked = false }, 2550)
+      later(() => DEMO.loop(later), 3600)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

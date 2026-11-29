@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>走丢页面</title>
+<script type="application/json" id="meta">{"id":"web-404","zh":"走丢页面","en":"404 Not Found","cat":"web","desc":"大号 404 中间嵌指南针圆环，点返回首页指针回正并切换带路态","desc_en":"Large 404 with a compass ring in the zero; tapping Go Home aligns the needle and confirms","needs":"css","play":"press","hint":"点返回首页","hint_en":"Tap go home","source":null,"prompt":"走丢 404 错误页卡片：宽 296px 高 166px 圆角 16px 的 --color-surface 卡片，居中排布。上方大号 404 字符，中间数字 0 做成内联 SVG 指南针表盘，默认指针偏转 -36 度；下方标题「这页去散步了」与一行浅灰提示，底部「返回首页」主色按钮配「刷新试试」次按钮。点返回首页后指针弹簧转回 0 度指北（0.65s），按钮切 --color-success「已带你回首页」。纯 CSS（checkbox），读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-danger / --color-success。","prompt_en":"404 not-found card, 296x166, 16px-radius --color-surface card centered layout. Bold 404 headline turns the middle zero into an inline SVG compass dial whose needle rests tilted -36deg; below sit a playful title, muted hint, filled Go Home button and outlined Retry button. Tapping Go Home springs the needle to 0deg north (0.65s) and morphs the button to --color-success Heading Home. Pure CSS checkbox reading --color-surface/text/muted/line/primary/danger/success."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 走丢页面：原创纯 CSS。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-danger / --color-success */
+.c-web-404{--nf-sp:linear(0,.07,.245,.475,.716,.931,1.1,1.212,1.267,1.272,1.239,1.184,1.118,1.054,.999,.958,.934,.925,.928,.94,.956,.975,.992,1.005,1.015,1.02,1.021,1.019,1.015,1.01,1.005,1.001,.997,.995,.994,.994,.995,.996,.998,.999,1);position:relative;box-sizing:border-box;width:296px;height:166px;padding:13px 18px 14px;border-radius:16px;overflow:hidden;display:grid;justify-items:center;align-content:center;gap:5px;text-align:center;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-web-404 .nf-home{position:relative}
+.c-web-404 input{position:absolute;opacity:0;pointer-events:none}
+.c-web-404 .nf-code{display:flex;align-items:center;justify-content:center;gap:4px;font-size:42px;line-height:44px;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--color-text,#141413)}
+.c-web-404 .nf-zero{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--color-primary,#0a84ff) 11%,transparent);box-shadow:inset 0 0 0 2.5px var(--color-primary,#0a84ff);transition:background-color .3s,box-shadow .3s}
+.c-web-404 .nf-zero svg{width:24px;height:24px;overflow:visible}
+.c-web-404 .nf-needle{transform-origin:12px 12px;transform:rotate(-36deg);transition:transform .65s var(--nf-sp)}
+.c-web-404:has(input:checked) .nf-code .nf-zero{background:color-mix(in srgb,var(--color-success,#30b35a) 13%,transparent);box-shadow:inset 0 0 0 2.5px var(--color-success,#30b35a)}
+.c-web-404:has(input:checked) .nf-code .nf-needle{transform:rotate(0deg)}
+.c-web-404 h2{margin:2px 0 0;font-size:14px;line-height:1.25;font-weight:700}
+.c-web-404 p{margin:0;font-size:11px;line-height:1.4;color:var(--color-muted,#76756f)}
+.c-web-404 .nf-acts{display:flex;align-items:center;gap:8px;margin-top:5px}
+.c-web-404 .nf-home,.c-web-404 .nf-re{height:28px;padding:0 13px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:600;cursor:pointer;transition:transform .38s var(--nf-sp),background-color .25s,box-shadow .25s}
+.c-web-404 .nf-home{min-width:96px;color:#fff;background:var(--color-primary,#0a84ff);box-shadow:0 5px 12px -5px color-mix(in srgb,var(--color-primary,#0a84ff) 70%,transparent)}
+.c-web-404 .nf-home:active,.c-web-404.is-press .nf-home{transform:scale(.92);transition:transform .1s}
+.c-web-404 .nf-home .nf-s2{display:none}
+.c-web-404:has(input:checked) .nf-acts .nf-home{background:var(--color-success,#30b35a);box-shadow:0 5px 12px -5px color-mix(in srgb,var(--color-success,#30b35a) 70%,transparent)}
+.c-web-404:has(input:checked) .nf-acts .nf-home .nf-s1{display:none}
+.c-web-404:has(input:checked) .nf-acts .nf-home .nf-s2{display:inline}
+.c-web-404:has(input:focus-visible) .nf-acts .nf-home{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+.c-web-404 .nf-re{color:var(--color-text,#141413);background:color-mix(in srgb,var(--color-text,#141413) 5%,transparent);box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.14))}
+.c-web-404 .nf-re:active{transform:scale(.94)}
+@media (prefers-reduced-motion:reduce){.c-web-404 *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-web-404" data-comp="web-404">
+  <span class="nf-code" aria-hidden="true"><span>4</span><span class="nf-zero"><svg viewBox="0 0 24 24"><g class="nf-needle"><polygon points="12,3.5 14.6,12 12,11 9.4,12" fill="var(--color-danger,#ff375f)"/><polygon points="12,20.5 9.4,12 12,13 14.6,12" fill="var(--color-muted,#76756f)" opacity=".55"/><circle cx="12" cy="12" r="1.6" fill="var(--color-surface,#fff)"/></g></svg></span><span>4</span></span>
+  <h2>这页去散步了</h2>
+  <p>链接可能已失效，先回首页逛逛吧</p>
+  <span class="nf-acts">
+    <label class="nf-home"><input type="checkbox" aria-label="返回首页"><span class="nf-s1">返回首页</span><span class="nf-s2">✓ 已带你回首页</span></label>
+    <span class="nf-re">刷新试试</span>
+  </span>
+</div>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const box = el.querySelector('input')
+  const tap = (later) => { el.classList.add('is-press'); later(() => { el.classList.remove('is-press'); box.checked = !box.checked }, 140) }
+  const DEMO = {
+    settle () { box.checked = false; el.classList.remove('is-press') },
+    loop (later) {
+      later(() => tap(later), 900)
+      later(() => tap(later), 2900)
+      later(() => DEMO.loop(later), 4400)
+    },
+    stop () { el.classList.remove('is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>大标题导航</title>
+<script type="application/json" id="meta">{"id":"app-largetitle","zh":"大标题导航","en":"Large Title Nav","cat":"mobile","desc":"顶部大号标题随列表上滑平滑缩小收进顶栏，顶部出现发丝线","desc_en":"Large iOS-style title smoothly collapses into the compact top navbar while scrolling","needs":"js","play":"drag","hint":"上下拖列表","hint_en":"Drag list","source":{"name":"Framework7","url":"https://github.com/framework7io/framework7/blob/master/src/core/components/navbar/navbar.less","license":"MIT","author":"2014 Vladimir Kharlampidi"},"prompt":"移动端大标题导航栏：宽 258px 高 172px 圆角 20px 的 --color-surface 预览屏，照 Framework7 navbar.less 的折叠进度做法。顶栏高 36px，含返回箭头、新建按钮与默认透明的居中标题；下方 22px 粗体大标题与列表上拖 36px 内把 --lt-p 从 0 推到 1，大标题上移缩淡，顶栏标题与 0.5px 发丝线渐显。用 overflow:hidden 加指针拖拽，读 --color-surface / --color-text / --color-muted / --color-line / --color-primary。","prompt_en":"Mobile large-title navbar: 258x172 --color-surface card (20px radius) adapted from Framework7 navbar.less collapse progress. A 36px bar holds back chevron, plus button, and hidden centered title. Dragging up 36px maps --lt-p 0 to 1, shrinking and fading the 22px title while fading in the compact title and .5px divider. Uses overflow:hidden with pointer drag. Reads --color-surface / --color-text / --color-muted / --color-line / --color-primary."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 大标题导航 改写自 Framework7（MIT，© 2014 Vladimir Kharlampidi，https://github.com/framework7io/framework7）的 navbar.less：--f7-navbar-large-collapse-progress 控制大标题位移隐去、紧凑标题显现与底部分隔线；改用单文件自定义属性 --lt-p 与指针拖拽滚动。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-danger / --color-warning / --color-success */
+.c-app-largetitle{--lt-p:0;position:relative;width:258px;height:172px;border-radius:20px;overflow:hidden;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-app-largetitle .lt-bar{position:absolute;left:0;right:0;top:0;height:36px;z-index:4;display:flex;align-items:center;justify-content:space-between;padding:0 12px;box-sizing:border-box;background:color-mix(in srgb,var(--color-surface,#fff) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.c-app-largetitle .lt-bar::after{content:"";position:absolute;left:0;right:0;bottom:0;height:.5px;background:var(--color-line,rgba(0,0,0,.1));opacity:var(--lt-p)}
+.c-app-largetitle .lt-left{display:inline-flex;align-items:center;gap:2px;font-size:12px;font-weight:500;color:var(--color-primary,#0a84ff)}
+.c-app-largetitle .lt-left svg,.c-app-largetitle .lt-act svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.c-app-largetitle .lt-act{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:var(--color-primary,#0a84ff);background:color-mix(in srgb,var(--color-primary,#0a84ff) 12%,transparent)}
+.c-app-largetitle .lt-sm{position:absolute;left:50%;top:50%;font-size:13.5px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;opacity:var(--lt-p);transform:translate(-50%,calc(-50% + (1 - var(--lt-p))*7px));pointer-events:none}
+.c-app-largetitle .lt-scroll{position:absolute;inset:0;padding:36px 12px 10px;box-sizing:border-box;overflow:hidden;touch-action:none;cursor:grab}
+.c-app-largetitle .lt-scroll:active{cursor:grabbing}
+.c-app-largetitle .lt-scroll:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:-2px}
+.c-app-largetitle .lt-big{padding:2px 2px 8px;font-size:22px;font-weight:700;line-height:1.2;letter-spacing:-.02em;transform-origin:left center;opacity:calc(1 - var(--lt-p)*1.25);transform:translate3d(0,calc(var(--lt-p)*-10px),0) scale(calc(1 - var(--lt-p)*.16))}
+.c-app-largetitle .lt-list{border-radius:12px;background:color-mix(in srgb,var(--color-text,#141413) 4%,var(--color-surface,#fff));box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.08));overflow:hidden}
+.c-app-largetitle .lt-row{display:flex;align-items:center;gap:9px;padding:8px 10px;position:relative}
+.c-app-largetitle .lt-row+.lt-row::before{content:"";position:absolute;left:45px;right:10px;top:0;height:.5px;background:var(--color-line,rgba(0,0,0,.08))}
+.c-app-largetitle .lt-ic{flex:none;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:var(--k);background:color-mix(in srgb,var(--k) 15%,transparent)}
+.c-app-largetitle .lt-ic svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.c-app-largetitle .lt-tx{flex:1;min-width:0;display:grid;gap:1px}
+.c-app-largetitle .lt-tx b{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-app-largetitle .lt-tx span{font-size:10px;color:var(--color-muted,#76756f)}
+.c-app-largetitle .lt-ar{width:5px;height:5px;border:solid var(--color-muted,#76756f);border-width:1.4px 1.4px 0 0;transform:rotate(45deg);opacity:.55}
+@media (prefers-reduced-motion:reduce){.c-app-largetitle *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-app-largetitle" data-comp="app-largetitle">
+  <div class="lt-bar" aria-hidden="true">
+    <span class="lt-left"><svg viewBox="0 0 20 20"><path d="M12.5 4.5L7 10l5.5 5.5"/></svg>文件夹</span>
+    <span class="lt-sm">备忘录</span>
+    <span class="lt-act"><svg viewBox="0 0 20 20"><path d="M10 4.5v11M4.5 10h11"/></svg></span>
+  </div>
+  <div class="lt-scroll" tabindex="0" aria-label="备忘录列表">
+    <div class="lt-big">备忘录</div>
+    <div class="lt-list"><div class="lt-row"><i class="lt-ic" style="--k:var(--color-warning,#ffb340)"><svg viewBox="0 0 24 24"><path d="M12 4v2m0 12v2M4 12h2m12 0h2m-2.3-5.7l-1.4 1.4M7.7 16.3l-1.4 1.4m0-11.4l1.4 1.4m8.6 8.6l1.4 1.4"/><circle cx="12" cy="12" r="3.5"/></svg></i><div class="lt-tx"><b>晨间灵感随记</b><span>今天 09:20</span></div><i class="lt-ar"></i></div><div class="lt-row"><i class="lt-ic" style="--k:var(--color-success,#30b35a)"><svg viewBox="0 0 24 24"><path d="M3 18l9-13 9 13H3zm9-7v7"/></svg></i><div class="lt-tx"><b>周末山野露营清单</b><span>昨天 21:05</span></div><i class="lt-ar"></i></div><div class="lt-row"><i class="lt-ic" style="--k:var(--color-primary,#0a84ff)"><svg viewBox="0 0 24 24"><path d="M5 4h11a2 2 0 0 1 2 2v14l-6-3.2L6 20V6a2 2 0 0 1-1-2z"/></svg></i><div class="lt-tx"><b>年度书单摘录</b><span>周四</span></div><i class="lt-ar"></i></div><div class="lt-row"><i class="lt-ic" style="--k:var(--color-danger,#ff375f)"><svg viewBox="0 0 24 24"><path d="M6 12h12v4a6 6 0 0 1-12 0v-4zm3-6h6v6H9z"/></svg></i><div class="lt-tx"><b>厨房常备调料</b><span>11月24日</span></div><i class="lt-ar"></i></div><div class="lt-row"><i class="lt-ic" style="--k:#6366f1"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="4" rx="1"/><path d="M6 10v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-8"/></svg></i><div class="lt-tx"><b>冬季收纳要点</b><span>11月20日</span></div><i class="lt-ar"></i></div><div class="lt-row"><i class="lt-ic" style="--k:#14b8a6"><svg viewBox="0 0 24 24"><path d="M12 20s6-5 6-10a6 6 0 1 0-12 0c0 5 6 10 6 10z"/><circle cx="12" cy="10" r="2"/></svg></i><div class="lt-tx"><b>城市散步路线</b><span>11月16日</span></div><i class="lt-ar"></i></div></div>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 大标题导航：滚动 0→36px 线性映射 --lt-p 从 0 到 1，支持指针拖拽和上下方向键 */
+(() => {
+  document.querySelectorAll('.c-app-largetitle').forEach((el) => {
+    const sc = el.querySelector('.lt-scroll')
+    const paint = () => {
+      const p = Math.max(0, Math.min(1, sc.scrollTop / 36))
+      el.style.setProperty('--lt-p', p.toFixed(3))
+    }
+    sc.addEventListener('scroll', paint, { passive: true })
+    let drag = null
+    sc.addEventListener('pointerdown', (e) => {
+      drag = { y: e.clientY, top: sc.scrollTop, k: 172 / (el.getBoundingClientRect().height || 172) }
+      sc.setPointerCapture(e.pointerId)
+    })
+    sc.addEventListener('pointermove', (e) => {
+      if (!drag) return
+      sc.scrollTop = drag.top - (e.clientY - drag.y) * drag.k
+      paint()
+    })
+    const end = () => { drag = null }
+    sc.addEventListener('pointerup', end)
+    sc.addEventListener('pointercancel', end)
+    sc.addEventListener('keydown', (e) => {
+      const d = { ArrowDown: 28, ArrowUp: -28 }[e.key]
+      if (d) { e.preventDefault(); sc.scrollTop += d; paint() }
+    })
+    el.ltPaint = paint
+    paint()
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const sc = el.querySelector('.lt-scroll'); let raf = 0
+  const roll = (to, ms) => {
+    cancelAnimationFrame(raf)
+    const from = sc.scrollTop, t0 = performance.now()
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / ms)
+      sc.scrollTop = from + (to - from) * k * k * (3 - 2 * k)
+      if (el.ltPaint) el.ltPaint()
+      if (k < 1) raf = requestAnimationFrame(step)
+    }
+    raf = requestAnimationFrame(step)
+  }
+  const DEMO = {
+    settle () { cancelAnimationFrame(raf); sc.scrollTop = 0; if (el.ltPaint) el.ltPaint() },
+    loop (later) {
+      later(() => roll(86, 1200), 650)
+      later(() => roll(0, 1000), 3100)
+      later(() => DEMO.loop(later), 4800)
+    },
+    stop () { cancelAnimationFrame(raf) },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

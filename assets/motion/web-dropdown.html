@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>下拉菜单</title>
+<script type="application/json" id="meta">{"id":"web-dropdown","zh":"下拉菜单","en":"Dropdown Menu","cat":"web","desc":"点触发按钮菜单从右上角弹开，危险项单独用红字分隔","desc_en":"Trigger button springs open a floating menu with icons and a separated danger item","needs":"css","play":"press","hint":"点按钮展开","hint_en":"Tap to toggle","source":{"name":"HyperUI","url":"https://github.com/markmead/hyperui/blob/main/public/examples/application/dropdown/1.html","license":"MIT","author":"Mark Mead"},"prompt":"网站下拉操作菜单：宽 196px 高 166px 定位容器，照 HyperUI dropdown/1.html 的分割触发按钮加浮层菜单、常规操作与底部红字删除项结构。触发按钮高 32px 圆角 9px，右侧箭头展开时旋转 180 度；下方浮层圆角 12px 含「复制链接」「重命名」「导出图片」及分隔线下的 --color-danger「删除项目」，展开时从右上角以弹簧缩放弹出（0.34s）。纯 CSS（checkbox），读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-danger。","prompt_en":"Web dropdown menu inside a 196x166 container, adapted from HyperUI application/dropdown/1.html with a split trigger button and floating menu panel. The 32px 9px-radius trigger rotates its chevron 180deg when open; the 12px-radius popover springs in from top-right (0.34s) with Copy Link, Rename, Export Image, a hairline divider, and a --color-danger Delete action. Pure CSS checkbox reading --color-surface/text/muted/line/primary/danger."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 下拉菜单 改写自 HyperUI（MIT，© Mark Mead，https://github.com/markmead/hyperui）的 application/dropdown/1.html：分割按钮触发器、浮层菜单项与底部红字删除项结构；去 Tailwind，加弹簧弹出过渡。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-danger */
+.c-web-dropdown{--dd-sp:linear(0,.07,.245,.475,.716,.931,1.1,1.212,1.267,1.272,1.239,1.184,1.118,1.054,.999,.958,.934,.925,.928,.94,.956,.975,.992,1.005,1.015,1.02,1.021,1.019,1.015,1.01,1.005,1.001,.997,.995,.994,.994,.995,.996,.998,.999,1);position:relative;display:block;width:196px;height:166px;cursor:pointer;font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-web-dropdown input{position:absolute;opacity:0;pointer-events:none}
+.c-web-dropdown .dd-trig{position:absolute;right:0;top:0;height:32px;border-radius:9px;display:inline-flex;align-items:stretch;overflow:hidden;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);transition:transform .16s}
+.c-web-dropdown .dd-trig:active{transform:scale(.95)}
+.c-web-dropdown .dd-lbl{padding:0 11px;display:grid;place-items:center;font-size:12px;font-weight:600}
+.c-web-dropdown .dd-ic{width:30px;display:grid;place-items:center;border-left:.5px solid var(--color-line,rgba(0,0,0,.1));color:var(--color-muted,#76756f)}
+.c-web-dropdown .dd-ic svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .32s var(--dd-sp),stroke .2s}
+.c-web-dropdown input:checked~.dd-trig .dd-ic svg{transform:rotate(180deg);stroke:var(--color-primary,#0a84ff)}
+.c-web-dropdown input:focus-visible~.dd-trig{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+.c-web-dropdown .dd-menu{position:absolute;right:0;top:38px;width:196px;padding:4px;box-sizing:border-box;border-radius:12px;display:grid;gap:1px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);transform-origin:88% 0;opacity:0;visibility:hidden;transform:translateY(-6px) scale(.92);transition:opacity .2s,transform .34s var(--dd-sp),visibility .2s}
+.c-web-dropdown input:checked~.dd-menu{opacity:1;visibility:visible;transform:none}
+.c-web-dropdown .dd-item{height:28px;padding:0 9px;border-radius:8px;display:flex;align-items:center;gap:8px;font-size:12px;font-weight:500;transition:background-color .14s}
+.c-web-dropdown .dd-item svg{flex:none;width:14px;height:14px;fill:none;stroke:var(--color-muted,#76756f);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.c-web-dropdown .dd-item:hover{background:color-mix(in srgb,var(--color-text,#141413) 6%,transparent)}
+.c-web-dropdown .dd-item:active{background:color-mix(in srgb,var(--color-text,#141413) 10%,transparent)}
+.c-web-dropdown .dd-sep{display:block;height:.5px;margin:2px 6px;background:var(--color-line,rgba(0,0,0,.1))}
+.c-web-dropdown .dd-del{color:var(--color-danger,#ff375f)}
+.c-web-dropdown .dd-del svg{stroke:currentColor}
+.c-web-dropdown .dd-del:hover{background:color-mix(in srgb,var(--color-danger,#ff375f) 11%,transparent)}
+@media (prefers-reduced-motion:reduce){.c-web-dropdown *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<label class="c-web-dropdown" data-comp="web-dropdown">
+  <input type="checkbox" checked aria-label="展开操作菜单">
+  <span class="dd-trig"><span class="dd-lbl">页面操作</span><span class="dd-ic"><svg viewBox="0 0 16 16"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></span></span>
+  <span class="dd-menu" role="menu">
+    <span class="dd-item" role="menuitem"><svg viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.5"/><path d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5"/></svg>复制分享链接</span>
+    <span class="dd-item" role="menuitem"><svg viewBox="0 0 16 16"><path d="M11.2 2.8l2 2L6 12H4v-2l7.2-7.2z"/></svg>重命名页面</span>
+    <span class="dd-item" role="menuitem"><svg viewBox="0 0 16 16"><path d="M8 3v6.5M5.2 7L8 9.8 10.8 7M3 12.5h10"/></svg>导出为图片</span>
+    <i class="dd-sep"></i>
+    <span class="dd-item dd-del" role="menuitem"><svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.2 4.5V3h3.6v1.5M4.8 4.5l.6 8.5h5.2l.6-8.5"/></svg>删除项目</span>
+  </span>
+</label>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const box = el.querySelector('input')
+  const DEMO = {
+    settle () { box.checked = true },
+    loop (later) {
+      later(() => { box.checked = false }, 750)
+      later(() => { box.checked = true }, 2200)
+      later(() => DEMO.loop(later), 4200)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

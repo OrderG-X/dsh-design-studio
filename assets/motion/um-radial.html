@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>扇形菜单</title>
+<script type="application/json" id="meta">{"id":"um-radial","zh":"扇形菜单","en":"Radial Menu","cat":"nav","desc":"点开底部加号，四枚圆形动作按钮沿扇形圆弧错拍弹出，再点或按 Esc 收拢","desc_en":"Tapping the plus button fans four round action buttons out along an arc with staggered spring timing","needs":"js","play":"press","hint":"点加号展开","hint_en":"Tap to fan out","source":{"name":"UI Moments","url":"https://github.com/guanmo-ai/ui-moments/blob/main/gallery/originals/gestures.html","license":"MIT","author":"2026 guanmo-ai"},"prompt":"扇形菜单：184×136 容器底部居中 52×52 主色圆形主按钮，内置加号图标展开时旋转 45°（400ms 弹簧）。四枚 40×40 的 --color-surface 圆形动作按钮（喜欢、收藏、分享、删除）沿 200° 起步、间隔 46.7°、半径 66px 的圆弧排列；展开按 45ms 顺序错拍弹放（450ms 弹簧），收拢按 30ms 倒序缩回原点，点击任一动作项或按 Esc 自动收起。颜色读 --color-surface / --color-text / --color-line / --color-primary，减少动效直接切位。","prompt_en":"Radial menu: 184x136 area with a 52x52 --color-primary FAB whose plus rotates 45 deg on open (400ms spring). Four 40x40 --color-surface round buttons (like, save, share, delete) fan out along a 66px arc from 200 deg at 46.7 deg intervals with 45ms stagger (450ms spring) and fold back in reverse with 30ms stagger; clicking an item or pressing Escape closes it. Reads --color-surface / --color-text / --color-line / --color-primary; reduced motion snaps."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 扇形菜单：改写自 UI Moments（MIT，© 2026 guanmo-ai，https://github.com/guanmo-ai/ui-moments）的 gallery/originals/gestures.html（#radial-menu）：保留 52px 主钮、40px 子钮、200°+46.7° 半径 66px 弧线与 45ms/30ms 错拍弹簧，微调弧高防贴边并接设计变量。
+   读 --color-surface / --color-text / --color-line / --color-primary */
+.c-um-radial{--rd-acc:var(--color-primary,#0a84ff);--rd-sp:cubic-bezier(.3,1.45,.5,1);position:relative;display:grid;place-items:center;width:184px;height:136px;font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-um-radial .rd-main{position:absolute;bottom:14px;display:grid;place-items:center;width:52px;height:52px;padding:0;border:0;border-radius:50%;background:var(--rd-acc);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 4px 12px -2px color-mix(in srgb,var(--rd-acc) 55%,rgba(0,0,0,.25));z-index:2;cursor:pointer;transition:scale .2s var(--rd-sp)}
+.c-um-radial .rd-main:active{scale:.92}
+.c-um-radial .rd-main:focus-visible{outline:2px solid var(--rd-acc);outline-offset:4px}
+.c-um-radial .rd-main svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;transition:rotate .4s var(--rd-sp)}
+.c-um-radial .rd-main[aria-expanded="true"] svg{rotate:45deg}
+.c-um-radial .rd-items button{position:absolute;bottom:20px;left:calc(50% - 20px);display:grid;place-items:center;width:40px;height:40px;padding:0;border:1px solid var(--color-line,rgba(0,0,0,.09));border-radius:50%;background:var(--color-surface,#fff);color:var(--color-text,#141413);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 0 0 .5px var(--color-line,rgba(0,0,0,.09)),0 1px 2px rgba(0,0,0,.1),0 6px 18px rgba(0,0,0,.12);transform:translate(0,0) scale(.2);opacity:0;cursor:pointer;transition:transform .45s var(--rd-sp) calc((3 - var(--n)) * 30ms),opacity .2s,color .2s,border-color .2s}
+.c-um-radial .rd-items[data-open] button{transform:translate(var(--dx),var(--dy)) scale(1);opacity:1;transition-delay:calc(var(--n) * 45ms)}
+.c-um-radial .rd-items button:hover{color:var(--rd-acc);border-color:color-mix(in srgb,var(--rd-acc) 40%,transparent)}
+.c-um-radial .rd-items button:active{transform:translate(var(--dx),var(--dy)) scale(.9)}
+.c-um-radial .rd-items button:focus-visible{outline:2px solid var(--rd-acc);outline-offset:3px}
+.c-um-radial .rd-items svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+@media (prefers-reduced-motion:reduce){.c-um-radial *{transition-duration:0s!important;transition-delay:0s!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-um-radial" data-comp="um-radial" data-open="1">
+  <div class="rd-items" data-open>
+    <button type="button" aria-label="喜欢" style="--n:0;--dx:-62.0px;--dy:-12.6px"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.5s-6-3.7-6-8.2A3.4 3.4 0 0 1 10 6a3.4 3.4 0 0 1 6 2.3c0 4.5-6 8.2-6 8.2Z"/></svg></button>
+    <button type="button" aria-label="收藏" style="--n:1;--dx:-26.1px;--dy:-50.6px"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 3.5h9v13l-4.5-3-4.5 3z"/></svg></button>
+    <button type="button" aria-label="分享" style="--n:2;--dx:26.2px;--dy:-50.6px"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 12.5V3.5m0 0-3.5 3.5M10 3.5l3.5 3.5M4.5 10.5v5h11v-5"/></svg></button>
+    <button type="button" aria-label="删除" style="--n:3;--dx:62.1px;--dy:-12.5px"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 6h11M8 6V4h4v2M6 6l.7 10h6.6L14 6"/></svg></button>
+  </div>
+  <button class="rd-main" type="button" aria-expanded="true" aria-label="扇形菜单"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></button>
+</div>
+</div>
+<script data-comp>
+/* 扇形菜单逻辑：点主按钮展开或收拢扇形弧面，点子项或按 Esc 收起 */
+(() => {
+  document.querySelectorAll('.c-um-radial').forEach((el) => {
+    const main = el.querySelector('.rd-main')
+    const group = el.querySelector('.rd-items')
+    const btns = [...group.querySelectorAll('button')]
+    el.rdSet = (open, focus = false) => {
+      main.setAttribute('aria-expanded', String(open))
+      group.toggleAttribute('data-open', open)
+      el.dataset.open = open ? '1' : '0'
+      group.inert = !open
+      if (focus) (open ? btns[0] : main).focus({ preventScroll: true })
+    }
+    btns.forEach((b) => b.addEventListener('click', () => el.rdSet(false, true)))
+    main.addEventListener('click', () => el.rdSet(main.getAttribute('aria-expanded') !== 'true', false))
+    el.addEventListener('keydown', (e) => { if (e.key === 'Escape' && el.dataset.open === '1') el.rdSet(false, true) })
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.rdSet(true) },
+    loop (later) {
+      later(() => el.rdSet(false), 900)
+      later(() => el.rdSet(true), 2300)
+      later(() => DEMO.loop(later), 3800)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

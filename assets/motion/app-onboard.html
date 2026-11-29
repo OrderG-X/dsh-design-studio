@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>新手引导页</title>
+<script type="application/json" id="meta">{"id":"app-onboard","zh":"新手引导页","en":"Onboarding Flow","cat":"mobile","desc":"三页横向滑动新手引导，跟手拖拽翻页，底部指示点随当前页拉成胶囊","desc_en":"Three-page swipeable onboarding flow with illustrations, expanding pill dots, and a Next button","needs":"js","play":"drag","hint":"左右滑翻页","hint_en":"Swipe pages","source":null,"prompt":"移动端三页新手引导页：宽 268px 高 172px 圆角 18px 的 --color-surface 卡片。上方横向三页轨道含内联 SVG 轻插画、粗体短标题与 --color-muted 说明，按住左右拖跟手移动，松手超 26px 吸附翻页（360ms）。底部左侧三颗指示点当前拉成 18×5px 胶囊，右侧「下一步」在末页切换为「立即开启」。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-success。","prompt_en":"Mobile 3-page onboarding flow: 268x172 --color-surface card (18px radius). Three swipeable slides feature inline SVG art, bold titles, and --color-muted subtitles, tracking drags 1:1 and snapping past 26px (360ms cubic-bezier(.22,1,.36,1)). Bottom row pairs 3 dots (active expands to an 18x5 pill) with a Next button turning into Start Now on page 3. Reads --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-success."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 新手引导页：三页跟手左右滑动轨道、内联 SVG 插画与胶囊指示点。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-warning / --color-success */
+.c-app-onboard{position:relative;width:268px;height:172px;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-app-onboard .ob-stage{flex:1;overflow:hidden;touch-action:none;cursor:grab}
+.c-app-onboard .ob-stage:active{cursor:grabbing}
+.c-app-onboard .ob-stage:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:-2px}
+.c-app-onboard .ob-track{display:flex;height:100%;will-change:transform;transition:transform .36s cubic-bezier(.22,1,.36,1)}
+.c-app-onboard .ob-track.is-drag{transition:none}
+.c-app-onboard .ob-slide{flex:none;width:100%;padding:10px 18px 4px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px}
+.c-app-onboard .ob-svg{width:84px;height:62px;flex:none}
+.c-app-onboard .ob-slide b{font-size:14px;font-weight:700;line-height:1.25}
+.c-app-onboard .ob-slide p{margin:0;font-size:11px;color:var(--color-muted,#76756f);line-height:1.3}
+.c-app-onboard .ob-foot{height:42px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;border-top:.5px solid var(--color-line,rgba(0,0,0,.07))}
+.c-app-onboard .ob-dots{display:flex;align-items:center;gap:5px}
+.c-app-onboard .ob-dot{width:6px;height:6px;border:0;padding:0;border-radius:3px;background:color-mix(in srgb,var(--color-text,#141413) 18%,transparent);cursor:pointer;transition:width .32s cubic-bezier(.3,1.25,.45,1),background-color .2s}
+.c-app-onboard .ob-dot.is-on{width:18px;background:var(--color-primary,#0a84ff)}
+.c-app-onboard .ob-btn{height:26px;padding:0 12px;border:0;border-radius:13px;background:var(--color-primary,#0a84ff);color:#fff;font:600 11px/1 var(--font-sans,system-ui);cursor:pointer;transition:transform .18s,background-color .2s}
+.c-app-onboard .ob-btn:active{transform:scale(.92)}
+.c-app-onboard .ob-btn.is-last{background:var(--color-success,#30b35a)}
+.c-app-onboard button:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.c-app-onboard *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-app-onboard" data-comp="app-onboard">
+  <div class="ob-stage" tabindex="0" aria-label="新手引导">
+    <div class="ob-track"><div class="ob-slide ob-s0"><svg class="ob-svg" viewBox="0 0 88 66" aria-hidden="true"><circle cx="44" cy="34" r="28" fill="rgba(59,130,246,.14)"/><rect x="24" y="14" width="40" height="42" rx="9" fill="var(--color-surface,#fff)" stroke="var(--color-primary,#0a84ff)" stroke-width="1.8"/><path d="M33 27h22M33 35h16M33 43h12" stroke="var(--color-primary,#0a84ff)" stroke-width="2.2" stroke-linecap="round"/><circle cx="63" cy="17" r="7" fill="var(--color-warning,#ffb340)"/><path d="M63 13.5v7M59.5 17h7" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg><b>灵感随时记录</b><p>语音与图文自动整理归类</p></div><div class="ob-slide ob-s1"><svg class="ob-svg" viewBox="0 0 88 66" aria-hidden="true"><circle cx="44" cy="34" r="28" fill="rgba(48,179,90,.14)"/><rect x="22" y="16" width="44" height="38" rx="9" fill="var(--color-surface,#fff)" stroke="var(--color-success,#30b35a)" stroke-width="1.8"/><path d="M22 26h44M34 12v7M54 12v7" stroke="var(--color-success,#30b35a)" stroke-width="2.2" stroke-linecap="round"/><path d="M36 39l5.5 5.5L53 33" fill="none" stroke="var(--color-success,#30b35a)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><b>日程智能提醒</b><p>重要节点提前温和告知</p></div><div class="ob-slide ob-s2"><svg class="ob-svg" viewBox="0 0 88 66" aria-hidden="true"><circle cx="44" cy="34" r="28" fill="rgba(99,102,241,.15)"/><rect x="18" y="16" width="38" height="28" rx="6" fill="var(--color-surface,#fff)" stroke="#6366f1" stroke-width="1.8"/><rect x="48" y="24" width="22" height="30" rx="5" fill="var(--color-surface,#fff)" stroke="var(--color-primary,#0a84ff)" stroke-width="1.8"/><circle cx="59" cy="49" r="1.6" fill="var(--color-primary,#0a84ff)"/><path d="M28 30h14" stroke="#6366f1" stroke-width="2.2" stroke-linecap="round"/></svg><b>多端无缝同步</b><p>手机平板随时接着上次看</p></div></div>
+  </div>
+  <div class="ob-foot">
+    <div class="ob-dots" role="tablist" aria-label="引导页码">
+      <button class="ob-dot is-on" type="button" aria-label="第 1 页"></button>
+      <button class="ob-dot" type="button" aria-label="第 2 页"></button>
+      <button class="ob-dot" type="button" aria-label="第 3 页"></button>
+    </div>
+    <button class="ob-btn" type="button">下一步</button>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 新手引导页：支持左右拖拽跟手翻页、点指示点与下一步按钮切换 */
+(() => {
+  const N = 3
+  document.querySelectorAll('.c-app-onboard').forEach((el) => {
+    const stage = el.querySelector('.ob-stage'), track = el.querySelector('.ob-track')
+    const dots = [...el.querySelectorAll('.ob-dot')], btn = el.querySelector('.ob-btn')
+    let cur = 0, drag = null
+    const go = (i, anim = true, dx = 0) => {
+      cur = (i + N) % N
+      track.classList.toggle('is-drag', !anim)
+      track.style.transform = `translate3d(calc(${-cur * 100}% + ${dx.toFixed(1)}px),0,0)`
+      dots.forEach((d, k) => d.classList.toggle('is-on', k === cur))
+      const last = cur === N - 1
+      btn.textContent = last ? '立即开启' : '下一步'
+      btn.classList.toggle('is-last', last)
+    }
+    stage.addEventListener('pointerdown', (e) => {
+      drag = { x: e.clientX, dx: 0, k: 268 / (el.getBoundingClientRect().width || 268) }
+      stage.setPointerCapture(e.pointerId)
+    })
+    stage.addEventListener('pointermove', (e) => {
+      if (!drag) return
+      drag.dx = (e.clientX - drag.x) * drag.k
+      track.classList.add('is-drag')
+      track.style.transform = `translate3d(calc(${-cur * 100}% + ${drag.dx.toFixed(1)}px),0,0)`
+    })
+    const end = () => {
+      if (!drag) return
+      const dx = drag.dx; drag = null
+      if (dx < -26) go(cur + 1, true)
+      else if (dx > 26) go(cur - 1, true)
+      else go(cur, true)
+    }
+    stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end)
+    stage.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1, true) }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1, true) }
+    })
+    dots.forEach((d, i) => d.addEventListener('click', () => go(i, true)))
+    btn.addEventListener('click', () => go(cur + 1, true))
+    el.obGo = go
+    go(0, false)
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.obGo(0, false) },
+    loop (later) {
+      el.obGo(0, false)
+      later(() => el.obGo(1, true), 900)
+      later(() => el.obGo(2, true), 2300)
+      later(() => el.obGo(0, true), 3800)
+      later(() => DEMO.loop(later), 4700)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

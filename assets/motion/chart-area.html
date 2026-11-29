@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>面积图</title>
+<script type="application/json" id="meta">{"id":"chart-area","zh":"面积图","en":"Area Chart","cat":"chart","desc":"双系列渐变面积叠加，划过时段弹出垂线、高亮点与精确访问数","desc_en":"Layered gradient area chart; hover any slot for crosshair, dots, and both counts","needs":"css","play":"hover","hint":"划过看数","hint_en":"Hover slots","source":{"name":"Charts.css","url":"https://github.com/ChartsCSS/charts.css/blob/main/src/charts/_area.scss","license":"MIT","author":"2020 Rami Yushuvaev"},"prompt":"纯 CSS 双系列面积图：宽 296px 高 168px、圆角 16px 的 --color-surface 卡片，照 Charts.css area 的 table 结构和 clip-path polygon 分段梯形画法，每段按 --start 与 --end 裁剪出自然访问（--color-primary）与推荐访问（--color-success）两层纵向渐变面积及顶部 2.5px 实色边线。划过任意时段显示竖向高亮线、双色圆点和高对比数值气泡。","prompt_en":"Pure CSS dual-series area chart, 296x168 --color-surface card with 16px radius, adapted from Charts.css _area.scss table geometry and clip-path polygon segments. Each slot clips two vertical gradient ribbons and crisp top edge strokes using --start/--end in --color-primary and --color-success. Hovering reveals a guide line, two dots, and a high-contrast value tooltip."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 面积图 改写自 Charts.css（MIT，© 2020 Rami Yushuvaev，https://github.com/ChartsCSS/charts.css）的 src/charts/_area.scss：语义化 table 与 clip-path polygon 按 --start/--end 裁剪分段面积和顶边线，改为双系列渐变叠层并绑定设计变量。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-success */
+.c-chart-area{box-sizing:border-box;width:296px;height:168px;padding:11px 14px 9px;border-radius:16px;display:flex;flex-direction:column;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(20,20,19,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.28);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-chart-area .ca-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.c-chart-area .ca-hd b{font-size:13px;font-weight:600}
+.c-chart-area .ca-leg{display:flex;gap:10px;font-size:10.5px;color:var(--color-muted,#76756f)}
+.c-chart-area .ca-leg span{display:inline-flex;align-items:center;gap:4px}
+.c-chart-area .ca-leg i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.c-chart-area .ca-tbl{flex:1;width:100%;border-collapse:collapse;display:flex;flex-direction:column}
+.c-chart-area tbody{position:relative;flex:1;display:flex;align-items:stretch;background-size:100% calc((100% - 18px) / 3);background-repeat:repeat-y;background-image:linear-gradient(var(--color-line,rgba(20,20,19,.1)) 1px,transparent 1px)}
+.c-chart-area tbody::after{content:"";position:absolute;left:0;right:0;bottom:18px;height:1px;background:var(--color-line,rgba(20,20,19,.12));pointer-events:none}
+.c-chart-area .ca-tr{position:relative;flex:1;display:flex;cursor:crosshair;outline:none;margin-bottom:18px}
+.c-chart-area th{position:absolute;left:0;right:0;bottom:-18px;height:16px;display:flex;align-items:center;justify-content:flex-end;font-size:9.5px;font-weight:500;color:var(--color-muted,#76756f);padding:0;transition:color .15s}
+.c-chart-area td{position:absolute;inset:0;padding:0;pointer-events:none}
+.c-chart-area td::before{content:"";position:absolute;inset:0}
+.c-chart-area td::after{content:"";position:absolute;top:0;bottom:0;left:-.5px;right:-.5px}
+.c-chart-area td::before{clip-path:polygon(0% calc(100% * (1 - var(--start))),100% calc(100% * (1 - var(--end))),100% 100%,0% 100%)}
+.c-chart-area td::after{clip-path:polygon(0% calc(100% * (1 - var(--start)) - 1.2px),100% calc(100% * (1 - var(--end)) - 1.2px),100% calc(100% * (1 - var(--end)) + 1.3px),0% calc(100% * (1 - var(--start)) + 1.3px))}
+.c-chart-area .ca-s1::before{background:linear-gradient(180deg,color-mix(in srgb,var(--color-primary,#0a84ff) 34%,transparent),color-mix(in srgb,var(--color-primary,#0a84ff) 3%,transparent))}
+.c-chart-area .ca-s1::after{background:var(--color-primary,#0a84ff)}
+.c-chart-area .ca-s2::before{background:linear-gradient(180deg,color-mix(in srgb,var(--color-success,#30b35a) 42%,transparent),color-mix(in srgb,var(--color-success,#30b35a) 5%,transparent))}
+.c-chart-area .ca-s2::after{background:var(--color-success,#30b35a)}
+.c-chart-area .ca-tr::before{content:"";position:absolute;right:0;top:4px;bottom:0;width:1px;background:color-mix(in srgb,var(--color-text,#141413) 26%,transparent);opacity:0;transition:opacity .15s;z-index:2;pointer-events:none}
+.c-chart-area .ca-tr::after{content:"";position:absolute;right:-4px;top:calc(100% * (1 - var(--ea)) - 4px);width:8px;height:8px;border-radius:50%;background:var(--color-primary,#0a84ff);box-shadow:0 0 0 2px var(--color-surface,#fff);opacity:0;transform:scale(.5);transition:opacity .15s,transform .25s linear(0,.07,.245,.475,.716,.931,1.1,1.212,1.267,1.272,1.239,1.184,1.118,1.054,.999,.958,.934,.925,.928,.94,.956,.975,.992,1.005,1.015,1.02,1.021,1.019,1.015,1.01,1.005,1.001,.997,.995,.994,.994,.995,.996,.998,.999,1);z-index:3;pointer-events:none}
+.c-chart-area .ca-tr:hover::before,.c-chart-area .ca-tr:focus-visible::before,.c-chart-area .ca-tr.is-hi::before{opacity:1}
+.c-chart-area .ca-tr:hover::after,.c-chart-area .ca-tr:focus-visible::after,.c-chart-area .ca-tr.is-hi::after{opacity:1;transform:scale(1)}
+.c-chart-area .ca-tr:hover th,.c-chart-area .ca-tr:focus-visible th,.c-chart-area .ca-tr.is-hi th{color:var(--color-text,#141413);font-weight:600}
+.c-chart-area .ca-tip{position:absolute;left:100%;top:2px;padding:3px 7px;border-radius:6px;white-space:nowrap;font-size:10px;font-weight:600;line-height:1.25;font-variant-numeric:tabular-nums;background:var(--color-text,#141413);color:var(--color-surface,#fff);box-shadow:0 4px 10px -2px rgba(0,0,0,.22);visibility:hidden;opacity:0;transform:translate(-50%,3px);transition:opacity .15s,transform .2s cubic-bezier(.2,.9,.3,1),visibility .15s;pointer-events:none;z-index:4}
+.c-chart-area .ca-l .ca-tip{left:0;transform:translate(0,3px)}
+.c-chart-area .ca-r .ca-tip{left:auto;right:0;transform:translate(0,3px)}
+.c-chart-area .ca-tr:hover .ca-tip,.c-chart-area .ca-tr:focus-visible .ca-tip,.c-chart-area .ca-tr.is-hi .ca-tip{visibility:visible;opacity:1;transform:translate(-50%,0)}
+.c-chart-area .ca-l:hover .ca-tip,.c-chart-area .ca-l:focus-visible .ca-tip,.c-chart-area .ca-l.is-hi .ca-tip,.c-chart-area .ca-r:hover .ca-tip,.c-chart-area .ca-r:focus-visible .ca-tip,.c-chart-area .ca-r.is-hi .ca-tip{transform:translate(0,0)}
+@media (prefers-reduced-motion:reduce){.c-chart-area *,.c-chart-area *::before,.c-chart-area *::after{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-chart-area" data-comp="chart-area">
+  <div class="ca-hd"><b>访问趋势</b><div class="ca-leg"><span><i style="background:var(--color-primary,#0a84ff)"></i>自然</span><span><i style="background:var(--color-success,#30b35a)"></i>推荐</span></div></div>
+  <table class="ca-tbl" aria-label="各时段访问面积图">
+    <tbody>
+    <tr class="ca-tr ca-l" style="--ea:0.50;--eb:0.24" tabindex="0"><th scope="row">10时</th><td class="ca-s1" style="--start:0.32;--end:0.50"></td><td class="ca-s2" style="--start:0.16;--end:0.24"><span class="ca-tip">10时 自然250 推荐120</span></td></tr>
+    <tr class="ca-tr ca-l" style="--ea:0.44;--eb:0.28" tabindex="0"><th scope="row">12时</th><td class="ca-s1" style="--start:0.50;--end:0.44"></td><td class="ca-s2" style="--start:0.24;--end:0.28"><span class="ca-tip">12时 自然220 推荐140</span></td></tr>
+    <tr class="ca-tr" style="--ea:0.68;--eb:0.36" tabindex="0"><th scope="row">14时</th><td class="ca-s1" style="--start:0.44;--end:0.68"></td><td class="ca-s2" style="--start:0.28;--end:0.36"><span class="ca-tip">14时 自然340 推荐180</span></td></tr>
+    <tr class="ca-tr" style="--ea:0.78;--eb:0.44" tabindex="0"><th scope="row">16时</th><td class="ca-s1" style="--start:0.68;--end:0.78"></td><td class="ca-s2" style="--start:0.36;--end:0.44"><span class="ca-tip">16时 自然390 推荐220</span></td></tr>
+    <tr class="ca-tr ca-r" style="--ea:0.62;--eb:0.38" tabindex="0"><th scope="row">18时</th><td class="ca-s1" style="--start:0.78;--end:0.62"></td><td class="ca-s2" style="--start:0.44;--end:0.38"><span class="ca-tip">18时 自然310 推荐190</span></td></tr>
+    <tr class="ca-tr ca-r" style="--ea:0.74;--eb:0.46" tabindex="0"><th scope="row">20时</th><td class="ca-s1" style="--start:0.62;--end:0.74"></td><td class="ca-s2" style="--start:0.38;--end:0.46"><span class="ca-tip">20时 自然370 推荐230</span></td></tr>
+    </tbody>
+  </table>
+</div>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const trs = [...el.querySelectorAll('.ca-tr')]
+  const mark = (k) => trs.forEach((r, i) => r.classList.toggle('is-hi', i === k))
+  const DEMO = {
+    settle () { mark(-1) },
+    loop (later) {
+      later(() => mark(1), 400)
+      later(() => mark(3), 1450)
+      later(() => mark(4), 2450)
+      later(() => mark(5), 3450)
+      later(() => mark(-1), 4150)
+      later(() => DEMO.loop(later), 4750)
+    },
+    stop () { mark(-1) },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

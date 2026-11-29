@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>取餐叫号</title>
+<script type="application/json" id="meta">{"id":"mp-queue","zh":"取餐叫号","en":"Pickup Queue","cat":"shop","desc":"茶饮取餐号牌，点一下推进制作到叫号取餐，铃铛轻晃亮绿牌","desc_en":"Pickup ticket card; tap to advance from making to ready with a ringing bell","needs":"js","play":"press","hint":"点推进状态","hint_en":"Next stage","source":null,"prompt":"取餐叫号卡片：宽 292px、圆角 16px。顶部显示虚构门店名与右侧状态胶囊（制作中用 --color-primary 浅底，叫号取餐用 --color-success 实心并带轻晃铃铛）；中段左侧大号等宽取餐号「A038」，右侧前方杯数与预计时间，虚线隔开底部三步进度（已接单、制作中、请取餐）与进度推进按钮。点按钮在「已接单、制作中、请取餐」间平滑推进，进度线拉长。","prompt_en":"Pickup queue ticket (292px, 16px radius): store title and status badge (--color-primary tint while making, solid --color-success with a wiggling bell when ready). Middle pairs big tabular number A038 with cups-ahead and ETA. Below a dashed ticket divider sit a three-stage progress bar and a button to step through Ordered, Making, and Ready."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 取餐叫号：大号取餐码 + 三步出餐进度 + 叫号铃铛轻晃。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-success / --color-warning */
+.c-mp-queue{box-sizing:border-box;width:292px;padding:11px 14px 11px;border-radius:16px;display:grid;gap:9px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-mp-queue .qu-hd{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.c-mp-queue .qu-shop{font-size:12px;font-weight:600;color:var(--color-muted,#76756f)}
+.c-mp-queue .qu-st{display:inline-flex;align-items:center;gap:4px;padding:2.5px 8px;border-radius:10px;font-size:11px;font-weight:700;color:var(--color-primary,#0a84ff);background:color-mix(in srgb,var(--color-primary,#0a84ff) 13%,transparent);transition:background-color .26s,color .26s}
+.c-mp-queue .qu-st svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.c-mp-queue.is-ready .qu-st{color:#fff;background:var(--color-success,#30b35a)}
+.c-mp-queue.is-ready .qu-st svg{animation:mp-queue-ring .65s ease-in-out}
+.c-mp-queue .qu-mid{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:9px;border-bottom:1px dashed var(--color-line,rgba(0,0,0,.14))}
+.c-mp-queue .qu-code{display:grid;gap:1px}
+.c-mp-queue .qu-code small{font-size:10px;color:var(--color-muted,#76756f)}
+.c-mp-queue .qu-code b{font-size:30px;line-height:1.05;font-weight:800;letter-spacing:.02em;font-variant-numeric:tabular-nums;transition:color .24s}
+.c-mp-queue.is-ready .qu-code b{color:var(--color-success,#30b35a);animation:mp-queue-pop .4s cubic-bezier(.3,1.6,.5,1)}
+.c-mp-queue .qu-meta{text-align:right;display:grid;gap:3px}
+.c-mp-queue .qu-meta strong{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.c-mp-queue .qu-meta span{font-size:11px;color:var(--color-muted,#76756f);font-variant-numeric:tabular-nums}
+.c-mp-queue .qu-ft{display:flex;align-items:center;gap:10px}
+.c-mp-queue .qu-steps{flex:1;position:relative;display:grid;grid-template-columns:repeat(3,1fr)}
+.c-mp-queue .qu-steps::before,.c-mp-queue .qu-line{content:"";position:absolute;left:16%;top:5px;height:2px;border-radius:1px}
+.c-mp-queue .qu-steps::before{right:16%;background:color-mix(in srgb,var(--color-text,#141413) 12%,transparent)}
+.c-mp-queue .qu-line{width:var(--qu-w,34%);background:var(--color-primary,#0a84ff);transition:width .4s cubic-bezier(.3,1.2,.4,1),background-color .26s}
+.c-mp-queue.is-ready .qu-line{background:var(--color-success,#30b35a)}
+.c-mp-queue .qu-sp{position:relative;display:grid;justify-items:center;gap:4px;font-size:10.5px;color:var(--color-muted,#76756f)}
+.c-mp-queue .qu-sp i{width:10px;height:10px;border-radius:50%;background:color-mix(in srgb,var(--color-text,#141413) 18%,var(--color-surface,#fff));box-shadow:0 0 0 2px var(--color-surface,#fff);transition:background-color .26s,transform .3s}
+.c-mp-queue .qu-sp.on{color:var(--color-text,#141413);font-weight:600}
+.c-mp-queue .qu-sp.on i{background:var(--color-primary,#0a84ff)}
+.c-mp-queue.is-ready .qu-sp.on i{background:var(--color-success,#30b35a)}
+.c-mp-queue .qu-btn{flex:none;height:28px;padding:0 11px;border:0;border-radius:14px;font:600 11.5px/1 var(--font-sans,system-ui);color:var(--color-primary,#0a84ff);background:color-mix(in srgb,var(--color-primary,#0a84ff) 12%,transparent);cursor:pointer;transition:transform .18s,background-color .24s,color .24s}
+.c-mp-queue .qu-btn:active,.c-mp-queue .qu-btn.is-press{transform:scale(.93)}
+.c-mp-queue .qu-btn:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+.c-mp-queue.is-ready .qu-btn{color:#fff;background:var(--color-success,#30b35a)}
+@keyframes mp-queue-ring{0%,100%{transform:rotate(0)}20%{transform:rotate(18deg)}45%{transform:rotate(-16deg)}70%{transform:rotate(10deg)}}
+@keyframes mp-queue-pop{0%{transform:scale(.88)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.c-mp-queue *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-mp-queue" data-comp="mp-queue">
+  <div class="qu-hd">
+    <span class="qu-shop">山岚茶铺 青松店</span>
+    <span class="qu-st" aria-live="polite"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 7a3.5 3.5 0 0 1 7 0c0 3 1.5 3.8 1.5 4.5H3c0-.7 1.5-1.5 1.5-4.5M6.7 13.5h2.6"/></svg><span>制作中</span></span>
+  </div>
+  <div class="qu-mid">
+    <div class="qu-code"><small>取餐码</small><b>A038</b></div>
+    <div class="qu-meta"><strong>前方还有 2 杯</strong><span>预计 3 分钟出餐</span></div>
+  </div>
+  <div class="qu-ft">
+    <div class="qu-steps"><span class="qu-line" style="--qu-w:34%"></span><span class="qu-sp on"><i></i>已接单</span><span class="qu-sp on"><i></i>制作中</span><span class="qu-sp"><i></i>请取餐</span></div>
+    <button class="qu-btn" type="button">下一步</button>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 取餐叫号：在已接单(0)、制作中(1)、请取餐(2)三态间切换，更新杯数与进度条 */
+(() => {
+  const STAGES = [
+    { st: '已接单', main: '前方还有 5 杯', sub: '预计 7 分钟出餐', w: '0%', btn: '下一步', ready: false },
+    { st: '制作中', main: '前方还有 2 杯', sub: '预计 3 分钟出餐', w: '34%', btn: '下一步', ready: false },
+    { st: '请取餐', main: '2 号取餐口已出餐', sub: '请凭 A038 取走', w: '68%', btn: '已取餐', ready: true },
+  ]
+  document.querySelectorAll('.c-mp-queue').forEach((el) => {
+    const st = el.querySelector('.qu-st span'), main = el.querySelector('.qu-meta strong'), sub = el.querySelector('.qu-meta span')
+    const line = el.querySelector('.qu-line'), steps = [...el.querySelectorAll('.qu-sp')], btn = el.querySelector('.qu-btn')
+    let idx = 1
+    el.quSet = (i) => {
+      idx = i; const d = STAGES[i]
+      el.classList.toggle('is-ready', d.ready)
+      st.textContent = d.st; main.textContent = d.main; sub.textContent = d.sub
+      line.style.setProperty('--qu-w', d.w); btn.textContent = d.btn
+      steps.forEach((s, k) => s.classList.toggle('on', k <= i))
+    }
+    btn.addEventListener('click', () => el.quSet((idx + 1) % 3))
+    el.quSet(1)
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const btn = el.querySelector('.qu-btn')
+  const tap = (later, i) => { btn.classList.add('is-press'); later(() => { btn.classList.remove('is-press'); el.quSet(i) }, 110) }
+  const DEMO = {
+    settle () { el.quSet(1) },
+    loop (later) {
+      el.quSet(0)
+      later(() => tap(later, 1), 900)
+      later(() => tap(later, 2), 2100)
+      later(() => tap(later, 0), 4300)
+      later(() => DEMO.loop(later), 5100)
+    },
+    stop () { btn.classList.remove('is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

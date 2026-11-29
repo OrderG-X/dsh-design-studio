@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>迷你播放器</title>
+<script type="application/json" id="meta">{"id":"app-player","zh":"迷你播放器","en":"Mini Player","cat":"mobile","desc":"悬浮在页面底部的音乐迷你条，支持播放暂停、切歌、红心收藏与底部细进度条","desc_en":"Floating bottom mini music player with play/pause, skip, like toggle, spinning cover, and progress bar","needs":"js","play":"press","hint":"点播放切歌","hint_en":"Play or skip","source":null,"prompt":"移动端底部迷你音乐播放器：宽 296px 高 76px 圆角 18px 的 --color-surface 悬浮条。左侧 44px 唱片封面（纯 CSS 绘制，播放时缓速旋转并带三道律动音柱），中间曲名、歌手名与当前时长，右侧依次为红心收藏、32px 圆形播放暂停主按钮与下一首按钮；底缘嵌入 3px 细进度条随播放推进。鼠标移入或演示暂停时进度与音柱冻结不自变，点击按钮有弹性缩放反馈。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-danger。","prompt_en":"Floating mobile mini music player: 296x76 --color-surface bar with 18px radius. Left 44px CSS-drawn vinyl cover rotates gently when playing alongside a 3-bar equalizer; center displays title, artist, and elapsed time; right holds heart, 32px round play/pause, and next controls. A 3px bottom progress strip tracks playback and freezes cleanly on hover or pause. Reads --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-danger."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 迷你播放器：唱片封面、三段音柱、播放切歌收藏与细进度条。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-danger */
+.c-app-player{--pl-p:38%;--pl-sp:linear(0,.07,.245,.475,.716,.931,1.1,1.212,1.267,1.272,1.239,1.184,1.118,1.054,.999,.958,.934,.925,.928,.94,.956,.975,.992,1.005,1.015,1.02,1.021,1.019,1.015,1.01,1.005,1.001,.997,.995,.994,.994,.995,.996,.998,.999,1);position:relative;width:296px;height:76px;border-radius:18px;overflow:hidden;padding:12px 10px 15px;box-sizing:border-box;display:flex;align-items:center;gap:8px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-app-player .pl-art{position:relative;flex:none;width:42px;height:42px;border-radius:50%;background:var(--art,radial-gradient(circle at 50% 50%,var(--color-surface,#fff) 0 16%,#1e293b 17% 23%,transparent 24%),conic-gradient(from 40deg,#38bdf8,#6366f1,#ec4899,#38bdf8));box-shadow:0 3px 10px -2px rgba(0,0,0,.32);animation:app-player-spin 12s linear infinite;animation-play-state:paused}
+.c-app-player.is-play:not(.is-hold) .pl-art{animation-play-state:running}
+.c-app-player .pl-info{flex:1;min-width:0;display:grid;gap:3px}
+.c-app-player .pl-top{display:flex;align-items:center;gap:5px}
+.c-app-player .pl-title{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-app-player .pl-eq{display:inline-flex;align-items:flex-end;gap:2px;height:11px;flex:none}
+.c-app-player .pl-eq i{width:2px;height:4px;border-radius:1px;background:var(--color-primary,#0a84ff);transform-origin:bottom}
+.c-app-player .pl-eq i:nth-child(2){height:9px}
+.c-app-player .pl-eq i:nth-child(3){height:6px}
+.c-app-player.is-play:not(.is-hold) .pl-eq i{animation:app-player-eq .72s ease-in-out infinite alternate}
+.c-app-player.is-play:not(.is-hold) .pl-eq i:nth-child(2){animation-delay:-.24s}
+.c-app-player.is-play:not(.is-hold) .pl-eq i:nth-child(3){animation-delay:-.48s}
+.c-app-player .pl-sub{font-size:10.5px;color:var(--color-muted,#76756f);display:flex;align-items:center;gap:5px;white-space:nowrap}
+.c-app-player .pl-time{font-size:10px;font-variant-numeric:tabular-nums;opacity:.85}
+.c-app-player .pl-ctrls{display:flex;align-items:center;gap:2px;flex:none}
+.c-app-player button{border:0;padding:0;background:none;display:grid;place-items:center;cursor:pointer;color:var(--color-text,#141413);transition:transform .24s var(--pl-sp),color .2s,background-color .2s}
+.c-app-player button:active{transform:scale(.84)}
+.c-app-player button:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+.c-app-player .pl-like,.c-app-player .pl-next{width:24px;height:24px;border-radius:50%;color:var(--color-muted,#76756f)}
+.c-app-player .pl-like:hover,.c-app-player .pl-next:hover{background:color-mix(in srgb,var(--color-text,#141413) 7%,transparent);color:var(--color-text,#141413)}
+.c-app-player .pl-like.is-on{color:var(--color-danger,#ff375f)}
+.c-app-player .pl-like svg,.c-app-player .pl-next svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.c-app-player .pl-like.is-on svg path{fill:currentColor}
+.c-app-player .pl-play{width:32px;height:32px;border-radius:50%;background:var(--color-primary,#0a84ff);color:#fff;box-shadow:0 4px 12px -3px color-mix(in srgb,var(--color-primary,#0a84ff) 55%,transparent)}
+.c-app-player .pl-play svg{width:14px;height:14px;fill:currentColor}
+.c-app-player .pl-play .pl-ic-p{display:none}
+.c-app-player.is-play .pl-play .pl-ic-g{display:none}
+.c-app-player.is-play .pl-play .pl-ic-p{display:block}
+.c-app-player .pl-prog{position:absolute;left:12px;right:12px;bottom:6px;height:3px;border-radius:2px;background:color-mix(in srgb,var(--color-text,#141413) 10%,transparent);overflow:hidden}
+.c-app-player .pl-fill{height:100%;width:var(--pl-p);border-radius:2px;background:var(--color-primary,#0a84ff);transition:width .2s linear}
+@keyframes app-player-spin{to{transform:rotate(360deg)}}
+@keyframes app-player-eq{0%{transform:scaleY(.35)}100%{transform:scaleY(1.15)}}
+@media (prefers-reduced-motion:reduce){.c-app-player *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-app-player is-play is-hold" data-comp="app-player">
+  <div class="pl-art" aria-hidden="true"></div>
+  <div class="pl-info">
+    <div class="pl-top"><span class="pl-title">夏夜海风电台</span><span class="pl-eq" aria-hidden="true"><i></i><i></i><i></i></span></div>
+    <div class="pl-sub"><span class="pl-artist">林深乐队</span><span class="pl-time">01:24 / 03:40</span></div>
+  </div>
+  <div class="pl-ctrls">
+    <button class="pl-like" type="button" aria-label="收藏" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M10 16.5S3.5 12.6 3.5 7.8A3.6 3.6 0 0 1 10 5.6a3.6 3.6 0 0 1 6.5 2.2c0 4.8-6.5 8.7-6.5 8.7z"/></svg></button>
+    <button class="pl-play" type="button" aria-label="暂停"><svg class="pl-ic-g" viewBox="0 0 16 16"><path d="M4.5 2.8l9 5.2-9 5.2z"/></svg><svg class="pl-ic-p" viewBox="0 0 16 16"><rect x="3.5" y="3" width="3.2" height="10" rx="1"/><rect x="9.3" y="3" width="3.2" height="10" rx="1"/></svg></button>
+    <button class="pl-next" type="button" aria-label="下一首"><svg viewBox="0 0 20 20"><path d="M4.5 5l7.5 5-7.5 5V5z" fill="currentColor" stroke="none"/><path d="M14.5 5v10"/></svg></button>
+  </div>
+  <div class="pl-prog" aria-hidden="true"><div class="pl-fill"></div></div>
+</div>
+</div>
+<script data-comp>
+/* 迷你播放器：播放暂停、下一首、红心收藏，plHold 为真时停止自走计时 */
+(() => {
+  const TRACKS = [
+    ['夏夜海风电台', '林深乐队', 220, 'radial-gradient(circle at 50% 50%,var(--color-surface,#fff) 0 16%,#1e293b 17% 23%,transparent 24%),conic-gradient(from 40deg,#38bdf8,#6366f1,#ec4899,#38bdf8)'],
+    ['雨后书店漫步', '白昼电台', 195, 'radial-gradient(circle at 50% 50%,var(--color-surface,#fff) 0 16%,#1e293b 17% 23%,transparent 24%),conic-gradient(from 20deg,#f59e0b,#ef4444,#f97316,#f59e0b)'],
+    ['清晨山谷雾气', '南风吉他', 240, 'radial-gradient(circle at 50% 50%,var(--color-surface,#fff) 0 16%,#1e293b 17% 23%,transparent 24%),conic-gradient(from 60deg,#10b981,#14b8a6,#0ea5e9,#10b981)'],
+  ]
+  const fmt = (s) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0')
+  document.querySelectorAll('.c-app-player').forEach((el) => {
+    const art = el.querySelector('.pl-art'), title = el.querySelector('.pl-title')
+    const artist = el.querySelector('.pl-artist'), time = el.querySelector('.pl-time')
+    const playBtn = el.querySelector('.pl-play'), likeBtn = el.querySelector('.pl-like')
+    let idx = 0, playing = true, sec = 84, liked = false
+    el.plHold = false
+    el.addEventListener('click', () => { el.plHold = false }, true) // 悬停只停演示，用户自己点了就照走
+    const paint = () => {
+      const [t, a, dur, g] = TRACKS[idx]
+      title.textContent = t; artist.textContent = a; art.style.setProperty('--art', g)
+      time.textContent = fmt(sec) + ' / ' + fmt(dur)
+      el.style.setProperty('--pl-p', Math.min(100, (sec / dur) * 100).toFixed(1) + '%')
+      el.classList.toggle('is-play', playing)
+      el.classList.toggle('is-hold', !!el.plHold)
+      playBtn.setAttribute('aria-label', playing ? '暂停' : '播放')
+      likeBtn.classList.toggle('is-on', liked)
+      likeBtn.setAttribute('aria-pressed', liked)
+    }
+    setInterval(() => {
+      if (el.plHold || !playing) return
+      const dur = TRACKS[idx][2]
+      sec = sec + 1 >= dur ? 0 : sec + 1
+      paint()
+    }, 1000)
+    playBtn.addEventListener('click', () => { playing = !playing; paint() })
+    el.querySelector('.pl-next').addEventListener('click', () => { idx = (idx + 1) % TRACKS.length; sec = 22; playing = true; paint() })
+    likeBtn.addEventListener('click', () => { liked = !liked; paint() })
+    el.plSet = (i, pl, s, lk) => { idx = i % TRACKS.length; playing = pl; sec = s; if (lk !== undefined) liked = lk; paint() }
+    el.plHoldSet = (h) => { el.plHold = h; paint() }
+    paint()
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.plHoldSet(true); el.plSet(0, true, 84, false) },
+    loop (later) {
+      el.plHoldSet(false); el.plSet(0, true, 84, false)
+      later(() => el.plSet(0, true, 86, true), 1100)
+      later(() => el.plSet(1, true, 24, true), 2300)
+      later(() => el.plSet(1, false, 26, true), 3600)
+      later(() => DEMO.loop(later), 4700)
+    },
+    stop () { el.plHoldSet(true) },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

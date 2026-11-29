@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>问答折叠</title>
+<script type="application/json" id="meta">{"id":"web-faq","zh":"问答折叠","en":"FAQ Accordion","cat":"web","desc":"点问题平滑展开回答，右侧箭头旋转 180 度，支持多条同时打开","desc_en":"Tap any question to smoothly unfold the answer while the chevron flips 180 degrees","needs":"css","play":"press","hint":"点问题展开","hint_en":"Tap to expand","source":{"name":"HyperUI","url":"https://github.com/markmead/hyperui/blob/main/public/examples/marketing/faqs/1.html","license":"MIT","author":"Mark Mead"},"prompt":"常见问题折叠列表：宽 296px 圆角 16px 的 --color-surface 卡片，内含 3 条问答，照 HyperUI faqs/1.html 的标题加右侧旋转箭头结构。每条用隐藏 checkbox 配 CSS grid-template-rows 从 0fr 到 1fr 平滑展开（0.3s cubic-bezier(.25,.9,.35,1)），展开时箭头旋转 180 度且标题切 --color-primary 高亮；3 条全展开总高仍不超过 170px。纯 CSS，读 --color-surface / --color-text / --color-muted / --color-line / --color-primary。","prompt_en":"FAQ accordion list in a 296px 16px-radius --color-surface card with 3 items adapted from HyperUI faqs/1.html (question header plus rotating chevron). Each item uses a hidden checkbox and CSS grid-template-rows (0fr to 1fr, 0.3s cubic-bezier(.25,.9,.35,1)) while rotating the chevron 180deg and tinting the title with --color-primary. Even all 3 open stay under 170px tall. Pure CSS reading --color-surface/text/muted/line/primary."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 问答折叠 改写自 HyperUI（MIT，© Mark Mead，https://github.com/markmead/hyperui）的 marketing/faqs/1.html：问答标题与展开旋转 180 度箭头结构；去 Tailwind，改用纯 CSS grid-template-rows 实现顺滑展开动画。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary */
+.c-web-faq{box-sizing:border-box;width:296px;padding:3px 0;border-radius:16px;overflow:hidden;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-web-faq .fq-it{position:relative;display:block;cursor:pointer}
+.c-web-faq .fq-it+.fq-it::before{content:"";position:absolute;left:12px;right:12px;top:0;border-top:.5px solid var(--color-line,rgba(0,0,0,.1))}
+.c-web-faq input{position:absolute;opacity:0;pointer-events:none}
+.c-web-faq .fq-q{height:31px;padding:0 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:600;transition:color .2s,background-color .18s}
+.c-web-faq .fq-q:hover{background:color-mix(in srgb,var(--color-text,#141413) 3%,transparent)}
+.c-web-faq .fq-arr{flex:none;width:15px;height:15px;fill:none;stroke:var(--color-muted,#76756f);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;transition:transform .32s cubic-bezier(.3,1.4,.5,1),stroke .2s}
+.c-web-faq .fq-a{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s cubic-bezier(.25,.9,.35,1)}
+.c-web-faq .fq-a>span{overflow:hidden;display:block;padding:0 12px;font-size:11px;line-height:15px;color:var(--color-muted,#76756f);opacity:0;transition:opacity .22s,padding-bottom .3s}
+.c-web-faq input:checked~.fq-q{color:var(--color-primary,#0a84ff)}
+.c-web-faq input:checked~.fq-q .fq-arr{transform:rotate(180deg);stroke:var(--color-primary,#0a84ff)}
+.c-web-faq input:checked~.fq-a{grid-template-rows:1fr}
+.c-web-faq input:checked~.fq-a>span{opacity:1;padding-bottom:7px}
+.c-web-faq input:focus-visible~.fq-q{outline:2px solid var(--color-primary,#0a84ff);outline-offset:-2px}
+@media (prefers-reduced-motion:reduce){.c-web-faq *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-web-faq" data-comp="web-faq">
+  <label class="fq-it"><input type="checkbox" checked><span class="fq-q"><span>支持随时取消订阅吗？</span><svg class="fq-arr" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span><span class="fq-a"><span>支持，取消后当前周期内仍可正常使用全部功能。</span></span></label>
+  <label class="fq-it"><input type="checkbox"><span class="fq-q"><span>导出的代码可以直接商用吗？</span><svg class="fq-arr" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span><span class="fq-a"><span>所有组件均支持个人与商业站点直接集成使用。</span></span></label>
+  <label class="fq-it"><input type="checkbox"><span class="fq-q"><span>深色模式需要单独写样式吗？</span><svg class="fq-arr" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span><span class="fq-a"><span>不需要，所有颜色统一读取设计变量自动切换。</span></span></label>
+</div>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const boxes = el.querySelectorAll('input')
+  const DEMO = {
+    settle () { boxes[0].checked = true; boxes[1].checked = false; boxes[2].checked = false },
+    loop (later) {
+      later(() => { boxes[0].checked = false; boxes[1].checked = true }, 800)
+      later(() => { boxes[1].checked = false; boxes[2].checked = true }, 2300)
+      later(() => DEMO.settle(), 3800)
+      later(() => DEMO.loop(later), 4600)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

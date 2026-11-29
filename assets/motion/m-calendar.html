@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>预约日历</title>
+<script type="application/json" id="meta">{"id":"m-calendar","zh":"预约日历","en":"Booking Calendar","cat":"shop","desc":"点一周日期和可用时段胶囊，底部预约时间跟着变","desc_en":"Pick a day on the week strip and an open time slot; the booking button updates live","needs":"js","play":"press","hint":"选日期时段","hint_en":"Pick slot","source":{"name":"TDesign 小程序","url":"https://github.com/Tencent/tdesign-miniprogram/blob/develop/packages/components/calendar/calendar.less","license":"MIT","author":"2021-present TDesign"},"prompt":"预约选时间卡片：宽 296px、圆角 16px。顶部 7 列一周日期条（参考 TDesign calendar 网格与选中色块），默认选中 11 月 30 日；中间 3×2 时间段胶囊，选中项为 --color-primary 浅底描边，已约满时段置灰禁用并带「满」字；底部全宽按钮实时显示「预约 11 月 30 日 14:00」，切换日期会自动刷新各天满员状态并更新按钮，点击预约后变为 --color-success 确认状态。","prompt_en":"Appointment picker card (296px, 16px radius): 7-column week strip adapted from TDesign calendar with --color-primary active tile; 3×2 time-slot pills where chosen slots get a primary tint and border while booked slots are disabled and grayed. The full-width bottom button updates live with the chosen date and time, confirming in --color-success on tap."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 预约日历：7 列网格与选中色块改写自 TDesign 小程序（MIT，© 2021-present TDesign，https://github.com/Tencent/tdesign-miniprogram）的 calendar.less；周视图、时段满员切换与底部联动按钮为新做。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-success */
+.c-m-calendar{box-sizing:border-box;width:296px;padding:9px 12px 10px;border-radius:16px;display:grid;gap:7px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-m-calendar button{font:inherit;color:inherit;border:0;cursor:pointer}
+.c-m-calendar button:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+.c-m-calendar .cl-week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.c-m-calendar .cl-day{position:relative;height:42px;padding:0 0 4px;border-radius:10px;display:grid;place-content:center;justify-items:center;gap:2px;background:none;transition:background-color .2s,color .2s,transform .18s}
+.c-m-calendar .cl-day:active{transform:scale(.91)}
+.c-m-calendar .cl-day span{font-size:10px;line-height:12px;color:var(--color-muted,#76756f);transition:color .2s}
+.c-m-calendar .cl-day b{font-size:13px;line-height:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.c-m-calendar .cl-day.is-today::after{content:"";position:absolute;bottom:2.5px;width:3.5px;height:3.5px;border-radius:50%;background:var(--color-primary,#0a84ff)}
+.c-m-calendar .cl-day[aria-pressed=true]{background:var(--color-primary,#0a84ff);color:#fff}
+.c-m-calendar .cl-day[aria-pressed=true] span{color:rgba(255,255,255,.82)}
+.c-m-calendar .cl-day[aria-pressed=true]::after{background:#fff}
+.c-m-calendar .cl-slots{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.c-m-calendar .cl-slot{height:26px;padding:0 6px;border-radius:8px;display:flex;justify-content:center;align-items:center;gap:4px;font-size:12px;font-variant-numeric:tabular-nums;background:color-mix(in srgb,var(--color-text,#141413) 5.5%,transparent);box-shadow:inset 0 0 0 1px transparent;transition:background-color .2s,box-shadow .2s,color .2s,transform .18s}
+.c-m-calendar .cl-slot:active{transform:scale(.94)}
+.c-m-calendar .cl-slot[aria-pressed=true]{background:color-mix(in srgb,var(--color-primary,#0a84ff) 13%,transparent);box-shadow:inset 0 0 0 1px var(--color-primary,#0a84ff);color:var(--color-primary,#0a84ff);font-weight:600}
+.c-m-calendar .cl-slot:disabled{color:color-mix(in srgb,var(--color-muted,#76756f) 72%,transparent);background:color-mix(in srgb,var(--color-text,#141413) 3.5%,transparent);cursor:default;transform:none}
+.c-m-calendar .cl-slot small{display:none;font-size:9.5px;padding:0 3px;border-radius:4px;background:color-mix(in srgb,var(--color-text,#141413) 8%,transparent)}
+.c-m-calendar .cl-slot:disabled small{display:inline}
+.c-m-calendar .cl-cta{height:32px;border-radius:16px;font-size:12.5px;font-weight:600;color:#fff;background:var(--color-primary,#0a84ff);font-variant-numeric:tabular-nums;transition:background-color .24s,transform .18s}
+.c-m-calendar .cl-cta:active{transform:scale(.97)}
+.c-m-calendar .cl-cta.is-done{background:var(--color-success,#30b35a)}
+@media (prefers-reduced-motion:reduce){.c-m-calendar *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-m-calendar" data-comp="m-calendar">
+  <div class="cl-week" role="group" aria-label="选择日期">
+    <button class="cl-day is-today" type="button" data-i="0" data-label="11 月 29 日" data-full="0,1" aria-pressed="false"><span>日</span><b>29</b></button>
+    <button class="cl-day" type="button" data-i="1" data-label="11 月 30 日" data-full="1,4" aria-pressed="true"><span>一</span><b>30</b></button>
+    <button class="cl-day" type="button" data-i="2" data-label="12 月 1 日" data-full="2,5" aria-pressed="false"><span>二</span><b>1</b></button>
+    <button class="cl-day" type="button" data-i="3" data-label="12 月 2 日" data-full="0,3" aria-pressed="false"><span>三</span><b>2</b></button>
+    <button class="cl-day" type="button" data-i="4" data-label="12 月 3 日" data-full="1,2" aria-pressed="false"><span>四</span><b>3</b></button>
+    <button class="cl-day" type="button" data-i="5" data-label="12 月 4 日" data-full="4" aria-pressed="false"><span>五</span><b>4</b></button>
+    <button class="cl-day" type="button" data-i="6" data-label="12 月 5 日" data-full="0,5" aria-pressed="false"><span>六</span><b>5</b></button>
+  </div>
+  <div class="cl-slots" role="group" aria-label="选择时段">
+    <button class="cl-slot" type="button" data-t="10:00" aria-pressed="false">10:00<small>满</small></button>
+    <button class="cl-slot" type="button" data-t="11:30" aria-pressed="false" disabled>11:30<small>满</small></button>
+    <button class="cl-slot" type="button" data-t="14:00" aria-pressed="true">14:00<small>满</small></button>
+    <button class="cl-slot" type="button" data-t="15:30" aria-pressed="false">15:30<small>满</small></button>
+    <button class="cl-slot" type="button" data-t="17:00" aria-pressed="false" disabled>17:00<small>满</small></button>
+    <button class="cl-slot" type="button" data-t="19:00" aria-pressed="false">19:00<small>满</small></button>
+  </div>
+  <button class="cl-cta" type="button">预约 11 月 30 日 14:00</button>
+</div>
+</div>
+<script data-comp>
+/* 预约日历：切日期刷新已约满时段，点日期或时段联动底部按钮文字 */
+(() => {
+  document.querySelectorAll('.c-m-calendar').forEach((el) => {
+    const days = [...el.querySelectorAll('.cl-day')]
+    const slots = [...el.querySelectorAll('.cl-slot')]
+    const cta = el.querySelector('.cl-cta')
+    let curDay = days[1]; let curSlot = slots[2]; let done = false
+    const paint = () => {
+      const full = new Set((curDay.dataset.full || '').split(',').filter(Boolean).map(Number))
+      days.forEach((d) => d.setAttribute('aria-pressed', d === curDay))
+      slots.forEach((s, i) => { s.disabled = full.has(i) })
+      if (curSlot.disabled) curSlot = slots.find((s) => !s.disabled) || slots[0]
+      slots.forEach((s) => s.setAttribute('aria-pressed', s === curSlot))
+      cta.classList.toggle('is-done', done)
+      cta.textContent = (done ? '已预约 ' : '预约 ') + curDay.dataset.label + ' ' + curSlot.dataset.t
+    }
+    el.clPick = (di, si) => { curDay = days[di] || curDay; if (si != null && slots[si]) curSlot = slots[si]; done = false; paint() }
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b || b.disabled) return
+      if (b.classList.contains('cl-day')) { curDay = b; done = false; paint() }
+      else if (b.classList.contains('cl-slot')) { curSlot = b; done = false; paint() }
+      else if (b.classList.contains('cl-cta')) { done = !done; paint() }
+    })
+    paint()
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.clPick(1, 2) },
+    loop (later) {
+      later(() => el.clPick(1, 3), 700)
+      later(() => el.clPick(2, 3), 1600)
+      later(() => el.clPick(3, 5), 2550)
+      later(() => el.clPick(1, 2), 3750)
+      later(() => DEMO.loop(later), 4500)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

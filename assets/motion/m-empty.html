@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>空状态</title>
+<script type="application/json" id="meta">{"id":"m-empty","zh":"空状态","en":"Empty State","cat":"mobile","desc":"订单空空的简笔插画配按钮，按钮按下插画跟着轻轻一晃弹回","desc_en":"Empty order illustration with a pill button; pressing nudges the bag and springs back","needs":"css","play":"press","hint":"点按钮","hint_en":"Tap button","source":null,"prompt":"移动端订单空状态卡片：宽 264px 高 170px，圆角 18px 的 --color-surface 卡片。上方居中有手绘内联 SVG 空外带袋插画（袋身、微歪的小票和星芒点缀，下方柔影），全部读设计变量混色适配浅深主题；中间一句话「订单还是空的」，底部 --color-primary「去逛逛」胶囊按钮。按下按钮时按钮缩到 0.93，纸袋轻轻下压微倾、小票轻抖、阴影铺开，松手按弹簧曲线弹回；纯 CSS（checkbox）。","prompt_en":"Mobile empty-order card: 264x170 --color-surface card with 18px radius. Top shows an original inline SVG takeaway bag with a peeking receipt, sparkles, and soft shadow using theme tokens for light and dark modes; below sits a short line and a --color-primary pill button. Pressing squishes the button to 0.93 and gently dips and tilts the bag while the shadow widens, springing back on release. Pure CSS checkbox."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 空状态 原创内联 SVG 插画，纯 CSS。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-warning */
+.c-m-empty{--em-sp:linear(0,.07,.245,.475,.716,.931,1.1,1.212,1.267,1.272,1.239,1.184,1.118,1.054,.999,.958,.934,.925,.928,.94,.956,.975,.992,1.005,1.015,1.02,1.021,1.019,1.015,1.01,1.005,1.001,.997,.995,.994,.994,.995,.996,.998,.999,1);position:relative;width:264px;height:170px;border-radius:18px;display:grid;justify-items:center;align-content:center;gap:8px;cursor:pointer;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-m-empty input{position:absolute;opacity:0;pointer-events:none}
+.c-m-empty .em-svg{width:104px;height:74px;overflow:visible}
+.c-m-empty .em-sh{fill:color-mix(in srgb,var(--color-text,#141413) 10%,transparent);transform-origin:52px 67px;transition:transform .58s var(--em-sp),opacity .25s}
+.c-m-empty .em-bag{transform-origin:52px 60px;transition:transform .66s var(--em-sp)}
+.c-m-empty .em-slip{transform-origin:56px 28px;transition:transform .72s var(--em-sp)}
+.c-m-empty .em-sp{transform-origin:52px 36px;transition:transform .62s var(--em-sp),opacity .28s}
+.c-m-empty .em-handle{fill:none;stroke:color-mix(in srgb,var(--color-primary,#0a84ff) 62%,var(--color-text,#141413));stroke-width:2.6;stroke-linecap:round}
+.c-m-empty .em-paper{fill:color-mix(in srgb,var(--color-text,#141413) 6%,var(--color-surface,#fff));stroke:color-mix(in srgb,var(--color-text,#141413) 22%,transparent);stroke-width:1.4}
+.c-m-empty .em-body{fill:color-mix(in srgb,var(--color-primary,#0a84ff) 14%,var(--color-surface,#fff));stroke:color-mix(in srgb,var(--color-primary,#0a84ff) 52%,var(--color-text,#141413));stroke-width:1.7;stroke-linejoin:round}
+.c-m-empty .em-fold{fill:color-mix(in srgb,var(--color-primary,#0a84ff) 24%,transparent)}
+.c-m-empty .em-face{fill:none;stroke:color-mix(in srgb,var(--color-primary,#0a84ff) 64%,var(--color-text,#141413));stroke-width:1.7;stroke-linecap:round}
+.c-m-empty .em-eye{fill:color-mix(in srgb,var(--color-primary,#0a84ff) 64%,var(--color-text,#141413))}
+.c-m-empty .em-line{stroke:color-mix(in srgb,var(--color-muted,#76756f) 55%,transparent);stroke-width:1.6;stroke-linecap:round}
+.c-m-empty .em-star{fill:var(--color-warning,#ffb340)}
+.c-m-empty .em-dot{fill:var(--color-primary,#0a84ff);opacity:.55}
+.c-m-empty .em-msg{font-size:13px;font-weight:500;color:var(--color-muted,#76756f);line-height:1.2}
+.c-m-empty .em-btn{height:30px;padding:0 22px;border-radius:15px;display:grid;place-items:center;font-size:12.5px;font-weight:600;color:#fff;background:var(--color-primary,#0a84ff);box-shadow:0 6px 14px -6px color-mix(in srgb,var(--color-primary,#0a84ff) 65%,transparent);transition:transform .52s var(--em-sp),filter .2s}
+.c-m-empty:active .em-btn,.c-m-empty.is-press .em-btn{transform:scale(.92);transition:transform .12s cubic-bezier(.3,0,.5,1)}
+.c-m-empty:active .em-bag,.c-m-empty.is-press .em-bag{transform:translateY(4px) rotate(-5deg) scale(1.04,.94);transition:transform .13s cubic-bezier(.3,0,.5,1)}
+.c-m-empty:active .em-slip,.c-m-empty.is-press .em-slip{transform:translateY(2px) rotate(6deg);transition:transform .13s}
+.c-m-empty:active .em-sh,.c-m-empty.is-press .em-sh{transform:scaleX(1.14);opacity:.7;transition:transform .13s}
+.c-m-empty:active .em-sp,.c-m-empty.is-press .em-sp{transform:scale(.88) rotate(-8deg);transition:transform .13s}
+.c-m-empty input:checked~.em-svg .em-bag{transform:translateY(-2px) rotate(2.5deg)}
+.c-m-empty input:checked~.em-svg .em-slip{transform:translateY(-4px) rotate(5deg)}
+.c-m-empty input:checked~.em-svg .em-sh{transform:scaleX(.92)}
+.c-m-empty input:checked~.em-svg .em-sp{transform:translateY(-2px) rotate(12deg) scale(1.08)}
+.c-m-empty input:focus-visible~.em-btn{outline:2px solid var(--color-primary,#0a84ff);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.c-m-empty *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<label class="c-m-empty" data-comp="m-empty">
+  <input type="checkbox" aria-label="去逛逛">
+  <svg class="em-svg" viewBox="0 0 104 74" aria-hidden="true">
+    <ellipse class="em-sh" cx="52" cy="67" rx="26" ry="4.5"/>
+    <g class="em-sp">
+      <path class="em-star" d="M18 22l1.4 3.4 3.4 1.4-3.4 1.4-1.4 3.4-1.4-3.4-3.4-1.4 3.4-1.4z"/>
+      <path class="em-star" d="M86 16l1.1 2.6 2.6 1.1-2.6 1.1-1.1 2.6-1.1-2.6-2.6-1.1 2.6-1.1z"/>
+      <circle class="em-dot" cx="84" cy="40" r="2.6"/>
+      <circle class="em-dot" cx="22" cy="44" r="2"/>
+    </g>
+    <g class="em-bag">
+      <path class="em-handle" d="M42 26v-5a10 10 0 0 1 20 0v5"/>
+      <g class="em-slip">
+        <path class="em-paper" d="M45 14h22v22H45z" transform="rotate(7 56 25)"/>
+        <path class="em-line" d="M50 20l11 1.4M49.5 24.5l7.5 1"/>
+      </g>
+      <path class="em-body" d="M31 27h42l3.5 32a5 5 0 0 1-5 5.5h-39a5 5 0 0 1-5-5.5z"/>
+      <path class="em-fold" d="M31 27h42l-1.5 7H32.5z"/>
+      <circle class="em-eye" cx="44" cy="45" r="1.9"/>
+      <circle class="em-eye" cx="60" cy="45" r="1.9"/>
+      <path class="em-face" d="M48 51c2.5-1.6 5.5-1.6 8 0"/>
+    </g>
+  </svg>
+  <span class="em-msg">订单还是空的</span>
+  <span class="em-btn">去逛逛</span>
+</label>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const box = el.querySelector('input')
+  const press = (later, then) => {
+    el.classList.add('is-press')
+    later(() => { el.classList.remove('is-press'); box.checked = !box.checked; if (then) then() }, 200)
+  }
+  const DEMO = {
+    settle () { el.classList.remove('is-press'); box.checked = false },
+    loop (later) {
+      later(() => press(later), 1100)
+      later(() => press(later), 2700)
+      later(() => DEMO.loop(later), 4200)
+    },
+    stop () { el.classList.remove('is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>面包屑分页</title>
+<script type="application/json" id="meta">{"id":"web-pagination","zh":"面包屑分页","en":"Breadcrumb & Pager","cat":"web","desc":"上方面包屑可点层级跳转，下方页码切换时范围计数同步更新","desc_en":"Clickable breadcrumb trail paired with a numbered pager that updates item range live","needs":"js","play":"press","hint":"点页码或路径","hint_en":"Tap page or path","source":{"name":"HyperUI","url":"https://github.com/markmead/hyperui/blob/main/public/examples/application/pagination/1.html","license":"MIT","author":"Mark Mead"},"prompt":"面包屑加分页栏组合卡：宽 298px 圆角 16px 的 --color-surface 卡片。上方是「首页 / 素材库 / 网页区块」面包屑，层级间用右箭头分隔，点任意层级立即切换当前目录并回到第 1 页；中间展示当前目录与「第 13 - 24 条 共 48 条」范围统计；下方照 HyperUI pagination/1.html 做上一页、1 到 4 页码与下一页按钮，当前页填充 --color-primary 并在切换时轻弹回正，首尾页自动禁用对应箭头。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary。","prompt_en":"Breadcrumb and pagination card, 298px wide, 16px-radius --color-surface card. Top clickable breadcrumb trail (Home / Assets / Web Blocks) resets to page 1 on level switch; middle strip shows current section and live item range (13 - 24 of 48). Bottom pager adapts HyperUI application/pagination/1.html with prev/next chevrons and pages 1 to 4: active button fills --color-primary with a pop, edge arrows disable automatically. Reads --color-surface/text/muted/line/primary."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 面包屑分页 改写自 HyperUI（MIT，© Mark Mead，https://github.com/markmead/hyperui）的 application/pagination/1.html（并参考同仓 breadcrumbs/1.html 路径结构）：分页方格与当前页高亮；去 Tailwind，组合可交互面包屑与实时条数统计。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary */
+.c-web-pagination{box-sizing:border-box;width:298px;padding:12px 14px 13px;border-radius:16px;display:grid;gap:10px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-web-pagination .pg-bc{display:flex;align-items:center;gap:4px;font-size:11.5px;color:var(--color-muted,#76756f)}
+.c-web-pagination .pg-bc button{border:0;background:none;padding:2px 4px;border-radius:5px;font:inherit;color:inherit;cursor:pointer;transition:color .18s,background-color .18s}
+.c-web-pagination .pg-bc button:hover{color:var(--color-text,#141413);background:color-mix(in srgb,var(--color-text,#141413) 6%,transparent)}
+.c-web-pagination .pg-bc button.is-cur{color:var(--color-text,#141413);font-weight:600}
+.c-web-pagination .pg-bc svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.55}
+.c-web-pagination .pg-info{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-top:.5px solid var(--color-line,rgba(0,0,0,.1));border-bottom:.5px solid var(--color-line,rgba(0,0,0,.1));font-size:11px}
+.c-web-pagination .pg-info b{font-weight:600}
+.c-web-pagination .pg-info span{color:var(--color-muted,#76756f);font-variant-numeric:tabular-nums}
+.c-web-pagination .pg-nav{display:flex;align-items:center;justify-content:center;gap:5px}
+.c-web-pagination .pg-btn,.c-web-pagination .pg-num{width:30px;height:30px;padding:0;border:0;border-radius:8px;display:grid;place-items:center;font:600 12px/1 var(--font-sans,system-ui);font-variant-numeric:tabular-nums;color:var(--color-text,#141413);background:color-mix(in srgb,var(--color-text,#141413) 4%,var(--color-surface,#fff));box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.14));cursor:pointer;transition:background-color .18s,color .18s,transform .16s,box-shadow .18s}
+.c-web-pagination .pg-btn svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.c-web-pagination .pg-btn:hover:not(:disabled),.c-web-pagination .pg-num:hover:not(.is-on){background:color-mix(in srgb,var(--color-text,#141413) 9%,var(--color-surface,#fff))}
+.c-web-pagination .pg-btn:active:not(:disabled),.c-web-pagination .pg-num:active{transform:scale(.9)}
+.c-web-pagination .pg-btn:disabled{opacity:.32;cursor:default}
+.c-web-pagination .pg-num.is-on{color:#fff;background:var(--color-primary,#0a84ff);box-shadow:0 4px 10px -4px color-mix(in srgb,var(--color-primary,#0a84ff) 70%,transparent);animation:web-pagination-pop .28s cubic-bezier(.3,1.6,.5,1)}
+.c-web-pagination button:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+@keyframes web-pagination-pop{from{transform:scale(.86)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.c-web-pagination *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-web-pagination" data-comp="web-pagination">
+  <nav class="pg-bc" aria-label="面包屑">
+    <button type="button" data-lv="0">首页</button>
+    <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5L8 6 4.5 9.5"/></svg>
+    <button type="button" data-lv="1">素材库</button>
+    <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5L8 6 4.5 9.5"/></svg>
+    <button class="is-cur" type="button" data-lv="2" aria-current="location">网页区块</button>
+  </nav>
+  <div class="pg-info"><b>网页区块</b><span>第 13 - 24 条 共 48 条</span></div>
+  <nav class="pg-nav" aria-label="分页">
+    <button class="pg-btn" type="button" data-d="-1" aria-label="上一页"><svg viewBox="0 0 16 16"><path d="M9.8 4L6 8l3.8 4"/></svg></button>
+    <button class="pg-num" type="button" data-p="1">1</button>
+    <button class="pg-num is-on" type="button" data-p="2" aria-current="page">2</button>
+    <button class="pg-num" type="button" data-p="3">3</button>
+    <button class="pg-num" type="button" data-p="4">4</button>
+    <button class="pg-btn" type="button" data-d="1" aria-label="下一页"><svg viewBox="0 0 16 16"><path d="M6.2 4L10 8l-3.8 4"/></svg></button>
+  </nav>
+</div>
+</div>
+<script data-comp>
+/* 面包屑分页：切页更新高亮、禁用态与条目范围；点面包屑切目录并回第 1 页 */
+(() => {
+  const CATS = [
+    { name: '全部内容', total: 96, per: 24 },
+    { name: '素材库', total: 64, per: 16 },
+    { name: '网页区块', total: 48, per: 12 },
+  ]
+  document.querySelectorAll('.c-web-pagination').forEach((el) => {
+    const bcs = [...el.querySelectorAll('.pg-bc button')]
+    const nums = [...el.querySelectorAll('.pg-num')]
+    const prev = el.querySelector('[data-d="-1"]'), next = el.querySelector('[data-d="1"]')
+    const title = el.querySelector('.pg-info b'), range = el.querySelector('.pg-info span')
+    let lv = 2, page = 2
+    const paint = () => {
+      const c = CATS[lv]
+      bcs.forEach((b, i) => { b.classList.toggle('is-cur', i === lv); if (i === lv) b.setAttribute('aria-current', 'location'); else b.removeAttribute('aria-current') })
+      nums.forEach((b) => { const on = Number(b.dataset.p) === page; b.classList.toggle('is-on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current') })
+      prev.disabled = page <= 1; next.disabled = page >= 4
+      title.textContent = c.name
+      range.textContent = `第 ${(page - 1) * c.per + 1} - ${page * c.per} 条 共 ${c.total} 条`
+    }
+    el.addEventListener('click', (e) => {
+      const n = e.target.closest('.pg-num'); if (n) { page = Number(n.dataset.p); return paint() }
+      const d = e.target.closest('.pg-btn'); if (d && !d.disabled) { page = Math.max(1, Math.min(4, page + Number(d.dataset.d))); return paint() }
+      const b = e.target.closest('.pg-bc button'); if (b) { lv = Number(b.dataset.lv); page = 1; return paint() }
+    })
+    el.pgSet = (l, p) => { lv = l; page = p; paint() }
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.pgSet(2, 2) },
+    loop (later) {
+      later(() => el.pgSet(2, 3), 700)
+      later(() => el.pgSet(2, 4), 1700)
+      later(() => el.pgSet(1, 1), 2800)
+      later(() => el.pgSet(2, 2), 4000)
+      later(() => DEMO.loop(later), 4800)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

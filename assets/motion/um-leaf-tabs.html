@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>叶片页签</title>
+<script type="application/json" id="meta">{"id":"um-leaf-tabs","zh":"叶片页签","en":"Leaf Tabs","cat":"nav","desc":"切换周期时，页签底片像树叶一样在空中翻转 180 度落位，下方柱图错拍伸缩","desc_en":"The active pill flips 180 degrees in 3D like a leaf while seven bars spring to the new range","needs":"js","play":"press","hint":"点页签","hint_en":"Switch tab","source":{"name":"UI Moments","url":"https://github.com/guanmo-ai/ui-moments/blob/main/gallery/originals/index.html","license":"MIT","author":"2026 guanmo-ai"},"prompt":"叶片页签：上方 4 列等宽（每格 52×34、圆角 12px 槽底、260px 透视）放置「日、周、月、年」页签；切换时高亮滑片按方向在 460ms 内沿 Y 轴翻转 ±180° 并轻浮（translateZ 14px、scaleY 1.08、亮度压暗至 0.82）落到新项。下方 7 根 14px 宽趋势柱按 28ms 错拍弹性（550ms）切换高度，最高柱以满饱和主色突出。支持键盘左右键切换。颜色读 --color-surface / --color-text / --color-muted / --color-line / --color-primary，减少动效直接切位。","prompt_en":"Leaf tabs: four 52x34 tabs (day, week, month, year) inside a 12px-radius track with 260px perspective. Switching flips the surface pill +/-180 deg along Y over 460ms with a 14px Z lift, 1.08 scaleY, and .82 brightness midpoint. Below, seven 14px trend bars spring to new heights (550ms, 28ms stagger), highlighting the peak at 100% --color-primary. Supports arrow keys. Reads --color-surface / --color-text / --color-muted / --color-line / --color-primary; reduced motion snaps."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 叶片页签：改写自 UI Moments（MIT，© 2026 guanmo-ai，https://github.com/guanmo-ai/ui-moments）的 gallery/originals/index.html（#leaf-tabs）：保留 260px 透视 180° 翻转叶片与 7 柱 28ms 错拍弹簧数值，改为中文周期并接设计变量。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary */
+.c-um-leaf-tabs{--lt-acc:var(--color-primary,#0a84ff);--lt-rail:color-mix(in srgb,var(--color-text,#141413) 11%,transparent);--lt-sp:cubic-bezier(.3,1.45,.5,1);display:grid;gap:14px;justify-items:center;font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-um-leaf-tabs .lt-tabs{position:relative;display:grid;grid-template-columns:repeat(4,52px);padding:3px;border-radius:12px;background:var(--lt-rail);box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.08));perspective:260px}
+.c-um-leaf-tabs .lt-leaf{position:absolute;top:3px;left:3px;width:52px;height:34px;border-radius:9px;background:var(--color-surface,#fff);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 0 0 .5px var(--color-line,rgba(0,0,0,.09)),0 1px 2px rgba(0,0,0,.1),0 6px 18px rgba(0,0,0,.12);transform:translateX(calc(var(--lt-i,1) * 52px));backface-visibility:visible;pointer-events:none}
+.c-um-leaf-tabs [role="tab"]{position:relative;height:34px;padding:0;border:0;border-radius:9px;background:none;color:var(--color-muted,#76756f);font:560 13px/1 var(--font-sans,system-ui);cursor:pointer;transition:color .25s .08s,transform .12s}
+.c-um-leaf-tabs [role="tab"]:active{transform:scale(.93)}
+.c-um-leaf-tabs [role="tab"][aria-selected="true"]{color:var(--color-text,#141413);font-weight:650}
+.c-um-leaf-tabs [role="tab"]:focus-visible{outline:2px solid var(--lt-acc);outline-offset:-2px}
+.c-um-leaf-tabs .lt-bars{display:flex;align-items:flex-end;gap:8px;height:60px}
+.c-um-leaf-tabs .lt-bars i{width:14px;height:var(--h,20px);border-radius:4px 4px 2px 2px;background:color-mix(in srgb,var(--lt-acc) var(--tone,45%),transparent);transition:height .55s var(--lt-sp),background .4s;transition-delay:calc(var(--i) * 28ms)}
+@media (prefers-reduced-motion:reduce){.c-um-leaf-tabs *{transition-duration:0s!important;transition-delay:0s!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-um-leaf-tabs" data-comp="um-leaf-tabs" data-idx="1">
+  <div class="lt-tabs" role="tablist" aria-label="周期趋势">
+    <span class="lt-leaf" style="--lt-i:1" aria-hidden="true"></span>
+    <button type="button" role="tab" data-i="0" aria-selected="false" tabindex="-1">日</button>
+    <button type="button" role="tab" data-i="1" aria-selected="true" tabindex="0">周</button>
+    <button type="button" role="tab" data-i="2" aria-selected="false" tabindex="-1">月</button>
+    <button type="button" role="tab" data-i="3" aria-selected="false" tabindex="-1">年</button>
+  </div>
+  <div class="lt-bars" role="tabpanel" aria-label="本周趋势"><i style="--i:0;--h:28px;--tone:50%"></i><i style="--i:1;--h:39px;--tone:58%"></i><i style="--i:2;--h:34px;--tone:54%"></i><i style="--i:3;--h:45px;--tone:62%"></i><i style="--i:4;--h:39px;--tone:58%"></i><i style="--i:5;--h:50px;--tone:100%"></i><i style="--i:6;--h:34px;--tone:54%"></i></div>
+</div>
+</div>
+<script data-comp>
+/* 叶片页签逻辑：切换周期驱动 3D 翻叶动画与 7 根柱状图错拍弹性更新 */
+(() => {
+  const rm = matchMedia('(prefers-reduced-motion: reduce)')
+  const ok = () => !rm.matches && !document.documentElement.classList.contains('paused')
+  const DATA = [[2,4,3,6,5,3,4],[5,7,6,8,7,9,6],[3,5,8,6,9,7,10],[4,6,5,7,8,9,10]]
+  const NAMES = ['当日趋势', '本周趋势', '本月趋势', '年度趋势']
+  document.querySelectorAll('.c-um-leaf-tabs').forEach((el) => {
+    const tabs = el.querySelector('.lt-tabs')
+    const leaf = el.querySelector('.lt-leaf')
+    const panel = el.querySelector('.lt-bars')
+    const btns = [...el.querySelectorAll('[role="tab"]')]
+    const bars = [...panel.children]
+    let idx = 1, flip = null
+    const paint = () => {
+      const s = DATA[idx], peak = Math.max(...s)
+      bars.forEach((b, i) => {
+        b.style.setProperty('--h', Math.round(s[i] / 10 * 56) + 'px')
+        b.style.setProperty('--tone', s[i] === peak ? '100%' : `${30 + s[i] * 4}%`)
+      })
+      panel.setAttribute('aria-label', NAMES[idx])
+    }
+    el.ltGo = (next, anim = true, focus = false) => {
+      next = ((next % btns.length) + btns.length) % btns.length
+      const prev = idx
+      btns.forEach((b, i) => { b.setAttribute('aria-selected', String(i === next)); b.tabIndex = i === next ? 0 : -1 })
+      if (focus) btns[next].focus()
+      idx = next; el.dataset.idx = String(next)
+      leaf.style.setProperty('--lt-i', next)
+      flip?.cancel()
+      if (anim && prev !== next && ok()) {
+        const w = btns[0].offsetWidth || 52, from = prev * w, to = next * w, turn = next > prev ? -180 : 180
+        flip = leaf.animate([
+          { transform: `translateX(${from}px) rotateY(0deg)`, filter: 'brightness(1)' },
+          { transform: `translateX(${(from + to) / 2}px) translateZ(14px) rotateY(${turn / 2}deg) scaleY(1.08)`, filter: 'brightness(.82)', offset: .5 },
+          { transform: `translateX(${to}px) rotateY(${turn}deg)`, filter: 'brightness(1)' },
+        ], { duration: 460, easing: 'cubic-bezier(.45,.05,.25,1)' })
+      }
+      paint()
+    }
+    el.ltStop = () => { flip?.cancel() }
+    tabs.addEventListener('click', (e) => {
+      const b = e.target.closest('[role="tab"]')
+      if (b) el.ltGo(btns.indexOf(b), true)
+    })
+    tabs.addEventListener('keydown', (e) => {
+      const next = { ArrowRight: idx + 1, ArrowLeft: idx - 1, Home: 0, End: btns.length - 1 }[e.key]
+      if (next === undefined) return
+      e.preventDefault()
+      el.ltGo(next, true, true)
+    })
+    paint()
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.ltGo(1, false) },
+    loop (later) {
+      later(() => el.ltGo(3, true), 700)
+      later(() => el.ltGo(0, true), 2300)
+      later(() => el.ltGo(1, true), 3900)
+      later(() => DEMO.loop(later), 4700)
+    },
+    stop () { el.ltStop() },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

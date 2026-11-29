@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>签到日历</title>
+<script type="application/json" id="meta">{"id":"mp-checkin","zh":"签到日历","en":"Check-in Strip","cat":"shop","desc":"七天连续签到条，点一下今天打勾亮起，连续天数往上滚一格","desc_en":"Seven-day check-in strip; tapping marks today done and rolls the streak up","needs":"css","play":"press","hint":"点签到","hint_en":"Check in","source":null,"prompt":"七天连续签到卡片，纯 CSS（label 包 checkbox）：宽 298px、圆角 16px。顶部显示「已连续签到」和垂直滚动切换的 3→4 天数，右侧提示今日可得积分；中间 7 列圆角格，前 3 天带 --color-primary 对勾，第 4 天「今天」加描边高亮，第 7 天放 --color-warning 礼盒；底部「立即签到」主色按钮。点击后第 4 天弹亮成实心主色对勾，浮出 +10 提示，按钮变为 --color-success「今日已签到」。","prompt_en":"Seven-day check-in card in pure CSS (label + checkbox), 298px wide, 16px radius. Header displays a streak counter rolling vertically from 3 to 4 days plus a reward pill. Seven daily tiles show 3 done checkmarks, an outlined Today tile, and a Day 7 --color-warning gift. Tapping fills Today in --color-primary with a spring check, floats a +10 tag, and turns the CTA --color-success."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 签到日历：纯 CSS（checkbox 控制今日签到、连签天数滚轮与 +10 飘字）。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-warning / --color-success */
+.c-mp-checkin{box-sizing:border-box;position:relative;display:grid;gap:10px;width:298px;padding:11px 12px 12px;border-radius:16px;cursor:pointer;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-mp-checkin input{position:absolute;opacity:0;pointer-events:none}
+.c-mp-checkin .ck-hd{display:flex;align-items:center;justify-content:space-between}
+.c-mp-checkin .ck-streak{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600}
+.c-mp-checkin .ck-num{display:inline-block;height:18px;overflow:hidden;color:var(--color-primary,#0a84ff);font-size:16px;font-weight:700;line-height:18px;font-variant-numeric:tabular-nums}
+.c-mp-checkin .ck-num i{display:block;font-style:normal;transition:transform .42s cubic-bezier(.3,1.5,.5,1)}
+.c-mp-checkin input:checked~.ck-hd .ck-num i{transform:translateY(-18px)}
+.c-mp-checkin .ck-sub{position:relative;padding:2px 8px;border-radius:9px;font-size:10.5px;font-weight:600;color:color-mix(in srgb,var(--color-warning,#ffb340) 68%,var(--color-text,#141413));background:color-mix(in srgb,var(--color-warning,#ffb340) 18%,transparent)}
+.c-mp-checkin .ck-sub::after{content:"今日 +10 分"}
+.c-mp-checkin input:checked~.ck-hd .ck-sub{color:var(--color-success,#30b35a);background:color-mix(in srgb,var(--color-success,#30b35a) 15%,transparent)}
+.c-mp-checkin input:checked~.ck-hd .ck-sub::after{content:"已领 +10 分"}
+.c-mp-checkin .ck-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.c-mp-checkin .ck-day{position:relative;height:56px;border-radius:10px;display:grid;place-content:center;justify-items:center;gap:4px;background:color-mix(in srgb,var(--color-text,#141413) 5%,transparent);transition:background-color .24s,box-shadow .24s,transform .36s cubic-bezier(.3,1.6,.5,1)}
+.c-mp-checkin .ck-day b{font-size:10px;font-weight:600;color:var(--color-muted,#76756f);font-variant-numeric:tabular-nums}
+.c-mp-checkin .ck-day small{font-size:9.5px;color:var(--color-muted,#76756f)}
+.c-mp-checkin .ck-ico{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:9.5px;font-weight:700;background:color-mix(in srgb,var(--color-text,#141413) 7%,transparent);color:var(--color-muted,#76756f);transition:background-color .24s,color .24s,transform .4s cubic-bezier(.3,1.7,.5,1)}
+.c-mp-checkin .ck-ico svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+.c-mp-checkin .ck-day.is-done{background:color-mix(in srgb,var(--color-primary,#0a84ff) 11%,transparent)}
+.c-mp-checkin .ck-day.is-done .ck-ico{background:var(--color-primary,#0a84ff);color:#fff}
+.c-mp-checkin .ck-day.is-done small{color:var(--color-primary,#0a84ff)}
+.c-mp-checkin .ck-day.is-today{box-shadow:inset 0 0 0 1.5px var(--color-primary,#0a84ff);background:color-mix(in srgb,var(--color-primary,#0a84ff) 8%,transparent)}
+.c-mp-checkin .ck-day.is-today .ck-ico{background:color-mix(in srgb,var(--color-primary,#0a84ff) 16%,transparent);color:var(--color-primary,#0a84ff)}
+.c-mp-checkin .ck-day.is-today small{color:var(--color-primary,#0a84ff);font-weight:600}
+.c-mp-checkin .ck-day.is-today .ck-chk{display:none}
+.c-mp-checkin .ck-day.is-gift{background:color-mix(in srgb,var(--color-warning,#ffb340) 14%,transparent)}
+.c-mp-checkin .ck-day.is-gift .ck-ico{background:var(--color-warning,#ffb340);color:#fff}
+.c-mp-checkin .ck-day.is-gift small{color:color-mix(in srgb,var(--color-warning,#ffb340) 68%,var(--color-text,#141413));font-weight:600}
+.c-mp-checkin .ck-pop{position:absolute;top:-6px;font-size:10px;font-weight:700;color:var(--color-primary,#0a84ff);opacity:0;pointer-events:none}
+.c-mp-checkin input:checked~.ck-grid .ck-day.is-today{background:var(--color-primary,#0a84ff);box-shadow:0 4px 12px -4px color-mix(in srgb,var(--color-primary,#0a84ff) 65%,transparent)}
+.c-mp-checkin input:checked~.ck-grid .ck-day.is-today .ck-ico{background:#fff;color:var(--color-primary,#0a84ff);animation:mp-checkin-pop .45s cubic-bezier(.3,1.7,.5,1)}
+.c-mp-checkin input:checked~.ck-grid .ck-day.is-today .ck-plus{display:none}
+.c-mp-checkin input:checked~.ck-grid .ck-day.is-today .ck-chk{display:block}
+.c-mp-checkin input:checked~.ck-grid .ck-day.is-today small{color:#fff}
+.c-mp-checkin input:checked~.ck-grid .ck-day.is-today .ck-pop{animation:mp-checkin-fly .65s cubic-bezier(.2,.8,.3,1)}
+.c-mp-checkin .ck-cta{height:32px;border-radius:16px;display:grid;place-items:center;font-size:12.5px;font-weight:600;color:#fff;background:var(--color-primary,#0a84ff);transition:background-color .24s,transform .18s}
+.c-mp-checkin .ck-cta::after{content:"立即签到领 10 积分"}
+.c-mp-checkin:active .ck-cta,.c-mp-checkin.is-press .ck-cta{transform:scale(.97)}
+.c-mp-checkin input:checked~.ck-cta{background:var(--color-success,#30b35a)}
+.c-mp-checkin input:checked~.ck-cta::after{content:"今日已签到 明天 +15 积分"}
+.c-mp-checkin input:focus-visible~.ck-cta{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+@keyframes mp-checkin-pop{0%{transform:scale(.5)}65%{transform:scale(1.18)}100%{transform:scale(1)}}
+@keyframes mp-checkin-fly{0%{opacity:0;transform:translateY(4px)}30%{opacity:1;transform:translateY(-6px)}100%{opacity:0;transform:translateY(-15px)}}
+@media (prefers-reduced-motion:reduce){.c-mp-checkin *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<label class="c-mp-checkin" data-comp="mp-checkin">
+  <input type="checkbox" checked aria-label="今日签到">
+  <span class="ck-hd"><span class="ck-streak">已连续签到<span class="ck-num"><i>3</i><i>4</i></span>天</span><span class="ck-sub"></span></span>
+  <span class="ck-grid">
+    <span class="ck-day is-done"><span class="ck-ico"><svg viewBox="0 0 16 16"><path d="M3.5 8.5 6.8 11.8 12.8 4.8"/></svg></span><small>1天</small></span>
+    <span class="ck-day is-done"><span class="ck-ico"><svg viewBox="0 0 16 16"><path d="M3.5 8.5 6.8 11.8 12.8 4.8"/></svg></span><small>2天</small></span>
+    <span class="ck-day is-done"><span class="ck-ico"><svg viewBox="0 0 16 16"><path d="M3.5 8.5 6.8 11.8 12.8 4.8"/></svg></span><small>3天</small></span>
+    <span class="ck-day is-today"><span class="ck-pop">+10</span><span class="ck-ico"><b class="ck-plus">+10</b><svg class="ck-chk" viewBox="0 0 16 16"><path d="M3.5 8.5 6.8 11.8 12.8 4.8"/></svg></span><small>今天</small></span>
+    <span class="ck-day"><span class="ck-ico">+15</span><small>5天</small></span>
+    <span class="ck-day"><span class="ck-ico">+15</span><small>6天</small></span>
+    <span class="ck-day is-gift"><span class="ck-ico"><svg viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="6.5" rx="1"/><path d="M2.5 5h11v2h-11zM8 5v8.5M6 5c-1-1.5 0-2.5 2-1 2-1.5 3-.5 2 1"/></svg></span><small>礼盒</small></span>
+  </span>
+  <span class="ck-cta"></span>
+</label>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const box = el.querySelector('input')
+  const tap = (later, to) => { el.classList.add('is-press'); later(() => { el.classList.remove('is-press'); box.checked = to }, 120) }
+  const DEMO = {
+    settle () { box.checked = true },
+    loop (later) {
+      box.checked = false
+      later(() => tap(later, true), 750)
+      later(() => tap(later, false), 2550)
+      later(() => DEMO.loop(later), 4000)
+    },
+    stop () { el.classList.remove('is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

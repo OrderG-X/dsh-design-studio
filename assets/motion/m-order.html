@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>订单卡片</title>
+<script type="application/json" id="meta">{"id":"m-order","zh":"订单卡片","en":"Order Card","cat":"shop","desc":"待付款带倒计时；付完款变成制作进度","desc_en":"Counts down while unpaid; paying turns it into a progress tracker","needs":"js","play":"press","hint":"点付款","hint_en":"Tap pay","source":{"name":"TDesign 零售模板","url":"https://github.com/Tencent/tdesign-miniprogram-starter-retail/blob/main/pages/order/components/order-card/index.wxss","license":"MIT","author":"2021-present TDesign"},"prompt":"订单卡片：宽 292px、圆角 16px。顶部一行门店名和右侧状态；中间 48px 商品缩略图、名称、规格与数量、右对齐价格；下面「实付」合计。待付款时状态用 --color-danger 带 15 分钟倒计时，底部「取消订单」描边和「立即付款」实心两个胶囊；付款后状态换成 --color-success「制作中」，按钮区换成三步进度（已下单、制作中、可取餐），进度线从左往右长出来。","prompt_en":"Order card, 292px, 16px radius: store and status on top; 48px thumbnail, name, spec and quantity, right-aligned price; then the total. Unpaid: --color-danger status with a 15-minute countdown and two pills, outlined Cancel and filled Pay. Paid: --color-success status and a three-step tracker (ordered, making, ready) whose line grows left to right."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 订单卡片：版式改写自 TDesign 小程序零售模板（MIT，© 2021-present TDesign，https://github.com/Tencent/tdesign-miniprogram-starter-retail）的 order-card：门店和状态、商品行、操作区的层次。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-danger / --color-success */
+.c-m-order{box-sizing:border-box;width:292px;padding:11px 14px 12px;border-radius:16px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-m-order .od-hd{display:flex;justify-content:space-between;align-items:center;font-size:12.5px}
+.c-m-order .od-hd b{font-weight:600}
+.c-m-order .od-hd b::after{content:"";display:inline-block;width:5px;height:5px;margin-left:5px;border:solid var(--color-muted,#76756f);border-width:1.4px 1.4px 0 0;transform:rotate(45deg) translateY(-1px)}
+.c-m-order .od-st{color:var(--color-danger,#ff375f);font-weight:600;font-variant-numeric:tabular-nums}
+.c-m-order.is-paid .od-st{color:var(--color-success,#30b35a)}
+.c-m-order .od-item{display:flex;gap:10px;margin-top:10px}
+.c-m-order .od-pic{flex:none;width:46px;height:46px;border-radius:10px;background:radial-gradient(circle at 50% 62%,#f6e3b4 0 24%,#c98f3e 25% 31%,transparent 32%),linear-gradient(160deg,#fdf6e7,#eadfc4)}
+.c-m-order .od-info{flex:1;display:grid;align-content:center;gap:4px}
+.c-m-order .od-info strong{font-size:13.5px;font-weight:600}
+.c-m-order .od-info span{font-size:11.5px;color:var(--color-muted,#76756f)}
+.c-m-order .od-price{display:grid;align-content:center;justify-items:end;gap:4px;font-size:13px;font-variant-numeric:tabular-nums}
+.c-m-order .od-price span{font-size:11.5px;color:var(--color-muted,#76756f)}
+.c-m-order .od-sum{text-align:right;margin-top:6px;font-size:12px;color:var(--color-muted,#76756f)}
+.c-m-order .od-sum b{margin-left:3px;font-size:16px;color:var(--color-text,#141413);font-variant-numeric:tabular-nums}
+.c-m-order .od-foot{position:relative;height:36px;margin-top:8px}
+.c-m-order .od-acts,.c-m-order .od-prog{position:absolute;inset:0;transition:opacity .3s,transform .45s cubic-bezier(.3,1.4,.5,1),visibility .3s}
+.c-m-order .od-acts{display:flex;justify-content:flex-end;align-items:center;gap:8px}
+.c-m-order button{height:30px;padding:0 14px;border:0;border-radius:15px;font:600 12px/1 var(--font-sans,system-ui);cursor:pointer;transition:transform .2s}
+.c-m-order button:active{transform:scale(.94)}
+.c-m-order button:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+.c-m-order .od-cancel{color:var(--color-text,#141413);background:none;box-shadow:inset 0 0 0 1px var(--color-line,rgba(0,0,0,.14))}
+.c-m-order .od-pay{color:#fff;background:var(--color-primary,#0a84ff)}
+.c-m-order .od-prog{display:grid;grid-template-columns:repeat(3,1fr);align-content:center;visibility:hidden;opacity:0;transform:translateY(8px)}
+.c-m-order .od-prog span{position:relative;display:grid;justify-items:center;gap:5px;font-size:11px;color:var(--color-muted,#76756f)}
+.c-m-order .od-prog span::before{content:"";width:9px;height:9px;border-radius:50%;background:color-mix(in srgb,var(--color-text,#141413) 18%,var(--color-surface,#fff));z-index:1}
+.c-m-order .od-prog span+span::after{content:"";position:absolute;top:3.5px;right:calc(50% + 4px);width:calc(100% - 8px);height:2px;background:color-mix(in srgb,var(--color-text,#141413) 12%,transparent)}
+.c-m-order .od-prog span.on{color:var(--color-text,#141413);font-weight:600}
+.c-m-order .od-prog span.on::before{background:var(--color-success,#30b35a)}
+.c-m-order .od-prog span.on+span.on::after,.c-m-order .od-prog span.on:nth-child(2)::after{background:var(--color-success,#30b35a);transform-origin:left;animation:m-order-grow .6s .2s cubic-bezier(.3,.7,.3,1) backwards}
+.c-m-order.is-paid .od-acts{visibility:hidden;opacity:0;transform:translateY(-8px)}
+.c-m-order.is-paid .od-prog{visibility:visible;opacity:1;transform:none}
+@keyframes m-order-grow{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.c-m-order *,.c-m-order *::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-m-order" data-comp="m-order">
+  <div class="od-hd"><b>山岚茶铺</b><span class="od-st" aria-live="polite">待付款 14:59</span></div>
+  <div class="od-item"><i class="od-pic"></i><div class="od-info"><strong>桂花乌龙奶茶</strong><span>大杯，少糖，去冰</span></div><div class="od-price">¥21<span>x2</span></div></div>
+  <div class="od-sum">实付<b>¥42</b></div>
+  <div class="od-foot"><div class="od-acts"><button class="od-cancel" type="button">取消订单</button><button class="od-pay" type="button">立即付款</button></div><div class="od-prog"><span>已下单</span><span>制作中</span><span>可取餐</span></div></div>
+</div>
+</div>
+<script data-comp>
+/* 订单卡片：待付款走 15 分钟倒计时；点付款切到制作进度；点进度区回到待付款（演示用） */
+(() => {
+  document.querySelectorAll('.c-m-order').forEach((el) => {
+    const st = el.querySelector('.od-st'); const steps = el.querySelectorAll('.od-prog span'); let left = 899
+    const label = () => { if (!el.classList.contains('is-paid')) st.textContent = '待付款 ' + String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0') }
+    el.odSet = (paid) => { el.classList.toggle('is-paid', paid); steps.forEach((s, i) => s.classList.toggle('on', paid && i < 2)); if (paid) st.textContent = '制作中'; else { left = 899; label() } }
+    setInterval(() => { if (!el.odHold && !el.classList.contains('is-paid') && left > 0) { left -= 1; label() } }, 1000)
+    el.querySelector('.od-pay').addEventListener('click', () => el.odSet(true))
+    el.querySelector('.od-prog').addEventListener('click', () => el.odSet(false))
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.odHold = true; el.odSet(false) },
+    loop (later) { el.odHold = false; later(() => el.odSet(true), 1400); later(() => el.odSet(false), 4600); later(() => DEMO.loop(later), 5400) },
+    stop () { el.odHold = true }, // 鼠标进来或暂停：画面里什么都别自己变
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

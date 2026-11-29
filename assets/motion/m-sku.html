@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>规格选择</title>
+<script type="application/json" id="meta">{"id":"m-sku","zh":"规格选择","en":"SKU Picker","cat":"shop","desc":"选杯型和甜度，加减数量，价钱跟着变","desc_en":"Pick size and sweetness, step the quantity, the price follows","needs":"js","play":"press","hint":"点一点","hint_en":"Tap","source":{"name":"TDesign 零售模板","url":"https://github.com/Tencent/tdesign-miniprogram-starter-retail/blob/main/pages/goods/details/components/goods-specs-popup/index.wxml","license":"MIT","author":"2021-present TDesign"},"prompt":"商品规格面板：顶部 44px 商品缩略图、价格（--color-danger，数字变化时轻弹一下）和「已选」一行；中间两组胶囊选项（26px 高），选中是 --color-primary 浅底加描边，缺货项变灰划线、不能点；底部左边数量步进器（− 数字 +，到 1 时减号变灰），右边主色「加入购物车 ¥合计」按钮。改选项或数量时价格和合计实时更新。","prompt_en":"SKU panel: 44px thumbnail, price in --color-danger (pops on change) and a selected-spec line; two rows of 26px pill options, chosen one gets a --color-primary tint and border, sold-out is grayed and struck; bottom: stepper (minus dims at 1) and a primary Add to cart button with the total. Price and total update live on any change."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 规格选择：改写自 TDesign 小程序零售模板（MIT，© 2021-present TDesign，https://github.com/Tencent/tdesign-miniprogram-starter-retail）的 goods-specs-popup：结构、已选规格行、缺货禁用。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-danger */
+.c-m-sku{box-sizing:border-box;width:300px;padding:10px 12px;border-radius:18px;display:grid;gap:7px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-m-sku .sk-top{display:flex;gap:10px;align-items:flex-end}
+.c-m-sku .sk-pic{flex:none;width:42px;height:42px;border-radius:10px;background:radial-gradient(circle at 50% 62%,#f6e3b4 0 24%,#c98f3e 25% 31%,transparent 32%),linear-gradient(160deg,#fdf6e7,#eadfc4)}
+.c-m-sku .sk-price{font-size:19px;font-weight:700;line-height:22px;color:var(--color-danger,#ff375f);font-variant-numeric:tabular-nums}
+.c-m-sku .sk-price small{font-size:12px}
+.c-m-sku .sk-price.is-pop{animation:m-sku-pop .35s cubic-bezier(.3,1.7,.5,1)}
+.c-m-sku .sk-sel{font-size:11.5px;color:var(--color-muted,#76756f)}
+.c-m-sku .sk-row{display:flex;align-items:center;gap:6px}
+.c-m-sku .sk-row b{width:30px;font-size:12px;font-weight:600}
+.c-m-sku button{font:inherit;color:inherit;border:0;cursor:pointer}
+.c-m-sku .sk-opt{height:26px;padding:0 12px;border-radius:13px;font-size:12px;background:color-mix(in srgb,var(--color-text,#141413) 6%,transparent);box-shadow:inset 0 0 0 1px transparent;transition:background-color .2s,box-shadow .2s,transform .2s}
+.c-m-sku .sk-opt:active{transform:scale(.94)}
+.c-m-sku .sk-opt[aria-pressed=true]{background:color-mix(in srgb,var(--color-primary,#0a84ff) 13%,transparent);box-shadow:inset 0 0 0 1px var(--color-primary,#0a84ff);color:var(--color-primary,#0a84ff);font-weight:600}
+.c-m-sku .sk-opt:disabled{color:color-mix(in srgb,var(--color-muted,#76756f) 60%,transparent);text-decoration:line-through;cursor:default;transform:none}
+.c-m-sku .sk-foot{display:flex;align-items:center;gap:10px;margin-top:1px}
+.c-m-sku .sk-step{display:flex;align-items:center;height:30px;border-radius:15px;background:color-mix(in srgb,var(--color-text,#141413) 6%,transparent)}
+.c-m-sku .sk-step button{width:30px;height:30px;border-radius:50%;background:none;font-size:17px;line-height:1}
+.c-m-sku .sk-step button:disabled{opacity:.3;cursor:default}
+.c-m-sku .sk-step output{min-width:18px;text-align:center;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.c-m-sku .sk-add{flex:1;height:32px;border-radius:16px;font-size:13px;font-weight:600;color:#fff;background:var(--color-primary,#0a84ff);transition:transform .2s}
+.c-m-sku .sk-add:active{transform:scale(.97)}
+.c-m-sku button:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+@keyframes m-sku-pop{from{transform:scale(1.18)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.c-m-sku *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-m-sku" data-comp="m-sku">
+  <div class="sk-top"><i class="sk-pic"></i><div><div class="sk-price"><small>¥</small><span>18</span></div><div class="sk-sel">已选：中杯，少糖</div></div></div>
+  <div class="sk-row" data-group="杯型"><b>杯型</b><button class="sk-opt" type="button" data-price="18" aria-pressed="true">中杯</button><button class="sk-opt" type="button" data-price="21" aria-pressed="false">大杯</button><button class="sk-opt" type="button" data-price="24" disabled>超大杯</button></div>
+  <div class="sk-row" data-group="甜度"><b>甜度</b><button class="sk-opt" type="button" aria-pressed="false">全糖</button><button class="sk-opt" type="button" aria-pressed="true">少糖</button><button class="sk-opt" type="button" aria-pressed="false">无糖</button></div>
+  <div class="sk-foot"><div class="sk-step"><button type="button" data-d="-1" aria-label="减一杯" disabled>−</button><output>1</output><button type="button" data-d="1" aria-label="加一杯">+</button></div><button class="sk-add" type="button">加入购物车 ¥18</button></div>
+</div>
+</div>
+<script data-comp>
+/* 规格选择：每组单选，价格 = 杯型单价，合计 = 单价 × 数量（1–9） */
+(() => {
+  document.querySelectorAll('.c-m-sku').forEach((el) => {
+    const price = el.querySelector('.sk-price'); const out = el.querySelector('output'); const minus = el.querySelector('[data-d="-1"]')
+    let n = 1
+    const paint = () => {
+      const unit = Number(el.querySelector('[data-price][aria-pressed=true]').dataset.price)
+      const picked = [...el.querySelectorAll('.sk-opt[aria-pressed=true]')].map((b) => b.textContent)
+      el.querySelector('.sk-sel').textContent = '已选：' + picked.join('，')
+      price.querySelector('span').textContent = unit; out.textContent = n; minus.disabled = n <= 1
+      el.querySelector('.sk-add').textContent = '加入购物车 ¥' + unit * n
+      price.classList.remove('is-pop'); void price.offsetWidth; price.classList.add('is-pop')
+    }
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b || b.disabled) return
+      if (b.classList.contains('sk-opt')) b.parentNode.querySelectorAll('.sk-opt').forEach((x) => !x.disabled && x.setAttribute('aria-pressed', x === b))
+      else if (b.dataset.d) n = Math.max(1, Math.min(9, n + Number(b.dataset.d)))
+      else return
+      paint()
+    })
+    el.skReset = () => { n = 1; const o = el.querySelectorAll('.sk-opt'); [0, 4].forEach((i) => o[i].click()) }
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const opts = el.querySelectorAll('.sk-opt'); const plus = el.querySelector('[data-d="1"]')
+  const DEMO = {
+    settle () { el.skReset(); opts[1].click(); plus.click() },
+    loop (later) { later(() => opts[1].click(), 500); later(() => opts[5].click(), 1400); later(() => plus.click(), 2300); later(() => el.skReset(), 4000); later(() => DEMO.loop(later), 4600) },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>
