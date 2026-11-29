@@ -4150,6 +4150,8 @@ try {
   await clickIn('menu.html', 'a.go')
   await until("!!document.querySelector('.dd-edbar button')",3000)
   check('编辑元素只收集草稿，链接没有跳转', await page("document.querySelector('.ddp-stage').dataset.mode==='element-edit' && !!document.querySelector('iframe.cur[src*=\"menu.html\"]')") && requestsBeforePick===llmLog.length)
+  const pickBar = await page("(()=>{const b=document.querySelector('.dd-edbar .dd-bt:not(.ghost)');return {text:b.textContent,over:b.scrollWidth-b.clientWidth}})()")
+  check('选了元素：按钮写「加入对话（1）」，字没被挤出按钮', /^加入对话（1）$/.test(pickBar.text) && pickBar.over <= 1, JSON.stringify(pickBar))
   await page("document.querySelector('.dd-edbar button').click()")
   await sleep(800)
   const pq = await page(`(() => { const c = [...document.querySelectorAll('[data-composer-chip="dsh-design-studio"]')]; const last = c[c.length - 1]; const r = last && last.getBoundingClientRect(); return { n: c.length, h: r ? Math.round(r.height) : 0, x: r ? r.x + r.width / 2 : 0, y: r ? r.y + r.height / 2 : 0, text: last ? (last.querySelector('[aria-hidden]') ? last.innerText.replace(last.querySelector('[aria-hidden]').textContent, '') : last.innerText).trim() : '', mark: last && last.querySelector('[aria-hidden]') ? getComputedStyle(last.querySelector('[aria-hidden]')).fontSize : '', quotes: document.querySelectorAll('[data-composer-quote]').length, all: ${composerText}, vis: ${composerVisible} } })()`)
