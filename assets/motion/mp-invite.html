@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>邀请海报</title>
+<script type="application/json" id="meta">{"id":"mp-invite","zh":"邀请海报","en":"Invite Poster","cat":"shop","desc":"分享邀请海报带示意二维码，点下方色点换皮肤或保存","desc_en":"Shareable invite poster with a sample code; switch themes or tap Save","needs":"css","play":"press","hint":"试试换色","hint_en":"Try colors","source":null,"prompt":"邀请海报卡片，纯 CSS（form 内 3 个 radio 切主题 + 1 个 checkbox 切保存）：宽 294px、圆角 16px。上部海报画面含「好友专享礼」徽标、「邀好友各得 ¥15」主标题、虚构邀请人信息和右侧 64×64 白底不可扫几何方块占位码；下部 --color-surface 工具栏左放蓝、橙、绿三枚皮肤圆点，右放「保存海报」胶囊按钮，点击变为 --color-success「已存相册」。","prompt_en":"Invite poster card in pure CSS (3 radios for theme + 1 checkbox for Save), 294px wide, 16px radius. Top poster features a perk pill, ¥15 referral headline, fictional inviter tag, and a non-scannable 64x64 geometric block code placeholder. Bottom --color-surface toolbar holds 3 color swatches and a Save Poster button turning --color-success Saved."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 邀请海报：纯 CSS（3 套海报渐变皮肤 + 不可扫方块码占位 + 保存反馈）。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-warning / --color-success */
+.c-mp-invite{box-sizing:border-box;width:294px;border-radius:16px;overflow:hidden;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-mp-invite input{position:absolute;opacity:0;pointer-events:none}
+.c-mp-invite .iv-poster{position:relative;padding:13px 14px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;color:#fff;background:radial-gradient(110% 100% at 100% 0%,rgba(255,255,255,.26),transparent 58%),linear-gradient(135deg,var(--color-primary,#0a84ff),color-mix(in srgb,var(--color-primary,#0a84ff) 62%,#0f2966));transition:background .3s}
+.c-mp-invite:has(input[value="2"]:checked) .iv-poster{background:radial-gradient(110% 100% at 100% 0%,rgba(255,245,210,.28),transparent 58%),linear-gradient(135deg,#f08c2b,#c94a38)}
+.c-mp-invite:has(input[value="3"]:checked) .iv-poster{background:radial-gradient(110% 100% at 100% 0%,rgba(220,255,235,.26),transparent 58%),linear-gradient(135deg,#2bb673,#156b52)}
+.c-mp-invite .iv-copy{flex:1;min-width:0;display:grid;gap:5px}
+.c-mp-invite .iv-pill{justify-self:start;padding:2px 7px;border-radius:8px;font-size:10px;font-weight:700;background:rgba(255,255,255,.22)}
+.c-mp-invite .iv-title{font-size:16.5px;line-height:1.18;font-weight:800;letter-spacing:.01em}
+.c-mp-invite .iv-user{display:inline-flex;align-items:center;gap:5px;font-size:11px;opacity:.92}
+.c-mp-invite .iv-av{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:10px;font-weight:700;background:rgba(255,255,255,.26)}
+.c-mp-invite .iv-code{flex:none;width:64px;padding:6px;box-sizing:border-box;border-radius:11px;background:#fff;box-shadow:0 6px 14px -6px rgba(0,0,0,.35);display:grid;justify-items:center;gap:3px}
+.c-mp-invite .iv-grid{width:44px;height:44px;display:grid;grid-template-columns:repeat(4,1fr);gap:3px}
+.c-mp-invite .iv-grid i{display:block;border-radius:2.5px;background:#26262a}
+.c-mp-invite .iv-grid i.m{opacity:.22}
+.c-mp-invite .iv-grid i.a{background:var(--color-primary,#0a84ff)}
+.c-mp-invite:has(input[value="2"]:checked) .iv-grid i.a{background:#e0662f}
+.c-mp-invite:has(input[value="3"]:checked) .iv-grid i.a{background:#229864}
+.c-mp-invite .iv-code small{font-size:8.5px;font-weight:600;color:#6e6d68;line-height:1}
+.c-mp-invite .iv-ft{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:var(--color-surface,#fff)}
+.c-mp-invite .iv-sw{display:flex;align-items:center;gap:9px}
+.c-mp-invite .iv-sw span{font-size:11px;color:var(--color-muted,#76756f)}
+.c-mp-invite .iv-dot{position:relative;width:17px;height:17px;border-radius:50%;background:var(--d);cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1);transition:transform .24s cubic-bezier(.3,1.6,.5,1),box-shadow .2s}
+.c-mp-invite .iv-dot:has(input:checked){transform:scale(1.16);box-shadow:0 0 0 2px var(--color-surface,#fff),0 0 0 3.6px var(--d)}
+.c-mp-invite .iv-dot:has(input:focus-visible){outline:2px solid var(--color-primary,#0a84ff);outline-offset:3px}
+.c-mp-invite .iv-save{position:relative;height:28px;padding:0 13px;border-radius:14px;display:inline-grid;place-items:center;font-size:12px;font-weight:600;color:#fff;background:var(--color-primary,#0a84ff);cursor:pointer;transition:background-color .24s,transform .18s}
+.c-mp-invite .iv-save::after{content:"保存海报"}
+.c-mp-invite .iv-save:active,.c-mp-invite .iv-save.is-press{transform:scale(.93)}
+.c-mp-invite .iv-save:has(input:checked){background:var(--color-success,#30b35a)}
+.c-mp-invite .iv-save:has(input:checked)::after{content:"已存相册"}
+.c-mp-invite .iv-save:has(input:focus-visible){outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.c-mp-invite *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<form class="c-mp-invite" data-comp="mp-invite">
+  <div class="iv-poster">
+    <div class="iv-copy">
+      <span class="iv-pill">好友专享礼</span>
+      <div class="iv-title">邀好友各得 ¥15</div>
+      <div class="iv-user"><i class="iv-av">林</i><span>林小满 邀你品山岚茶</span></div>
+    </div>
+    <div class="iv-code" aria-label="邀请码方块占位">
+      <span class="iv-grid" aria-hidden="true"><i class="a"></i><i></i><i class="m"></i><i></i><i></i><i class="m"></i><i class="a"></i><i></i><i class="m"></i><i class="a"></i><i></i><i class="m"></i><i></i><i class="m"></i><i></i><i class="a"></i></span>
+      <small>扫码领取</small>
+    </div>
+  </div>
+  <div class="iv-ft">
+    <div class="iv-sw" role="group" aria-label="海报配色">
+      <span>配色</span>
+      <label class="iv-dot" style="--d:var(--color-primary,#0a84ff)"><input type="radio" name="ivt" value="1" checked aria-label="晴空蓝"></label>
+      <label class="iv-dot" style="--d:#e8732e"><input type="radio" name="ivt" value="2" aria-label="暖橘金"></label>
+      <label class="iv-dot" style="--d:#25a66b"><input type="radio" name="ivt" value="3" aria-label="翠竹绿"></label>
+    </div>
+    <label class="iv-save"><input class="iv-chk" type="checkbox" aria-label="保存海报"></label>
+  </div>
+</form>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const themes = el.querySelectorAll('input[name="ivt"]'), save = el.querySelector('.iv-chk'), saveLbl = el.querySelector('.iv-save')
+  const tapSave = (later, to) => { saveLbl.classList.add('is-press'); later(() => { saveLbl.classList.remove('is-press'); save.checked = to }, 120) }
+  const DEMO = {
+    settle () { themes[0].checked = true; save.checked = false },
+    loop (later) {
+      themes[0].checked = true; save.checked = false
+      later(() => { themes[1].checked = true }, 800)
+      later(() => { themes[2].checked = true }, 1750)
+      later(() => tapSave(later, true), 2650)
+      later(() => { themes[0].checked = true; save.checked = false }, 4200)
+      later(() => DEMO.loop(later), 5000)
+    },
+    stop () { saveLbl.classList.remove('is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

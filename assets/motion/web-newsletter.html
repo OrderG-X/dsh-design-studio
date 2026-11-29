@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>邮件订阅</title>
+<script type="application/json" id="meta">{"id":"web-newsletter","zh":"邮件订阅","en":"Newsletter Box","cat":"web","desc":"输入邮箱点订阅切成功态，格式不对时输入框轻晃并红字提醒","desc_en":"Submit an email for confirmation; invalid input shakes with an inline error hint","needs":"js","play":"press","hint":"点订阅试试","hint_en":"Tap subscribe","source":{"name":"HyperUI","url":"https://github.com/markmead/hyperui/blob/main/public/examples/marketing/newsletter-signup/1.html","license":"MIT","author":"Mark Mead"},"prompt":"邮件订阅卡片：宽 296px 圆角 16px 的 --color-surface 卡片，照 HyperUI newsletter-signup/1.html 的小眉标、标题、简介、横向邮箱框加订阅按钮（不走表单提交，点击或回车直接校验）和隐私提示排布。底部提示行固定 16px 高避免切换时跳动。格式有误时输入框描边变 --color-danger 并横向抖动（0.32s）；校验通过后按钮切 --color-success「已订阅 ✓」并更新提示文案，再点可重置重玩。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-danger / --color-success。","prompt_en":"Newsletter signup card, 296px wide, 16px-radius --color-surface card adapted from HyperUI newsletter-signup/1.html: eyebrow tag, title, short pitch, inline email input plus button (no form submit), and a fixed 16px helper row to avoid jumps. Invalid email highlights --color-danger and shakes horizontally (0.32s); valid submit flips the button to --color-success Confirmed and updates status (tap again to reset). Reads --color-surface/text/muted/line/primary/danger/success."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 邮件订阅 改写自 HyperUI（MIT，© Mark Mead，https://github.com/markmead/hyperui）的 marketing/newsletter-signup/1.html：眉标、标题、邮箱框与订阅按钮横排及下方说明；去 Tailwind，加校验抖动与订阅成功态。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-danger / --color-success */
+.c-web-newsletter{box-sizing:border-box;width:296px;padding:13px 15px 12px;border-radius:16px;display:grid;gap:7px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-web-newsletter .nl-ey{font-size:10.5px;font-weight:700;color:var(--color-primary,#0a84ff);letter-spacing:.02em}
+.c-web-newsletter h3{margin:0;font-size:15px;line-height:1.25;font-weight:700}
+.c-web-newsletter .nl-sub{margin:0;font-size:11px;line-height:1.4;color:var(--color-muted,#76756f)}
+.c-web-newsletter .nl-form{display:flex;gap:6px;margin-top:2px}
+.c-web-newsletter .nl-in{flex:1;min-width:0;height:32px;padding:0 10px;border:0;border-radius:9px;font:12px/1 var(--font-sans,system-ui);color:var(--color-text,#141413);background:color-mix(in srgb,var(--color-text,#141413) 5%,var(--color-surface,#fff));box-shadow:inset 0 0 0 1px var(--color-line,rgba(0,0,0,.14));outline:none;transition:box-shadow .2s,background-color .2s}
+.c-web-newsletter .nl-in::placeholder{color:var(--color-muted,#76756f)}
+.c-web-newsletter .nl-in:focus{box-shadow:inset 0 0 0 1.5px var(--color-primary,#0a84ff);background:var(--color-surface,#fff)}
+.c-web-newsletter.is-err .nl-in{box-shadow:inset 0 0 0 1.5px var(--color-danger,#ff375f);animation:web-newsletter-shake .32s}
+.c-web-newsletter .nl-btn{flex:none;min-width:68px;height:32px;padding:0 12px;border:0;border-radius:9px;font:600 12px/1 var(--font-sans,system-ui);color:#fff;background:var(--color-primary,#0a84ff);cursor:pointer;transition:background-color .25s,transform .16s}
+.c-web-newsletter .nl-btn:active{transform:scale(.94)}
+.c-web-newsletter .nl-btn:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+.c-web-newsletter.is-ok .nl-btn{background:var(--color-success,#30b35a)}
+.c-web-newsletter .nl-msg{height:16px;line-height:16px;font-size:10.5px;color:var(--color-muted,#76756f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .2s}
+.c-web-newsletter.is-err .nl-msg{color:var(--color-danger,#ff375f)}
+.c-web-newsletter.is-ok .nl-msg{color:var(--color-success,#30b35a)}
+@keyframes web-newsletter-shake{0%,100%{transform:none}25%{transform:translateX(-4px)}55%{transform:translateX(4px)}80%{transform:translateX(-2px)}}
+@media (prefers-reduced-motion:reduce){.c-web-newsletter *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-web-newsletter" data-comp="web-newsletter">
+  <span class="nl-ey">周五设计简报</span>
+  <h3>每周一封实用排版笔记</h3>
+  <p class="nl-sub">精选 5 篇好读短文，随时一键退订</p>
+  <div class="nl-form">
+    <input class="nl-in" type="email" value="lin@qinghe.test" placeholder="输入邮箱地址" aria-label="邮箱地址">
+    <button class="nl-btn" type="button">订阅</button>
+  </div>
+  <div class="nl-msg" aria-live="polite">已有 1.2 万读者加入，绝不发送垃圾邮件</div>
+</div>
+</div>
+<script data-comp>
+/* 邮件订阅：校验邮箱格式，错误轻晃提醒，正确切已订阅；已订阅再点重置方便重玩 */
+(() => {
+  const RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+  document.querySelectorAll('.c-web-newsletter').forEach((el) => {
+    const input = el.querySelector('.nl-in')
+    const btn = el.querySelector('.nl-btn')
+    const msg = el.querySelector('.nl-msg')
+    const setState = (st, val) => {
+      if (typeof val === 'string') input.value = val
+      el.classList.remove('is-err', 'is-ok')
+      if (st === 'err') {
+        void input.offsetWidth; el.classList.add('is-err')
+        btn.textContent = '订阅'; msg.textContent = '请输入正确的邮箱格式'
+      } else if (st === 'ok') {
+        el.classList.add('is-ok')
+        btn.textContent = '已订阅 ✓'; msg.textContent = '欢迎加入，首期将于周五上午送达'
+      } else {
+        btn.textContent = '订阅'; msg.textContent = '已有 1.2 万读者加入，绝不发送垃圾邮件'
+      }
+    }
+    const go = () => {
+      if (el.classList.contains('is-ok')) return setState('idle', 'lin@qinghe.test')
+      setState(RE.test(input.value.trim()) ? 'ok' : 'err')
+    }
+    btn.addEventListener('click', go)
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go() } })
+    input.addEventListener('input', () => { if (el.classList.contains('is-err') || el.classList.contains('is-ok')) setState('idle') })
+    el.nlSet = setState
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.nlSet('idle', 'lin@qinghe.test') },
+    loop (later) {
+      later(() => el.nlSet('err', 'lin@qinghe'), 600)
+      later(() => el.nlSet('idle', 'lin@qinghe.test'), 1900)
+      later(() => el.nlSet('ok'), 2600)
+      later(() => el.nlSet('idle', 'lin@qinghe.test'), 4300)
+      later(() => DEMO.loop(later), 5000)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

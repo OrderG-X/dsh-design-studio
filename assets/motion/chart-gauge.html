@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>仪表盘</title>
+<script type="application/json" id="meta">{"id":"chart-gauge","zh":"仪表盘","en":"Speed Gauge","cat":"chart","desc":"三色阈值半圆仪表盘，划过表盘指针实时跟手偏转，状态与数值联动","desc_en":"Three-zone semi-circle gauge; hovering sweeps the needle and updates the live readout","needs":"js","play":"hover","hint":"划过表盘","hint_en":"Hover gauge","source":null,"prompt":"半圆仪表盘：宽 296px 高 168px、圆角 16px 的 --color-surface 卡片。顶部标题与状态徽章，主体为 220×118 内联 SVG 半圆弧，按安全（--color-success）、偏高（--color-warning）、告警（--color-danger）三段留隙描边，内圈排 21 道刻度线，中心配弹簧回弹指针，下方清朗排布百分比与响应耗时。鼠标划过表盘实时联动指针、读数和状态色，移开后平稳回到 74%。","prompt_en":"Semi-circle gauge, 296x168 --color-surface card with 16px radius. Header pairs title with a status pill above a 220x118 inline SVG split into three clearly gapped threshold arcs (--color-success, --color-warning, --color-danger), 21 ticks, and a spring-damped needle, with percentage and latency neatly below the pivot. Hovering scrubs needle and readout live; leaving returns to 74%."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 仪表盘 三段阈值半圆弧与实时跟手指针。读 --color-surface / --color-text / --color-muted / --color-line / --color-success / --color-warning / --color-danger */
+.c-chart-gauge{--gg-ang:43.2deg;--gg-c:var(--color-warning,#ffb340);box-sizing:border-box;width:296px;height:168px;padding:11px 14px 9px;border-radius:16px;display:flex;flex-direction:column;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(20,20,19,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.28);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-chart-gauge .cg-hd{display:flex;align-items:center;justify-content:space-between}
+.c-chart-gauge .cg-hd b{font-size:13px;font-weight:600}
+.c-chart-gauge .cg-st{padding:2px 8px;border-radius:99px;font-size:10.5px;font-weight:600;color:color-mix(in srgb,var(--gg-c) 82%,var(--color-text,#141413));background:color-mix(in srgb,var(--gg-c) 17%,transparent);transition:color .2s,background-color .2s}
+.c-chart-gauge .cg-dial{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;cursor:ew-resize}
+.c-chart-gauge .cg-svg{width:220px;height:96px;overflow:visible;display:block;margin-top:2px}
+.c-chart-gauge .cg-arc{fill:none;stroke-width:10.5;stroke-linecap:round}
+.c-chart-gauge .cg-tk{stroke:color-mix(in srgb,var(--color-text,#141413) 18%,transparent);stroke-width:1.1;stroke-linecap:round}
+.c-chart-gauge .cg-tm{stroke:color-mix(in srgb,var(--color-text,#141413) 40%,transparent);stroke-width:1.6}
+.c-chart-gauge .cg-ndl{transform-origin:110px 82px;transform:rotate(var(--gg-ang));transition:transform .38s cubic-bezier(.25,1.25,.45,1)}
+.c-chart-gauge .cg-hub{fill:var(--color-surface,#fff);stroke:var(--gg-c);stroke-width:2.5;transition:stroke .2s}
+.c-chart-gauge .cg-read{margin-top:1px;display:flex;align-items:baseline;gap:8px;pointer-events:none}
+.c-chart-gauge .cg-num{font-size:21px;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums}
+.c-chart-gauge .cg-sub{font-size:10.5px;color:var(--color-muted,#76756f);font-variant-numeric:tabular-nums}
+.c-chart-gauge .cg-ends{position:absolute;top:76px;left:22px;right:22px;display:flex;justify-content:space-between;font-size:9.5px;color:var(--color-muted,#76756f);font-variant-numeric:tabular-nums;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.c-chart-gauge *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-chart-gauge" data-comp="chart-gauge">
+  <div class="cg-hd"><b>服务负载</b><span class="cg-st">偏高</span></div>
+  <div class="cg-dial" aria-label="服务负载仪表盘">
+    <svg class="cg-svg" viewBox="0 0 220 96" aria-hidden="true">
+      <path class="cg-arc" stroke="var(--color-success,#30b35a)" d="M42.00,82.00 A68,68 0 0,1 119.46,14.66"/>
+      <path class="cg-arc" stroke="var(--color-warning,#ffb340)" d="M133.26,18.10 A68,68 0 0,1 167.67,45.97"/>
+      <path class="cg-arc" stroke="var(--color-danger,#ff375f)" d="M173.90,58.74 A68,68 0 0,1 178.00,82.00"/>
+      <line class="cg-tk cg-tm" x1="59.0" y1="82.0" x2="52.0" y2="82.0"/><line class="cg-tk" x1="56.7" y1="73.6" x2="52.7" y2="72.9"/><line class="cg-tk" x1="58.6" y1="65.3" x2="54.8" y2="64.1"/><line class="cg-tk" x1="61.9" y1="57.5" x2="58.3" y2="55.7"/><line class="cg-tk" x1="66.3" y1="50.3" x2="63.1" y2="47.9"/><line class="cg-tk cg-tm" x1="73.9" y1="45.9" x2="69.0" y2="41.0"/><line class="cg-tk" x1="78.3" y1="38.3" x2="75.9" y2="35.1"/><line class="cg-tk" x1="85.5" y1="33.9" x2="83.7" y2="30.3"/><line class="cg-tk" x1="93.3" y1="30.6" x2="92.1" y2="26.8"/><line class="cg-tk" x1="101.6" y1="28.7" x2="100.9" y2="24.7"/><line class="cg-tk cg-tm" x1="110.0" y1="31.0" x2="110.0" y2="24.0"/><line class="cg-tk" x1="118.4" y1="28.7" x2="119.1" y2="24.7"/><line class="cg-tk" x1="126.7" y1="30.6" x2="127.9" y2="26.8"/><line class="cg-tk" x1="134.5" y1="33.9" x2="136.3" y2="30.3"/><line class="cg-tk" x1="141.7" y1="38.3" x2="144.1" y2="35.1"/><line class="cg-tk cg-tm" x1="146.1" y1="45.9" x2="151.0" y2="41.0"/><line class="cg-tk" x1="153.7" y1="50.3" x2="156.9" y2="47.9"/><line class="cg-tk" x1="158.1" y1="57.5" x2="161.7" y2="55.7"/><line class="cg-tk" x1="161.4" y1="65.3" x2="165.2" y2="64.1"/><line class="cg-tk" x1="163.3" y1="73.6" x2="167.3" y2="72.9"/><line class="cg-tk cg-tm" x1="161.0" y1="82.0" x2="168.0" y2="82.0"/>
+      <g class="cg-ndl"><path d="M107.8 82 L110 26 L112.2 82 Z" fill="var(--color-text,#141413)"/></g>
+      <circle class="cg-hub" cx="110" cy="82" r="5.5"/>
+    </svg>
+    <div class="cg-ends"><span>0</span><span>100</span></div>
+    <div class="cg-read"><strong class="cg-num">74%</strong><span class="cg-sub">响应 58ms</span></div>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 仪表盘：划过表盘按横向/角度位置更新百分比、指针转角、响应耗时与阈值状态色 */
+(() => {
+  const C_OK = 'var(--color-success,#30b35a)'
+  const C_WARN = 'var(--color-warning,#ffb340)'
+  const C_BAD = 'var(--color-danger,#ff375f)'
+  document.querySelectorAll('.c-chart-gauge').forEach((el) => {
+    const dial = el.querySelector('.cg-dial')
+    const st = el.querySelector('.cg-st')
+    const num = el.querySelector('.cg-num')
+    const sub = el.querySelector('.cg-sub')
+    const setVal = (v) => {
+      const p = Math.max(0, Math.min(100, Math.round(v)))
+      el.dataset.val = String(p)
+      el.style.setProperty('--gg-ang', (-90 + p * 1.8).toFixed(1) + 'deg')
+      const c = p < 60 ? C_OK : (p < 85 ? C_WARN : C_BAD)
+      el.style.setProperty('--gg-c', c)
+      st.textContent = p < 60 ? '正常' : (p < 85 ? '偏高' : '告警')
+      num.textContent = p + '%'
+      sub.textContent = '响应 ' + Math.round(18 + p * 0.54) + 'ms'
+    }
+    dial.addEventListener('pointermove', (e) => {
+      const r = dial.getBoundingClientRect()
+      const f = (e.clientX - r.left - 18) / Math.max(1, r.width - 36)
+      setVal(f * 100)
+    })
+    dial.addEventListener('pointerleave', () => setVal(74))
+    el.ggSet = setVal
+    setVal(74)
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.ggSet(74) },
+    loop (later) {
+      later(() => el.ggSet(36), 500)
+      later(() => el.ggSet(91), 1550)
+      later(() => el.ggSet(54), 2650)
+      later(() => el.ggSet(74), 3600)
+      later(() => DEMO.loop(later), 4400)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>胶囊导航栏</title>
+<script type="application/json" id="meta">{"id":"m-capsule-nav","zh":"胶囊导航栏","en":"Capsule Nav Bar","cat":"shop","desc":"小程序顶栏带胶囊；往上滑，透明顶栏变实底，标题浮出来","desc_en":"Mini-program nav with capsule: scroll and it turns solid as the title fades in","needs":"js","play":"drag","hint":"上下拖","hint_en":"Drag","source":{"name":"TDesign 小程序","url":"https://github.com/Tencent/tdesign-miniprogram/blob/develop/packages/components/navbar/navbar.less","license":"MIT","author":"2021-present TDesign"},"prompt":"小程序自定义导航栏：高 44px，左返回箭头，右侧胶囊 76×28、圆角 14px、0.5px 描边、半透明底，里面三个点和一个圆环，中间细竖线分开。页面顶部是大图，导航栏默认透明、箭头和胶囊压在图上是白色；往上滚到 56px 内逐渐变成 --color-surface 实底，标题从下 6px 淡入，图标变成 --color-text，底部出现发丝线。","prompt_en":"Mini-program nav bar: 44px, back chevron left, 76×28 capsule right (14px radius, .5px border, translucent; three dots and a ring split by a hairline). Over the hero the bar is transparent with white icons; within the first 56px of scroll it becomes solid --color-surface, the title fades up 6px, icons turn --color-text and a hairline appears."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 胶囊导航栏：尺寸和滚动变实底的做法改写自 TDesign 小程序（MIT，© 2021-present TDesign，https://github.com/Tencent/tdesign-miniprogram）的 navbar.less：栏高、胶囊圆角和描边、渐显过渡。
+   脚本只写 --cn-f（0 透明 → 1 实底）。读 --color-surface / --color-text / --color-line / --color-primary */
+.c-m-capsule-nav{--cn-f:0;position:relative;width:240px;height:172px;border-radius:22px;overflow:hidden;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-m-capsule-nav .cn-scroll{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab}
+.c-m-capsule-nav .cn-scroll:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:-2px}
+.c-m-capsule-nav .cn-hero{height:104px;background:radial-gradient(circle at 22% 62%,rgba(255,255,255,.85) 0 9px,transparent 10px),linear-gradient(170deg,transparent 58%,color-mix(in srgb,var(--color-primary,#0a84ff) 55%,#06281f) 59%),linear-gradient(12deg,color-mix(in srgb,var(--color-primary,#0a84ff) 70%,#0b1c33) 40%,transparent 41%),linear-gradient(180deg,color-mix(in srgb,var(--color-primary,#0a84ff) 75%,#000),color-mix(in srgb,var(--color-primary,#0a84ff) 45%,#fff))}
+.c-m-capsule-nav .cn-row{display:flex;align-items:center;gap:10px;margin:0 14px;padding:10px 0;border-bottom:.5px solid var(--color-line,rgba(0,0,0,.1))}
+.c-m-capsule-nav .cn-row i{flex:none;width:30px;height:30px;border-radius:9px;background:color-mix(in srgb,var(--color-primary,#0a84ff) 14%,transparent)}
+.c-m-capsule-nav .cn-row span{height:7px;width:var(--w);border-radius:4px;background:color-mix(in srgb,var(--color-text,#141413) 13%,transparent)}
+.c-m-capsule-nav .cn-bar{position:absolute;left:0;right:0;top:0;height:44px;pointer-events:none;color:color-mix(in srgb,var(--color-text,#141413) calc(var(--cn-f)*100%),#fff)}
+.c-m-capsule-nav .cn-bg{position:absolute;inset:0;background:var(--color-surface,#fff);opacity:var(--cn-f);box-shadow:0 .5px 0 var(--color-line,rgba(0,0,0,.1))}
+.c-m-capsule-nav .cn-back{position:absolute;left:16px;top:17px;width:9px;height:9px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(45deg)}
+.c-m-capsule-nav .cn-title{position:absolute;left:44px;right:92px;top:0;line-height:44px;text-align:center;font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;opacity:var(--cn-f);transform:translateY(calc((1 - var(--cn-f))*6px))}
+.c-m-capsule-nav .cn-cap{position:absolute;right:8px;top:8px;width:76px;height:28px;border-radius:14px;display:flex;align-items:center;background:color-mix(in srgb,#000 calc((1 - var(--cn-f))*18%),transparent);box-shadow:inset 0 0 0 .5px color-mix(in srgb,currentColor 28%,transparent)}
+.c-m-capsule-nav .cn-cap i{flex:1;display:grid;place-items:center;height:16px}
+.c-m-capsule-nav .cn-cap i+i{border-left:.5px solid color-mix(in srgb,currentColor 28%,transparent)}
+.c-m-capsule-nav .cn-cap svg{width:18px;height:18px}
+@media (prefers-reduced-motion:reduce){.c-m-capsule-nav *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-m-capsule-nav" data-comp="m-capsule-nav">
+  <div class="cn-scroll" tabindex="0" aria-label="商品列表"><div class="cn-hero"></div><div class="cn-row"><i></i><span style="--w:72%"></span></div><div class="cn-row"><i></i><span style="--w:58%"></span></div><div class="cn-row"><i></i><span style="--w:66%"></span></div><div class="cn-row"><i></i><span style="--w:50%"></span></div><div class="cn-row"><i></i><span style="--w:62%"></span></div></div>
+  <div class="cn-bar" aria-hidden="true"><i class="cn-bg"></i><div style="position:relative;height:100%"><i class="cn-back"></i><div class="cn-title">山间野茶</div><div class="cn-cap"><i><svg viewBox="0 0 18 18" fill="currentColor"><circle cx="4" cy="9" r="1.5"/><circle cx="9" cy="9" r="2.2"/><circle cx="14" cy="9" r="1.5"/></svg></i><i><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="9" r="5.6"/><circle cx="9" cy="9" r="2" fill="currentColor" stroke="none"/></svg></i></div></div></div>
+</div>
+</div>
+<script data-comp>
+/* 胶囊导航栏：滚动 0→56px 把 --cn-f 从 0 推到 1；按住拖或方向键滚（滚轮留给外层页面） */
+(() => {
+  document.querySelectorAll('.c-m-capsule-nav').forEach((el) => {
+    const sc = el.querySelector('.cn-scroll')
+    const paint = () => el.style.setProperty('--cn-f', Math.max(0, Math.min(1, sc.scrollTop / 56)).toFixed(3))
+    sc.addEventListener('scroll', paint, { passive: true })
+    let drag = null
+    sc.addEventListener('pointerdown', (e) => { drag = { y: e.clientY, top: sc.scrollTop, k: 172 / (el.getBoundingClientRect().height || 172) }; sc.setPointerCapture(e.pointerId) })
+    sc.addEventListener('pointermove', (e) => { if (drag) sc.scrollTop = drag.top - (e.clientY - drag.y) * drag.k })
+    const end = () => { drag = null }
+    sc.addEventListener('pointerup', end); sc.addEventListener('pointercancel', end)
+    sc.addEventListener('keydown', (e) => { const d = { ArrowDown: 32, ArrowUp: -32 }[e.key]; if (d) { e.preventDefault(); sc.scrollTop += d } })
+    paint()
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const sc = el.querySelector('.cn-scroll'); let raf = 0
+  const roll = (to, ms) => { const from = sc.scrollTop; const t0 = performance.now(); const f = (t) => { const k = Math.min(1, (t - t0) / ms); sc.scrollTop = from + (to - from) * k * k * (3 - 2 * k); if (k < 1) raf = requestAnimationFrame(f) }; raf = requestAnimationFrame(f) }
+  const DEMO = {
+    settle () { sc.scrollTop = 0 },
+    loop (later) { later(() => roll(96, 1300), 600); later(() => roll(0, 1100), 3200); later(() => DEMO.loop(later), 4900) },
+    stop () { cancelAnimationFrame(raf) },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

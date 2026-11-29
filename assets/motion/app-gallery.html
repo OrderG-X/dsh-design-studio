@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>九宫格看图</title>
+<script type="application/json" id="meta">{"id":"app-gallery","zh":"九宫格看图","en":"Photo Grid","cat":"mobile","desc":"3×3 九宫格看图，点任意格子放大预览，支持左右切换与关闭","desc_en":"3x3 photo grid that expands any tapped tile into an inline lightbox with prev/next switching","needs":"js","play":"press","hint":"点图看大图","hint_en":"Tap a photo","source":null,"prompt":"移动端九宫格看图：宽 248px 高 172px 圆角 18px 的 --color-surface 卡片，顶部显示标题与「9 张」计数，下方 3×3 九宫格缩略图（9 张风景画面全由纯 CSS 多层渐变绘制）。点击任意缩略图后，组件内弹出暗底大图预览层（scale 从 0.86 弹到 1，260ms），底部显示当前图名、页码与左右切换箭头，右上角有关闭按钮；切换图片带轻柔位移动画，关闭后回到九宫格。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary。","prompt_en":"Mobile 3x3 photo grid: 248x172 --color-surface card with 18px radius, header count, and 9 CSS-gradient landscape thumbnails. Tapping any tile expands an inline dark lightbox (scale 0.86 to 1 over 260ms) displaying the enlarged scene, title, index counter, prev/next buttons, and a close control. Switching photos slides smoothly; closing returns to the grid. Reads --color-surface / --color-text / --color-muted / --color-line / --color-primary."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 九宫格看图：纯 CSS 渐变风景缩略图与内联放大预览层。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary */
+.c-app-gallery{position:relative;width:248px;height:172px;border-radius:18px;overflow:hidden;padding:8px 10px 10px;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-app-gallery .gl-hd{display:flex;align-items:center;justify-content:space-between;height:18px}
+.c-app-gallery .gl-hd b{font-size:12px;font-weight:700}
+.c-app-gallery .gl-hd span{font-size:10.5px;color:var(--color-muted,#76756f);font-variant-numeric:tabular-nums}
+.c-app-gallery .gl-grid{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:5px}
+.c-app-gallery .gl-tile{border:0;padding:0;border-radius:8px;background:var(--p);cursor:pointer;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.1);transition:transform .24s cubic-bezier(.3,1.4,.5,1),filter .18s}
+.c-app-gallery .gl-tile:hover{filter:brightness(1.06)}
+.c-app-gallery .gl-tile:active{transform:scale(.9)}
+.c-app-gallery .gl-tile:focus-visible,.c-app-gallery .gl-vbtn:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:1px}
+.c-app-gallery .gl-view{position:absolute;inset:0;z-index:4;background:#13151b;display:flex;flex-direction:column;justify-content:space-between;padding:9px 10px;box-sizing:border-box;color:#fff;opacity:0;visibility:hidden;transform:scale(.88);transition:opacity .22s,transform .28s cubic-bezier(.2,.95,.3,1),visibility .22s}
+.c-app-gallery.is-open .gl-view{opacity:1;visibility:visible;transform:none}
+.c-app-gallery .gl-vtop{display:flex;align-items:center;justify-content:space-between;z-index:2}
+.c-app-gallery .gl-cnt{padding:2px 8px;border-radius:9px;font-size:10.5px;font-weight:600;background:rgba(255,255,255,.16);font-variant-numeric:tabular-nums}
+.c-app-gallery .gl-vbtn{width:24px;height:24px;border:0;border-radius:50%;padding:0;display:grid;place-items:center;color:#fff;background:rgba(255,255,255,.18);cursor:pointer;transition:transform .16s,background-color .16s}
+.c-app-gallery .gl-vbtn:hover{background:rgba(255,255,255,.28)}
+.c-app-gallery .gl-vbtn:active{transform:scale(.86)}
+.c-app-gallery .gl-vbtn svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.c-app-gallery .gl-stage{position:relative;flex:1;margin:6px 0;border-radius:10px;background:var(--p);box-shadow:0 8px 20px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:space-between;padding:0 6px}
+.c-app-gallery .gl-stage.is-sw{animation:app-gallery-sw .24s cubic-bezier(.2,.9,.3,1)}
+.c-app-gallery .gl-cap{text-align:center;font-size:11.5px;font-weight:600;letter-spacing:.02em;opacity:.92}
+@keyframes app-gallery-sw{from{opacity:.5;transform:scale(.95)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.c-app-gallery *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-app-gallery" data-comp="app-gallery">
+  <div class="gl-hd"><b>旅行相册</b><span>9 张</span></div>
+  <div class="gl-grid"><button class="gl-tile" type="button" data-i="0" aria-label="查看海岸日落" style="--p:radial-gradient(circle at 70% 34%,#fef08a 0 14%,transparent 16%),linear-gradient(180deg,#fb923c 0%,#f43f5e 54%,#1e3a8a 55%,#0f172a 100%)"></button><button class="gl-tile" type="button" data-i="1" aria-label="查看青翠山岚" style="--p:radial-gradient(circle at 26% 28%,#fff 0 11%,transparent 13%),linear-gradient(164deg,transparent 52%,#047857 53%),linear-gradient(15deg,#065f46 42%,transparent 43%),linear-gradient(180deg,#bae6fd,#38bdf8)"></button><button class="gl-tile" type="button" data-i="2" aria-label="查看落日沙丘" style="--p:radial-gradient(circle at 50% 30%,#fde047 0 13%,transparent 15%),linear-gradient(170deg,transparent 56%,#d97706 57%),linear-gradient(14deg,#b45309 45%,transparent 46%),linear-gradient(180deg,#fed7aa,#fb923c)"></button><button class="gl-tile" type="button" data-i="3" aria-label="查看星空露营" style="--p:radial-gradient(circle at 22% 24%,#fff 0 2px,transparent 3px),radial-gradient(circle at 75% 20%,#fff 0 2.5px,transparent 3.5px),radial-gradient(circle at 54% 32%,#fef08a 0 2px,transparent 3px),linear-gradient(166deg,transparent 60%,#1e293b 61%),linear-gradient(180deg,#0f172a,#312e81)"></button><button class="gl-tile" type="button" data-i="4" aria-label="查看秋日红枫" style="--p:radial-gradient(circle at 72% 28%,#fef08a 0 11%,transparent 13%),linear-gradient(166deg,transparent 52%,#be123c 53%),linear-gradient(14deg,#e11d48 44%,transparent 45%),linear-gradient(180deg,#ffedd5,#fda4af)"></button><button class="gl-tile" type="button" data-i="5" aria-label="查看暮色花田" style="--p:linear-gradient(180deg,#e0e7ff 0%,#a78bfa 56%,#5b21b6 57%,#3b0764 100%)"></button><button class="gl-tile" type="button" data-i="6" aria-label="查看珊瑚浅海" style="--p:radial-gradient(circle at 28% 28%,#fef9c3 0 12%,transparent 14%),linear-gradient(174deg,transparent 50%,#0d9488 51%,#0f766e 74%,#115e59 100%),linear-gradient(180deg,#7dd3fc,#2dd4bf)"></button><button class="gl-tile" type="button" data-i="7" aria-label="查看雪山倒影" style="--p:linear-gradient(155deg,transparent 54%,#f8fafc 55%,#cbd5e1 70%),linear-gradient(25deg,#e2e8f0 44%,transparent 45%),linear-gradient(180deg,#60a5fa,#1d4ed8)"></button><button class="gl-tile" type="button" data-i="8" aria-label="查看金黄麦浪" style="--p:radial-gradient(circle at 76% 28%,#fffbeb 0 12%,transparent 14%),linear-gradient(176deg,transparent 54%,#eab308 55%,#ca8a04 100%),linear-gradient(180deg,#93c5fd,#e0f2fe)"></button></div>
+  <div class="gl-view" aria-hidden="true">
+    <div class="gl-vtop"><span class="gl-cnt">5 / 9</span><button class="gl-vbtn gl-close" type="button" aria-label="关闭大图"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
+    <div class="gl-stage" style="--p:radial-gradient(circle at 72% 28%,#fef08a 0 11%,transparent 13%),linear-gradient(166deg,transparent 52%,#be123c 53%),linear-gradient(14deg,#e11d48 44%,transparent 45%),linear-gradient(180deg,#ffedd5,#fda4af)">
+      <button class="gl-vbtn gl-prev" type="button" aria-label="上一张"><svg viewBox="0 0 16 16"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg></button>
+      <button class="gl-vbtn gl-next" type="button" aria-label="下一张"><svg viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button>
+    </div>
+    <div class="gl-cap">秋日红枫</div>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 九宫格看图：点缩略图展开大图预览，支持左右切换与关闭 */
+(() => {
+  const NAMES = ['海岸日落','青翠山岚','落日沙丘','星空露营','秋日红枫','暮色花田','珊瑚浅海','雪山倒影','金黄麦浪']
+  document.querySelectorAll('.c-app-gallery').forEach((el) => {
+    const tiles = [...el.querySelectorAll('.gl-tile')]
+    const view = el.querySelector('.gl-view')
+    const stage = el.querySelector('.gl-stage')
+    const cnt = el.querySelector('.gl-cnt')
+    const cap = el.querySelector('.gl-cap')
+    let cur = 4
+    const show = (i, anim = true) => {
+      cur = (i + tiles.length) % tiles.length
+      stage.style.setProperty('--p', tiles[cur].style.getPropertyValue('--p'))
+      cnt.textContent = `${cur + 1} / ${tiles.length}`
+      cap.textContent = NAMES[cur]
+      if (anim) { stage.classList.remove('is-sw'); void stage.offsetWidth; stage.classList.add('is-sw') }
+    }
+    const open = (i) => { show(i, false); el.classList.add('is-open'); view.setAttribute('aria-hidden', 'false') }
+    const close = () => { el.classList.remove('is-open'); view.setAttribute('aria-hidden', 'true') }
+    tiles.forEach((t, i) => t.addEventListener('click', () => open(i)))
+    el.querySelector('.gl-prev').addEventListener('click', (e) => { e.stopPropagation(); show(cur - 1, true) })
+    el.querySelector('.gl-next').addEventListener('click', (e) => { e.stopPropagation(); show(cur + 1, true) })
+    el.querySelector('.gl-close').addEventListener('click', (e) => { e.stopPropagation(); close() })
+    el.glOpen = open; el.glStep = (d) => show(cur + d, true); el.glClose = close
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.glClose() },
+    loop (later) {
+      later(() => el.glOpen(4), 700)
+      later(() => el.glStep(1), 1750)
+      later(() => el.glStep(1), 2750)
+      later(() => el.glClose(), 3850)
+      later(() => DEMO.loop(later), 4700)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

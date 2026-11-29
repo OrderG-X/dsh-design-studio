@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>下拉刷新</title>
+<script type="application/json" id="meta">{"id":"m-pull","zh":"下拉刷新","en":"Pull to Refresh","cat":"mobile","desc":"列表往下拉阻尼跟手，过线变「松开刷新」，转圈后顶上多出一条新动态","desc_en":"Rubber-band pull header flips to release past the threshold, spins, and prepends a new row","needs":"js","play":"drag","hint":"往下拉","hint_en":"Pull down","source":{"name":"Vant","url":"https://github.com/youzan/vant/blob/main/packages/vant/src/pull-refresh/PullRefresh.tsx","license":"MIT","author":"Youzan, Chen Jiahan and other contributors"},"prompt":"移动端下拉刷新列表：宽 284px 高 172px，圆角 18px。顶部 30px 栏显示标题与条数，下方 142px 列表禁用原生滚动改用拖拽，参照 Vant PullRefresh 的分段阻尼公式 ease(d) 与状态流（normal / pulling「下拉刷新」/ loosing「松开刷新」/ loading「刷新中」）。向下拉过 42px 阈值时箭头翻转 180 度，松手悬停转圈 700ms 后在顶部插入带淡入动效的新消息并自动弹回；向上拖可浏览下方条目。","prompt_en":"Mobile pull-to-refresh list: 284x172 card, 18px radius. A 30px bar shows title and count over a 142px pointer-dragged feed adapted from Vant PullRefresh piecewise damping ease(d) and status machine (pulling, loosing, loading). Pulling past 42px flips the arrow to Release to refresh; releasing spins for 700ms, prepends a highlighted item, and snaps back. Dragging up scrolls lower rows."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 下拉刷新 改写自 Vant（MIT，© Youzan, Chen Jiahan and other contributors，https://github.com/youzan/vant）的 pull-refresh/PullRefresh.tsx 与 index.less：分段阻尼 ease(d)、头部隐藏与四态切换；改用指针拖拽不吞外层滚轮。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-success / --color-warning */
+.c-m-pull{position:relative;width:284px;height:172px;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-m-pull .pr-top{flex:none;position:relative;z-index:2;height:30px;padding:0 13px;display:flex;align-items:center;justify-content:space-between;background:var(--color-surface,#fff);box-shadow:0 .5px 0 var(--color-line,rgba(0,0,0,.09))}
+.c-m-pull .pr-top b{font-size:12px;font-weight:600}
+.c-m-pull .pr-top span{font-size:10.5px;color:var(--color-muted,#76756f);font-variant-numeric:tabular-nums}
+.c-m-pull .pr-view{position:relative;flex:1;overflow:hidden;touch-action:none;cursor:grab}
+.c-m-pull .pr-view:active{cursor:grabbing}
+.c-m-pull .pr-view:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:-2px}
+.c-m-pull .pr-track{position:relative;will-change:transform;transition:transform .3s cubic-bezier(.25,.9,.35,1)}
+.c-m-pull .pr-track.is-drag{transition:none}
+.c-m-pull .pr-head{position:absolute;left:0;top:0;width:100%;height:42px;transform:translateY(-100%);display:flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;color:var(--color-muted,#76756f)}
+.c-m-pull .pr-arr{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .22s}
+.c-m-pull[data-st=loosing] .pr-arr{transform:rotate(180deg);color:var(--color-primary,#0a84ff)}
+.c-m-pull[data-st=loosing] .pr-head{color:var(--color-primary,#0a84ff);font-weight:600}
+.c-m-pull .pr-spin{display:none;width:14px;height:14px;border-radius:50%;border:2px solid color-mix(in srgb,var(--color-primary,#0a84ff) 24%,transparent);border-top-color:var(--color-primary,#0a84ff);animation:m-pull-spin .7s linear infinite}
+.c-m-pull[data-st=loading] .pr-arr{display:none}
+.c-m-pull[data-st=loading] .pr-spin{display:block}
+.c-m-pull .pr-list{padding:4px 12px 8px;display:grid}
+.c-m-pull .pr-row{display:flex;align-items:center;gap:9px;height:44px;box-shadow:inset 0 -.5px 0 var(--color-line,rgba(0,0,0,.08))}
+.c-m-pull .pr-row:last-child{box-shadow:none}
+.c-m-pull .pr-row.is-new{animation:m-pull-in .38s cubic-bezier(.22,1,.36,1)}
+.c-m-pull .pr-dot{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--k);background:color-mix(in srgb,var(--k) 15%,transparent)}
+.c-m-pull .pr-body{flex:1;min-width:0;display:grid;gap:2px}
+.c-m-pull .pr-body strong{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-m-pull .pr-body small{font-size:10.5px;color:var(--color-muted,#76756f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-m-pull .pr-time{flex:none;font-size:10px;color:var(--color-muted,#76756f);font-variant-numeric:tabular-nums}
+.c-m-pull .pr-row.is-new .pr-time{color:var(--color-primary,#0a84ff);font-weight:600}
+@keyframes m-pull-spin{to{transform:rotate(360deg)}}
+@keyframes m-pull-in{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.c-m-pull *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-m-pull" data-comp="m-pull" data-st="normal">
+  <div class="pr-top"><b>门店动态</b><span class="pr-cnt">4 条</span></div>
+  <div class="pr-view" tabindex="0" aria-label="下拉刷新列表">
+    <div class="pr-track">
+      <div class="pr-head" aria-live="polite"><svg class="pr-arr" viewBox="0 0 16 16"><path d="M8 3v9M4.5 8.8L8 12.5l3.5-3.7"/></svg><i class="pr-spin"></i><span class="pr-txt">下拉刷新</span></div>
+      <div class="pr-list"><div class="pr-row"><span class="pr-dot" style="--k:var(--color-primary,#0a84ff)">单</span><div class="pr-body"><strong>12 号桌已下单</strong><small>桂花乌龙拿铁 2 杯</small></div><span class="pr-time">2分钟前</span></div><div class="pr-row"><span class="pr-dot" style="--k:var(--color-warning,#ffb340)">券</span><div class="pr-body"><strong>午后满减已生效</strong><small>满 30 减 5 自动抵扣</small></div><span class="pr-time">9分钟前</span></div><div class="pr-row"><span class="pr-dot" style="--k:var(--color-success,#30b35a)">取</span><div class="pr-body"><strong>08 号取餐已完成</strong><small>海盐黄油卷 1 份</small></div><span class="pr-time">24分钟前</span></div><div class="pr-row"><span class="pr-dot" style="--k:#6366f1">评</span><div class="pr-body"><strong>收到一条五星好评</strong><small>茶香很足 冰度刚好</small></div><span class="pr-time">1小时前</span></div></div>
+    </div>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 下拉刷新：顶部下拖触发 Vant 分段阻尼刷新并插入新条；上拖平滑滚动下方列表 */
+(() => {
+  const H = 42
+  const BASE = [
+    ['单', 'var(--color-primary,#0a84ff)', '12 号桌已下单', '桂花乌龙拿铁 2 杯', '2分钟前'],
+    ['券', 'var(--color-warning,#ffb340)', '午后满减已生效', '满 30 减 5 自动抵扣', '9分钟前'],
+    ['取', 'var(--color-success,#30b35a)', '08 号取餐已完成', '海盐黄油卷 1 份', '24分钟前'],
+    ['评', '#6366f1', '收到一条五星好评', '茶香很足 冰度刚好', '1小时前'],
+  ]
+  const FRESH = [
+    ['新', 'var(--color-primary,#0a84ff)', '新单 15 号已接单', '多肉青提冰茶 大杯少冰', '刚刚'],
+    ['新', 'var(--color-success,#30b35a)', '16 号外带准备中', '鲜榨西柚冷萃 去冰', '刚刚'],
+    ['新', 'var(--color-warning,#ffb340)', '新品库存已补齐', '开心果巴斯克 现烤出炉', '刚刚'],
+  ]
+  const ease = (d) => d > H ? (d < H * 2 ? H + (d - H) / 2 : H * 1.5 + (d - H * 2) / 4) : d
+  document.querySelectorAll('.c-m-pull').forEach((el) => {
+    const view = el.querySelector('.pr-view')
+    const track = el.querySelector('.pr-track')
+    const list = el.querySelector('.pr-list')
+    const txt = el.querySelector('.pr-txt')
+    const cnt = el.querySelector('.pr-cnt')
+    let items = BASE.map((x) => [...x]); let freshIdx = 0; let pull = 0; let scrollY = 0; let drag = null; let loadTimer = 0; let st = 'normal'
+    const maxScroll = () => Math.max(0, items.length * 44 + 12 - 142)
+    const renderList = (markFirst = false) => {
+      list.innerHTML = items.map(([ic, k, t, s, tm], i) =>
+        `<div class="pr-row${markFirst && i === 0 ? ' is-new' : ''}"><span class="pr-dot" style="--k:${k}">${ic}</span><div class="pr-body"><strong>${t}</strong><small>${s}</small></div><span class="pr-time">${tm}</span></div>`
+      ).join('')
+      cnt.textContent = items.length + ' 条'
+    }
+    const apply = (y, dragging = false) => {
+      track.classList.toggle('is-drag', dragging)
+      track.style.transform = `translateY(${y.toFixed(1)}px)`
+    }
+    const setSt = (next) => {
+      st = next; el.dataset.st = next
+      txt.textContent = { normal: '下拉刷新', pulling: '下拉刷新', loosing: '松开刷新', loading: '刷新中' }[next]
+    }
+    const triggerRefresh = () => {
+      clearTimeout(loadTimer)
+      pull = H; setSt('loading'); apply(H, false)
+      loadTimer = setTimeout(() => {
+        items.unshift([...FRESH[freshIdx++ % FRESH.length]])
+        if (items.length > 6) items.pop()
+        renderList(true)
+        pull = 0; setSt('normal'); apply(0, false)
+      }, 720)
+    }
+    el.prReset = () => { clearTimeout(loadTimer); items = BASE.map((x) => [...x]); freshIdx = 0; pull = 0; scrollY = 0; setSt('normal'); renderList(false); apply(0, false) }
+    el.prSetPull = (d) => { scrollY = 0; pull = Math.max(0, d); setSt(pull === 0 ? 'normal' : pull < H ? 'pulling' : 'loosing'); apply(pull, true) }
+    el.prRelease = () => { if (pull >= H) triggerRefresh(); else { pull = 0; setSt('normal'); apply(0, false) } }
+    el.prCancel = () => { clearTimeout(loadTimer); if (st !== 'normal') { pull = 0; setSt('normal'); apply(0, false) } }
+    view.addEventListener('pointerdown', (e) => {
+      if (st === 'loading') return
+      drag = { y: e.clientY, sc: scrollY, k: 172 / (el.getBoundingClientRect().height || 172) }
+      view.setPointerCapture(e.pointerId)
+    })
+    view.addEventListener('pointermove', (e) => {
+      if (!drag) return
+      const dy = (e.clientY - drag.y) * drag.k
+      const net = drag.sc - dy
+      if (net < 0) {
+        scrollY = 0
+        pull = ease(-net)
+        setSt(pull < H ? 'pulling' : 'loosing')
+        apply(pull, true)
+      } else {
+        pull = 0
+        setSt('normal')
+        scrollY = Math.min(maxScroll(), net)
+        apply(-scrollY, true)
+      }
+    })
+    const end = () => {
+      if (!drag) return
+      drag = null
+      if (pull > 0) el.prRelease()
+      else apply(-scrollY, false)
+    }
+    view.addEventListener('pointerup', end)
+    view.addEventListener('pointercancel', end)
+    view.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' && st !== 'loading') { e.preventDefault(); triggerRefresh() }
+    })
+    renderList(false); apply(0, false)
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  let raf = 0
+  const animPull = (to, ms, done) => {
+    const t0 = performance.now()
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / ms)
+      el.prSetPull(to * k * (2 - k))
+      if (k < 1) raf = requestAnimationFrame(step)
+      else if (done) done()
+    }
+    raf = requestAnimationFrame(step)
+  }
+  const DEMO = {
+    settle () { cancelAnimationFrame(raf); el.prReset(); el.prSetPull(44) },
+    loop (later) {
+      el.prReset()
+      later(() => animPull(52, 680, () => later(() => el.prRelease(), 120)), 100)
+      later(() => DEMO.loop(later), 4200)
+    },
+    stop () { cancelAnimationFrame(raf); el.prCancel() },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

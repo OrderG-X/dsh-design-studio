@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>秒杀倒计时</title>
+<script type="application/json" id="meta">{"id":"mp-seckill","zh":"秒杀倒计时","en":"Flash Seckill","cat":"shop","desc":"限时秒杀卡带方块倒计时和库存进度条，点马上抢库存涨一格","desc_en":"Flash sale card with boxed countdown and stock bar; tapping Grab bumps stock","needs":"js","play":"press","hint":"点马上抢","hint_en":"Tap grab","source":{"name":"TDesign 小程序","url":"https://github.com/Tencent/tdesign-miniprogram/blob/develop/packages/components/count-down/count-down.less","license":"MIT","author":"2021-present TDesign"},"prompt":"限时秒杀卡片：宽 296px、圆角 16px。顶部 --color-danger 浅底栏左放闪电图标和「限时秒杀」，右放参考 TDesign count-down 的 20×20 实心红底圆角方块倒计时（时分秒每秒跳动，悬停或暂停时静止）。下方左侧 58px CSS 茶饮图，右侧商品名、带百分比的库存进度条（已抢 78%）、--color-danger 现价 ¥9.9 与划线原价 ¥22，右下「马上抢」胶囊按压回弹，点后变为 --color-success「已抢到」且进度涨到 82%。","prompt_en":"Flash seckill card (296px, 16px radius): --color-danger tinted top bar with lightning icon, title, and TDesign count-down style 20x20 solid danger-colored time blocks ticking every second (frozen on hover or pause). Below: 58px CSS drink art, product title, 78% stock progress bar, ¥9.9 danger price with struck ¥22, and a Grab pill that switches to --color-success Grabbed at 82% stock on tap."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 秒杀倒计时：方块底色倒计时结构改写自 TDesign 小程序（MIT，© 2021-present TDesign，https://github.com/Tencent/tdesign-miniprogram）的 count-down.less；秒杀商品卡、库存条与抢购交互为新做。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-danger / --color-success / --color-primary */
+.c-mp-seckill{box-sizing:border-box;width:296px;border-radius:16px;overflow:hidden;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-mp-seckill .sk-hd{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:linear-gradient(90deg,color-mix(in srgb,var(--color-danger,#ff375f) 15%,var(--color-surface,#fff)),color-mix(in srgb,var(--color-danger,#ff375f) 4%,var(--color-surface,#fff)));border-bottom:.5px solid var(--color-line,rgba(0,0,0,.08))}
+.c-mp-seckill .sk-tag{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:700;color:var(--color-danger,#ff375f)}
+.c-mp-seckill .sk-tag svg{width:13px;height:13px;fill:currentColor}
+.c-mp-seckill .sk-cd{display:inline-flex;align-items:center;gap:3px;font-size:11px;color:var(--color-muted,#76756f);font-variant-numeric:tabular-nums}
+.c-mp-seckill .sk-cd b{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 3px;box-sizing:border-box;border-radius:5px;background:var(--color-danger,#ff375f);color:#fff;font-size:11px;font-weight:700;line-height:1}
+.c-mp-seckill .sk-cd em{font-style:normal;font-weight:700;color:var(--color-danger,#ff375f)}
+.c-mp-seckill .sk-cd b.is-tick{animation:mp-seckill-tick .28s cubic-bezier(.3,1.5,.5,1)}
+.c-mp-seckill .sk-bd{display:flex;gap:10px;padding:11px 12px 12px}
+.c-mp-seckill .sk-pic{flex:none;width:58px;height:58px;border-radius:12px;background:radial-gradient(circle at 50% 60%,#b8dc9b 0 28%,#72a856 29% 35%,transparent 36%),radial-gradient(circle at 46% 52%,rgba(255,255,255,.55) 0 10%,transparent 12%),linear-gradient(150deg,#eef8e6,#d2e8c4);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.08)}
+.c-mp-seckill .sk-main{flex:1;min-width:0;display:grid;gap:5px}
+.c-mp-seckill .sk-name{font-size:13.5px;font-weight:600;line-height:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-mp-seckill .sk-bar-row{display:flex;align-items:center;gap:7px}
+.c-mp-seckill .sk-track{flex:1;height:6px;border-radius:3px;overflow:hidden;background:color-mix(in srgb,var(--color-danger,#ff375f) 14%,transparent)}
+.c-mp-seckill .sk-fill{display:block;height:100%;width:var(--sk-p,78%);border-radius:3px;background:linear-gradient(90deg,var(--color-warning,#ffb340),var(--color-danger,#ff375f));transition:width .42s cubic-bezier(.3,1.3,.4,1)}
+.c-mp-seckill .sk-left{flex:none;font-size:10.5px;color:var(--color-muted,#76756f);font-variant-numeric:tabular-nums}
+.c-mp-seckill .sk-ft{display:flex;align-items:center;justify-content:space-between;margin-top:2px}
+.c-mp-seckill .sk-pr{display:flex;align-items:baseline;gap:4px;font-variant-numeric:tabular-nums}
+.c-mp-seckill .sk-pr strong{font-size:17px;line-height:1;font-weight:700;color:var(--color-danger,#ff375f)}
+.c-mp-seckill .sk-pr small{font-size:11px;font-weight:600}
+.c-mp-seckill .sk-pr s{font-size:11px;color:var(--color-muted,#76756f);opacity:.8}
+.c-mp-seckill .sk-btn{height:28px;padding:0 13px;border:0;border-radius:14px;display:inline-flex;align-items:center;gap:4px;font:600 12px/1 var(--font-sans,system-ui);color:#fff;background:var(--color-danger,#ff375f);cursor:pointer;box-shadow:0 3px 10px -3px color-mix(in srgb,var(--color-danger,#ff375f) 65%,transparent);transition:background-color .24s,transform .2s cubic-bezier(.3,1.5,.5,1),box-shadow .24s}
+.c-mp-seckill .sk-btn:active,.c-mp-seckill .sk-btn.is-press{transform:scale(.92)}
+.c-mp-seckill .sk-btn:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+.c-mp-seckill.is-done .sk-btn{background:var(--color-success,#30b35a);box-shadow:0 3px 10px -3px color-mix(in srgb,var(--color-success,#30b35a) 60%,transparent)}
+.c-mp-seckill .sk-btn svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;display:none}
+.c-mp-seckill.is-done .sk-btn svg{display:block}
+@keyframes mp-seckill-tick{0%{transform:scale(1.16)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.c-mp-seckill *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-mp-seckill" data-comp="mp-seckill">
+  <div class="sk-hd">
+    <span class="sk-tag"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 1.5 3.5 9h4l-1 5.5L12.5 7h-4z"/></svg>限时秒杀</span>
+    <span class="sk-cd" aria-live="polite"><span>距结束</span><b class="sk-h">01</b><em>:</em><b class="sk-m">24</b><em>:</em><b class="sk-s">36</b></span>
+  </div>
+  <div class="sk-bd">
+    <i class="sk-pic" aria-hidden="true"></i>
+    <div class="sk-main">
+      <div class="sk-name">抹茶生椰拿铁 大杯</div>
+      <div class="sk-bar-row"><span class="sk-track"><i class="sk-fill" style="--sk-p:78%"></i></span><span class="sk-left">已抢 78%</span></div>
+      <div class="sk-ft">
+        <span class="sk-pr"><strong><small>¥</small>9.9</strong><s>¥22</s></span>
+        <button class="sk-btn" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5 6.8 11.8 12.8 4.8"/></svg><span>马上抢</span></button>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 秒杀倒计时：每秒更新时分秒（skHold 为 true 时暂停）；点马上抢切换已抢到并涨库存 */
+(() => {
+  document.querySelectorAll('.c-mp-seckill').forEach((el) => {
+    const h = el.querySelector('.sk-h'), m = el.querySelector('.sk-m'), s = el.querySelector('.sk-s')
+    const fill = el.querySelector('.sk-fill'), leftEl = el.querySelector('.sk-left')
+    const btn = el.querySelector('.sk-btn'), txt = btn.querySelector('span')
+    let secs = 5076, done = false
+    const pad = (n) => String(n).padStart(2, '0')
+    const drawTime = (pop) => {
+      h.textContent = pad(Math.floor(secs / 3600))
+      m.textContent = pad(Math.floor((secs % 3600) / 60))
+      s.textContent = pad(secs % 60)
+      if (pop) { s.classList.remove('is-tick'); void s.offsetWidth; s.classList.add('is-tick') }
+    }
+    el.skSet = (grabbed) => {
+      done = grabbed
+      el.classList.toggle('is-done', done)
+      fill.style.setProperty('--sk-p', done ? '82%' : '78%')
+      leftEl.textContent = done ? '已抢 82%' : '已抢 78%'
+      txt.textContent = done ? '已抢到' : '马上抢'
+    }
+    el.skReset = () => { secs = 5076; drawTime(false); el.skSet(false) }
+    setInterval(() => { if (!el.skHold && secs > 0) { secs -= 1; drawTime(true) } }, 1000)
+    btn.addEventListener('click', () => el.skSet(!done))
+    drawTime(false)
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const btn = el.querySelector('.sk-btn')
+  const tap = (later, to) => { btn.classList.add('is-press'); later(() => { btn.classList.remove('is-press'); el.skSet(to) }, 120) }
+  const DEMO = {
+    settle () { el.skHold = true; el.skReset() },
+    loop (later) {
+      el.skHold = false
+      later(() => tap(later, true), 1600)
+      later(() => tap(later, false), 4200)
+      later(() => DEMO.loop(later), 5200)
+    },
+    stop () { el.skHold = true; btn.classList.remove('is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

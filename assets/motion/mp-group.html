@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>拼团进度</title>
+<script type="application/json" id="meta">{"id":"mp-group","zh":"拼团进度","en":"Group Buy","cat":"shop","desc":"三人拼团卡带叠放头像和倒计时，点一键参团补齐空位成团","desc_en":"Three-person group buy card with stacked avatars and timer; tap Join to complete","needs":"js","play":"press","hint":"点参团","hint_en":"Join group","source":{"name":"TDesign 小程序","url":"https://github.com/Tencent/tdesign-miniprogram/blob/develop/packages/components/avatar-group/avatar-group.less","license":"MIT","author":"2021-present TDesign"},"prompt":"拼团进度卡片：宽 296px、圆角 16px。顶部显示「3人团」红底徽标、动态提示「还差 1 人成团」和右侧倒计时（悬停或暂停时静止）；中间是参考 TDesign avatar-group 的叠放头像列（左起团长、参团人，以及一个虚线问号空位）与右侧「2 / 3 人」进度条；底部左侧商品与拼团价 ¥15.9，右侧 --color-danger「一键参团」按钮。点击参团后空位弹簧变成新头像，进度条拉满，顶部切为 --color-success「拼团成功」。","prompt_en":"Group buy card (296px, 16px radius): header with a 3-person badge, remaining-slot prompt, and a ticking countdown (paused on hover or pause). Middle adapts TDesign avatar-group overlapping circles (host, member, plus a dashed open slot) alongside a 2/3 progress bar. Footer shows the item at ¥15.9 and a --color-danger Join button that fills the last slot with a spring pop and turns the status --color-success."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 拼团进度：头像组负边距叠放与层级递减改写自 TDesign 小程序（MIT，© 2021-present TDesign，https://github.com/Tencent/tdesign-miniprogram）的 avatar-group.less；虚线空位、倒计时与成团切换为新做。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-danger / --color-success / --color-warning / --color-primary */
+.c-mp-group{box-sizing:border-box;width:296px;padding:11px 13px 12px;border-radius:16px;display:grid;gap:9px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-mp-group .gp-hd{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.c-mp-group .gp-st{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600}
+.c-mp-group .gp-pill{padding:2px 6px;border-radius:6px;font-size:10px;font-weight:700;color:var(--color-danger,#ff375f);background:color-mix(in srgb,var(--color-danger,#ff375f) 13%,transparent)}
+.c-mp-group .gp-msg b{color:var(--color-danger,#ff375f);font-variant-numeric:tabular-nums}
+.c-mp-group.is-full .gp-pill{color:var(--color-success,#30b35a);background:color-mix(in srgb,var(--color-success,#30b35a) 15%,transparent)}
+.c-mp-group.is-full .gp-msg{color:var(--color-success,#30b35a)}
+.c-mp-group .gp-time{font-size:11px;color:var(--color-muted,#76756f);font-variant-numeric:tabular-nums}
+.c-mp-group .gp-mid{display:flex;align-items:center;gap:12px}
+.c-mp-group .gp-avs{display:inline-flex;align-items:center}
+.c-mp-group .gp-av{position:relative;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff;box-shadow:0 0 0 2px var(--color-surface,#fff);transition:transform .38s cubic-bezier(.3,1.6,.5,1),background-color .24s}
+.c-mp-group .gp-av+.gp-av{margin-left:-9px}
+.c-mp-group .gp-av:nth-child(1){z-index:3;background:linear-gradient(135deg,#ff9a76,#ff5f6d)}
+.c-mp-group .gp-av:nth-child(2){z-index:2;background:linear-gradient(135deg,#56abff,#3d6df2)}
+.c-mp-group .gp-av.is-slot{z-index:1;color:var(--color-muted,#76756f);background:color-mix(in srgb,var(--color-text,#141413) 6%,var(--color-surface,#fff));border:1.5px dashed color-mix(in srgb,var(--color-muted,#76756f) 55%,transparent);box-sizing:border-box}
+.c-mp-group.is-full .gp-av.is-slot{border:0;color:#fff;background:linear-gradient(135deg,#38c976,#1d9e58);animation:mp-group-pop .44s cubic-bezier(.3,1.7,.5,1)}
+.c-mp-group .gp-lead{position:absolute;bottom:-4px;padding:0 5px;height:13px;border-radius:7px;font-size:8.5px;line-height:13px;font-weight:700;color:#fff;background:var(--color-warning,#ffb340);box-shadow:0 0 0 1.5px var(--color-surface,#fff)}
+.c-mp-group .gp-prog{flex:1;display:grid;gap:5px}
+.c-mp-group .gp-phead{display:flex;justify-content:space-between;font-size:11px;color:var(--color-muted,#76756f);font-variant-numeric:tabular-nums}
+.c-mp-group .gp-phead b{color:var(--color-text,#141413);font-weight:600}
+.c-mp-group .gp-bar{height:6px;border-radius:3px;overflow:hidden;background:color-mix(in srgb,var(--color-text,#141413) 10%,transparent)}
+.c-mp-group .gp-bar i{display:block;height:100%;width:66.6%;border-radius:3px;background:var(--color-danger,#ff375f);transition:width .42s cubic-bezier(.3,1.3,.4,1),background-color .28s}
+.c-mp-group.is-full .gp-bar i{width:100%;background:var(--color-success,#30b35a)}
+.c-mp-group .gp-ft{display:flex;align-items:center;justify-content:space-between;padding-top:8px;border-top:.5px solid var(--color-line,rgba(0,0,0,.09))}
+.c-mp-group .gp-item{display:grid;gap:1px}
+.c-mp-group .gp-item strong{font-size:12.5px;font-weight:600}
+.c-mp-group .gp-item span{font-size:11px;color:var(--color-muted,#76756f);font-variant-numeric:tabular-nums}
+.c-mp-group .gp-item b{font-size:14.5px;color:var(--color-danger,#ff375f);margin-right:4px}
+.c-mp-group .gp-btn{height:30px;padding:0 14px;border:0;border-radius:15px;font:600 12px/1 var(--font-sans,system-ui);color:#fff;background:var(--color-danger,#ff375f);cursor:pointer;transition:transform .18s,background-color .24s,color .24s,box-shadow .24s}
+.c-mp-group .gp-btn:active,.c-mp-group .gp-btn.is-press{transform:scale(.93)}
+.c-mp-group .gp-btn:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+.c-mp-group.is-full .gp-btn{color:var(--color-text,#141413);background:none;box-shadow:inset 0 0 0 1px var(--color-line,rgba(0,0,0,.18))}
+@keyframes mp-group-pop{0%{transform:scale(.55)}65%{transform:scale(1.16)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.c-mp-group *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-mp-group" data-comp="mp-group">
+  <div class="gp-hd">
+    <span class="gp-st"><span class="gp-pill">3人团</span><span class="gp-msg">还差 <b>1</b> 人成团</span></span>
+    <span class="gp-time" aria-live="polite">剩 08:15:42</span>
+  </div>
+  <div class="gp-mid">
+    <div class="gp-avs" aria-label="拼团成员">
+      <span class="gp-av">林<i class="gp-lead">团长</i></span>
+      <span class="gp-av">周</span>
+      <span class="gp-av is-slot">?</span>
+    </div>
+    <div class="gp-prog">
+      <div class="gp-phead"><span>拼团进度</span><b class="gp-cnt">2 / 3 人</b></div>
+      <div class="gp-bar"><i></i></div>
+    </div>
+  </div>
+  <div class="gp-ft">
+    <div class="gp-item"><strong>海盐芝士可颂 两枚装</strong><span><b>¥15.9</b>单买 ¥24</span></div>
+    <button class="gp-btn" type="button">一键参团</button>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 拼团进度：每秒走倒计时（gpHold 为 true 时暂停）；点一键参团补齐最后一位头像并成团 */
+(() => {
+  document.querySelectorAll('.c-mp-group').forEach((el) => {
+    const msg = el.querySelector('.gp-msg'), time = el.querySelector('.gp-time')
+    const slot = el.querySelector('.is-slot'), cnt = el.querySelector('.gp-cnt'), btn = el.querySelector('.gp-btn')
+    let secs = 29742, full = false
+    const pad = (n) => String(n).padStart(2, '0')
+    const drawTime = () => {
+      if (full) { time.textContent = '已发货准备中'; return }
+      time.textContent = '剩 ' + pad(Math.floor(secs / 3600)) + ':' + pad(Math.floor((secs % 3600) / 60)) + ':' + pad(secs % 60)
+    }
+    el.gpSet = (joined) => {
+      full = joined
+      el.classList.toggle('is-full', full)
+      msg.innerHTML = full ? '拼团成功' : '还差 <b>1</b> 人成团'
+      slot.textContent = full ? '你' : '?'
+      cnt.textContent = full ? '3 / 3 人' : '2 / 3 人'
+      btn.textContent = full ? '再拼一单' : '一键参团'
+      drawTime()
+    }
+    el.gpReset = () => { secs = 29742; el.gpSet(false) }
+    setInterval(() => { if (!el.gpHold && !full && secs > 0) { secs -= 1; drawTime() } }, 1000)
+    btn.addEventListener('click', () => el.gpSet(!full))
+    drawTime()
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const btn = el.querySelector('.gp-btn')
+  const tap = (later, to) => { btn.classList.add('is-press'); later(() => { btn.classList.remove('is-press'); el.gpSet(to) }, 120) }
+  const DEMO = {
+    settle () { el.gpHold = true; el.gpReset() },
+    loop (later) {
+      el.gpHold = false
+      later(() => tap(later, true), 1600)
+      later(() => tap(later, false), 4200)
+      later(() => DEMO.loop(later), 5200)
+    },
+    stop () { el.gpHold = true; btn.classList.remove('is-press') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

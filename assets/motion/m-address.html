@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>地址卡片</title>
+<script type="application/json" id="meta">{"id":"m-address","zh":"地址卡片","en":"Address Card","cat":"shop","desc":"收货地址列表，带默认标签，点一条选中打勾，右侧带编辑按钮","desc_en":"Shipping address list with a default tag, tap to check, and an edit button","needs":"css","play":"press","hint":"点地址切换","hint_en":"Tap to pick","source":{"name":"TDesign 零售模板","url":"https://github.com/Tencent/tdesign-miniprogram-starter-retail/blob/main/pages/user/components/ui-address-item/index.wxml","license":"MIT","author":"2021-present TDesign"},"prompt":"收货地址列表卡片：宽 296px、圆角 16px 的 --color-surface 卡片（用 form 包裹，一页放多个不互相冲突），两条收货地址用 0.5px --color-line 分隔。每条左侧 20px 勾选圆点（选中填 --color-primary 弹簧打勾，整行带淡主色底），中间联系人与示例手机号、下方「默认」淡红胶囊或「公司」淡蓝胶囊加详细地址，右侧 30px 圆形编辑图标按钮带按压缩放反馈。纯 CSS（radio + :has）。","prompt_en":"Address list card: 296px --color-surface card (16px radius) wrapped in a form so multiple instances isolate radios. Two rows separated by a .5px --color-line hairline: left 20px check circle (fills --color-primary with a spring tick and tints the row), middle name, fake phone, Default/Office tag pill and address, right 30px edit icon button. Pure CSS radios and :has."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 地址卡片 改写自 TDesign 小程序零售模板（MIT，© 2021-present TDesign，https://github.com/Tencent/tdesign-miniprogram-starter-retail）的 ui-address-item：左勾选、姓名电话与默认标签、右编辑按钮布局；去掉左滑删除，改用纯 CSS 表单单选。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-danger */
+.c-m-address{width:296px;border-radius:16px;overflow:hidden;margin:0;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-m-address .ad-row{position:relative;display:flex;align-items:center;transition:background-color .22s}
+.c-m-address .ad-row+.ad-row::before{content:"";position:absolute;left:40px;right:12px;top:0;border-top:.5px solid var(--color-line,rgba(0,0,0,.1))}
+.c-m-address .ad-row:has(input:checked){background:color-mix(in srgb,var(--color-primary,#0a84ff) 6%,transparent)}
+.c-m-address .ad-main{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:12px 6px 12px 12px;cursor:pointer;transition:transform .16s}
+.c-m-address .ad-main:active{transform:scale(.985)}
+.c-m-address input{position:absolute;opacity:0;pointer-events:none}
+.c-m-address .ad-chk{flex:none;width:19px;height:19px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 1.4px color-mix(in srgb,var(--color-muted,#76756f) 55%,transparent);transition:background-color .2s,box-shadow .2s,transform .3s cubic-bezier(.3,1.65,.5,1)}
+.c-m-address .ad-chk svg{width:11px;height:11px;fill:none;stroke:#fff;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(.45);transition:opacity .16s,transform .28s cubic-bezier(.3,1.6,.5,1)}
+.c-m-address input:checked+.ad-chk{background:var(--color-primary,#0a84ff);box-shadow:none;transform:scale(1.05)}
+.c-m-address input:checked+.ad-chk svg{opacity:1;transform:scale(1)}
+.c-m-address input:focus-visible+.ad-chk{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+.c-m-address .ad-info{flex:1;min-width:0;display:grid;gap:4px}
+.c-m-address .ad-hd{display:flex;align-items:baseline;gap:7px;line-height:1.25}
+.c-m-address .ad-hd strong{font-size:13.5px;font-weight:600}
+.c-m-address .ad-hd span{font-size:12px;color:var(--color-muted,#76756f);font-variant-numeric:tabular-nums}
+.c-m-address .ad-desc{font-size:11.5px;line-height:1.4;color:var(--color-muted,#76756f);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.c-m-address .ad-tag{display:inline-block;margin-right:5px;padding:1px 6px;border-radius:9px;font-style:normal;font-size:10px;font-weight:600;line-height:1.4;vertical-align:1px}
+.c-m-address .ad-tag.def{color:var(--color-danger,#ff375f);background:color-mix(in srgb,var(--color-danger,#ff375f) 13%,transparent)}
+.c-m-address .ad-tag.biz{color:var(--color-primary,#0a84ff);background:color-mix(in srgb,var(--color-primary,#0a84ff) 13%,transparent)}
+.c-m-address .ad-edit{flex:none;width:30px;height:30px;margin-right:8px;border:0;border-radius:50%;background:none;color:var(--color-muted,#76756f);display:grid;place-items:center;cursor:pointer;transition:background-color .18s,color .18s,transform .18s}
+.c-m-address .ad-edit:hover{background:color-mix(in srgb,var(--color-text,#141413) 7%,transparent);color:var(--color-text,#141413)}
+.c-m-address .ad-edit:active{transform:scale(.86)}
+.c-m-address .ad-edit:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:1px}
+.c-m-address .ad-edit svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){.c-m-address *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<form class="c-m-address" data-comp="m-address">
+  <div class="ad-row">
+    <label class="ad-main">
+      <input type="radio" name="ad-pick" checked>
+      <i class="ad-chk" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2.4 6.2 5 8.8 9.6 3.5"/></svg></i>
+      <span class="ad-info">
+        <span class="ad-hd"><strong>林小满</strong><span>138 0000 0000</span></span>
+        <span class="ad-desc"><em class="ad-tag def">默认</em>示例市青松路 88 号 3 栋 201</span>
+      </span>
+    </label>
+    <button class="ad-edit" type="button" aria-label="编辑林小满的地址"><svg viewBox="0 0 18 18"><path d="M12.6 3.2 14.8 5.4 6.6 13.6 3.6 14.4 4.4 11.4z"/><path d="M10.8 5 13 7.2"/></svg></button>
+  </div>
+  <div class="ad-row">
+    <label class="ad-main">
+      <input type="radio" name="ad-pick">
+      <i class="ad-chk" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2.4 6.2 5 8.8 9.6 3.5"/></svg></i>
+      <span class="ad-info">
+        <span class="ad-hd"><strong>陈安宁</strong><span>139 0000 0000</span></span>
+        <span class="ad-desc"><em class="ad-tag biz">公司</em>示例市滨河路 100 号东座 502</span>
+      </span>
+    </label>
+    <button class="ad-edit" type="button" aria-label="编辑陈安宁的地址"><svg viewBox="0 0 18 18"><path d="M12.6 3.2 14.8 5.4 6.6 13.6 3.6 14.4 4.4 11.4z"/><path d="M10.8 5 13 7.2"/></svg></button>
+  </div>
+</form>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const radios = el.querySelectorAll('input[type=radio]')
+  const DEMO = {
+    settle () { radios[0].checked = true },
+    loop (later) {
+      later(() => { radios[1].checked = true }, 900)
+      later(() => { radios[0].checked = true }, 2400)
+      later(() => DEMO.loop(later), 3800)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

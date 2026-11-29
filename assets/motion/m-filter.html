@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>筛选下拉</title>
+<script type="application/json" id="meta">{"id":"m-filter","zh":"筛选下拉","en":"Filter Dropdown","cat":"shop","desc":"点顶部标签展开下拉面板，选完收起并更新列表排序","desc_en":"Tap a header tab to slide down options over a dim mask and reorder the list","needs":"js","play":"press","hint":"点标签","hint_en":"Tap filter","source":{"name":"Vant","url":"https://github.com/youzan/vant/blob/main/packages/vant/src/dropdown-menu/index.less","license":"MIT","author":"Youzan, Chen Jiahan and other contributors"},"prompt":"列表顶部的筛选下拉栏：宽 288px 高 172px，圆角 18px。顶栏 36px 均分「综合 / 距离 / 筛选」三项，照 Vant dropdown-menu 做法用 CSS 旋转三角指示展开状态，打开时标题和箭头转成 --color-primary 且箭头翻转 180 度。下方半透明黑蒙层淡入，选项面板从顶部滑出，选中项带主色与对勾；选定或点蒙层收起，标签和底层门店列表随之更新。","prompt_en":"Top filter bar with dropdown menu: 288x172 card, 18px radius. A 36px bar holds three tabs (Sort, Distance, Filter) adapted from Vant dropdown-menu with CSS chevrons that tint --color-primary and flip 180deg when open. A dim mask fades in and the option panel slides down; picking an option or tapping the mask closes it and updates the tab label and shop rows below."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 筛选下拉 改写自 Vant（MIT，© Youzan, Chen Jiahan and other contributors，https://github.com/youzan/vant）的 dropdown-menu/index.less 与 dropdown-item/index.less：三栏顶条、旋转三角指示与蒙层下拉面板。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-warning */
+.c-m-filter{position:relative;width:288px;height:172px;border-radius:18px;overflow:hidden;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-m-filter .fl-bar{position:relative;z-index:3;display:flex;height:36px;background:var(--color-surface,#fff);box-shadow:0 .5px 0 var(--color-line,rgba(0,0,0,.1))}
+.c-m-filter .fl-tab{flex:1;min-width:0;border:0;background:none;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 6px;font:500 12.5px/1 var(--font-sans,system-ui);color:var(--color-text,#141413);cursor:pointer;transition:color .2s}
+.c-m-filter .fl-tab span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-m-filter .fl-tab::after{content:"";flex:none;width:5px;height:5px;margin-top:-3px;border:1.5px solid var(--color-muted,#76756f);border-width:0 0 1.5px 1.5px;transform:rotate(-45deg);transition:transform .24s,border-color .2s,margin-top .24s}
+.c-m-filter .fl-tab.is-active,.c-m-filter .fl-tab.is-open{color:var(--color-primary,#0a84ff);font-weight:600}
+.c-m-filter .fl-tab.is-active::after,.c-m-filter .fl-tab.is-open::after{border-color:currentColor}
+.c-m-filter .fl-tab.is-open::after{margin-top:2px;transform:rotate(135deg)}
+.c-m-filter .fl-tab:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:-2px}
+.c-m-filter .fl-list{padding:6px 10px;display:grid;gap:6px}
+.c-m-filter .fl-shop{display:flex;align-items:center;gap:9px;height:37px;padding:0 9px;border-radius:10px;background:color-mix(in srgb,var(--color-text,#141413) 4.5%,transparent)}
+.c-m-filter .fl-av{flex:none;width:25px;height:25px;border-radius:7px;background:var(--k)}
+.c-m-filter .fl-meta{flex:1;min-width:0;display:grid;gap:2px}
+.c-m-filter .fl-meta b{font-size:12px;font-weight:600}
+.c-m-filter .fl-meta span{font-size:10.5px;color:var(--color-muted,#76756f);font-variant-numeric:tabular-nums}
+.c-m-filter .fl-tag{font-size:10px;padding:2px 6px;border-radius:6px;color:var(--color-primary,#0a84ff);background:color-mix(in srgb,var(--color-primary,#0a84ff) 12%,transparent)}
+.c-m-filter .fl-drop{position:absolute;left:0;right:0;top:36px;bottom:0;z-index:2;overflow:hidden;pointer-events:none}
+.c-m-filter.is-open .fl-drop{pointer-events:auto}
+.c-m-filter .fl-mask{position:absolute;inset:0;background:rgba(0,0,0,.42);opacity:0;transition:opacity .22s}
+.c-m-filter.is-open .fl-mask{opacity:1}
+.c-m-filter .fl-panel{position:absolute;left:0;right:0;top:0;background:var(--color-surface,#fff);border-radius:0 0 14px 14px;box-shadow:0 10px 24px rgba(0,0,0,.18);transform:translateY(-102%);transition:transform .26s cubic-bezier(.24,.9,.34,1)}
+.c-m-filter.is-open .fl-panel{transform:translateY(0)}
+.c-m-filter .fl-opt{width:100%;height:35px;padding:0 16px;border:0;background:none;display:flex;align-items:center;justify-content:space-between;font:400 12.5px/1 var(--font-sans,system-ui);color:var(--color-text,#141413);cursor:pointer;box-shadow:inset 0 .5px 0 var(--color-line,rgba(0,0,0,.08))}
+.c-m-filter .fl-opt:first-child{box-shadow:none}
+.c-m-filter .fl-opt:active{background:color-mix(in srgb,var(--color-text,#141413) 5%,transparent)}
+.c-m-filter .fl-opt.is-picked{color:var(--color-primary,#0a84ff);font-weight:600}
+.c-m-filter .fl-opt svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(.6);transition:opacity .18s,transform .22s}
+.c-m-filter .fl-opt.is-picked svg{opacity:1;transform:scale(1)}
+.c-m-filter .fl-opt:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:-2px}
+@media (prefers-reduced-motion:reduce){.c-m-filter *,.c-m-filter *::after{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-m-filter" data-comp="m-filter">
+  <div class="fl-bar" role="menubar">
+    <button class="fl-tab" type="button" data-i="0"><span>综合</span></button>
+    <button class="fl-tab" type="button" data-i="1"><span>距离</span></button>
+    <button class="fl-tab" type="button" data-i="2"><span>筛选</span></button>
+  </div>
+  <div class="fl-list" aria-live="polite"><div class="fl-shop"><i class="fl-av" style="--k:linear-gradient(135deg,#93c5fd,#3b82f6)"></i><div class="fl-meta"><b>青禾茶社</b><span>420m  月售 860  4.9分</span></div><span class="fl-tag">满减</span></div><div class="fl-shop"><i class="fl-av" style="--k:linear-gradient(135deg,#fcd34d,#f97316)"></i><div class="fl-meta"><b>橘子面包房</b><span>680m  月售 520  4.8分</span></div><span class="fl-tag">营业中</span></div><div class="fl-shop"><i class="fl-av" style="--k:linear-gradient(135deg,#c4b5fd,#6366f1)"></i><div class="fl-meta"><b>晚风咖啡屋</b><span>920m  月售 980  4.9分</span></div><span class="fl-tag">休息中</span></div></div>
+  <div class="fl-drop">
+    <div class="fl-mask"></div>
+    <div class="fl-panel" role="menu"></div>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 筛选下拉：点顶部三标签切换展开面板，选中后更新标签文字、收起蒙层并重排门店 */
+(() => {
+  const MENUS = [
+    { def: '综合', opts: ['综合排序', '销量最高', '好评优先'] },
+    { def: '距离', opts: ['不限距离', '500米内', '1公里内'] },
+    { def: '筛选', opts: ['全部门店', '营业中', '满减优惠'] },
+  ]
+  const SHOPS = [
+    { name: '青禾茶社', dist: 420, sales: 860, score: 4.9, open: true, deal: true, tag: '满减', color: 'linear-gradient(135deg,#93c5fd,#3b82f6)' },
+    { name: '橘子面包房', dist: 680, sales: 520, score: 4.8, open: true, deal: false, tag: '营业中', color: 'linear-gradient(135deg,#fcd34d,#f97316)' },
+    { name: '晚风咖啡屋', dist: 920, sales: 980, score: 4.9, open: false, deal: true, tag: '休息中', color: 'linear-gradient(135deg,#c4b5fd,#6366f1)' },
+  ]
+  document.querySelectorAll('.c-m-filter').forEach((el) => {
+    const tabs = [...el.querySelectorAll('.fl-tab')]
+    const panel = el.querySelector('.fl-panel')
+    const list = el.querySelector('.fl-list')
+    const picked = [0, 0, 0]
+    let open = -1
+    const paintList = () => {
+      let arr = [...SHOPS]
+      if (picked[0] === 1) arr.sort((a, b) => b.sales - a.sales)
+      else if (picked[0] === 2) arr.sort((a, b) => b.score - a.score)
+      if (picked[1] === 1) arr = arr.filter((s) => s.dist <= 500)
+      else if (picked[1] === 2) arr = arr.filter((s) => s.dist <= 1000)
+      if (picked[2] === 1) arr = arr.filter((s) => s.open)
+      else if (picked[2] === 2) arr = arr.filter((s) => s.deal)
+      list.innerHTML = arr.map((s) =>
+        `<div class="fl-shop"><i class="fl-av" style="--k:${s.color}"></i><div class="fl-meta"><b>${s.name}</b><span>${s.dist}m  月售 ${s.sales}  ${s.score}分</span></div><span class="fl-tag">${s.tag}</span></div>`
+      ).join('')
+    }
+    const paintBar = () => {
+      tabs.forEach((t, i) => {
+        t.querySelector('span').textContent = picked[i] === 0 ? MENUS[i].def : MENUS[i].opts[picked[i]]
+        t.classList.toggle('is-open', open === i)
+        t.classList.toggle('is-active', picked[i] !== 0)
+        t.setAttribute('aria-expanded', open === i)
+      })
+      el.classList.toggle('is-open', open >= 0)
+    }
+    const renderPanel = (idx) => {
+      panel.innerHTML = MENUS[idx].opts.map((label, k) =>
+        `<button class="fl-opt${picked[idx] === k ? ' is-picked' : ''}" type="button" data-k="${k}"><span>${label}</span><svg viewBox="0 0 16 16"><path d="M3.5 8.5L6.7 11.5L12.8 4.8"/></svg></button>`
+      ).join('')
+    }
+    el.flOpen = (idx) => {
+      open = open === idx ? -1 : idx
+      if (open >= 0) renderPanel(open)
+      paintBar()
+    }
+    el.flPick = (idx, k) => {
+      picked[idx] = k; open = -1; paintBar(); paintList()
+    }
+    el.flReset = () => { picked[0] = 0; picked[1] = 0; picked[2] = 0; open = -1; paintBar(); paintList() }
+    tabs.forEach((t, i) => t.addEventListener('click', () => el.flOpen(i)))
+    el.querySelector('.fl-mask').addEventListener('click', () => { open = -1; paintBar() })
+    panel.addEventListener('click', (e) => {
+      const b = e.target.closest('.fl-opt'); if (!b || open < 0) return
+      el.flPick(open, Number(b.dataset.k))
+    })
+    paintBar(); paintList()
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.flReset(); el.flOpen(0) },
+    loop (later) {
+      el.flReset()
+      later(() => el.flOpen(0), 220)
+      later(() => el.flPick(0, 1), 950)
+      later(() => el.flOpen(1), 2200)
+      later(() => el.flPick(1, 1), 3500)
+      later(() => DEMO.loop(later), 4400)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

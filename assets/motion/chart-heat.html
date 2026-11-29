@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>热力日历</title>
+<script type="application/json" id="meta">{"id":"chart-heat","zh":"热力日历","en":"Heatmap Calendar","cat":"chart","desc":"十五周打卡热力方阵，五档色阶一目了然，划过格子浮出日期和次数","desc_en":"15-week activity calendar with five intensity steps; hover any cell for date and count","needs":"js","play":"hover","hint":"划过格子","hint_en":"Hover cells","source":null,"prompt":"热力日历：宽 296px 高 168px、圆角 16px 的 --color-surface 卡片。顶部标题与 5 档色阶图例（--color-success 按 0% 到 100% 混色，空档自动适配深浅色）。主体为 15 周 × 7 天共 105 枚 13×12 圆角方格，带月份与周几简标。划过任一格子时当前格放大 1.28 倍并加高亮描边，卡片内共享高对比浮卡自动贴边避让，显示具体日期与打卡次数。","prompt_en":"Activity heatmap calendar, 296x168 --color-surface card with 16px radius. Header pairs title with a 5-step --color-success intensity legend. Below sits a 15x7 grid of 105 rounded 13x12 cells with month and weekday labels. Hovering any cell pops it to 1.28x with a crisp ring and positions an edge-clamped high-contrast tooltip showing the exact date and count."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 热力日历 15周打卡方阵与五档色阶浮卡。读 --color-surface / --color-text / --color-muted / --color-line / --color-success */
+.c-chart-heat{box-sizing:border-box;width:296px;height:168px;padding:11px 14px 10px;border-radius:16px;display:flex;flex-direction:column;position:relative;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(20,20,19,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.28);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-chart-heat .ch-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+.c-chart-heat .ch-hd b{font-size:13px;font-weight:600}
+.c-chart-heat .ch-leg{display:flex;align-items:center;gap:3px;font-size:9.5px;color:var(--color-muted,#76756f)}
+.c-chart-heat .ch-leg i{width:9px;height:9px;border-radius:2.5px;display:inline-block}
+.c-chart-heat .ch-mos{display:flex;justify-content:space-between;padding:0 2px 3px 22px;font-size:9.5px;color:var(--color-muted,#76756f)}
+.c-chart-heat .ch-wrap{position:relative;flex:1;display:flex;align-items:center;gap:6px}
+.c-chart-heat .ch-wds{width:16px;height:102px;display:grid;grid-template-rows:repeat(7,12px);gap:3px;font-size:9px;line-height:12px;color:var(--color-muted,#76756f);text-align:right}
+.c-chart-heat .ch-grid{position:relative;display:grid;grid-auto-flow:column;grid-template-columns:repeat(15,13px);grid-template-rows:repeat(7,12px);gap:3px}
+.c-chart-heat .ch-grid i{width:13px;height:12px;border-radius:3px;cursor:pointer;transition:transform .22s linear(0,.07,.245,.475,.716,.931,1.1,1.212,1.267,1.272,1.239,1.184,1.118,1.054,.999,.958,.934,.925,.928,.94,.956,.975,.992,1.005,1.015,1.02,1.021,1.019,1.015,1.01,1.005,1.001,.997,.995,.994,.994,.995,.996,.998,.999,1),box-shadow .15s}
+.c-chart-heat .ch-l0{background:color-mix(in srgb,var(--color-text,#141413) 8%,transparent)}
+.c-chart-heat .ch-l1{background:color-mix(in srgb,var(--color-success,#30b35a) 26%,var(--color-surface,#fff))}
+.c-chart-heat .ch-l2{background:color-mix(in srgb,var(--color-success,#30b35a) 50%,var(--color-surface,#fff))}
+.c-chart-heat .ch-l3{background:color-mix(in srgb,var(--color-success,#30b35a) 76%,var(--color-surface,#fff))}
+.c-chart-heat .ch-l4{background:var(--color-success,#30b35a)}
+.c-chart-heat .ch-grid i.is-on{position:relative;z-index:3;transform:scale(1.28);box-shadow:0 0 0 1.5px var(--color-surface,#fff),0 0 0 3px var(--color-success,#30b35a)}
+.c-chart-heat .ch-tip{position:absolute;left:140px;top:36px;padding:3px 7px;border-radius:6px;white-space:nowrap;font-size:10px;font-weight:600;line-height:1.25;font-variant-numeric:tabular-nums;background:var(--color-text,#141413);color:var(--color-surface,#fff);box-shadow:0 4px 10px -2px rgba(0,0,0,.24);visibility:hidden;opacity:0;transform:translate(-50%,3px);transition:opacity .14s,transform .18s,visibility .14s;pointer-events:none;z-index:5}
+.c-chart-heat.is-on .ch-tip{visibility:visible;opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){.c-chart-heat *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-chart-heat" data-comp="chart-heat">
+  <div class="ch-hd"><b>打卡热力</b><div class="ch-leg"><span>少</span><i class="ch-l0"></i><i class="ch-l1"></i><i class="ch-l2"></i><i class="ch-l3"></i><i class="ch-l4"></i><span>多</span></div></div>
+  <div class="ch-mos"><span>9月</span><span>10月</span><span>11月</span><span>12月</span></div>
+  <div class="ch-wrap">
+    <div class="ch-wds"><span>一</span><span></span><span>三</span><span></span><span>五</span><span></span><span>日</span></div>
+    <div class="ch-grid" aria-label="近十五周每日活跃热力"><i class="ch-l0"></i><i class="ch-l1"></i><i class="ch-l2"></i><i class="ch-l1"></i><i class="ch-l2"></i><i class="ch-l2"></i><i class="ch-l1"></i><i class="ch-l1"></i><i class="ch-l2"></i><i class="ch-l3"></i><i class="ch-l2"></i><i class="ch-l3"></i><i class="ch-l1"></i><i class="ch-l0"></i><i class="ch-l1"></i><i class="ch-l2"></i><i class="ch-l3"></i><i class="ch-l3"></i><i class="ch-l2"></i><i class="ch-l2"></i><i class="ch-l1"></i><i class="ch-l0"></i><i class="ch-l1"></i><i class="ch-l2"></i><i class="ch-l2"></i><i class="ch-l3"></i><i class="ch-l1"></i><i class="ch-l1"></i><i class="ch-l1"></i><i class="ch-l2"></i><i class="ch-l4"></i><i class="ch-l3"></i><i class="ch-l4"></i><i class="ch-l2"></i><i class="ch-l1"></i><i class="ch-l1"></i><i class="ch-l2"></i><i class="ch-l3"></i><i class="ch-l2"></i><i class="ch-l3"></i><i class="ch-l2"></i><i class="ch-l0"></i><i class="ch-l0"></i><i class="ch-l1"></i><i class="ch-l2"></i><i class="ch-l2"></i><i class="ch-l2"></i><i class="ch-l1"></i><i class="ch-l1"></i><i class="ch-l1"></i><i class="ch-l3"></i><i class="ch-l4"></i><i class="ch-l3"></i><i class="ch-l3"></i><i class="ch-l2"></i><i class="ch-l1"></i><i class="ch-l1"></i><i class="ch-l2"></i><i class="ch-l3"></i><i class="ch-l3"></i><i class="ch-l4"></i><i class="ch-l2"></i><i class="ch-l1"></i><i class="ch-l0"></i><i class="ch-l2"></i><i class="ch-l2"></i><i class="ch-l2"></i><i class="ch-l2"></i><i class="ch-l1"></i><i class="ch-l1"></i><i class="ch-l1"></i><i class="ch-l3"></i><i class="ch-l4"></i><i class="ch-l4"></i><i class="ch-l3"></i><i class="ch-l2"></i><i class="ch-l1"></i><i class="ch-l1"></i><i class="ch-l2"></i><i class="ch-l3"></i><i class="ch-l2"></i><i class="ch-l3"></i><i class="ch-l2"></i><i class="ch-l1"></i><i class="ch-l1"></i><i class="ch-l2"></i><i class="ch-l3"></i><i class="ch-l3"></i><i class="ch-l4"></i><i class="ch-l3"></i><i class="ch-l1"></i><i class="ch-l0"></i><i class="ch-l2"></i><i class="ch-l2"></i><i class="ch-l3"></i><i class="ch-l2"></i><i class="ch-l1"></i><i class="ch-l1"></i><i class="ch-l1"></i><i class="ch-l2"></i><i class="ch-l3"></i><i class="ch-l4"></i><i class="ch-l3"></i><i class="ch-l2"></i><i class="ch-l1"></i></div>
+  </div>
+  <div class="ch-tip">11月12日 14次</div>
+</div>
+</div>
+<script data-comp>
+/* 热力日历：划过格子高亮并按格位自动避让边距显示日期与次数 */
+(() => {
+  const N = [0,2,5,3,6,4,1,1,4,8,6,9,3,0,2,6,11,9,7,5,2,0,3,5,4,8,2,1,3,7,12,10,14,6,2,1,5,9,6,8,4,0,0,2,4,7,5,3,1,2,8,13,11,9,7,3,1,6,10,8,12,5,2,0,4,7,5,6,2,1,3,9,15,12,11,6,2,1,5,8,7,9,4,1,2,7,11,10,13,8,3,0,4,6,8,7,3,1,2,6,9,12,10,5,2]
+  const MD = [[9, 30], [10, 31], [11, 30], [12, 31]]
+  const fmt = (i) => { let k = i; for (const [m, d] of MD) { if (k < d) return m + '月' + (k + 1) + '日'; k -= d } return '' }
+  document.querySelectorAll('.c-chart-heat').forEach((el) => {
+    const grid = el.querySelector('.ch-grid')
+    const cells = [...grid.children]
+    const tip = el.querySelector('.ch-tip')
+    let cur = -1
+    const pick = (i) => {
+      if (cur >= 0) cells[cur].classList.remove('is-on')
+      cur = i
+      el.classList.toggle('is-on', i >= 0)
+      el.dataset.idx = i >= 0 ? String(i) : ''
+      if (i < 0) return
+      cells[i].classList.add('is-on')
+      tip.textContent = fmt(i) + ' ' + N[i] + '次'
+      const col = Math.floor(i / 7); const row = i % 7
+      tip.style.left = Math.max(52, Math.min(244, 42 + col * 16)) + 'px'
+      tip.style.top = (row < 2 ? 78 + row * 15 : 22 + row * 15) + 'px'
+    }
+    grid.addEventListener('pointerover', (e) => { const idx = cells.indexOf(e.target); if (idx >= 0) pick(idx) })
+    grid.addEventListener('pointerleave', () => pick(-1))
+    el.chPick = pick
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.chPick(-1) },
+    loop (later) {
+      later(() => el.chPick(16), 400)
+      later(() => el.chPick(32), 1450)
+      later(() => el.chPick(72), 2450)
+      later(() => el.chPick(88), 3450)
+      later(() => el.chPick(-1), 4150)
+      later(() => DEMO.loop(later), 4750)
+    },
+    stop () { el.chPick(-1) },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

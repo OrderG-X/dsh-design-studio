@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>堆叠条</title>
+<script type="application/json" id="meta">{"id":"chart-stack","zh":"堆叠条","en":"Stacked Bars","cat":"chart","desc":"季度三渠道 100% 堆叠对比，划过任一色段微抬高亮并弹出精确占比","desc_en":"100% stacked channel bars per quarter; hover any segment to lift it and read its share","needs":"css","play":"hover","hint":"划过分段","hint_en":"Hover segments","source":{"name":"Charts.css","url":"https://github.com/ChartsCSS/charts.css/blob/main/src/charts/_bar.scss","license":"MIT","author":"2020 Rami Yushuvaev"},"prompt":"纯 CSS 堆叠条图：宽 296px 高 168px、圆角 16px 的 --color-surface 卡片，照 Charts.css bar stacked 的语义化 table 结构，每行按 --size 横向无缝拼接自然（--color-primary）、推荐（--color-success）与活动（--color-warning）三段构成 100% 占比条，段内显示百分比。划过任一段时其余段降透明，当前段微抬高亮并弹出高对比气泡显示季度与渠道占比。","prompt_en":"Pure CSS 100% stacked bar chart, 296x168 --color-surface card with 16px radius, adapted from Charts.css _bar.scss stacked table layout. Four quarterly rows arrange three proportional --size segments in --color-primary, --color-success, and --color-warning with inline percentages. Hovering any segment dims siblings, lifts the active block, and pops a high-contrast share tooltip."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 堆叠条 改写自 Charts.css（MIT，© 2020 Rami Yushuvaev，https://github.com/ChartsCSS/charts.css）的 src/charts/_bar.scss（stacked 堆叠模式与 _tooltips.scss）：语义化 table 横向多系列百分比拼接，改为深浅色清晰的圆角分段与悬停微胀气泡。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-success / --color-warning */
+.c-chart-stack{box-sizing:border-box;width:296px;height:168px;padding:11px 14px 10px;border-radius:16px;display:flex;flex-direction:column;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(20,20,19,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.28);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-chart-stack .cs-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+.c-chart-stack .cs-hd b{font-size:13px;font-weight:600}
+.c-chart-stack .cs-leg{display:flex;gap:9px;font-size:10px;color:var(--color-muted,#76756f)}
+.c-chart-stack .cs-leg span{display:inline-flex;align-items:center;gap:3.5px}
+.c-chart-stack .cs-leg i{width:7px;height:7px;border-radius:2px;display:inline-block}
+.c-chart-stack .cs-tbl{flex:1;width:100%;border-collapse:collapse;display:flex;flex-direction:column}
+.c-chart-stack tbody{flex:1;display:flex;flex-direction:column;justify-content:space-between}
+.c-chart-stack .cs-tr{display:flex;align-items:center;height:22px;gap:2px}
+.c-chart-stack th{flex:none;width:24px;margin-right:4px;padding:0;text-align:left;font-size:11px;font-weight:600;color:var(--color-muted,#76756f);font-variant-numeric:tabular-nums}
+.c-chart-stack td{position:relative;flex:0 0 calc((100% - 32px) * var(--size));height:20px;padding:0;display:grid;place-items:center;cursor:pointer;outline:none;transition:transform .28s linear(0,.07,.245,.475,.716,.931,1.1,1.212,1.267,1.272,1.239,1.184,1.118,1.054,.999,.958,.934,.925,.928,.94,.956,.975,.992,1.005,1.015,1.02,1.021,1.019,1.015,1.01,1.005,1.001,.997,.995,.994,.994,.995,.996,.998,.999,1),opacity .16s,filter .16s}
+.c-chart-stack .cs-s1{background:var(--color-primary,#0a84ff);border-radius:6px 2px 2px 6px}
+.c-chart-stack .cs-s2{background:var(--color-success,#30b35a);border-radius:2px}
+.c-chart-stack .cs-s3{background:var(--color-warning,#ffb340);border-radius:2px 6px 6px 2px}
+.c-chart-stack .cs-in{font-size:10px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px rgba(0,0,0,.22);pointer-events:none}
+.c-chart-stack .cs-s3 .cs-in{color:#1c1406;text-shadow:none}
+.c-chart-stack .cs-tr:hover td:not(:hover),.c-chart-stack .cs-tr.is-demo td:not(.is-hi){opacity:.38}
+.c-chart-stack td:hover,.c-chart-stack td:focus-visible,.c-chart-stack td.is-hi{opacity:1;transform:translateY(-1.5px);filter:brightness(1.06);box-shadow:0 4px 10px -3px rgba(0,0,0,.26);z-index:3}
+.c-chart-stack .cs-tip{position:absolute;left:50%;bottom:calc(100% + 5px);padding:2.5px 7px;border-radius:6px;white-space:nowrap;font-size:10px;font-weight:600;line-height:1.25;font-variant-numeric:tabular-nums;background:var(--color-text,#141413);color:var(--color-surface,#fff);box-shadow:0 4px 10px -2px rgba(0,0,0,.22);visibility:hidden;opacity:0;transform:translate(-50%,3px);transition:opacity .15s,transform .18s,visibility .15s;pointer-events:none;z-index:5}
+.c-chart-stack .cs-dn .cs-tip{bottom:auto;top:calc(100% + 5px);transform:translate(-50%,-3px)}
+.c-chart-stack .cs-l .cs-tip{left:0;transform:translate(0,3px)}
+.c-chart-stack .cs-dn .cs-l .cs-tip{transform:translate(0,-3px)}
+.c-chart-stack .cs-r .cs-tip{left:auto;right:0;transform:translate(0,3px)}
+.c-chart-stack .cs-dn .cs-r .cs-tip{transform:translate(0,-3px)}
+.c-chart-stack td:hover .cs-tip,.c-chart-stack td:focus-visible .cs-tip,.c-chart-stack td.is-hi .cs-tip{visibility:visible;opacity:1;transform:translate(-50%,0)}
+.c-chart-stack .cs-l:hover .cs-tip,.c-chart-stack .cs-l:focus-visible .cs-tip,.c-chart-stack .cs-l.is-hi .cs-tip,.c-chart-stack .cs-r:hover .cs-tip,.c-chart-stack .cs-r:focus-visible .cs-tip,.c-chart-stack .cs-r.is-hi .cs-tip{transform:translate(0,0)}
+@media (prefers-reduced-motion:reduce){.c-chart-stack *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-chart-stack" data-comp="chart-stack">
+  <div class="cs-hd"><b>渠道占比</b><div class="cs-leg"><span><i style="background:var(--color-primary,#0a84ff)"></i>自然</span><span><i style="background:var(--color-success,#30b35a)"></i>推荐</span><span><i style="background:var(--color-warning,#ffb340)"></i>活动</span></div></div>
+  <table class="cs-tbl" aria-label="各季度渠道堆叠占比">
+    <tbody>
+    <tr class="cs-tr cs-dn"><th scope="row">Q1</th><td class="cs-s1 cs-l" style="--size:0.48" tabindex="0"><span class="cs-in">48%</span><span class="cs-tip">Q1 自然 48%</span></td><td class="cs-s2" style="--size:0.32" tabindex="0"><span class="cs-in">32%</span><span class="cs-tip">Q1 推荐 32%</span></td><td class="cs-s3 cs-r" style="--size:0.20" tabindex="0"><span class="cs-in">20%</span><span class="cs-tip">Q1 活动 20%</span></td></tr>
+    <tr class="cs-tr"><th scope="row">Q2</th><td class="cs-s1 cs-l" style="--size:0.42" tabindex="0"><span class="cs-in">42%</span><span class="cs-tip">Q2 自然 42%</span></td><td class="cs-s2" style="--size:0.36" tabindex="0"><span class="cs-in">36%</span><span class="cs-tip">Q2 推荐 36%</span></td><td class="cs-s3 cs-r" style="--size:0.22" tabindex="0"><span class="cs-in">22%</span><span class="cs-tip">Q2 活动 22%</span></td></tr>
+    <tr class="cs-tr"><th scope="row">Q3</th><td class="cs-s1 cs-l" style="--size:0.38" tabindex="0"><span class="cs-in">38%</span><span class="cs-tip">Q3 自然 38%</span></td><td class="cs-s2" style="--size:0.34" tabindex="0"><span class="cs-in">34%</span><span class="cs-tip">Q3 推荐 34%</span></td><td class="cs-s3 cs-r" style="--size:0.28" tabindex="0"><span class="cs-in">28%</span><span class="cs-tip">Q3 活动 28%</span></td></tr>
+    <tr class="cs-tr"><th scope="row">Q4</th><td class="cs-s1 cs-l" style="--size:0.52" tabindex="0"><span class="cs-in">52%</span><span class="cs-tip">Q4 自然 52%</span></td><td class="cs-s2" style="--size:0.28" tabindex="0"><span class="cs-in">28%</span><span class="cs-tip">Q4 推荐 28%</span></td><td class="cs-s3 cs-r" style="--size:0.20" tabindex="0"><span class="cs-in">20%</span><span class="cs-tip">Q4 活动 20%</span></td></tr>
+    </tbody>
+  </table>
+</div>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const trs = [...el.querySelectorAll('.cs-tr')]
+  const tds = [...el.querySelectorAll('td')]
+  const clear = () => { trs.forEach((r) => r.classList.remove('is-demo')); tds.forEach((d) => d.classList.remove('is-hi')) }
+  const hi = (r, c) => { clear(); trs[r].classList.add('is-demo'); trs[r].querySelectorAll('td')[c].classList.add('is-hi') }
+  const DEMO = {
+    settle () { clear() },
+    loop (later) {
+      later(() => hi(0, 0), 500)
+      later(() => hi(1, 1), 1350)
+      later(() => hi(2, 2), 2250)
+      later(() => hi(3, 0), 3100)
+      later(() => clear(), 3950)
+      later(() => DEMO.loop(later), 4550)
+    },
+    stop () { clear() },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>网页页脚</title>
+<script type="application/json" id="meta">{"id":"web-footer","zh":"网页页脚","en":"Website Footer","cat":"web","desc":"多栏品牌与导航链接配底部状态和语言切换胶囊","desc_en":"Multi-column brand and link footer with status dot and language switch pill","needs":"css","play":"press","hint":"切换语言胶囊","hint_en":"Toggle language","source":{"name":"daisyUI","url":"https://github.com/saadeghi/daisyui/blob/master/packages/daisyui/src/components/footer.css","license":"MIT","author":"2020 Pouya Saadeghi"},"prompt":"网站紧凑多栏页脚：宽 298px 圆角 16px 的 --color-surface 卡片，照 daisyUI footer.css 的多列网格与弱化分栏标题（footer-title）排布。左侧为「云杉工坊」标志、一句话简介与三枚内联抽象社区图标；右侧「产品」「支持」两列链接，悬停切 --color-primary 高亮；底栏由 0.5px --color-line 分隔，左版权与绿色在线状态点，右纯 CSS checkbox 胶囊在「中文 / EN」间弹簧滑动切换。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-success。","prompt_en":"Compact web footer, 298px, 16px-radius --color-surface card adapted from daisyUI footer.css multi-column grid and muted section headings. Left holds a fictional brand mark, tagline and three SVG icons; right holds Product and Support columns with --color-primary hover. Bottom .5px --color-line bar pairs copyright, a --color-success dot and a pure-CSS spring language switch pill. Reads --color-surface/text/muted/line/primary/success."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 网页页脚 改写自 daisyUI（MIT，© 2020 Pouya Saadeghi，https://github.com/saadeghi/daisyui）的 packages/daisyui/src/components/footer.css：多栏网格与弱化分栏标题层次；去 Tailwind，缩成紧凑卡片并加语言切换胶囊。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-success */
+.c-web-footer{--ft-sp:linear(0,.07,.245,.475,.716,.931,1.1,1.212,1.267,1.272,1.239,1.184,1.118,1.054,.999,.958,.934,.925,.928,.94,.956,.975,.992,1.005,1.015,1.02,1.021,1.019,1.015,1.01,1.005,1.001,.997,.995,.994,.994,.995,.996,.998,.999,1);box-sizing:border-box;width:298px;padding:13px 14px 10px;border-radius:16px;display:grid;gap:10px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-web-footer .ft-cols{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:10px;align-items:start}
+.c-web-footer .ft-brand{display:grid;gap:6px}
+.c-web-footer .ft-logo{display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700}
+.c-web-footer .ft-mark{width:18px;height:18px;border-radius:5px;display:grid;place-items:center;background:var(--color-primary,#0a84ff);color:#fff}
+.c-web-footer .ft-mark svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.c-web-footer .ft-bio{margin:0;font-size:10px;line-height:1.45;color:var(--color-muted,#76756f)}
+.c-web-footer .ft-soc{display:flex;gap:5px;margin-top:2px}
+.c-web-footer .ft-soc span{width:21px;height:21px;border-radius:6px;display:grid;place-items:center;color:var(--color-muted,#76756f);background:color-mix(in srgb,var(--color-text,#141413) 6%,transparent);cursor:pointer;transition:color .18s,background-color .18s,transform .16s}
+.c-web-footer .ft-soc span:hover{color:var(--color-primary,#0a84ff);background:color-mix(in srgb,var(--color-primary,#0a84ff) 12%,transparent)}
+.c-web-footer .ft-soc span:active{transform:scale(.9)}
+.c-web-footer .ft-soc svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.c-web-footer .ft-col{display:grid;gap:4px}
+.c-web-footer .ft-title{font-size:10px;font-weight:700;letter-spacing:.04em;color:var(--color-muted,#76756f);margin-bottom:2px}
+.c-web-footer .ft-link{font-size:11px;line-height:16px;color:var(--color-text,#141413);cursor:pointer;transition:color .16s,transform .16s}
+.c-web-footer .ft-link:hover{color:var(--color-primary,#0a84ff);transform:translateX(2px)}
+.c-web-footer .ft-bot{padding-top:8px;border-top:.5px solid var(--color-line,rgba(0,0,0,.1));display:flex;align-items:center;justify-content:space-between;gap:6px}
+.c-web-footer .ft-copy{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--color-muted,#76756f)}
+.c-web-footer .ft-dot{width:6px;height:6px;border-radius:50%;background:var(--color-success,#30b35a)}
+.c-web-footer .ft-lang{position:relative;box-sizing:border-box;display:inline-grid;grid-template-columns:34px 30px;align-items:center;height:22px;padding:2px;border-radius:11px;background:color-mix(in srgb,var(--color-text,#141413) 7%,transparent);box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.1));cursor:pointer;font-size:10px;font-weight:600}
+.c-web-footer input{position:absolute;opacity:0;pointer-events:none}
+.c-web-footer .ft-thumb{position:absolute;left:2px;top:2px;width:34px;height:18px;border-radius:9px;background:var(--color-surface,#fff);box-shadow:0 1px 2px rgba(0,0,0,.14);transition:transform .42s var(--ft-sp),width .28s}
+.c-web-footer .ft-lang span{position:relative;z-index:1;text-align:center;color:var(--color-muted,#76756f);transition:color .2s}
+.c-web-footer input:not(:checked)~.ft-zh,.c-web-footer input:checked~.ft-en{color:var(--color-text,#141413)}
+.c-web-footer input:checked~.ft-thumb{width:30px;transform:translateX(34px)}
+.c-web-footer input:focus-visible~.ft-thumb{outline:2px solid var(--color-primary,#0a84ff);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){.c-web-footer *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<footer class="c-web-footer" data-comp="web-footer">
+  <div class="ft-cols">
+    <div class="ft-brand">
+      <div class="ft-logo"><i class="ft-mark"><svg viewBox="0 0 16 16"><path d="M8 2.5L3 13h10L8 2.5z"/></svg></i>云杉工坊</div>
+      <p class="ft-bio">轻巧顺手的网页模块与配色工具</p>
+      <div class="ft-soc" aria-hidden="true">
+        <span><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c1.8 1.6 1.8 9.4 0 11M8 2.5c-1.8 1.6-1.8 9.4 0 11"/></svg></span>
+        <span><svg viewBox="0 0 16 16"><path d="M3 4.5h10v7H6.5L3 13.5v-9z"/></svg></span>
+        <span><svg viewBox="0 0 16 16"><rect x="2.5" y="4" width="11" height="8" rx="1.5"/><path d="M3 4.5L8 8.5l5-4"/></svg></span>
+      </div>
+    </div>
+    <div class="ft-col"><div class="ft-title">产品</div><span class="ft-link">设计模板</span><span class="ft-link">组件合集</span><span class="ft-link">更新日志</span></div>
+    <div class="ft-col"><div class="ft-title">支持</div><span class="ft-link">帮助中心</span><span class="ft-link">服务条款</span><span class="ft-link">联系我们</span></div>
+  </div>
+  <div class="ft-bot">
+    <span class="ft-copy"><i class="ft-dot"></i>© 2026 云杉工坊</span>
+    <label class="ft-lang"><input type="checkbox" aria-label="切换语言"><i class="ft-thumb"></i><span class="ft-zh">中文</span><span class="ft-en">EN</span></label>
+  </div>
+</footer>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const box = el.querySelector('input')
+  const DEMO = {
+    settle () { box.checked = false },
+    loop (later) {
+      later(() => { box.checked = true }, 900)
+      later(() => { box.checked = false }, 2600)
+      later(() => DEMO.loop(later), 4200)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

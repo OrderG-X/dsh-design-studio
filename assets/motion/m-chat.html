@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>聊天气泡</title>
+<script type="application/json" id="meta">{"id":"m-chat","zh":"聊天气泡","en":"Chat Bubbles","cat":"mobile","desc":"对话气泡一条条弹出来，带对方打字三点和底部输入条","desc_en":"Incoming and outgoing bubbles pop in with typing dots and a bottom composer","needs":"js","play":"press","hint":"点发送","hint_en":"Tap send","source":null,"prompt":"手机聊天对话窗：宽 276px、高 172px、圆角 20px。上方消息区左右排布头像和气泡（对方浅底描边，我方 --color-primary 白字），每条入场带弹簧上浮；对方正在输入时显示三个错峰跳动圆点；底部 38px 输入条配圆角输入框和「发送」按钮，输入文字或直接点发送会发出我方气泡，随后对方打字三点、回一句。","prompt_en":"Mobile chat box (276×172px, 20px radius): message list with avatars and directional bubbles (surface-bordered incoming, --color-primary outgoing) springing in, plus a three-dot bouncing typing bubble. Bottom 38px composer has a pill input and Send button that appends a bubble and triggers a reply. Pauses demo timers on hover."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 聊天气泡：原创聊天框，支持自动演出和点击发送。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-success */
+.c-m-chat{width:276px;height:172px;border-radius:20px;overflow:hidden;display:flex;flex-direction:column;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-m-chat .ch-log{flex:1;padding:10px 11px 6px;display:flex;flex-direction:column;justify-content:flex-end;gap:7px;overflow:hidden;background:color-mix(in srgb,var(--color-text,#141413) 2.5%,var(--color-surface,#fff))}
+.c-m-chat .ch-row{display:flex;align-items:flex-end;gap:7px;transform-origin:left bottom;animation:m-chat-in .36s cubic-bezier(.25,1.35,.45,1) both}
+.c-m-chat .ch-row.is-me{flex-direction:row-reverse;transform-origin:right bottom}
+.c-m-chat .ch-row.is-hide{display:none}
+.c-m-chat .ch-av{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:10.5px;font-weight:700;font-style:normal;color:#fff;background:var(--k)}
+.c-m-chat .ch-bbl{max-width:186px;padding:6px 10px;border-radius:13px 13px 13px 4px;font-size:12px;line-height:16px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.09)),0 2px 6px -2px rgba(0,0,0,.1)}
+.c-m-chat .ch-row.is-me .ch-bbl{border-radius:13px 13px 4px 13px;color:#fff;background:var(--color-primary,#0a84ff);box-shadow:0 3px 10px -4px color-mix(in srgb,var(--color-primary,#0a84ff) 65%,transparent)}
+.c-m-chat .ch-dots{display:inline-flex;align-items:center;gap:4px;height:16px;padding:0 2px}
+.c-m-chat .ch-dots i{width:5px;height:5px;border-radius:50%;background:var(--color-muted,#76756f);animation:m-chat-dot 1.1s ease-in-out infinite}
+.c-m-chat .ch-dots i:nth-child(2){animation-delay:.16s}
+.c-m-chat .ch-dots i:nth-child(3){animation-delay:.32s}
+.c-m-chat .ch-bar{box-sizing:border-box;flex:none;height:38px;padding:5px 8px;display:flex;align-items:center;gap:6px;background:var(--color-surface,#fff);border-top:.5px solid var(--color-line,rgba(0,0,0,.1))}
+.c-m-chat .ch-in{flex:1;min-width:0;height:26px;padding:0 10px;border:0;border-radius:13px;font:inherit;font-size:11.5px;color:var(--color-text,#141413);background:color-mix(in srgb,var(--color-text,#141413) 6%,transparent);outline:none;user-select:text;-webkit-user-select:text}
+.c-m-chat .ch-in:focus{box-shadow:inset 0 0 0 1.2px var(--color-primary,#0a84ff)}
+.c-m-chat .ch-send{flex:none;height:26px;padding:0 11px;border:0;border-radius:13px;font:600 11.5px/1 var(--font-sans,system-ui);color:#fff;background:var(--color-primary,#0a84ff);cursor:pointer;transition:transform .18s}
+.c-m-chat .ch-send:active{transform:scale(.92)}
+.c-m-chat .ch-send:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+@keyframes m-chat-in{from{opacity:0;transform:translateY(8px) scale(.86)}to{opacity:1;transform:none}}
+@keyframes m-chat-dot{0%,70%,100%{transform:translateY(0);opacity:.4}35%{transform:translateY(-3.5px);opacity:1}}
+@media (prefers-reduced-motion:reduce){.c-m-chat *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-m-chat" data-comp="m-chat">
+  <div class="ch-log" aria-live="polite">
+    <div class="ch-row" data-k="0"><i class="ch-av" style="--k:#f08a5d">夏</i><span class="ch-bbl">下午三点老地方喝咖啡吗</span></div>
+    <div class="ch-row is-me is-hide" data-k="1"><i class="ch-av" style="--k:var(--color-primary,#0a84ff)">我</i><span class="ch-bbl">好呀，准时到</span></div>
+    <div class="ch-row is-hide" data-k="2"><i class="ch-av" style="--k:#f08a5d">夏</i><span class="ch-bbl"><span class="ch-dots"><i></i><i></i><i></i></span></span></div>
+    <div class="ch-row is-hide" data-k="3"><i class="ch-av" style="--k:#f08a5d">夏</i><span class="ch-bbl">顺手帮你带块司康</span></div>
+  </div>
+  <div class="ch-bar"><input class="ch-in" type="text" placeholder="发消息..." aria-label="输入消息"><button class="ch-send" type="button">发送</button></div>
+</div>
+</div>
+<script data-comp>
+/* 聊天气泡：step 0=首条，1=我方回复，2=对方打字三点，3=对方新消息；点发送可交互发消息 */
+(() => {
+  document.querySelectorAll('.c-m-chat').forEach((el) => {
+    const rows = [...el.querySelectorAll('.ch-row')]
+    const inp = el.querySelector('.ch-in')
+    const btn = el.querySelector('.ch-send')
+    const meTxt = rows[1].querySelector('.ch-bbl')
+    const replies = ['好呀，准时到', '帮我点杯少糖拿铁', '已经出门在路上了']
+    let ri = 0; let rt = []
+    const clear = () => { rt.forEach(clearTimeout); rt = [] }
+    const show = (n) => {
+      rows[0].classList.remove('is-hide')
+      rows[1].classList.toggle('is-hide', n < 1)
+      rows[2].classList.toggle('is-hide', n !== 2)
+      rows[3].classList.toggle('is-hide', n < 3)
+    }
+    el.chStep = (n) => { clear(); show(n) }
+    const send = () => {
+      clear()
+      meTxt.textContent = inp.value.trim() || replies[ri++ % replies.length]
+      inp.value = ''
+      show(1)
+      rt = [setTimeout(() => show(2), 650), setTimeout(() => show(3), 1900)]
+    }
+    btn.addEventListener('click', send)
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send() } })
+    show(0)
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.chStep(2) },
+    loop (later) {
+      later(() => el.chStep(1), 650)
+      later(() => el.chStep(2), 1450)
+      later(() => el.chStep(3), 2650)
+      later(() => el.chStep(0), 4000)
+      later(() => DEMO.loop(later), 4600)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

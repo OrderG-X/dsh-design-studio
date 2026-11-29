@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>商品卡片</title>
+<script type="application/json" id="meta">{"id":"m-goods","zh":"商品卡片","en":"Goods Card","cat":"shop","desc":"两列商品卡，点加号一颗小球飞进角落购物车角标，数字加一","desc_en":"Two-column product cards; tapping plus arcs a dot into the cart badge","needs":"js","play":"press","hint":"点加号","hint_en":"Tap +","source":{"name":"TDesign 零售模板","url":"https://github.com/Tencent/tdesign-miniprogram-starter-retail/blob/main/components/goods-card/index.wxml","license":"MIT","author":"2021-present TDesign"},"prompt":"两列商品卡片：总宽 296px，顶部右侧带迷你购物车胶囊与 --color-danger 计数角标，下方两张圆角 14px 的 --color-surface 商品卡。每张卡上部 66px 用纯 CSS 渐变画商品图，下部显示商品名、销量（--color-muted）、--color-danger 现价与划线原价、右下角 22px 圆形加号按钮。点加号按按钮到角标位移生成一颗 9px 红球，沿抛物线飞入购物车（460ms），落点瞬间角标数字加一并弹簧放大回弹。减少动效时直接数字加一。","prompt_en":"Two-column goods grid (296px wide) with a top-right mini cart pill and --color-danger badge. Each 14px-radius --color-surface card has a 66px CSS-drawn artwork top, title, --color-muted sales count, --color-danger price with struck original price, and a 22px round plus button. Tapping plus arcs a 9px dot over 460ms into the cart badge, incrementing and spring-popping the count. Reduced motion updates immediately."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 商品卡片 改写自 TDesign 小程序零售模板（MIT，© 2021-present TDesign，https://github.com/Tencent/tdesign-miniprogram-starter-retail）的 goods-card：卡片上下结构、价格与右下角加购按钮；商品图用 CSS 重画，新增小球抛物线飞入角标。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-danger */
+.c-m-goods{position:relative;width:296px;display:grid;gap:6px;font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-m-goods .gd-top{display:flex;align-items:center;justify-content:space-between;height:24px;padding:0 2px}
+.c-m-goods .gd-hd{font-size:12px;font-weight:600;color:var(--color-muted,#76756f)}
+.c-m-goods .gd-cart{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 8px;border-radius:12px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 6px rgba(0,0,0,.08);color:var(--color-text,#141413)}
+.c-m-goods .gd-cart svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.c-m-goods .gd-badge{min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;display:grid;place-items:center;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;color:#fff;background:var(--color-danger,#ff375f)}
+.c-m-goods .gd-cart.is-pop{animation:m-goods-pop .38s cubic-bezier(.3,1.7,.5,1)}
+.c-m-goods .gd-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.c-m-goods .gd-card{border-radius:14px;overflow:hidden;display:flex;flex-direction:column;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3)}
+.c-m-goods .gd-pic{height:66px;position:relative;box-shadow:inset 0 -.5px 0 var(--color-line,rgba(0,0,0,.08))}
+.c-m-goods .gd-pic.a{background:radial-gradient(circle closest-side at 44% 43%,rgba(255,255,255,.55) 0 11%,transparent 13%),radial-gradient(circle closest-side at 57% 55%,rgba(255,232,160,.85) 0 5%,transparent 6.5%),radial-gradient(circle closest-side at 47% 57%,rgba(255,232,160,.75) 0 4%,transparent 5.5%),radial-gradient(circle closest-side at 50% 50%,#efc168 0 46%,#d48f32 54%,transparent 56%),radial-gradient(circle closest-side at 50% 50%,#fffdf8 0 65%,#e4cfb0 68% 72%,transparent 74%),radial-gradient(circle closest-side at 52% 58%,rgba(120,76,20,.2) 0 70%,transparent 88%),linear-gradient(150deg,#fdf6e7,#ebd8b4)}
+.c-m-goods .gd-pic.b{background:radial-gradient(circle closest-side at 45% 44%,rgba(255,255,255,.8) 0 5%,transparent 6.5%),radial-gradient(circle closest-side at 56% 54%,rgba(255,255,255,.72) 0 4%,transparent 5.5%),radial-gradient(circle closest-side at 50% 50%,#fae0a2 0 32%,#e3a446 34% 47%,#c98129 49% 54%,transparent 56%),radial-gradient(circle closest-side at 50% 50%,#ffffff 0 68%,#cfdded 70% 74%,transparent 76%),radial-gradient(circle closest-side at 52% 58%,rgba(60,86,122,.18) 0 72%,transparent 88%),linear-gradient(150deg,#edf3fc,#d5e2f4)}
+.c-m-goods .gd-body{padding:7px 9px 8px;display:grid;gap:2px}
+.c-m-goods .gd-title{font-size:12.5px;font-weight:600;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-m-goods .gd-sold{font-size:10.5px;line-height:14px;color:var(--color-muted,#76756f)}
+.c-m-goods .gd-down{display:flex;align-items:center;margin-top:4px}
+.c-m-goods .gd-price{font-size:15px;font-weight:700;line-height:1;color:var(--color-danger,#ff375f);font-variant-numeric:tabular-nums}
+.c-m-goods .gd-price small{font-size:11px;margin-right:1px}
+.c-m-goods .gd-orig{margin-left:3px;font-size:10px;color:var(--color-muted,#76756f);text-decoration:line-through;opacity:.75}
+.c-m-goods .gd-add{margin-left:auto;width:22px;height:22px;border:0;border-radius:50%;padding:0;display:grid;place-items:center;background:var(--color-danger,#ff375f);color:#fff;cursor:pointer;box-shadow:0 2px 6px -1px color-mix(in srgb,var(--color-danger,#ff375f) 50%,transparent);transition:transform .18s cubic-bezier(.3,1.5,.5,1)}
+.c-m-goods .gd-add svg{width:12px;height:12px;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.c-m-goods .gd-add:active,.c-m-goods .gd-add.is-press{transform:scale(.84)}
+.c-m-goods .gd-add:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+.c-m-goods .gd-fly{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:5;animation:m-goods-x .46s linear forwards}
+.c-m-goods .gd-dot{display:block;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:var(--color-danger,#ff375f);box-shadow:0 0 0 1.5px var(--color-surface,#fff),0 2px 6px color-mix(in srgb,var(--color-danger,#ff375f) 60%,transparent);animation:m-goods-y .46s cubic-bezier(.25,.46,.45,.94) forwards}
+@keyframes m-goods-x{from{transform:translateX(var(--x0))}to{transform:translateX(var(--x1))}}
+@keyframes m-goods-y{0%{transform:translateY(var(--y0)) scale(1)}45%{transform:translateY(var(--ym)) scale(1.12)}100%{transform:translateY(var(--y1)) scale(.55)}}
+@keyframes m-goods-pop{0%{transform:scale(1)}45%{transform:scale(1.18)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.c-m-goods *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-m-goods" data-comp="m-goods">
+  <div class="gd-top">
+    <span class="gd-hd">今日推荐</span>
+    <span class="gd-cart" aria-live="polite"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 4h2.2l1.6 8.2h8.8l1.6-6H5.6"/><circle cx="7.8" cy="15.6" r="1.2"/><circle cx="14.2" cy="15.6" r="1.2"/></svg><b class="gd-badge">2</b></span>
+  </div>
+  <div class="gd-grid">
+    <article class="gd-card">
+      <div class="gd-pic a" aria-hidden="true"></div>
+      <div class="gd-body">
+        <div class="gd-title">桂花冷萃茶</div>
+        <div class="gd-sold">已售 320</div>
+        <div class="gd-down"><span class="gd-price"><small>¥</small>19</span><span class="gd-orig">¥25</span><button class="gd-add" type="button" aria-label="桂花冷萃茶加入购物车"><svg viewBox="0 0 14 14"><path d="M7 2.5v9M2.5 7h9"/></svg></button></div>
+      </div>
+    </article>
+    <article class="gd-card">
+      <div class="gd-pic b" aria-hidden="true"></div>
+      <div class="gd-body">
+        <div class="gd-title">海盐黄油卷</div>
+        <div class="gd-sold">已售 186</div>
+        <div class="gd-down"><span class="gd-price"><small>¥</small>24</span><span class="gd-orig">¥29</span><button class="gd-add" type="button" aria-label="海盐黄油卷加入购物车"><svg viewBox="0 0 14 14"><path d="M7 2.5v9M2.5 7h9"/></svg></button></div>
+      </div>
+    </article>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 商品卡片：点加号算按钮到角标坐标，抛物线飞入后计数加一并弹跳。支持一页多实例。 */
+(() => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.querySelectorAll('.c-m-goods').forEach((el) => {
+    const cart = el.querySelector('.gd-cart'), badge = el.querySelector('.gd-badge')
+    let n = 2, pending = []
+    const bump = () => {
+      n = n >= 99 ? 1 : n + 1; badge.textContent = String(n)
+      cart.classList.remove('is-pop'); void cart.offsetWidth; cart.classList.add('is-pop')
+    }
+    const shoot = (btn) => {
+      if (reduced) return bump()
+      const er = el.getBoundingClientRect(), k = er.width / el.offsetWidth || 1
+      const br = btn.getBoundingClientRect(), cr = badge.getBoundingClientRect()
+      const x0 = (br.left + br.width / 2 - er.left) / k, y0 = (br.top + br.height / 2 - er.top) / k
+      const x1 = (cr.left + cr.width / 2 - er.left) / k, y1 = (cr.top + cr.height / 2 - er.top) / k
+      const ym = Math.min(y0, y1) - 18
+      const fly = document.createElement('span'); fly.className = 'gd-fly'
+      fly.style.setProperty('--x0', x0.toFixed(1) + 'px'); fly.style.setProperty('--x1', x1.toFixed(1) + 'px')
+      fly.style.setProperty('--y0', y0.toFixed(1) + 'px'); fly.style.setProperty('--y1', y1.toFixed(1) + 'px')
+      fly.style.setProperty('--ym', ym.toFixed(1) + 'px')
+      fly.innerHTML = '<i class="gd-dot"></i>'; el.appendChild(fly)
+      const t = setTimeout(() => { fly.remove(); bump(); pending = pending.filter((x) => x !== t) }, 460)
+      pending.push(t)
+    }
+    el.addEventListener('click', (e) => { const b = e.target.closest('.gd-add'); if (b) shoot(b) })
+    el.gdSet = (v) => { el.gdClear(); n = v; badge.textContent = String(n); cart.classList.remove('is-pop') }
+    el.gdClear = () => { pending.forEach(clearTimeout); pending = []; el.querySelectorAll('.gd-fly').forEach((f) => f.remove()) }
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const adds = el.querySelectorAll('.gd-add')
+  const tap = (i, later) => { adds[i].classList.add('is-press'); later(() => { adds[i].classList.remove('is-press'); adds[i].click() }, 110) }
+  const DEMO = {
+    settle () { el.gdSet(3) },
+    loop (later) {
+      el.gdSet(2)
+      later(() => tap(0, later), 300)
+      later(() => tap(1, later), 950)
+      later(() => tap(0, later), 2200)
+      later(() => DEMO.loop(later), 4200)
+    },
+    stop () { adds.forEach((b) => b.classList.remove('is-press')); el.gdClear() },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

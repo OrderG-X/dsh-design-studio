@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>进度甘特</title>
+<script type="application/json" id="meta">{"id":"chart-gantt","zh":"进度甘特","en":"Gantt Chart","cat":"chart","desc":"四周发版排期甘特条配今日标线，划过看工期与进度，点任务条推进完成度","desc_en":"Four-week Gantt schedule with today marker; hover for duration and tap a bar to advance progress","needs":"js","play":"press","hint":"划过或点条","hint_en":"Hover or tap bar","source":null,"prompt":"进度甘特图：宽 296px 高 168px、圆角 16px 的 --color-surface 卡片。顶部标题配右上动态工期胶囊，时间轴分 4 周竖向网格并叠一条 --color-danger 虚线表示今日。下方 4 行错落排布需求、设计、开发、上线任务条，四色读 --color-success / --color-primary / --color-warning 与主色混紫，条内以深浅叠层表达完成比例。划过任务条弹出工期进度气泡并更新顶栏，点击任务条可平滑推进完成度。","prompt_en":"Project Gantt chart, 296x168 --color-surface card with 16px radius. Header pairs title with a live schedule pill above a 4-week grid and a dashed --color-danger today line. Four staggered task bars read --color-success, --color-primary, --color-warning, and a primary-violet mix with inner completion fills. Hovering pops duration and progress tooltips; tapping a bar smoothly advances its completion."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 进度甘特 四周排期条与点击推进完成度。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-success / --color-warning / --color-danger */
+.c-chart-gantt{box-sizing:border-box;width:296px;height:168px;padding:11px 14px 10px;border-radius:16px;display:flex;flex-direction:column;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(20,20,19,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.28);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-chart-gantt .gt-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.c-chart-gantt .gt-hd b{font-size:13px;font-weight:600}
+.c-chart-gantt .gt-pill{padding:2px 7px;border-radius:99px;font-size:10px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--color-muted,#76756f);background:color-mix(in srgb,var(--color-text,#141413) 7%,transparent);transition:background-color .16s,color .16s}
+.c-chart-gantt.is-hi .gt-pill{background:var(--color-text,#141413);color:var(--color-surface,#fff)}
+.c-chart-gantt .gt-wks{display:grid;grid-template-columns:repeat(4,1fr);margin-left:38px;margin-bottom:4px;font-size:9.5px;color:var(--color-muted,#76756f);text-align:center}
+.c-chart-gantt .gt-body{position:relative;flex:1;display:flex;flex-direction:column;justify-content:space-between}
+.c-chart-gantt .gt-grid{position:absolute;left:38px;right:0;top:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);pointer-events:none}
+.c-chart-gantt .gt-grid i{border-left:1px dashed var(--color-line,rgba(20,20,19,.1))}
+.c-chart-gantt .gt-today{position:absolute;top:-2px;bottom:-2px;left:calc(38px + (100% - 38px) * .56);width:1.5px;background:var(--color-danger,#ff375f);opacity:.78;pointer-events:none;z-index:2}
+.c-chart-gantt .gt-today::before{content:"";position:absolute;top:-2px;left:-2.5px;width:6.5px;height:6.5px;border-radius:50%;background:var(--color-danger,#ff375f)}
+.c-chart-gantt .gt-row{position:relative;display:flex;align-items:center;height:23px;z-index:1}
+.c-chart-gantt .gt-row.is-on,.c-chart-gantt .gt-row:hover{z-index:5}
+.c-chart-gantt .gt-lb{flex:none;width:38px;font-size:11px;font-weight:500;color:var(--color-muted,#76756f);transition:color .15s}
+.c-chart-gantt .gt-row.is-on .gt-lb{color:var(--color-text,#141413);font-weight:600}
+.c-chart-gantt .gt-lane{position:relative;flex:1;height:18px}
+.c-chart-gantt .gt-bar{position:absolute;top:0;height:18px;border:0;padding:0;border-radius:6px;background:color-mix(in srgb,var(--gc) 24%,var(--color-surface,#fff));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gc) 44%,transparent);cursor:pointer;display:flex;align-items:center;justify-content:flex-end;transition:transform .26s cubic-bezier(.3,1.35,.5,1),box-shadow .16s}
+.c-chart-gantt .gt-row.is-on .gt-bar,.c-chart-gantt .gt-bar:hover{transform:translateY(-1.5px);box-shadow:inset 0 0 0 1.2px var(--gc),0 4px 10px -3px color-mix(in srgb,var(--gc) 60%,transparent);z-index:4}
+.c-chart-gantt .gt-bar:active{transform:scale(.96)}
+.c-chart-gantt .gt-bar:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+.c-chart-gantt .gt-fill{position:absolute;inset:0;border-radius:5px;background:var(--gc);transform-origin:left;transform:scaleX(var(--gp));transition:transform .42s cubic-bezier(.3,1.3,.5,1);pointer-events:none}
+.c-chart-gantt .gt-pct{position:relative;z-index:1;padding-right:5px;font-size:9.5px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--color-text,#141413);pointer-events:none}
+.c-chart-gantt .gt-bar.is-darktxt .gt-pct{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.22)}
+.c-chart-gantt .gt-tip{position:absolute;left:50%;bottom:calc(100% + 5px);padding:2.5px 6px;border-radius:6px;font-style:normal;white-space:nowrap;font-size:9.5px;font-weight:600;line-height:1.25;font-variant-numeric:tabular-nums;background:var(--color-text,#141413);color:var(--color-surface,#fff);box-shadow:0 4px 10px -2px rgba(0,0,0,.24);visibility:hidden;opacity:0;transform:translate(-50%,3px);transition:opacity .14s,transform .18s,visibility .14s;pointer-events:none;z-index:6}
+.c-chart-gantt .gt-dn .gt-tip{bottom:auto;top:calc(100% + 5px)}
+.c-chart-gantt .gt-l .gt-tip{left:0;transform:translate(0,-3px)}
+.c-chart-gantt .gt-r .gt-tip{left:auto;right:0;transform:translate(0,3px)}
+.c-chart-gantt .gt-row.is-on .gt-tip,.c-chart-gantt .gt-bar:hover .gt-tip{visibility:visible;opacity:1;transform:translate(-50%,0)}
+.c-chart-gantt .gt-l.is-on .gt-tip,.c-chart-gantt .gt-l .gt-bar:hover .gt-tip,.c-chart-gantt .gt-r.is-on .gt-tip,.c-chart-gantt .gt-r .gt-bar:hover .gt-tip{transform:translate(0,0)}
+@media (prefers-reduced-motion:reduce){.c-chart-gantt *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-chart-gantt" data-comp="chart-gantt">
+  <div class="gt-hd"><b>发版排期</b><span class="gt-pill">第3周 进行中</span></div>
+  <div class="gt-wks"><span>第1周</span><span>第2周</span><span>第3周</span><span>第4周</span></div>
+  <div class="gt-body" aria-label="四周发版任务甘特图">
+    <div class="gt-grid" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <i class="gt-today" aria-hidden="true"></i>
+    <div class="gt-row gt-dn gt-l" data-i="0"><span class="gt-lb">需求</span><div class="gt-lane"><button class="gt-bar is-darktxt" type="button" data-i="0" style="left:0%;width:30%;--gc:var(--color-success,#30b35a);--gp:1.00" aria-label="需求进度 100%"><i class="gt-fill"></i><span class="gt-pct">100%</span><em class="gt-tip">需求 第1到2周 3天 100%</em></button></div></div>
+    <div class="gt-row" data-i="1"><span class="gt-lb">设计</span><div class="gt-lane"><button class="gt-bar is-darktxt" type="button" data-i="1" style="left:20%;width:36%;--gc:var(--color-primary,#0a84ff);--gp:1.00" aria-label="设计进度 100%"><i class="gt-fill"></i><span class="gt-pct">100%</span><em class="gt-tip">设计 第1到3周 4天 100%</em></button></div></div>
+    <div class="gt-row" data-i="2"><span class="gt-lb">开发</span><div class="gt-lane"><button class="gt-bar" type="button" data-i="2" style="left:42%;width:40%;--gc:var(--color-warning,#ffb340);--gp:0.65" aria-label="开发进度 65%"><i class="gt-fill"></i><span class="gt-pct">65%</span><em class="gt-tip">开发 第2到4周 5天 65%</em></button></div></div>
+    <div class="gt-row gt-r" data-i="3"><span class="gt-lb">上线</span><div class="gt-lane"><button class="gt-bar" type="button" data-i="3" style="left:72%;width:28%;--gc:color-mix(in srgb,var(--color-primary,#0a84ff) 46%,#a855f7);--gp:0.00" aria-label="上线进度 0%"><i class="gt-fill"></i><span class="gt-pct">0%</span><em class="gt-tip">上线 第3到4周 3天 0%</em></button></div></div>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 进度甘特：划过任务条显示工期与完成度并同步顶栏；点击任务条按档位推进完成度 */
+(() => {
+  const M = [['需求', '第1到2周', '3天', 100], ['设计', '第1到3周', '4天', 100], ['开发', '第2到4周', '5天', 65], ['上线', '第3到4周', '3天', 0]]
+  document.querySelectorAll('.c-chart-gantt').forEach((el) => {
+    const rows = [...el.querySelectorAll('.gt-row')]
+    const bars = [...el.querySelectorAll('.gt-bar')]
+    const pill = el.querySelector('.gt-pill')
+    const P = M.map((m) => m[3])
+    const paint = (i) => {
+      const p = P[i]; const b = bars[i]
+      b.style.setProperty('--gp', (p / 100).toFixed(2))
+      b.classList.toggle('is-darktxt', p >= 70)
+      b.querySelector('.gt-pct').textContent = p + '%'
+      b.querySelector('.gt-tip').textContent = M[i][0] + ' ' + M[i][1] + ' ' + M[i][2] + ' ' + p + '%'
+    }
+    const focus = (i) => {
+      const on = i >= 0
+      el.classList.toggle('is-hi', on)
+      el.dataset.idx = on ? String(i) : ''
+      rows.forEach((r, k) => r.classList.toggle('is-on', k === i))
+      pill.textContent = on ? M[i][0] + ' ' + M[i][2] + ' ' + P[i] + '%' : '第3周 进行中'
+    }
+    const step = (i) => { P[i] = P[i] >= 100 ? 35 : (P[i] < 50 ? 50 : 100); paint(i); focus(i) }
+    bars.forEach((b, i) => {
+      paint(i)
+      b.addEventListener('pointerenter', () => focus(i))
+      b.addEventListener('pointerleave', () => focus(-1))
+      b.addEventListener('click', () => step(i))
+    })
+    el.gtReset = () => { M.forEach((m, i) => { P[i] = m[3]; paint(i) }); focus(-1) }
+    el.gtFocus = focus; el.gtStep = step
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.gtReset() },
+    loop (later) {
+      later(() => el.gtFocus(1), 400)
+      later(() => el.gtStep(2), 1850)
+      later(() => el.gtStep(3), 3250)
+      later(() => el.gtReset(), 4250)
+      later(() => DEMO.loop(later), 4950)
+    },
+    stop () { el.gtFocus(-1) },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

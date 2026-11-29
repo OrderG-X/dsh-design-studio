@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>视频控件</title>
+<script type="application/json" id="meta">{"id":"app-video","zh":"视频控件","en":"Video Controls","cat":"mobile","desc":"风景画面配移动端播放控件，拖进度条实时改变画面日出位置，点屏幕暂停","desc_en":"Mobile video controls over a sunrise scene; scrubbing shifts the sun live and tapping pauses","needs":"js","play":"drag","hint":"拖进度或暂停","hint_en":"Scrub or pause","source":null,"prompt":"移动端 16:9 视频播放控件：宽 296px 高 168px 圆角 16px，画面全用纯 CSS 渐变绘制山谷日出与云层，顶部显示标题与高清标识，中央有毛玻璃圆形播放暂停键，底部暗色渐隐控件栏含播放键、可拖拽进度条（已缓冲与 --color-primary 播放轨、拖动时放大圆点与浮现时间气泡）、当前/总时长及静音切换。拖拽进度条不仅更新时间戳，还联动画面中太阳升起高度与光线色调；鼠标移入或演示暂停时自动停走。读 --color-surface / --color-text / --color-primary。","prompt_en":"16:9 mobile video controls: 296x168 card (16px radius) over a pure CSS mountain sunrise scene. Includes top title and HD badge, centered glass play/pause button, and bottom bar with play toggle, draggable scrubber (buffer track, --color-primary fill, enlarged thumb and time pill), timestamp, and mute toggle. Scrubbing moves the CSS sun and sky tint live; hover freezes playback. Reads --color-surface / --color-text / --color-primary."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 视频控件：纯 CSS 日出画面、拖拽进度条与播放暂停。读 --color-surface / --color-text / --color-primary */
+.c-app-video{--vd-f:.34;position:relative;width:296px;height:168px;border-radius:16px;overflow:hidden;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.3);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:#fff;background:#0f172a}
+.c-app-video .vd-sc{position:absolute;inset:0;cursor:pointer;background:linear-gradient(180deg,color-mix(in srgb,#38bdf8 calc(var(--vd-f)*100%),#1e1b4b),color-mix(in srgb,#fb923c calc(var(--vd-f)*90%),#4c1d95) 68%,#1e293b)}
+.c-app-video .vd-sun{position:absolute;left:50%;bottom:24%;width:34px;height:34px;margin-left:-17px;border-radius:50%;background:radial-gradient(circle,#fffbeb,#fde047 55%,transparent);box-shadow:0 0 24px 6px rgba(253,224,71,.4);transform:translate3d(calc((var(--vd-f) - .5)*64px),calc(var(--vd-f)*-58px + 12px),0)}
+.c-app-video .vd-m1,.c-app-video .vd-m2{position:absolute;bottom:-9px;border-radius:58% 58% 0 0}
+.c-app-video .vd-m1{left:-14%;right:22%;height:66px;background:linear-gradient(#334155,#0f172a)}
+.c-app-video .vd-m2{left:30%;right:-18%;height:78px;background:linear-gradient(#1e293b,#090d16)}
+.c-app-video .vd-cl{position:absolute;top:24px;left:18%;width:52px;height:12px;border-radius:8px;background:rgba(255,255,255,.22);transform:translateX(calc(var(--vd-f)*52px))}
+.c-app-video .vd-top{position:absolute;inset:0 0 auto;padding:8px 11px;display:flex;justify-content:space-between;background:linear-gradient(rgba(0,0,0,.5),transparent);pointer-events:none;font:600 11.5px/1.2 var(--font-sans,system-ui)}
+.c-app-video .vd-hd{padding:1px 5px;border-radius:4px;font-size:9px;border:1px solid rgba(255,255,255,.45)}
+.c-app-video .vd-mid{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);width:40px;height:40px;border:0;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(15,23,42,.52);backdrop-filter:blur(8px);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.28),0 6px 16px rgba(0,0,0,.35);cursor:pointer;transition:transform .2s}
+.c-app-video .vd-mid:active{transform:translate(-50%,-50%) scale(.88)}
+.c-app-video .vd-mid svg{width:16px;height:16px;fill:currentColor}
+.c-app-video .vd-bot{position:absolute;inset:auto 0 0;padding:14px 10px 8px;background:linear-gradient(0deg,rgba(0,0,0,.78),rgba(0,0,0,.3) 68%,transparent);display:grid;gap:5px}
+.c-app-video .vd-track{position:relative;height:18px;display:flex;align-items:center;cursor:ew-resize;touch-action:none}
+.c-app-video .vd-rail{position:relative;width:100%;height:3.5px;border-radius:2px;background:rgba(255,255,255,.26)}
+.c-app-video .vd-buf,.c-app-video .vd-fill{position:absolute;inset:0 auto 0 0;border-radius:2px}
+.c-app-video .vd-buf{width:74%;background:rgba(255,255,255,.32)}
+.c-app-video .vd-fill{width:calc(var(--vd-f)*100%);background:var(--color-primary,#0a84ff)}
+.c-app-video .vd-knob{position:absolute;top:50%;left:calc(var(--vd-f)*100%);width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.45);transition:transform .15s}
+.c-app-video.is-drag .vd-knob{transform:scale(1.32)}
+.c-app-video .vd-tip{position:absolute;bottom:18px;left:clamp(22px,calc(var(--vd-f)*100%),calc(100% - 22px));transform:translateX(-50%) scale(.85);padding:2px 6px;border-radius:6px;font:700 10px/1.2 var(--font-sans,system-ui);font-variant-numeric:tabular-nums;background:rgba(15,23,42,.88);opacity:0;pointer-events:none;transition:opacity .15s,transform .15s}
+.c-app-video.is-drag .vd-tip{opacity:1;transform:translateX(-50%)}
+.c-app-video .vd-row{display:flex;align-items:center;gap:8px}
+.c-app-video .vd-ic{width:22px;height:22px;border:0;padding:0;background:none;color:#fff;display:grid;place-items:center;cursor:pointer}
+.c-app-video .vd-ic:active{transform:scale(.85)}
+.c-app-video .vd-ic:focus-visible,.c-app-video .vd-mid:focus-visible,.c-app-video .vd-track:focus-visible{outline:2px solid var(--color-primary,#0a84ff)}
+.c-app-video .vd-ic svg{width:14px;height:14px;fill:currentColor}
+.c-app-video .vd-time{font-size:10.5px;font-variant-numeric:tabular-nums;opacity:.92;margin-right:auto}
+.c-app-video .vd-p,.c-app-video .vd-mo,.c-app-video.is-play .vd-g,.c-app-video.is-mute .vd-mn{display:none}
+.c-app-video.is-play .vd-p,.c-app-video.is-mute .vd-mo{display:block}
+@media (prefers-reduced-motion:reduce){.c-app-video *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-app-video" data-comp="app-video">
+  <div class="vd-sc"><i class="vd-cl"></i><i class="vd-sun"></i><i class="vd-m1"></i><i class="vd-m2"></i></div>
+  <div class="vd-top"><span>山谷日出延时</span><span class="vd-hd">HD</span></div>
+  <button class="vd-mid" type="button" aria-label="播放"><svg viewBox="0 0 16 16"><path class="vd-g" d="M5 3l8.5 5L5 13z"/><path class="vd-p" d="M3.6 3h3.2v10H3.6zm5.6 0h3.2v10H9.2z"/></svg></button>
+  <div class="vd-bot">
+    <div class="vd-track" tabindex="0" role="slider" aria-label="播放进度" aria-valuemin="0" aria-valuemax="150" aria-valuenow="51"><div class="vd-tip">00:51</div><div class="vd-rail"><div class="vd-buf"></div><div class="vd-fill"></div><i class="vd-knob"></i></div></div>
+    <div class="vd-row">
+      <button class="vd-ic vd-play" type="button" aria-label="播放"><svg viewBox="0 0 16 16"><path class="vd-g" d="M4.5 2.8l8.5 5.2-8.5 5.2z"/><path class="vd-p" d="M3.5 3h3.2v10H3.5zm5.8 0h3.2v10H9.3z"/></svg></button>
+      <span class="vd-time">00:51 / 02:30</span>
+      <button class="vd-ic vd-mute" type="button" aria-label="静音"><svg viewBox="0 0 18 18"><path d="M3 7h3l4-3v10l-4-3H3z"/><path class="vd-mn" d="M13 6.2a4 4 0 0 1 0 5.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path class="vd-mo" d="M12.5 6.8l3.5 4.4M16 6.8l-3.5 4.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+    </div>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 视频控件 */
+(() => {
+  const D = 150, fmt = (s) => `${String(s / 60 | 0).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+  document.querySelectorAll('.c-app-video').forEach((el) => {
+    const tr = el.querySelector('.vd-track'), tip = el.querySelector('.vd-tip'), tm = el.querySelector('.vd-time')
+    const mid = el.querySelector('.vd-mid'), plB = el.querySelector('.vd-play')
+    let f = .34, pl = false, mu = false, dg = false; el.vdHold = false
+    const paint = () => {
+      const s = Math.round(f * D); el.style.setProperty('--vd-f', f.toFixed(4))
+      tip.textContent = fmt(s); tm.textContent = fmt(s) + ' / 02:30'; tr.setAttribute('aria-valuenow', s)
+      el.classList.toggle('is-play', pl); el.classList.toggle('is-mute', mu)
+      const lb = pl ? '暂停' : '播放'; mid.setAttribute('aria-label', lb); plB.setAttribute('aria-label', lb)
+    }
+    const seek = (x) => { const r = tr.getBoundingClientRect(); f = Math.max(0, Math.min(1, (x - r.left) / (r.width || 1))); paint() }
+    tr.addEventListener('pointerdown', (e) => { dg = true; el.classList.add('is-drag'); tr.setPointerCapture(e.pointerId); seek(e.clientX) })
+    tr.addEventListener('pointermove', (e) => { if (dg) seek(e.clientX) })
+    const end = () => { dg = false; el.classList.remove('is-drag') }
+    tr.addEventListener('pointerup', end); tr.addEventListener('pointercancel', end)
+    tr.addEventListener('keydown', (e) => { const d = { ArrowRight: .06, ArrowLeft: -.06 }[e.key]; if (d) { e.preventDefault(); f = Math.max(0, Math.min(1, f + d)); paint() } })
+    const tog = () => { el.vdHold = false; pl = !pl; paint() }
+    ;[el.querySelector('.vd-sc'), mid, plB].forEach((n) => n.addEventListener('click', tog))
+    el.querySelector('.vd-mute').addEventListener('click', () => { mu = !mu; paint() })
+    setInterval(() => { if (!el.vdHold && pl && !dg) { f = f + 1 / D >= 1 ? 0 : f + 1 / D; paint() } }, 1000)
+    el.vdSet = (nf, np, nd = false) => { f = nf; pl = np; el.classList.toggle('is-drag', nd); paint() }
+    el.vdHoldSet = (h) => { el.vdHold = h }; paint()
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  let raf = 0
+  const scrub = (a, b, ms) => {
+    cancelAnimationFrame(raf); const t0 = performance.now()
+    const step = (t) => { const k = Math.min(1, (t - t0) / ms); el.vdSet(a + (b - a) * k * k * (3 - 2 * k), true, k < 1); if (k < 1) raf = requestAnimationFrame(step) }
+    raf = requestAnimationFrame(step)
+  }
+  const DEMO = {
+    settle () { cancelAnimationFrame(raf); el.vdHoldSet(true); el.vdSet(.34, false) },
+    loop (later) { el.vdHoldSet(true); el.vdSet(.26, true); later(() => scrub(.26, .82, 1400), 650); later(() => el.vdSet(.82, false), 2600); later(() => scrub(.82, .26, 950), 3400); later(() => DEMO.loop(later), 4800) },
+    stop () { cancelAnimationFrame(raf); el.vdHoldSet(true); el.classList.remove('is-drag') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>能力雷达</title>
+<script type="application/json" id="meta">{"id":"chart-radar","zh":"能力雷达","en":"Radar Chart","cat":"chart","desc":"五维双系列雷达图，划过雷达任意方位自动吸附维度，右侧读出双项得分差","desc_en":"Five-axis dual radar chart; hovering any direction snaps to the nearest axis and compares scores","needs":"js","play":"hover","hint":"划过维度","hint_en":"Hover axes","source":null,"prompt":"五维能力雷达图：宽 296px 高 168px、圆角 16px 的 --color-surface 卡片。左侧 146×146 内联 SVG 绘制三圈五边形网格、五条辐射轴及双多边形（本品 --color-primary 实线填色，均值 --color-warning 虚线填色）；右侧置标题、双色图例、实时得分对比盒与 5 枚维度标签。划过雷达图按夹角自动吸附最近维度，加亮对应辐射轴与双节点，右侧同步报出两项分数与领先差值。","prompt_en":"Five-axis radar chart, 296x168 --color-surface card with 16px radius. Left 146x146 inline SVG draws three pentagonal rings, five spokes, and two overlapping polygons (current in solid --color-primary, average in dashed --color-warning). Right panel holds title, legend, live score diff card, and 5 axis chips. Hovering snaps by angle to the nearest axis, highlighting its spoke, dots, and score delta."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 能力雷达 五维双多边形与按角度吸附高亮。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-success / --color-warning */
+.c-chart-radar{box-sizing:border-box;width:296px;height:168px;padding:10px 13px;border-radius:16px;display:flex;align-items:center;gap:10px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(20,20,19,.1)),0 2px 4px rgba(0,0,0,.05),0 14px 30px -14px rgba(0,0,0,.28);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent;color:var(--color-text,#141413)}
+.c-chart-radar .rd-svg{flex:none;width:146px;height:146px;cursor:crosshair;overflow:visible}
+.c-chart-radar .rd-web{fill:none;stroke:var(--color-line,rgba(20,20,19,.12));stroke-width:1}
+.c-chart-radar .rd-spk{stroke:var(--color-line,rgba(20,20,19,.12));stroke-width:1;transition:stroke .16s,stroke-width .16s}
+.c-chart-radar .rd-spk.is-on{stroke:var(--color-primary,#0a84ff);stroke-width:1.6}
+.c-chart-radar .rd-lb{font-size:9.5px;fill:var(--color-muted,#76756f);transition:fill .16s;pointer-events:none}
+.c-chart-radar .rd-lb.is-on{fill:var(--color-text,#141413);font-weight:700}
+.c-chart-radar .rd-pb{fill:var(--color-warning,#ffb340);fill-opacity:.18;stroke:var(--color-warning,#ffb340);stroke-width:1.5;stroke-dasharray:3 2.5;stroke-linejoin:round}
+.c-chart-radar .rd-pa{fill:var(--color-primary,#0a84ff);fill-opacity:.24;stroke:var(--color-primary,#0a84ff);stroke-width:1.9;stroke-linejoin:round}
+.c-chart-radar .rd-da{fill:var(--color-primary,#0a84ff);stroke:var(--color-surface,#fff);stroke-width:1.5;transition:r .2s}
+.c-chart-radar .rd-db{fill:var(--color-warning,#ffb340);stroke:var(--color-surface,#fff);stroke-width:1.3;transition:r .2s}
+.c-chart-radar .rd-side{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px}
+.c-chart-radar .rd-hd{display:flex;align-items:baseline;justify-content:space-between}
+.c-chart-radar .rd-hd b{font-size:13px;font-weight:600}
+.c-chart-radar .rd-leg{display:flex;gap:8px;font-size:10px;color:var(--color-muted,#76756f)}
+.c-chart-radar .rd-leg span{display:inline-flex;align-items:center;gap:3px}
+.c-chart-radar .rd-leg i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.c-chart-radar .rd-box{padding:7px 9px;border-radius:10px;background:color-mix(in srgb,var(--color-text,#141413) 5%,transparent);display:grid;gap:4px}
+.c-chart-radar .rd-btop{display:flex;align-items:center;justify-content:space-between}
+.c-chart-radar .rd-btop strong{font-size:12px;font-weight:600}
+.c-chart-radar .rd-diff{padding:1px 5px;border-radius:99px;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--color-success,#30b35a);background:color-mix(in srgb,var(--color-success,#30b35a) 15%,transparent)}
+.c-chart-radar .rd-nums{display:flex;justify-content:space-between;font-size:11px;font-variant-numeric:tabular-nums}
+.c-chart-radar .rd-nums em{font-style:normal;color:var(--color-muted,#76756f)}
+.c-chart-radar .rd-nums b{margin-left:3px;font-weight:700}
+.c-chart-radar .rd-chips{display:flex;flex-wrap:wrap;gap:4px}
+.c-chart-radar .rd-ch{padding:2px 6px;border-radius:6px;font-size:10px;color:var(--color-muted,#76756f);background:color-mix(in srgb,var(--color-text,#141413) 6%,transparent);cursor:pointer;transition:background-color .15s,color .15s}
+.c-chart-radar .rd-ch.is-on{background:var(--color-primary,#0a84ff);color:#fff;font-weight:600}
+@media (prefers-reduced-motion:reduce){.c-chart-radar *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-chart-radar" data-comp="chart-radar">
+  <svg class="rd-svg" viewBox="0 0 152 152" aria-label="五维能力雷达图">
+    <polygon class="rd-web" points="76.0,61.8 90.4,72.3 84.9,89.3 67.1,89.3 61.6,72.3"/><polygon class="rd-web" points="76.0,46.6 104.9,67.6 93.8,101.6 58.2,101.6 47.1,67.6"/><polygon class="rd-web" points="76.0,31.0 119.7,62.8 103.0,114.2 49.0,114.2 32.3,62.8"/>
+    <line class="rd-spk" data-i="0" x1="76" y1="77" x2="76.0" y2="31.0"/><line class="rd-spk" data-i="1" x1="76" y1="77" x2="119.7" y2="62.8"/><line class="rd-spk" data-i="2" x1="76" y1="77" x2="103.0" y2="114.2"/><line class="rd-spk" data-i="3" x1="76" y1="77" x2="49.0" y2="114.2"/><line class="rd-spk" data-i="4" x1="76" y1="77" x2="32.3" y2="62.8"/>
+    <polygon class="rd-pb" points="76.0,44.8 109.2,66.2 95.5,103.8 57.6,102.3 43.6,66.5"/>
+    <polygon class="rd-pa" points="76.0,34.7 112.7,65.1 99.8,109.7 51.7,110.5 41.9,65.9"/>
+    <circle class="rd-db" data-i="0" cx="76.0" cy="44.8" r="2.5"/><circle class="rd-db" data-i="1" cx="109.2" cy="66.2" r="2.5"/><circle class="rd-db" data-i="2" cx="95.5" cy="103.8" r="2.5"/><circle class="rd-db" data-i="3" cx="57.6" cy="102.3" r="2.5"/><circle class="rd-db" data-i="4" cx="43.6" cy="66.5" r="2.5"/>
+    <circle class="rd-da" data-i="0" cx="76.0" cy="34.7" r="3"/><circle class="rd-da" data-i="1" cx="112.7" cy="65.1" r="3"/><circle class="rd-da" data-i="2" cx="99.8" cy="109.7" r="3"/><circle class="rd-da" data-i="3" cx="51.7" cy="110.5" r="3"/><circle class="rd-da" data-i="4" cx="41.9" cy="65.9" r="3"/>
+    <text class="rd-lb" data-i="0" x="76.0" y="20.2" text-anchor="middle">设计</text><text class="rd-lb" data-i="1" x="132.9" y="61.5" text-anchor="middle">速度</text><text class="rd-lb" data-i="2" x="111.1" y="128.4" text-anchor="middle">稳定</text><text class="rd-lb" data-i="3" x="40.9" y="128.4" text-anchor="middle">体验</text><text class="rd-lb" data-i="4" x="19.1" y="61.5" text-anchor="middle">口碑</text>
+  </svg>
+  <div class="rd-side">
+    <div class="rd-hd"><b>能力雷达</b></div>
+    <div class="rd-leg"><span><i style="background:var(--color-primary,#0a84ff)"></i>本品</span><span><i style="background:var(--color-warning,#ffb340)"></i>均值</span></div>
+    <div class="rd-box">
+      <div class="rd-btop"><strong>设计</strong><span class="rd-diff">+22</span></div>
+      <div class="rd-nums"><span><em>本品</em><b class="rd-va">92</b></span><span><em>均值</em><b class="rd-vb">70</b></span></div>
+    </div>
+    <div class="rd-chips"><span class="rd-ch is-on" data-i="0" tabindex="0">设计</span><span class="rd-ch" data-i="1" tabindex="0">速度</span><span class="rd-ch" data-i="2" tabindex="0">稳定</span><span class="rd-ch" data-i="3" tabindex="0">体验</span><span class="rd-ch" data-i="4" tabindex="0">口碑</span></div>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 能力雷达：划过雷达图按角度自动吸附最近维度，或划过维度标签同步高亮 */
+(() => {
+  const DATA = [['设计', 92, 70], ['速度', 84, 76], ['稳定', 88, 72], ['体验', 90, 68], ['口碑', 78, 74]]
+  document.querySelectorAll('.c-chart-radar').forEach((el) => {
+    const svg = el.querySelector('.rd-svg')
+    const spks = [...el.querySelectorAll('.rd-spk')]
+    const lbs = [...el.querySelectorAll('.rd-lb')]
+    const das = [...el.querySelectorAll('.rd-da')]
+    const dbs = [...el.querySelectorAll('.rd-db')]
+    const chs = [...el.querySelectorAll('.rd-ch')]
+    const title = el.querySelector('.rd-btop strong')
+    const diff = el.querySelector('.rd-diff')
+    const va = el.querySelector('.rd-va')
+    const vb = el.querySelector('.rd-vb')
+    const pick = (idx) => {
+      el.dataset.idx = String(idx)
+      spks.forEach((s, i) => s.classList.toggle('is-on', i === idx))
+      lbs.forEach((l, i) => l.classList.toggle('is-on', i === idx))
+      das.forEach((c, i) => c.setAttribute('r', i === idx ? '4.8' : '3'))
+      dbs.forEach((c, i) => c.setAttribute('r', i === idx ? '4' : '2.5'))
+      chs.forEach((c, i) => c.classList.toggle('is-on', i === idx))
+      const [n, a, b] = DATA[idx]
+      title.textContent = n; va.textContent = String(a); vb.textContent = String(b)
+      diff.textContent = (a >= b ? '+' : '') + (a - b)
+    }
+    svg.addEventListener('pointermove', (e) => {
+      const r = svg.getBoundingClientRect()
+      const dx = e.clientX - (r.left + r.width / 2)
+      const dy = e.clientY - (r.top + r.height / 2)
+      if (Math.hypot(dx, dy) < 12) { pick(0); return }
+      let deg = Math.atan2(dy, dx) * 180 / Math.PI + 90
+      if (deg < 0) deg += 360
+      pick(Math.round(deg / 72) % 5)
+    })
+    chs.forEach((c, i) => { c.addEventListener('pointerenter', () => pick(i)); c.addEventListener('focus', () => pick(i)) })
+    el.rdPick = pick
+    pick(0)
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.rdPick(0) },
+    loop (later) {
+      later(() => el.rdPick(1), 650)
+      later(() => el.rdPick(2), 1450)
+      later(() => el.rdPick(3), 2300)
+      later(() => el.rdPick(4), 3150)
+      later(() => el.rdPick(0), 4000)
+      later(() => DEMO.loop(later), 4600)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>
