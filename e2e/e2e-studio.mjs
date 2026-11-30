@@ -3285,6 +3285,14 @@ try {
     throw MODE_DONE
   }
   if (MODE_ONLY) { await modeCheck(); logCheck(); throw MODE_DONE }
+  if (argv.includes('--only-pick')) { // 点选 →「加入对话」（#34）：旧选择不挡新的、点链接跳过页、并排看全部状态、消息条不盖点选条
+    await say('DESIGN-OPEN 做一个咖啡 App')
+    await until(`document.querySelectorAll('.ddp-cell iframe.cur').length >= 3`, 60000)
+    await sleep(2500)
+    await pickChecks()
+    logCheck()
+    throw MODE_DONE
+  }
   if (argv.includes('--only-impl-narrow')) { // 只跑「还原度对比」窄栏：报错消息条还在时打开「⋯」，每项都点得到（不被消息条盖住）
     await say('DESIGN-OPEN 做一个咖啡 App')
     await until(`!!document.querySelector('.ddp-top .dd-logo')`, 30000)
@@ -4001,6 +4009,107 @@ try {
     const { attributes } = await chrome.cdp('DOM.getAttributes', { nodeId: id }, sessionId)
     const i = attributes.indexOf('style')
     return i >= 0 ? attributes[i + 1] : ''
+  }
+  async function pickChecks() {
+    const PICKBAR = `document.querySelector('.dd-edbar:has(>.dd-bt.ghost)')`
+    const chips = () => page(`document.querySelectorAll('[data-composer-chip="dsh-design-studio"]').length`)
+    const sent = () => page(`String((${composerText}) || '')`)
+    const count = (text, part) => text.split(part).length - 1
+    const bar = () => page(`${PICKBAR}?.querySelector('.dd-bt:not(.ghost)')?.textContent || ''`)
+    const toast = () => page(`document.querySelector('.ddp-toast.dd-msg')?.innerText.trim() || ''`)
+    const pickMode = async () => { await page(`document.querySelector('.ddp-dock button.pick').click()`); await sleep(800) }
+    const add = async () => { await page(`${PICKBAR}?.querySelector('.dd-bt:not(.ghost)').click()`); await sleep(1500) }
+    const pickIn = async (key, selector) => { // 画布上点另一屏的第一下可能只是选中那一屏：没记上就再点一下
+      const before = await bar()
+      for (let i = 0; i < 3; i++) {
+        await clickIn(key, selector)
+        if (await until(`(${PICKBAR}?.querySelector('.dd-bt:not(.ghost)')?.textContent || '') !== ${JSON.stringify(before)}`, 2500)) return true
+      }
+      return false
+    }
+    const touch = async (file) => { fs.appendFileSync(path.join(DESIGN, file), `\n<!-- changed ${Date.now()} -->\n`); await sleep(5000) }
+    const single = async (key) => {
+      await page(CANVAS)
+      await sleep(800)
+      await page(`(() => {
+        const s = document.querySelector('.ddp-shield[data-key="${key}"]')
+        if (!s) return
+        const r = s.getBoundingClientRect()
+        const o = { bubbles: true, button: 0, clientX: r.left + 10, clientY: r.top + 10 }
+        s.dispatchEvent(new PointerEvent('pointerdown', o))
+        window.dispatchEvent(new PointerEvent('pointerup', o))
+      })()`)
+      await sleep(300)
+      await page(SINGLE)
+      await until(`!!document.querySelector('iframe.ddp-frame.cur[src*="${key}"]')`, 15000)
+      await sleep(1500)
+    }
+
+    // ① 之前选的那页改过了：不能挡住后面新选的
+    await pickMode()
+    await pickIn('home.html', 'h1')
+    await touch('home.html')
+    await pickIn('menu.html', 'a.go')
+    check('#34 改过页面以后接着选，两处都记在点选条上', /2/.test(await bar()), await bar())
+    const gap = await page(`(() => { const bar = ${PICKBAR}; const d = document.createElement('div'); d.className = 'ddp-toast dd-msg err'; d.innerHTML = '<span>页面已更新，请重新选择</span>'; bar.parentElement.appendChild(d); return new Promise((done) => setTimeout(() => { const a = d.getBoundingClientRect(), b = bar.getBoundingClientRect(); d.remove(); done(Math.round(b.top - a.bottom)) }, 700)) })()`)
+    check('#34 点选条在的时候，消息条在它上面、不盖住按钮', gap >= 0, String(gap))
+    let n = await chips()
+    await add()
+    let text = await sent()
+    check('#34 旧的那处过期了：新选的照样加进对话，旧的不带', await chips() === n + 1 && text.includes('〔选中元素〕a.go') && !text.includes('〔选中元素〕h1'), `${await chips()}/${n} ${await toast()}`)
+    check('#34 …黄色提醒说清楚少带了几处，点选条收起', /因页面更新没带上/.test(await toast()) && await page(`!!document.querySelector('.ddp-toast.dd-msg.warn')`) && !(await bar()), `${await toast()} | ${await bar()}`)
+
+    // ② 全都过期：清掉，重新选一次就行
+    await pickIn('menu.html', 'h1')
+    await touch('menu.html')
+    n = await chips()
+    await add()
+    check('#34 全都过期：叫重新选，清单清掉', await chips() === n && /请重新选择/.test(await toast()) && !(await bar()), `${await toast()} | ${await bar()}`)
+    await pickIn('menu.html', 'h1')
+    check('#34 照提示重新选了，红条跟着收掉', await until(`!/请重新选择/.test(document.querySelector('.ddp-toast.dd-msg')?.innerText || '')`, 3000), await toast())
+    await add()
+    check('#34 重新选一次就加得进去', await chips() === n + 1, `${await chips()}/${n} ${await toast()}`)
+    await pickMode()
+
+    // ③ 交互里点链接跳到别的页，再点选
+    await single('home.html')
+    await page(`document.querySelector('.dd-single-interact')?.click()`)
+    await sleep(800)
+    await clickIn('home.html', 'a.go')
+    let jumped = false
+    for (let i = 0; i < 30 && !jumped; i++) { await sleep(300); jumped = !!(await nodeIn('home.html', 'ul li')) }
+    check('#34 交互里点链接跳到了菜单页', jumped)
+    await sleep(1500)
+    await pickMode()
+    n = await chips()
+    const menuBefore = count(await sent(), 'menu.html')
+    await pickIn('home.html', 'h1')
+    await add()
+    text = await sent()
+    check('#34 跳页后第一次选就加得进去，写的是跳到的那页', await chips() === n + 1 && count(text, 'menu.html') > menuBefore, `${await chips()}/${n} ${await toast()}`)
+    await pickMode()
+
+    // ④ 并排看全部状态：开着的时候页面改了
+    const menuFile = path.join(DESIGN, 'menu.html')
+    const menu0 = fs.readFileSync(menuFile, 'utf8')
+    try {
+      fs.writeFileSync(menuFile, menu0.replace(/<head\b[^>]*>/i, '$&<meta name="dsh-states" content="default:有菜品, empty:空菜单">'))
+      await sleep(4000)
+      await single('menu.html')
+      await until(`!!document.querySelector('.ddp-top .ddp-stt')`, 10000)
+      await page(`document.querySelector('.ddp-top .ddp-stt').click()`)
+      await sleep(800)
+      await page(`[...document.querySelectorAll('[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=option]')].find((x) => x.textContent.includes('并排看全部状态'))?.click()`)
+      await until(`document.querySelectorAll('.ddp-cell iframe.cur[src*="menu.html"]').length === 2`, 15000)
+      await sleep(2000)
+      await touch('menu.html')
+      await pickMode()
+      n = await chips()
+      await pickIn('menu.html', 'h1')
+      await add()
+      check('#34 并排看全部状态时页面改过，再选照样加得进去', await chips() === n + 1, `${await chips()}/${n} ${await toast()}`)
+      await shot('pick-34', await page(pane))
+    } finally { fs.writeFileSync(menuFile, menu0) }
   }
   async function clickIn(key, selector) {
     const id = await nodeIn(key, selector)
