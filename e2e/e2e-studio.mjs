@@ -4087,6 +4087,21 @@ try {
     await add()
     text = await sent()
     check('#34 跳页后第一次选就加得进去，写的是跳到的那页', await chips() === n + 1 && count(text, 'menu.html') > menuBefore, `${await chips()}/${n} ${await toast()}`)
+    // ⑤ 选完把跳到的那页改了名：预览里那页没了，选的就不能再带进对话
+    {
+      const from = path.join(DESIGN, 'menu.html')
+      const to = path.join(DESIGN, 'menu-renamed.html')
+      n = await chips()
+      const picked = await pickIn('home.html', 'h1')
+      const before = await bar()
+      fs.renameSync(from, to)
+      try {
+        await sleep(5000)
+        const still = await bar()
+        await add()
+        check('#34 选完那页改了名：不带进对话，叫重新选', picked && /1/.test(before) && /1/.test(still) && await chips() === n && await toast() === '页面已更新，请重新选择' && !(await bar()), JSON.stringify({ picked, before, still, chips: await chips(), n, toast: await toast(), bar: await bar() }))
+      } finally { fs.renameSync(to, from); await sleep(4000) }
+    }
     await pickMode()
 
     // ④ 并排看全部状态：开着的时候页面改了
