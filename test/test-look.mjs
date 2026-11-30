@@ -289,7 +289,17 @@ const pageEval = (opts = {}) => (expr) => {
   check('关浏览器：不肯自己退的到点强杀；关的途中新来的等它退了再开一个', closingNow === true && stuckLog.killed === 'SIGKILL' && during === 'ran' && opened === 2, JSON.stringify({ closingNow, killed: stuckLog.killed, during, opened }))
   stuckLog.stuck = false
   sb.destroy()
+  // Windows 也先让它自己关（#35）
+  const softLog = []
+  const softInner = fakeLaunch(softLog, pageEval())
+  const sw = createBrowser({ bin: '/fake/chrome', platform: 'win32', idleMs: 10, launch: softInner })
+  await sw.withPage({ url: 'http://127.0.0.1:9/a.html', w: 100, h: 100 }, async () => 'x')
+  await new Promise((r) => setTimeout(r, 120))
+  check('关浏览器（Windows）：先让它自己关（Browser.close），自己退了就不强杀', softLog.some((x) => x.method === 'Browser.close') && !softLog.killed && sw.running() === false, JSON.stringify({ killed: softLog.killed, running: sw.running() }))
+  check('Windows：不让 Edge 把无头网页登记进 Alt+Tab（#35）；别的系统不加', softLog.args.includes('--disable-features=msWindowTabManagerPublic') && softLog.args.filter((a) => a.startsWith('--disable-features=')).length === 1 && !stuckLog.args.some((a) => a.startsWith('--disable-features=')))
+  sw.destroy()
   const winLog = []
+  winLog.stuck = true // 不肯自己退的那种：到点按进程树杀
   const winInner = fakeLaunch(winLog, pageEval())
   let winOpened = 0
   const wb = createBrowser({ bin: '/fake/chrome', platform: 'win32', idleMs: 10, launch: (...a) => {
