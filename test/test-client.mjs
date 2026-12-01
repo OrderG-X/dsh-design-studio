@@ -238,6 +238,11 @@ const startBox = findEl(homeView, (el) => el.props && el.props.className === 'dd
 const kids = startBox ? [].concat(startBox.children || startBox.props.children || []).flat() : []
 const at = (cls) => kids.findIndex((k) => k && typeof k === 'object' && ((k.props && k.props.className === cls) || (typeof k.type === 'function' && k.type.name === cls)))
 check('首页只挂载最近设计区，顶栏有新建菜单按钮', at('HomeWorks') >= 0 && ['ddp-newentry', 'HomeFeatured'].every(k => at(k) < 0) && !!findEl(bar, el => el.type === 'button' && el.props?.['aria-haspopup'] === 'menu'))
+{
+  const page = findEl(homeView, el => Array.isArray(el.children) && el.children.some(c => c?.props?.className === 'ddp-homebd'))
+  const kids = page ? page.children.flat() : []
+  check('首页滚动区后面紧跟回到顶部按钮', kids.length === 2 && kids[0].props.className === 'ddp-homebd' && kids[1].type === mod._test.ToTop)
+}
 const { checkStyle } = await import('../lib/gallery/policy.js')
 const invalidFavorites = mod._test.STYLES.flatMap((x) => checkStyle(mod._test.savableStyle(x)).filter((p) => p.code !== 'contrast').map((p) => x.id + '/' + p.x))
 check('20 套自带风格都符合收藏文件格式', mod._test.STYLES.length === 20 && !invalidFavorites.length, invalidFavorites.join(', '))
@@ -257,7 +262,9 @@ check('社区风格按自身气质或已知标签归类，其余进入社区', [
   check('模板、风格和组件的列表加载时不渲染全零筛选栏', ['templates', 'styles', 'components'].every(tab => {
     const view = mod._test.LibraryView({ t, tab })
     const toolbar = findEl(view, el => el.props?.className === 'ddp-mkbar')
-    return toolbar && !findEl(toolbar, el => el.props?.className === 'asset-inline-filters' || el.props?.className === 'asset-menu-filters')
+    const browser = findEl(view, el => el.props?.className === 'ddp-assetbrowser')
+    const filters = el => el.props?.className === 'asset-inline-filters' || el.props?.className === 'asset-menu-filters'
+    return toolbar && !findEl(toolbar, filters) && !browser.children.flat().some(el => el && filters(el))
   }))
   check('样板尚未加载时，模板仍按载体归类，搜索支持类型 ID、中英文类型名',
     groups('') === 'web,slides,miniprogram' && groups('网页') === 'web' && groups('幻灯片') === 'slides' &&
@@ -270,6 +277,166 @@ check('社区风格按自身气质或已知标签归类，其余进入社区', [
   const buttons = tabs?.children.flat() || []
   buttons.find((button) => text(button) === '品牌')?.props.onClick()
   check('作品加载时也能从我的进入品牌，收藏和外壳入口同时可见', opened === 'brand' && buttons.map(text).join(',') === '设计,收藏,品牌' && !!findEl(mine, el => el.props?.className?.includes('dd-mine-more')))
+}
+// 回到顶部、点当前页签回顶、二级栏吸顶
+{
+  const { homeTabAct, scrollToTop, ToTop, TOP_AT, LibraryView, makeT, EN, STYLE } = mod._test
+  check('一级页签：别的页签切过去，当前页签在素材详情里回列表，已在列表、首页或品牌页回顶',
+    homeTabAct('', '', '') === 'top' && homeTabAct('templates', 'assets', '') === 'top' && homeTabAct('styles', 'assets', 'warm') === 'list' &&
+    homeTabAct('works', 'mine', '') === 'top' && homeTabAct('brand', 'mine', 'sys') === 'top' && homeTabAct('templates', 'mine', '') === 'go' &&
+    homeTabAct('', 'assets', '') === 'go' && homeTabAct('works', '', '') === 'go')
+  const fakeBody = (key, scrollTop = 480) => ({ scrollTop, dataset: key ? { scrollKey: key } : {}, events: [], dispatchEvent(e) { this.events.push(e.type) }, scrollTo(o) { this.to = o } })
+  const navOf = () => ({ tab: 'templates', assets: 'templates', mine: 'works', focus: {}, filters: {}, scroll: {}, stack: [], visited: new Set(), assetIndicator: {}, mineIndicator: {}, workCounts: [null, null], wkSub: 'designs' })
+  {
+    const scroll = { k: 480, home: 900 }, a = fakeBody('k', 480), b = fakeBody('', 0)
+    scrollToTop(a, scroll)
+    globalThis.matchMedia = () => ({ matches: true })
+    try { scrollToTop(b, scroll) } finally { delete globalThis.matchMedia }
+    scrollToTop(null, scroll)
+    check('回到顶部先叫停恢复滚动、记下的位置清零、标记正在回顶；已在顶部不标、减少动效时直接到顶',
+      a.events.join() === 'ddp-top' && a.to?.top === 0 && a.to.behavior === 'smooth' && scroll.k === 0 && a.dataset.goingTop === '1' &&
+      b.to?.behavior === 'auto' && scroll.home === 0 && !b.dataset.goingTop)
+  }
+  {
+    const t = makeT({}), nav = navOf(), tabs = []
+    nav.scroll.list = 700
+    const view = LibraryView({ t, tab: 'templates', nav, setTab: k => tabs.push(k) })
+    const browser = findEl(view, el => el.props?.className === 'ddp-assetbrowser')
+    const bd = fakeBody('list')
+    browser.props.ref.current = { closest: sel => sel === '.ddp-lib>.bd' ? bd : null }
+    const buttons = findEl(browser, el => el.props?.className?.includes?.('ddp-assetseg')).children.flat()
+    buttons.find(el => el.props['aria-selected']).props.onClick()
+    const stayed = !tabs.length && bd.to?.top === 0 && nav.scroll.list === 0
+    buttons.find(el => !el.props['aria-selected']).props.onClick()
+    check('素材库二级页签：点当前那个回到顶部不切页，点别的照旧切', stayed && tabs.join() === 'styles', JSON.stringify({ tabs, to: bd.to }))
+    const kids = view.children.flat()
+    check('素材库、详情页的滚动区后面紧跟回到顶部按钮', kids.length === 2 && kids[0].props.className === 'bd' && kids[1].type === ToTop)
+  }
+  {
+    const t = makeT({}), nav = navOf(), tabs = []
+    const view = LibraryView({ t, tab: 'works', nav, setTab: k => tabs.push(k) })
+    const bd = fakeBody('mine')
+    findEl(view, el => el.props?.className === 'bd').props.ref.current = bd
+    const buttons = findEl(view, el => el.props?.className?.includes?.('ddp-mineseg')).children.flat()
+    buttons.find(el => text(el) === '设计').props.onClick()
+    const stayed = !tabs.length && bd.to?.top === 0
+    buttons.find(el => text(el) === '收藏').props.onClick()
+    check('我的二级页签：点当前那个回到顶部，点别的照旧切', stayed && tabs.join() === 'inspire', JSON.stringify({ tabs, to: bd.to }))
+  }
+  {
+    mod._test.marketStore.v = { designs: ['web', 'slides'].map((kind, i) => ({ id: 'd' + i, kind, title: { zh: '作品', en: 'Design' } })), systems: [], styles: [] }
+    try {
+      const view = LibraryView({ t: makeT({}), tab: 'templates', nav: navOf() })
+      const kids = findEl(view, el => el.props?.className === 'ddp-assetbrowser').children.flat().filter(Boolean)
+      const at = kids.findIndex(el => el.props?.className === 'ddp-mkbar')
+      check('宽栏的筛选芯片在吸顶栏外面，紧跟在它下面一起滚', at >= 0 && kids[at + 1]?.props?.className === 'asset-inline-filters' &&
+        !kids[at].children.flat().some(el => el?.props?.className === 'asset-inline-filters'))
+    } finally { mod._test.marketStore.v = null }
+  }
+  {
+    const zh = ToTop({ t: makeT({}), scroll: {} }), en = ToTop({ t: makeT({ locale: { bind: () => key => EN[key] } }), scroll: {} })
+    check('回到顶部按钮：中英文无障碍名和提示，纯图标', zh.type === 'button' && zh.props.type === 'button' && zh.props.className === 'ddp-totop' &&
+      zh.props['aria-label'] === '回到顶部' && zh.props['data-tip'] === '回到顶部' && en.props['aria-label'] === 'Back to top' && !text(zh))
+  }
+  {
+    const effects = [], saved = react.useLayoutEffect
+    react.useLayoutEffect = fn => effects.push(fn)
+    const scroll = { k: 0 }
+    let btn
+    try { btn = ToTop({ t: makeT({}), scroll, scrollKey: 'k1' }) } finally { react.useLayoutEffect = saved }
+    const shown = new Set(), attrs = new Set(), on = {}, order = [], elCss = {}
+    const tab = { focus: o => order.push(['focus', o]), getClientRects: () => [{}] }
+    const el = { scrollTop: 0, offsetWidth: 400, clientWidth: 388, clientHeight: 500, dataset: { scrollKey: 'k' },
+      style: { setProperty: (k, v) => { elCss[k] = v } },
+      toggleAttribute: (k, v) => { if (v) attrs.add(k); else attrs.delete(k) },
+      addEventListener: (k, f) => { on[k] = f }, removeEventListener: (k) => { delete on[k] },
+      dispatchEvent: e => on[e.type]?.(e), scrollTo(o) { this.to = o; order.push(['scroll', o]) }, querySelectorAll: () => [{ getClientRects: () => [] }, tab], closest: () => null }
+    const fake = { previousElementSibling: el, style: { setProperty: (k, v) => { fake[k] = v } }, classList: { toggle: (k, v) => { if (v) shown.add(k); else shown.delete(k) } }, contains: () => true }
+    btn.props.ref.current = fake
+    const saveDoc = globalThis.document
+    globalThis.document = { activeElement: fake }
+    const cleanup = effects[0]()
+    const at = (y) => { el.scrollTop = y; on.scroll(); return shown.has('on') }
+    try {
+      // 已在顶部派发 ddp-top 不应进入 1.5s 隐藏期
+      el.dispatchEvent(new Event('ddp-top'))
+      const atTopNoLock = at(TOP_AT + 100) && !el.dataset.goingTop
+      const hidden = !at(TOP_AT - 20) && attrs.has('data-scrolled')
+      const far = at(TOP_AT + 300) && fake['--sb'] === '12px' && elCss['--bd-h'] === '500px'
+      btn.props.onClick()
+      // 先移交焦点再开始滚动；动画途中仍保持 goingTop 且按钮不闪出；点二级栏切页的 pointerdown 不提前清掉 goingTop；用户滚轮立刻打断并清掉 goingTop
+      const focusFirst = order[0]?.[0] === 'focus' && order[0]?.[1]?.preventScroll === true && order[1]?.[0] === 'scroll'
+      const going = !shown.has('on') && el.to?.top === 0 && el.dataset.goingTop === '1' && !at(600)
+      on.pointerdown({ type: 'pointerdown', target: { closest: sel => sel === '.ddp-mkbar' ? {} : null } })
+      const barPressKeepsGoing = el.dataset.goingTop === '1' && !shown.has('on')
+      on.wheel({ type: 'wheel', target: { closest: () => null } })
+      const wheelInterrupt = !el.dataset.goingTop && shown.has('on')
+      // 再次点击并到达顶部：清掉 goingTop 与 data-scrolled
+      btn.props.onClick()
+      const top = !at(0) && !attrs.has('data-scrolled') && !el.dataset.goingTop
+      // 回顶动画途中切二级页签（scrollKey 变化）：立即清除隐藏期并按新页位置同步
+      at(900); btn.props.onClick(); el.scrollTop = 700; effects[1]()
+      const tabSwitchSync = !el.dataset.goingTop && shown.has('on')
+      check('回到顶部：先交焦点再回顶、顶部不误锁、点二级栏不提前清标记、滚轮打断即显、切页立刻同步',
+        atTopNoLock && hidden && far && focusFirst && going && barPressKeepsGoing && wheelInterrupt && top && tabSwitchSync,
+        JSON.stringify({ atTopNoLock, hidden, far, focusFirst, going, barPressKeepsGoing, wheelInterrupt, top, tabSwitchSync, order }))
+    } finally {
+      cleanup()
+      globalThis.document = saveDoc
+    }
+    check('回到顶部：卸载时摘掉滚动监听并清掉进行中标记', !on.scroll && !on['ddp-top'] && !on.wheel && !el.dataset.goingTop)
+  }
+  {
+    // 回顶途中 onScroll 不把正在滚的半路 scrollTop 写回 nav.scroll
+    const nav = navOf(), view = LibraryView({ t: makeT({}), tab: 'templates', nav })
+    const bdEl = findEl(view, el => el.props?.className === 'bd')
+    const scrollKey = bdEl.props['data-scroll-key']
+    nav.scroll[scrollKey] = 0
+    bdEl.props.onScroll({ currentTarget: { scrollTop: 760, dataset: { goingTop: '1' }, closest: () => null } })
+    const keptZero = nav.scroll[scrollKey] === 0
+    bdEl.props.onScroll({ currentTarget: { scrollTop: 760, dataset: {}, closest: () => null } })
+    check('回顶动画途中的滚动事件不把半路位置覆盖回缓存', keptZero && nav.scroll[scrollKey] === 760)
+  }
+  {
+    // 模板、风格、设计系统统一在右上角选项菜单提供刷新，列表顶部不再多出重复的 .asset-refresh 按钮
+    mod._test.marketStore.v = { keys: true, off: false, designs: [], systems: [], styles: [] }
+    try {
+      const checkTab = (tab) => {
+        const view = LibraryView({ t: makeT({}), tab, nav: navOf() })
+        const browser = findEl(view, el => el.props?.className === 'ddp-assetbrowser')
+        const bar = browser.children.flat().find(el => el?.props?.className?.includes?.('ddp-mkbar'))
+        const opts = bar?.children?.flat?.().find(el => typeof el?.type === 'function' && el.type.name === 'AssetOptions')
+        const pt = browser.children.flat().find(el => typeof el?.type === 'function' && el.type.name === 'PageTransition')
+        const kids = [pt?.props?.content?.children].flat(Infinity).filter(Boolean)
+        const stray = kids.some(el => el?.props?.className?.includes?.('asset-refresh'))
+        return { hasCatalog: !!opts?.props?.catalog, stray }
+      }
+      const tpl = checkTab('templates'), sty = checkTab('styles'), sys = checkTab('systems'), cmp = checkTab('components')
+      check('模板、风格、设计系统统一在选项菜单里刷新，列表上方无重复刷新按钮；本地组件不带市场刷新',
+        tpl.hasCatalog && !tpl.stray && sty.hasCatalog && !sty.stray && sys.hasCatalog && !sys.stray && !cmp.hasCatalog && !cmp.stray,
+        JSON.stringify({ tpl, sty, sys, cmp }))
+    } finally { mod._test.marketStore.v = null }
+  }
+  {
+    // 首次市场请求失败（d=null, err 非空）时，风格页选项菜单仍保留刷新重试入口（tip 为「排序和刷新」而非仅「排序」）
+    mod._test.marketStore.v = null
+    const view = LibraryView({ t: makeT({}), tab: 'styles', nav: navOf() })
+    const browser = findEl(view, el => el.props?.className === 'ddp-assetbrowser')
+    const bar = browser.children.flat().find(el => el?.props?.className?.includes?.('ddp-mkbar'))
+    const opts = bar?.children?.flat?.().find(el => typeof el?.type === 'function' && el.type.name === 'AssetOptions')
+    const withErr = opts.type({ ...opts.props, catalog: { d: null, err: 'network', busy: false, load: () => {} } })
+    const noCat = opts.type({ ...opts.props, catalog: null })
+    const errTip = withErr.children[0]?.props?.['data-tip'] || ''
+    const plainTip = noCat.children[0]?.props?.['data-tip'] || ''
+    check('首次市场请求失败时，风格页选项菜单仍保留刷新重试入口', errTip.includes('排序和刷新') && plainTip.includes('排序') && !plainTip.includes('刷新'), JSON.stringify({ errTip, plainTip }))
+  }
+  check('二级栏吸顶停在原位，滚动后才铺毛玻璃底线且不左右撑出横向溢出；筛选菜单受滚动区高度约束可滚；回到顶部藏起时不可聚焦',
+    /\.ddp-lib>\.bd>:is\(\.ddp-assetbrowser,\.ddp-mine-content\)>\.ddp-mkbar\{position:sticky;top:0;/.test(STYLE) &&
+    /\.ddp-lib>\.bd>:is\(\.ddp-assetbrowser,\.ddp-mine-content\)>\.ddp-mkbar::after\{[^}]*inset:calc\(-1px - var\(--bd-pt,0px\)\) 0 -8px;/.test(STYLE) &&
+    /\.ddp-lib>\.bd\[data-scrolled\][^{]*\.ddp-mkbar::after\{opacity:1;pointer-events:auto\}/.test(STYLE) &&
+    /\.ddp-mkbar \.asset-options \.ddp-menu\{[^}]*max-height:[^}]*--bd-h[^}]*overflow-y:auto[^}]*overscroll-behavior:contain/.test(STYLE) &&
+    /\.ddp-totop\{[^}]*visibility:hidden[^}]*transition:[^}]*var\(--dd-d2\)/.test(STYLE) && /\.ddp-totop\.on\{[^}]*visibility:visible/.test(STYLE) &&
+    !/asset-inline-filters\{[^}]*sticky/.test(STYLE))
 }
 // 新建入口把配置合成一个 DSH 标签。
 function findComp(el, name) {
