@@ -1,0 +1,54 @@
+# DSH Design Studio (dsh-design-studio)
+
+> Open-source AI design workbench plugin for DeepSeek Harness (DSH). Renders multi-screen web, mobile app, WeChat mini program, desktop, poster, slides, resume, forms/certificates, dashboard, diagram, and embedded UI designs live inside device frames in the DSH right sidebar, with click/sketch editing, automated design inspection, multi-format export, and pixel-checked code handoff.
+
+- Website: https://orderg-x.github.io/
+- Repository: https://github.com/OrderG-X/dsh-design-studio
+- npm Package: https://www.npmjs.com/package/dsh-design-studio
+- Latest Release: https://github.com/OrderG-X/dsh-design-studio/releases/latest
+- Community Gallery: https://github.com/OrderG-X/dsh-design-gallery
+- License: MIT
+- Author: OrderG-X (https://github.com/OrderG-X)
+
+## Quick Install
+
+1. Open DeepSeek Harness (DSH) -> Plugins -> Add plugin.
+2. Enter package name `dsh-design-studio` and install (no restart required).
+3. Click "Enable now", create a session, and select the bundled "Design Mode" preset.
+4. Supports macOS and Windows (DSH Desktop and Web).
+
+## Key Numbers (v2.2.1)
+
+- 100 templates across 12 categories (App, WeChat Mini Program, Web, Poster, Slides, Tablet, Desktop, Email, Resume, Forms & Certificates, Dashboard, Diagrams)
+- 46 style cards across 5 mood groups (Minimal, Tactile, Trendy, Business, Eastern) with live try-on
+- 122 live interactive UI components (App screens, mini programs/e-commerce, web blocks, charts, micro-interactions)
+- 5 brand design systems, 64 AI placeholder images (`dsh-design-photos`), 18 free commercial fonts
+- 14 supported design canvas kinds (including DSH plugin frames and embedded LVGL/QML displays)
+
+## Core Capabilities
+
+- Multi-direction canvas: generates 3 visual directions side by side from a single prompt, then expands the chosen direction into a full multi-screen design with live multi-cursor drawing.
+- Visual & direct editing: click any element or draw freehand markup (pen, arrow, box, text) to insert compact context chips into the chat; live inline text, style, and page-setting editors with full undo/redo.
+- Interactive prototyping: clickable links, per-screen UI states, `mock.json` reactive mock data, reusable `<c-*>` HTML components, and live mobile QR preview.
+- Automated design checks (`check_design` / `look_design`): headless Chrome/Edge inspection for text overflow, contrast ratio (WCAG), tap target size, clipping, notch/Dynamic Island, and WeChat capsule overlap.
+- Export & sharing: PNG showcase (up to 1,000 screens), PDF with clickable links, clickable PPTX, standalone offline HTML demo, temporary 2-hour share URL, and mobile QR view.
+- Code handoff (`handoff_design` / `compare_design`): converts approved designs to React, Vue, Next.js, plain HTML, uni-app, native WeChat Mini Program, LVGL (C), or Qt Quick / QML, with automated screenshot diffing.
+
+## Agent Tools Registered
+
+- `preview_page`: opens or updates a design directory, HTML file, or local dev server in the studio canvas.
+- `check_design`: runs automated visual & layout QA via headless Chrome/Edge and returns structured measurements plus issue crops.
+- `look_design`: captures design screenshots for multimodal visual inspection.
+- `extract_design_system`: extracts tokens (colors, typography, radii, components) from an existing site or codebase.
+- `handoff_design` & `compare_design`: prepares handoff specs and performs pixel-by-pixel design-vs-implementation comparison.
+- `find_photos`: searches the bundled 64 AI placeholder photo library.
+- `save_frame`: saves reusable outer application shell frames.
+
+## Documentation
+
+- Chinese README: https://github.com/OrderG-X/dsh-design-studio/blob/main/README.md
+- English README: https://github.com/OrderG-X/dsh-design-studio/blob/main/README.en.md
+- Full Features (ZH): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/功能详解.md
+- Full Features (EN): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/features.md
+- Development Guide (ZH): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/开发.md
+- Development Guide (EN): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/development.md
