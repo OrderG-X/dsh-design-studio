@@ -405,7 +405,7 @@ try {
   const dry = run('npm', ['pack', '--dry-run', '--json'], { cwd: ROOT })
   const packedFiles = dry.code === 0 ? JSON.parse(dry.stdout)[0].files.map(f => f.path) : []
   const artFiles = fs.readdirSync(path.join(ROOT, 'assets/art')).filter(f => f.endsWith('.webp'))
-  check('npm 包含全部 29 张 WebP，排除美术总览图', artFiles.length === 29 && artFiles.every(f => packedFiles.includes('assets/art/' + f)) && !packedFiles.some(f => f.endsWith('/_overview.png')))
+  check('npm 包含全部 32 张 WebP，排除美术总览图', artFiles.length === 32 && artFiles.every(f => packedFiles.includes('assets/art/' + f)) && !packedFiles.some(f => f.endsWith('/_overview.png')))
   const pack = run('npm', ['pack', '--pack-destination', tmp], { cwd: ROOT })
   const tgz = fs.readdirSync(tmp).find((f) => f.endsWith('.tgz'))
   if (!check('打包', pack.code === 0 && tgz, pack.out.slice(-800))) throw new Error('打包失败')
@@ -966,9 +966,9 @@ try {
     await openNew()
     check('常用类型先显示六项', await page("document.querySelectorAll('.new-kinds button').length === 6"))
     await page("document.querySelector('.new-more-types').click()")
-    check('新建面板的 12 张类型图分别从本地加载成功', await until(`(() => {
+    check('新建面板的 15 张类型图分别从本地加载成功', await until(`(() => {
       const cards = [...document.querySelectorAll('.new-kinds button')]
-      return cards.length === 12 && cards.every(b => {
+      return cards.length === 15 && cards.every(b => {
         const img = b.querySelector('img')
         return img?.complete && img.naturalWidth > 0 && img.getAttribute('src') === '/dsh-design-studio/api/art?f=kind-' + b.dataset.kind + '.webp'
       })
@@ -1768,7 +1768,7 @@ try {
       check('原类型在折叠列表里可见且首行为具体恢复目标', await page("!!document.querySelector('.dd-pm [data-kind=diagram]') && document.querySelector('.dd-pm [role=menuitem]').textContent==='恢复为 路线图与导图'"))
       await capture('types')
       await click('.dd-pm button','更多类型')
-      check('展开后保留全部十二种类型且没有旧标签', await page("document.querySelectorAll('.dd-pm [data-kind]').length===12 && !document.querySelector('.dd-pm').textContent.includes('原来')"))
+      check('展开后保留全部十五种类型且没有旧标签', await page("document.querySelectorAll('.dd-pm [data-kind]').length===15 && !document.querySelector('.dd-pm').textContent.includes('原来')"))
       await page("document.querySelector('.dd-pm .dd-restore-row').focus()")
       await click('.dd-pm [role=menuitem]', '恢复为')
       check('子页恢复后焦点交给返回按钮',await until("document.activeElement.matches('.dd-pm .dd-mback') && !document.querySelector('.dd-pm .dd-restore-row')",3000))
@@ -3099,7 +3099,7 @@ try {
     await click('.new-kinds [data-kind=embedded]')
     check('360px 类型卡片换行、面板和所有标签宽度都放得下', await page(`(() => {
       const d = document.querySelector('.ddp-newsheet'), cards = [...d.querySelectorAll('.new-kinds button')]
-      return cards.length === 12 && new Set(cards.map(b => b.offsetTop)).size > 1 &&
+      return cards.length === 15 && new Set(cards.map(b => b.offsetTop)).size > 1 &&
         [d, ...d.querySelectorAll('.new-body,.new-kinds,.new-options,.new-chip,.new-kinds button')].every(el => el.scrollWidth <= el.clientWidth + 1)
     })()`))
     check('嵌入式尺寸和自定义共用等宽等高网格', await equalSizeCells('.new-sizes'))

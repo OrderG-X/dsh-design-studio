@@ -826,6 +826,22 @@ const { chipOf, makeT, ZH: LZ, EN: LE, formatCheck, formatTweaks, formatTpl, for
   const LZk = makeT({})
   for (const k of T.KIND_LIST) if (LZk(T.KIND_KEY[k]) === T.KIND_KEY[k]) lack.push('没有文案 ' + T.KIND_KEY[k])
   check('设计类型：每张表都有每个类型', !lack.length, lack.join('\n'))
+  // 简历、单据证书、数据大屏（2.2）：新建时常用的 6 种不变，三个新类型排在邮件后面；画幅都是定的
+  check('新类型：常用 6 种不变，新的排在邮件后面', T.ASK_KINDS.slice(0, 6).join() === 'app,miniprogram,web,poster,slides,diagram' && T.ASK_KINDS.slice(-4).join() === 'email,resume,document,bigscreen')
+  check('新类型：默认画幅（A4 794×1123、1920×1080）、都没有「整页」', T.KIND_SIZE.resume.join('x') === '794x1123' && T.KIND_SIZE.document.join('x') === '794x1123' && T.KIND_SIZE.bigscreen.join('x') === '1920x1080' && ['resume', 'document', 'bigscreen'].every((k) => T.FIXED[k]) && T.PAPER.resume && T.PAPER.document && !T.PAPER.bigscreen)
+  check('新类型：别名（简历 / 发票 / 证书 / 驾驶舱…）', ['cv', '简历', '履历'].every((x) => T.parseMeta(x).kind === 'resume') && ['invoice', 'receipt', 'quote', 'certificate', '发票', '收据', '报价单', '证书', '奖状', '合同', '名片', '单据'].every((x) => T.parseMeta(x).kind === 'document') && ['dataviz', '大屏', '数据大屏', '可视化大屏', '驾驶舱'].every((x) => T.parseMeta(x).kind === 'bigscreen') && T.parseMeta('证书 1123x794').size === '1123x794')
+  check('新类型：画幅预设（单据有横版证书，大屏有 2K / 4K）', T.KIND_PRESETS.document.some(([w, h]) => w === 1123 && h === 794) && T.KIND_PRESETS.bigscreen.some(([w, h]) => w === 3840 && h === 2160) && T.pageSizes('document').grid.some(([w, h]) => w === 1123 && h === 794) && T.pageSizes('document').pick(794, 1123) === '' && T.pageSizes('bigscreen').pick(2560, 1440) === '2560x1440')
+  check('画幅探测：横版证书（单屏、多屏）、大屏比默认大的都认，简历长成长页不算', T.autoSize([[1123, 794]], 'document') === '1123x794' && T.autoSize([null, [1123, 794], [1123, 794]], 'document') === '1123x794' && T.autoSize([[794, 1123]], 'resume') === '' && T.autoSize([[900, 1273]], 'resume') === '' && T.autoSize([[794, 1300]], 'document') === '' && T.autoSize([[1200, 850]], 'document') === '1123x794' && T.autoSize([[794, 3000]], 'resume') === '' && T.autoSize([[2560, 1440]], 'bigscreen') === '2560x1440' && T.autoSize([[1920, 3000]], 'bigscreen') === '')
+  // 导出 PDF：只有网页、邮件按整页长图；简历、单据证书一屏一页（服务端按 A4 纸，见 test-doc）
+  const longs = src.match(/const long = [^\n]*/g) || []
+  check('导出 PDF：简历、单据证书不走长页', longs.length >= 2 && longs.every((x) => x.includes("(kind === 'web' || kind === 'email')") && !/resume|document|PAPER/.test(x)), longs.join('\n'))
+  // 开源改写的模板（MIT 这类）：许可表和 policy.js 一样；「MIT（改写自 …）」
+  const policy = await import('../lib/gallery/policy.js')
+  const tz = makeT({})
+  check('开源许可：右侧栏和 policy.js 一样', JSON.stringify(T.DERIVED_LIC) === JSON.stringify(policy.DERIVED_LICENSES))
+  check('许可显示：网址去掉 https://、市场编号只留名字、太长截断、没出处只写许可', T.licFrom(tz, 'MIT', 'https://github.com/example/ui-kit') === 'MIT（改写自 github.com/example/ui-kit）' && T.licFrom(tz, 'ISC', 'ann__cafe@abc1234') === 'ISC（改写自 ann__cafe）' && T.licFrom(tz, 'MIT', 'https://x.example/' + 'a'.repeat(80)).endsWith('…）') && T.licFrom(tz, 'MIT', '') === 'MIT' && T.licFrom(tz, 'MIT', null) === 'MIT')
+  const tplMit = formatTpl(tz, { title: { zh: '咖啡' }, dir: '/w/咖啡', screens: ['home.html'], license: 'MIT', derivedFrom: 'https://github.com/example/ui-kit' })
+  check('〔模板〕标签：开源许可照原样写、提醒留着 ATTRIBUTION.md，不写成 CC0', tplMit.includes('MIT（改写自 github.com/example/ui-kit）') && tplMit.includes('ATTRIBUTION.md') && !tplMit.includes('CC0') && !/undefined|null/.test(tplMit), tplMit)
 }
 {
   const { pollGap, webFitOf } = mod._test
