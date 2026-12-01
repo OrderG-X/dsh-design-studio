@@ -2737,6 +2737,26 @@ try {
     const scrollState = await page("(() => { const b=document.querySelector('.ddp-page.current .ddp-lib>.bd'); return [b?.scrollTop,b?.scrollHeight,b?.clientHeight] })()")
     check('切走再回来保留素材库滚动位置', scroll === 60 && restored, JSON.stringify({ scroll, scrollState }))
     await until("!document.querySelector('.ddp-page.leaving,.ddp-subpage.leaving')",2000)
+    // 二级栏吸顶（停在原位、滚过后才铺毛玻璃底线），点当前二级页签 / 当前一级页签 / 右下角按钮都平滑回顶
+    const topNav = await page(`(async () => {
+      const bd = document.querySelector('.ddp-page.current .ddp-lib>.bd'), bar = bd.querySelector('.ddp-assetbrowser>.ddp-mkbar'), fab = bd.parentElement.querySelector(':scope>.ddp-totop')
+      const wait = ms => new Promise(r => setTimeout(r, ms)), at = () => Math.round(bar.getBoundingClientRect().top - bd.getBoundingClientRect().top)
+      bd.scrollTop = 0; await wait(100); const rest = at(), calm = !bd.hasAttribute('data-scrolled') && !fab.classList.contains('on')
+      const far = Math.min(1500, bd.scrollHeight - bd.clientHeight); bd.scrollTop = far; await wait(300)
+      const stuck = { same: at() === rest, glass: bd.hasAttribute('data-scrolled') && getComputedStyle(bar, '::after').opacity === '1', fab: fab.classList.contains('on') === far > 320 }
+      document.querySelector('.ddp-page.current .ddp-assetseg [aria-selected=true]').click()
+      const hid = !fab.classList.contains('on')
+      await wait(1500); const sub = bd.scrollTop
+      bd.scrollTop = far; await wait(300)
+      document.querySelector('.ddp-homebar [aria-selected=true]').click()
+      await wait(1500); const main = bd.scrollTop
+      bd.scrollTop = far; await wait(300)
+      fab.click()
+      await wait(1500)
+      return { rest, calm, far, stuck, hid, sub, main, fabEnd: bd.scrollTop, on: fab.classList.contains('on'), same: document.querySelector('.ddp-page.current .ddp-lib>.bd') === bd }
+    })()`)
+    check('素材库二级栏吸顶不跳；点当前二级、一级页签和右下角按钮都平滑回顶', topNav.far > 0 && topNav.calm && topNav.stuck.same && topNav.stuck.glass && topNav.stuck.fab &&
+      topNav.hid && topNav.sub === 0 && topNav.main === 0 && topNav.fabEnd === 0 && !topNav.on && topNav.same, JSON.stringify(topNav))
     const switchList = async (selector, text, name) => {
       const moved=await page(`(async () => {
         const bar=document.querySelector('${selector}').closest('.ddp-mkbar'), button=[...bar.querySelectorAll('button')].find(b=>b.textContent.startsWith('${text}'))
@@ -3014,7 +3034,7 @@ try {
         const [tabs, search, options] = ['.ddp-assetseg','.mkq','.asset-options'].map(s => bar.querySelector(s).getBoundingClientRect())
         return tabs.bottom <= search.top && Math.abs(search.top + search.height/2 - options.top - options.height/2) <= 1 &&
           search.right <= options.left && options.width <= 40 && options.width > 0 && search.width > 160 &&
-          bar.getBoundingClientRect().bottom <= search.bottom + 1 && !bar.querySelector('.asset-inline-filters')?.getClientRects().length
+          bar.getBoundingClientRect().bottom <= search.bottom + 1 && !document.querySelector('.ddp-page.current .asset-inline-filters')?.getClientRects().length
       })()`))
       await pshot('narrow-' + shotName)
       if (label === '模板' || label === '风格') {
