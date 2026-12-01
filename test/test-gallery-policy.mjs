@@ -6,7 +6,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { checkPack, checkMarkup, checkManifest, checkStyle, checkRef, normalizeHtml, textFlags, imageInfo, cleanPath, message, metaKind, KINDS, STYLE_IDS } from '../lib/gallery/policy.js'
+import { checkPack, checkMarkup, checkManifest, checkStyle, checkRef, normalizeHtml, textFlags, imageInfo, cleanPath, message, metaKind, KINDS, STYLE_IDS, LICENSES, DERIVED_LICENSES, derivedFromOk } from '../lib/gallery/policy.js'
 import { cssTokens, scanCss } from '../lib/gallery/css.js'
 import { decodeEntities, tokenize } from '../lib/gallery/html.js'
 import { KINDS as CORE_KINDS } from '../lib/core.js'
@@ -191,8 +191,50 @@ check('清单：落地前忽略不认识的字段', !checkManifest({ ...manifest
 check('清单：标题不能有网址', checkManifest({ ...manifest, title: { zh: '看 www.evil.com' } }).some((e) => e.x === 'title'))
 check('清单：标题太长', checkManifest({ ...manifest, title: { zh: '一'.repeat(25) } }).some((e) => e.x === 'title'))
 check('清单：标题只能一行', checkManifest({ ...manifest, title: { zh: '第一行\n第二行' } }).some((e) => e.x === 'title'))
-check('清单：授权只收 CC0 / CC-BY', checkManifest({ ...manifest, license: 'MIT' }).some((e) => e.x === 'license'))
+check('清单：授权白名单外的不收（GPL、CC BY-SA 这类）', ['GPL-3.0', 'CC-BY-SA-4.0', 'LGPL-2.1', ''].every((l) => checkManifest({ ...manifest, license: l }).some((e) => e.x === 'license')))
 check('清单：CC-BY 能过', checkManifest({ ...manifest, license: 'CC-BY-4.0' }).length === 0)
+check('清单：CC0、CC BY 4.0 不用写出处', checkManifest({ ...manifest, license: 'CC-BY-4.0' }).length === 0 && !LICENSES.slice(0, 2).some(isDerived))
+
+// ── 开源改写的模板（MIT 这类）：照原许可收，要写出处、带 ATTRIBUTION.md ──
+function isDerived(l) { return DERIVED_LICENSES.includes(l) }
+const SRC = 'https://github.com/example/ui-kit/tree/v1.2.0/templates/cafe'
+const derived = { ...manifest, license: 'MIT', derivedFrom: SRC }
+check('开源许可：六种都收', JSON.stringify(DERIVED_LICENSES) === JSON.stringify(['CC-BY-3.0', 'MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC']) && DERIVED_LICENSES.every((l) => LICENSES.includes(l) && checkManifest({ ...derived, license: l }).length === 0))
+check('开源许可：没写出处要报', DERIVED_LICENSES.every((l) => checkManifest({ ...manifest, license: l }).some((e) => e.x === 'derivedFrom')))
+check('开源许可：出处写网址能过', checkManifest(derived).length === 0, JSON.stringify(checkManifest(derived)))
+check('开源许可：出处写市场编号也行', checkManifest({ ...derived, derivedFrom: 'someone__cafe-kit@0123abc' }).length === 0)
+check('出处网址：只收 https，不能有空格、引号、尖括号，不超过 300 字', ['http://github.com/a', 'https://github.com/a b', 'https://github.com/"x', "https://github.com/'x", 'https://github.com/<x>', 'https://github.com/' + 'a'.repeat(282), 'javascript:alert(1)', 'https://', 'https://localhost/x', 12].every((v) => !derivedFromOk(v) && checkManifest({ ...derived, derivedFrom: v }).some((e) => e.x === 'derivedFrom')))
+check('出处网址：正好 300 字能过', derivedFromOk('https://github.com/' + 'a'.repeat(281)))
+const ATTR = '# 署名 / Attribution\n\n改写自 [Cafe Kit](https://github.com/example/ui-kit)（作者 Jane Doe <https://example.com/jane>），按 MIT 许可使用。\n\n- 原作者：Jane Doe <jane@example.com>\n- 改写：把配色换成暖色\n\nCopyright (c) 2024 Jane Doe\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software...\n'
+const dpack = (attr, m = derived, at = 'ATTRIBUTION.md') => [{ path: 'design.json', data: JSON.stringify(m) }, ...pack.slice(1), ...(attr === null ? [] : [{ path: at, data: attr }])]
+for (const mode of ['install', 'zip', 'share']) {
+  const d = checkPack(dpack(ATTR), { mode })
+  check(`开源改写（${mode}）：带 ATTRIBUTION.md 能过，出处网址和署名里的网址都不算站外链接`, d.ok && ![...d.errors, ...d.flags].some((e) => /external|url|link/i.test(e.code)), JSON.stringify([...d.errors, ...d.flags].map((e) => e.code)))
+  check(`开源改写（${mode}）：没有 ATTRIBUTION.md 要拦`, checkPack(dpack(null), { mode }).errors.some((e) => e.code === 'attrMissing'))
+}
+{
+  // 机器人（ci）：作者写全了，开源改写件照样过，出处网址、署名里的网址不算站外链接
+  const ci = checkPack(dpack(ATTR, { ...derived, author: { login: 'alice', id: 12 } }), { mode: 'ci' })
+  check('开源改写（机器人）：带 ATTRIBUTION.md 能过，网址不算站外链接', ci.ok && ![...ci.errors, ...ci.flags].some((e) => /external|url|link/i.test(e.code)), JSON.stringify([...ci.errors, ...ci.flags].map((e) => e.code + ':' + (e.x || ''))))
+  check('开源改写（机器人）：没有 ATTRIBUTION.md 要拦', checkPack(dpack(null, { ...derived, author: { login: 'alice', id: 12 } }), { mode: 'ci' }).errors.some((e) => e.code === 'attrMissing'))
+}
+check('开源改写：ATTRIBUTION.md 放在子目录里不算', checkPack(dpack(ATTR, derived, 'docs/ATTRIBUTION.md')).errors.some((e) => e.code === 'attrMissing'))
+check('开源改写：文件名大小写不同也认', checkPack(dpack(ATTR, derived, 'attribution.md')).ok)
+check('开源改写：ATTRIBUTION.md 是空的要拦', checkPack(dpack(' \n\n ')).errors.some((e) => e.code === 'attrEmpty'))
+check('开源改写：ATTRIBUTION.md 超过 64KB 要拦', !checkPack(dpack('a'.repeat(65 * 1024))).ok)
+check('开源改写：ATTRIBUTION.md 里有 HTML 或脚本要拦', ['<script>alert(1)</script>', '<img src=x onerror=alert(1)>', '<a href="x">x</a>', '<!-- x -->', '[x](javascript:alert(1))', '![x](data:image/png;base64,AAAA)', '<iframe/src=x>', '<img\tsrc=https://example.com/a.png>'].every((x) => checkPack(dpack(ATTR + x)).errors.some((e) => e.code === 'attrHtml')))
+check('开源改写：脚本地址藏在链接里也拦（<自动链接>、[名]: 定义、&#… 转义、Tab 拆开）', ['<javascript:alert(1)>', '[x]: javascript:alert(1)', '[x](<javascript:alert(1)>)', '[x](java&#115;cript:alert(1))', '[x](javascript&colon;alert(1))', '[x](java&Tab;script:alert(1))', '[x](java&NewLine;script:alert(1))', '[x]: java&Tab;script:alert(1)', '[x](javascript\\:alert(1))', '[x]: javascript\\:alert(1)', '[a \\] b]: javascript:alert(1)', '[x]:\njavascript:alert(1)', '[x]:\r\n  javascript:alert(1)', '[x]:\n<java&Tab;script:alert(1)>', '[foo]\n\n> [foo]: javascript:alert(1)', '- [foo\nbar]: javascript:alert(1)', '[x](java\tscript:alert(1))', '[x]: <vbscript:x>'].every((x) => checkPack(dpack(ATTR + x + '\n')).errors.some((e) => e.code === 'attrHtml')))
+check('开源改写：正文里写「JavaScript: 无」「Data: 2024」不算脚本', checkPack(dpack(ATTR + '\n- JavaScript: 无\n- Data: 2024 年整理\n- 链接：[原项目](https://github.com/example/ui-kit)\n')).ok)
+check('开源改写：HTML 报错说清第几行', /ATTRIBUTION\.md.*第 3 行/.test(message(checkPack(dpack('# x\n\n<b>y</b>\n')).errors.find((e) => e.code === 'attrHtml') || {})))
+check('开源改写：GPL 的包整包被拦', !checkPack(dpack(ATTR, { ...derived, license: 'GPL-3.0' })).ok)
+check('开源改写：ATTRIBUTION.md 里放图片要拦（站外图会被预览拉取）', ['![logo](https://example.com/a.png)', '![x][ref]\n\n[ref]: https://example.com/a.png'].every((x) => checkPack(dpack(ATTR + x + '\n')).errors.some((e) => e.code === 'attrHtml')))
+check('开源改写：出处网址里夹带邮箱（转义过的也算）要拦', ['https://github.com/example/ui-kit?contact=jane%40example.com', 'https://github.com/example/ui-kit?contact=jane＠example．com', 'https://github.com/example/ui-kit?contact=jane%EF%BC%A0example%EF%BC%8Ecom', 'https://example.com/u/jane@example.com'].every((u) => checkPack(dpack(ATTR, { ...derived, derivedFrom: u }), { mode: 'share' }).errors.some((e) => e.code === 'email')))
+check('开源改写：出处网址里一段转义写坏了，别的参数里转义过的邮箱照样拦', checkPack(dpack(ATTR, { ...derived, derivedFrom: 'https://example.com/t?a=%E0%A4&contact=jane%40example.com' }), { mode: 'share' }).errors.some((e) => e.code === 'email'))
+check('开源改写：jsdelivr / unpkg 网址里的「包名@版本」不算邮箱', ['https://cdn.jsdelivr.net/npm/ui-kit@1.2.0/dist/', 'https://unpkg.com/@scope/ui-kit@2.0.1/'].every((u) => checkPack(dpack(ATTR, { ...derived, derivedFrom: u }), { mode: 'share' }).ok))
+check('开源改写：npm 作用域包的网址（/@scope/）不算邮箱', checkPack(dpack(ATTR, { ...derived, derivedFrom: 'https://www.npmjs.com/package/@scope/ui-kit' }), { mode: 'share' }).ok)
+check('CC0、CC BY 的包不用 ATTRIBUTION.md，带了也照 2.1 的老规矩（HTML 链接、空文件不多拦）', checkPack(pack).ok && ['<a href="https://example.com">原作者</a>', ' \n'].every((x) => !checkPack([...pack, { path: 'ATTRIBUTION.md', data: x }]).errors.some((e) => /^attr/.test(e.code))))
+check('开源改写：出处网址参数里的手机号要拦，路径里的长串数字（提交号）不误拦', checkPack(dpack(ATTR, { ...derived, derivedFrom: 'https://example.com/t?tel=13912874653' }), { mode: 'share' }).errors.some((e) => e.code === 'phone') && checkPack(dpack(ATTR, { ...derived, derivedFrom: 'https://github.com/example/ui-kit/tree/a13812345678b0c1d2e3f4a5b6c7d8e9f0a1b2c3' }), { mode: 'share' }).ok)
+check('风格卡不收开源改写许可', checkManifest({ ...manifest, type: 'style', license: 'MIT', derivedFrom: SRC }).some((e) => e.x === 'license'))
 check('清单：屏文件名不能 _ 开头、不能在子目录', checkManifest({ ...manifest, screens: [{ file: '_a.html' }, { file: 'a/b.html' }] }).filter((e) => /screens/.test(e.x)).length === 2)
 const nScreens = (n) => ({ ...manifest, screens: Array.from({ length: n }, (_, i) => ({ file: `s${i}.html` })) })
 const screensBad = (n, mode) => checkManifest(nScreens(n), { mode }).some((e) => e.x === 'screens')

@@ -21,7 +21,7 @@ function check(name, ok, extra = '') {
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ddp-doc-'))
 process.env.HOME = tmp
 process.env.USERPROFILE = tmp
-const { jpegInfo, makePdf, makePptx, zip, crc32, slideSize, pageLinks } = await import('../lib/doc.js')
+const { jpegInfo, makePdf, makePptx, zip, crc32, slideSize, pageLinks, paperPt } = await import('../lib/doc.js')
 
 // 16×8 的 JPEG
 const JPG = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAIABADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDIooor5E/SD//Z', 'base64')
@@ -57,6 +57,11 @@ const link = /\/Subtype \/Link \/Rect \[([\d. ]+)\] \/Border \[0 0 0\] \/Dest \[
 check('PDF：按钮做成链接，点了跳到第二页（坐标换成 pt、上下翻过来）', link && link[1] === '15 72 277.5 108' && Number(link[2]) === pageObj(1), link && link.slice(1).join(' | '))
 check('PDF：第一页登记了这个链接', new RegExp(`${pageObj(0)} 0 obj\\n<< /Type /Page [^\\n]*/Annots \\[\\d+ 0 R\\]`).test(lp))
 check('PDF：每屏一条书签，中文名用 UTF-16', /\/Type \/Catalog \/Pages \d+ 0 R \/Outlines \d+ 0 R/.test(lp) && /\/Type \/Outlines [^>]*\/Count 2/.test(lp) && lp.includes('/Title <FEFF99969875> /Parent') && lp.includes('/Title (Menu)'))
+// 简历、单据证书（A4 794×1123，横版证书 1123×794）：一屏一页，纸张正好是标准 A4，链接跟着换算
+const a4 = makePdf([{ jpg: JPG, w: 794, h: 1123, links: [{ x: 0, y: 1063, w: 794, h: 60, to: 1 }] }, { jpg: JPG, w: 1123, h: 794 }, { jpg: JPG, w: 794, h: 1123 }]).toString('latin1')
+check('PDF：简历、证书一屏一页，纸张是标准 A4（竖版、横版）', (a4.match(/\/Type \/Page\b/g) || []).length === 3 && (a4.match(/\/MediaBox \[0 0 595\.28 841\.89\]/g) || []).length === 2 && a4.includes('/MediaBox [0 0 841.89 595.28]') && a4.includes('q 595.28 0 0 841.89 0 0 cm'))
+check('PDF：A4 页上的链接按纸张换算', a4.includes('/Rect [0 0 595.28 44.98]'), (a4.match(/\/Rect \[[^\]]+\]/g) || []).join())
+check('paperPt：差 1px 也算 A4，别的尺寸照 0.75 算', JSON.stringify(paperPt(795, 1122)) === '[595.28,841.89]' && JSON.stringify(paperPt(1123, 794)) === '[841.89,595.28]' && paperPt(1280, 720) === null && paperPt(1080, 1350) === null)
 check('PDF：只有一页不加书签', !makePdf([{ jpg: JPG, w: 10, h: 10, title: 'x' }]).toString('latin1').includes('/Outlines'))
 
 // ── zip ──

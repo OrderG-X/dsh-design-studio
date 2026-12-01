@@ -1166,6 +1166,79 @@ check('组件收藏：缺失的组件不会写进收藏', (() => { try { reopene
   } finally { failure.mock.restore() }
 }
 
+// ── 开源改写的模板（MIT 这类）：导入、再打包、分享都照原许可，出处和 ATTRIBUTION.md 跟着走 ──
+{
+  const SRC = 'https://github.com/example/ui-kit/tree/v1.2.0/templates/cafe'
+  const ATTR = '# 署名 / Attribution\n\n改写自 [Cafe Kit](https://github.com/example/ui-kit)，按 MIT 许可使用。\n\nCopyright (c) 2024 Jane Doe\n'
+  const mit = { ...p1.manifest, license: 'MIT', derivedFrom: SRC }
+  const files = [...p1.files.map((f) => (f.path === 'design.json' ? { path: f.path, data: Buffer.from(JSON.stringify(mit)) } : f)), { path: 'ATTRIBUTION.md', data: Buffer.from(ATTR) }]
+  const rm = installPack(preparePack(readZip(writeZip(files)).files), { base: work, name: '开源咖啡', trust: 'zip', from: { zip: 'oss.zip' }, library })
+  const dm = JSON.parse(fs.readFileSync(path.join(rm.dir, 'design.json'), 'utf8'))
+  check('开源改写：导入后许可、出处、ATTRIBUTION.md 都在', dm.license === 'MIT' && dm.derivedFrom === SRC && fs.readFileSync(path.join(rm.dir, 'ATTRIBUTION.md'), 'utf8') === ATTR)
+  const attrOf = (p) => (p.files.find((f) => f.path === 'ATTRIBUTION.md') || {}).data?.toString('utf8')
+  const z1 = packDesign(rm.dir, { screens: listScreens(rm.dir), license: 'CC0-1.0', mode: 'zip' })
+  check('再打包：传 CC0 也不改许可，出处和 ATTRIBUTION.md 带上', z1.ok && z1.manifest.license === 'MIT' && z1.manifest.derivedFrom === SRC && attrOf(z1) === ATTR, JSON.stringify(z1.errors.slice(0, 3)))
+  check('再打包：buildManifest 也不把 MIT 改成 CC BY', buildManifest({ existing: mit, screens: ['home.html'], htmls: new Map([['home.html', page('首页', '')]]), license: 'CC-BY-4.0', author: '小周' }).license === 'MIT')
+  // 只打一屏（不读 design.json）：照设计目录的许可和出处补上
+  const deps = Object.fromEntries(['home.html', 'tokens.css', 'assets/cup.jpg'].map((k) => [k, path.join(rm.dir, k)]))
+  const one = packDesign(rm.dir, { screens: ['home.html'], single: true, dependencies: deps, license: 'CC0-1.0', mode: 'zip', inherit: { license: 'MIT', derivedFrom: SRC } })
+  check('只打一屏：许可、出处、ATTRIBUTION.md 照原样', one.ok && one.manifest.license === 'MIT' && one.manifest.derivedFrom === SRC && attrOf(one) === ATTR, JSON.stringify(one.errors.slice(0, 3)))
+  const plain = packDesign(rm.dir, { screens: ['home.html'], single: true, dependencies: deps, license: 'CC0-1.0', mode: 'zip' })
+  check('只打一屏：不传 inherit 读不到原许可（所以路由要传）', plain.manifest.license === 'CC0-1.0' && !attrOf(plain))
+
+  // 打包路由：zip、分享、预填都锁原许可
+  const dl = path.join(tmp, 'dl-oss')
+  const routes = createLibraryRoutes({
+    admit: () => true, readBody: async (req) => req.body, json: (res, code, obj) => { res.code = code; res.body = obj },
+    tracker: { snapshot: () => null, cwdOf: () => '' },
+    library, inspiration: null, studio: {}, open: () => {}, storeLoad: () => ({}), version: '0.11.0', exported: new Set(), downloads: dl,
+  })
+  const call = async (body) => { const res = {}; await routes.pack({ method: 'POST', body: { dir: rm.dir, ...body } }, res); return res }
+  const zipMan = (file) => readZip(fs.readFileSync(file)).files
+  const info = await call({ info: true })
+  check('预填：开源改写件锁住原许可和出处', info.code === 200 && info.body.license === 'MIT' && info.body.lock && info.body.lock.license === 'MIT' && info.body.lock.derivedFrom === SRC, JSON.stringify(info.body).slice(0, 300))
+  const zr = await call({ license: 'CC0-1.0' })
+  const zf = zr.body.path ? zipMan(zr.body.path) : []
+  const zm = JSON.parse(zf.find((f) => f.path === 'design.json')?.data.toString('utf8') || '{}')
+  check('打 zip：选了 CC0 也照 MIT 打，出处和 ATTRIBUTION.md 在包里', zr.code === 200 && zr.body.ok && zm.license === 'MIT' && zm.derivedFrom === SRC && zf.some((f) => f.path === 'ATTRIBUTION.md'), JSON.stringify(zr.body).slice(0, 300))
+  const sr = await call({ share: true, title: '开源咖啡', description: '改写自开源模板的咖啡店', license: 'CC0-1.0', agree: { own: true, brand: true, private: true, rules: true } })
+  const sf = sr.body.path ? zipMan(sr.body.path) : []
+  const sm = JSON.parse(sf.find((f) => f.path === 'design.json')?.data.toString('utf8') || '{}')
+  check('分享：许可照原样，出处带回给向导', sr.code === 200 && sr.body.ok && sm.license === 'MIT' && sm.derivedFrom === SRC && sf.some((f) => f.path === 'ATTRIBUTION.md') && sr.body.share.license === 'MIT' && sr.body.share.derivedFrom === SRC, JSON.stringify(sr.body).slice(0, 300))
+  check('分享：设计目录里的 design.json 没被改', JSON.parse(fs.readFileSync(path.join(rm.dir, 'design.json'), 'utf8')).license === 'MIT')
+  const res0 = {}
+  await routes.pack({ method: 'POST', body: { dir: r1.dir, info: true } }, res0)
+  check('预填：自己做的设计不锁许可', res0.code === 200 && res0.body.lock === null)
+  fs.rmSync(path.join(rm.dir, 'ATTRIBUTION.md'))
+  const nr = await call({ license: 'CC0-1.0' })
+  check('打 zip：删了 ATTRIBUTION.md 就被拦', nr.body.ok === false && nr.body.errors.some((e) => e.code === 'attrMissing'), JSON.stringify(nr.body).slice(0, 300))
+  // ATTRIBUTION.md 是软链接（指到设计目录外的文件）：只打一屏补署名时不跟，目录外的内容进不了包
+  const outside = path.join(tmp, 'outside-secret.md')
+  fs.writeFileSync(outside, '# 别人的私人笔记\n')
+  fs.symlinkSync(outside, path.join(rm.dir, 'ATTRIBUTION.md'))
+  const ln = packDesign(rm.dir, { screens: ['home.html'], single: true, dependencies: deps, license: 'CC0-1.0', mode: 'zip', inherit: { license: 'MIT', derivedFrom: SRC } })
+  check('只打一屏：ATTRIBUTION.md 是软链接就不读，按缺署名拦', !attrOf(ln) && ln.errors.some((e) => e.code === 'attrMissing'), JSON.stringify(ln.errors.slice(0, 3)))
+  fs.rmSync(path.join(rm.dir, 'ATTRIBUTION.md'))
+
+  // 从市场装的 MIT 模板，design.json 后来被改成 CC0（或许可被删了）：按作品库记的来源照样锁
+  const rk = installPack(preparePack(readZip(writeZip(files)).files), { base: work, name: '市场开源咖啡', trust: 'market', from: { id: 'alice__cafe-kit', rev: '0123abc', author: 'alice', license: 'MIT', url: 'https://example.com/m/alice__cafe-kit' }, library })
+  fs.writeFileSync(path.join(rk.dir, 'design.json'), JSON.stringify({ ...mit, license: 'CC0-1.0', derivedFrom: undefined }))
+  const callK = async (body) => { const res = {}; await routes.pack({ method: 'POST', body: { dir: rk.dir, ...body } }, res); return res }
+  const ik = await callK({ info: true })
+  check('预填：design.json 被改成 CC0，按装的时候记的来源照样锁 MIT', ik.code === 200 && ik.body.lock && ik.body.lock.license === 'MIT' && ik.body.lock.derivedFrom === 'alice__cafe-kit@0123abc', JSON.stringify(ik.body).slice(0, 300))
+  const zk = await callK({ license: 'CC0-1.0' })
+  const zkm = JSON.parse((zk.body.path ? zipMan(zk.body.path) : []).find((f) => f.path === 'design.json')?.data.toString('utf8') || '{}')
+  check('打 zip：design.json 被改成 CC0 也照 MIT 打，出处补成市场编号', zk.code === 200 && zk.body.ok && zkm.license === 'MIT' && zkm.derivedFrom === 'alice__cafe-kit@0123abc', JSON.stringify(zk.body).slice(0, 300))
+  fs.writeFileSync(path.join(rk.dir, 'design.json'), JSON.stringify({ ...mit, license: 'Apache-2.0' }))
+  const ia = await callK({ info: true })
+  check('预填：design.json 被改成别的开源许可（Apache），照装的时候记的 MIT 锁，出处用 design.json 里的原网址', ia.body.lock && ia.body.lock.license === 'MIT' && ia.body.lock.derivedFrom === SRC, JSON.stringify(ia.body.lock))
+  // 署名文件名是小写的 attribution.md：只打一屏补署名时照样找得到
+  fs.renameSync(path.join(rk.dir, 'ATTRIBUTION.md'), path.join(rk.dir, 'attribution.md'))
+  const depsK = Object.fromEntries(['home.html', 'tokens.css', 'assets/cup.jpg'].map((k) => [k, path.join(rk.dir, k)]))
+  const lc = packDesign(rk.dir, { screens: ['home.html'], single: true, dependencies: depsK, license: 'CC0-1.0', mode: 'zip', inherit: { license: 'MIT', derivedFrom: SRC } })
+  check('只打一屏：署名文件叫 attribution.md 也带上', lc.ok && attrOf(lc) === ATTR, JSON.stringify(lc.errors.slice(0, 3)))
+}
+
 fs.rmSync(tmp, { recursive: true, force: true })
 console.log(`\n${pass} 通过，${fail} 失败`)
 if (fail) process.exit(1)

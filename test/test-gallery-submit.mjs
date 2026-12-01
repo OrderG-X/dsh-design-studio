@@ -77,7 +77,8 @@ function fakeGitHub({ push = false, tokenSteps = null, user = { login: 'Alice-1'
   check('正文：四段标题和表单一样', ['### 设计包 / Design pack', '### 短名 / Short name', '### 授权 / License', '### 确认 / Confirm'].every((x) => b.includes(x)))
   check('正文：zip 地址、短名、授权原文', b.includes(`/raw/${SHA}/submission.zip`) && b.includes('\nmorning-cafe\n') && b.includes('CC-BY-4.0（别人用要署你的名'))
   check('正文：四个确认都勾上', (b.match(/^- \[X\] /gm) || []).length === 4)
-  check('正文：短名不合规就留空（机器人按标题生成）', issueBody({ zipUrl: 'x', slug: '../evil' }).includes('_No response_') && issueBody({ zipUrl: 'x', license: 'MIT' }).includes('CC0-1.0（'))
+  check('正文：短名不合规就留空（机器人按标题生成）', issueBody({ zipUrl: 'x', slug: '../evil' }).includes('_No response_') && issueBody({ zipUrl: 'x', license: 'GPL-3.0' }).includes('CC0-1.0（'))
+  check('正文：开源改写件照原许可写（MIT 不写成 CC0）', issueBody({ zipUrl: 'x', license: 'MIT' }).includes('### 授权 / License\n\nMIT\n\n### 确认'))
 }
 
 // ── 连 GitHub：设备授权 ──
