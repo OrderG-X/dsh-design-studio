@@ -73,11 +73,12 @@ Describe what you want and watch **web pages, mobile apps, WeChat mini programs,
 
 ---
 
-## ✨ What's New in v2.2
+## ✨ What's New in v2.3
 
+- **Visual Design Guidelines Workbench (Zero-Token Editing)**: Unified "Design system / Brand" naming to **Design guidelines** (and **Rules & components** inside the theme drawer). Create guidelines from scratch or visually edit saved ones—7 core colors, real `@font-face` previews for bundled commercial fonts, radius presets, notes (`DESIGN.md`), live mini specimen, full specimen preview, duplicate, reveal in folder, inline delete confirmation, and unsaved-edit leave guards across both **Theme › Guidelines** and **Mine › Guidelines**.
 - **Templates 32 → 100 (+68)**: Added fixed-canvas **Dashboard (1920×1080)**, **Resume (A4)**, and **Forms & Certificates** kinds, plus open-source license support (`MIT / Apache-2.0 / BSD / ISC / CC-BY-3.0`) with full attribution in the shared gallery.
 - **Style Wall 26 → 46 (+20)**: Added 20 high-contrast light & dark CC0 style cards automatically grouped into **Minimal / Tactile / Trendy / Business / Eastern**.
-- **v2.2.1 Navigation & Refresh Polish**: Frosted sticky secondary nav bar on scroll, tap active primary/secondary tab to scroll smoothly to top (detail view returns to list first), floating circular Back-to-top button, and unified top-right refresh menu across templates, styles, and design systems.
+- **Navigation & Refresh Polish**: Frosted sticky secondary nav bar on scroll, tap active primary/secondary tab to scroll smoothly to top, floating circular Back-to-top button, and unified top-right refresh menu across templates, styles, and design guidelines.
 
 ---
 
@@ -86,7 +87,7 @@ Describe what you want and watch **web pages, mobile apps, WeChat mini programs,
 | Area | Highlights |
 | :--- | :--- |
 | **Canvas & Multi-Direction** | Three-page studio (Home / Library / Mine); live multi-cursor generation; 3-direction comparison & per-screen variants; open or drag-and-drop existing HTML files or live local dev servers with HMR |
-| **Library & Assets** | **100** templates, **46** try-on styles, **122** interactive components (App, mini program, web, charts), **5** design systems, **64** AI placeholder images, **18** free commercial fonts; brand design-system extraction from any website & one-click community submissions |
+| **Library & Assets** | **100** templates, **46** try-on styles, **122** interactive components (App, mini program, web, charts), **5** design guidelines, **64** AI placeholder images, **18** free commercial fonts; create, visually edit, duplicate & delete design guidelines, extract from any website or install from the library, plus one-click community submissions |
 | **Editing, Prototyping & Check** | Click/region pick & freehand markup inserted as clean chips; live text/style/page-setting edits with undo/redo; clickable prototypes, per-screen states, `mock.json` reactive mock data & reusable `<c-*>` components; automated checks (overflow, contrast, tap size, notch & WeChat capsule safe areas) |
 | **Export, Share & Code Handoff** | Export PNG showcases, PDF, clickable PPTX (up to 1,000 screens), self-contained interactive HTML demos, temporary online links, and mobile QR live preview; convert designs to **React, Vue, Next.js, plain HTML, uni-app, native WeChat Mini Program, LVGL (C), or Qt Quick / QML** with pixel-by-pixel visual comparison |
 

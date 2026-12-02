@@ -7,10 +7,11 @@
  * 库：列出来、设默认、给技能补的一节；
  * 本机装着 Chrome / Edge 时再真开一回：从一个网页提一套，角色、字体、圆角、组件、截图都对
  */
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { parseColor, hexOf, contrast, deltaE, lch, scanProject, withCjk, typeScale, synthesize, tokensCss, componentsCss, designMd, specimenHtml, tokensOf, listSystems, setDefault, defaultSystem, skillSection, resolveSource, extractSystem } from '../lib/system.js'
+import { parseColor, hexOf, contrast, deltaE, lch, scanProject, withCjk, typeScale, synthesize, tokensCss, componentsCss, designMd, specimenHtml, tokensOf, patchRootVars, listSystems, getSystem, createSystem, updateSystem, duplicateSystem, deleteSystem, setDefault, defaultSystem, skillSection, resolveSource, extractSystem } from '../lib/system.js'
 import { findBrowser, createBrowser } from '../lib/browser.js'
 
 let pass = 0
@@ -20,6 +21,7 @@ function check(name, ok, extra = '') {
 }
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-system-')))
 const hex = (s) => hexOf(parseColor(s))
+const sha = (s) => crypto.createHash('sha256').update(s).digest('hex')
 
 // ── 颜色 ──
 check('颜色：#abc / #aabbcc / rgb / rgba / hsl / 名字', hex('#abc') === '#aabbcc' && hex('rgb(31, 61, 43)') === '#1f3d2b' && hex('rgba(0,0,0,.5)') === '#000000' && hex('hsl(0 100% 50%)') === '#ff0000' && hex('white') === '#ffffff')
@@ -121,6 +123,21 @@ setDefault(lib, 'acme')
   const lib3 = path.join(tmp, 'lib3')
   const r = await extractSystem({ browser: null, sources: [proj], name: 'Acme', dir: lib3, makeDefault: false })
   check('提取：default:false 时库里原来没默认也不设', r.id === 'Acme' && !r.isDefault && !defaultSystem(lib3) && fs.existsSync(path.join(lib3, 'Acme', 'tokens.css')))
+  const again = await extractSystem({ browser: null, sources: [proj], name: 'Acme', dir: lib3, makeDefault: false })
+  check('提取：同名旧提取原位覆盖并留 .prev', again.id === r.id && again.replaced && fs.existsSync(path.join(r.dir, '.prev', 'DESIGN.md')))
+
+  const protectedLib = path.join(tmp, 'protected-extract')
+  for (const name of ['Custom', 'Market']) {
+    const original = createSystem(protectedLib, { name, notes: `${name} notes` })
+    const metaFile = path.join(original.dir, 'system.json')
+    if (name === 'Market') fs.writeFileSync(metaFile, JSON.stringify({ name, market: { id: 'alice__market', rev: '1' } }))
+    const files = ['system.json', 'tokens.css', 'components.css', 'components.html', 'DESIGN.md']
+    const before = files.map((f) => fs.readFileSync(path.join(original.dir, f), 'utf8'))
+    const result = await extractSystem({ browser: null, sources: [proj], name, dir: protectedLib, makeDefault: true })
+    check(`提取：同名 ${name} 保留原目录，新提取分配 -2`, result.id === `${name}-2` && !result.replaced &&
+      defaultSystem(protectedLib) === result.id && files.every((f, i) => fs.readFileSync(path.join(original.dir, f), 'utf8') === before[i]) &&
+      !fs.existsSync(path.join(original.dir, '.prev')))
+  }
   if (process.platform !== 'win32') {
     const outside = path.join(tmp, 'outside')
     fs.mkdirSync(outside)
@@ -136,6 +153,11 @@ setDefault(lib, 'acme')
     await extractSystem({ browser: null, sources: [proj], name: 'Acme', dir: lib3, makeDefault: false })
     check('提取：库里的文件是软链接 → 换成普通文件，链接指的文件不动', fs.readFileSync(path.join(outside, 'tokens.css'), 'utf8') === 'keep' && fs.lstatSync(path.join(lib3, 'Acme', 'components.css')).isFile())
   }
+  const fileCollision = path.join(lib3, 'Acme-file')
+  fs.writeFileSync(fileCollision, 'keep')
+  let fileError = ''
+  try { await extractSystem({ browser: null, sources: [proj], name: 'Acme-file', dir: lib3 }) } catch (e) { fileError = e.message }
+  check('提取：同名普通文件仍然拦截', /不是普通文件夹/.test(fileError) && fs.readFileSync(fileCollision, 'utf8') === 'keep')
 }
 
 // ── 真浏览器 ──
@@ -186,6 +208,325 @@ a.more{color:var(--amber)}
   } finally {
     b.stop()
   }
+}
+
+// ── patchRootVars：精准改顶层 :root，不碰深色模式、注释和其它变量 ──
+{
+  const sample = [
+    '/* --color-bg: #000000; */',
+    ':root {',
+    '  --color-bg: #ffffff; /* 页面底色 */',
+    '  --color-primary: #112233 !important;',
+    '  --color-primary-ink: #ffffff;',
+    '  --custom-keep: 42px',
+    '}',
+    '[data-theme="dark"] {',
+    '  --color-bg: #111111;',
+    '  --color-primary: #88aaff;',
+    '}',
+    '@media (min-width: 900px) {',
+    '  :root { --color-bg: #eeeeee; }',
+    '}',
+  ].join('\n')
+  const patched = patchRootVars(sample, [
+    ['--color-bg', '#faf9f5'],
+    ['--color-primary', '#d9480f'],
+    ['--color-accent', '#2f9e44'],
+  ])
+  const tok = tokensOf(patched)
+  check('patchRootVars：更新已有变量并补齐缺失变量，保留 !important 和注释',
+    tok['--color-bg'] === '#faf9f5' &&
+    tok['--color-primary'] === '#d9480f !important' &&
+    tok['--color-primary-ink'] === '#ffffff' &&
+    tok['--color-accent'] === '#2f9e44' &&
+    tok['--custom-keep'] === '42px' &&
+    /\/\* 页面底色 \*\//.test(patched) &&
+    /\/\* --color-bg: #000000; \*\//.test(patched), patched)
+  check('patchRootVars：不动 [data-theme="dark"] 和 @media 里的变量',
+    /\[data-theme="dark"\] \{\n  --color-bg: #111111;\n  --color-primary: #88aaff;/.test(patched) &&
+    /@media \(min-width: 900px\) \{\n  :root \{ --color-bg: #eeeeee; \}/.test(patched), patched)
+}
+
+{
+  const media = '@media (prefers-color-scheme: dark) { --color-primary: #eee; --dark-only: #000; }'
+  const child = '& .child { --color-primary: #abc; --child-only: 1px }'
+  const source = `:root { --color-primary: #111; ${media} --color-bg: #fff; ${child} }`
+  const read = tokensOf(source)
+  check('读变量：跳过 :root 内嵌的 @media 和子规则', read['--color-primary'] === '#111' && read['--color-bg'] === '#fff' &&
+    !Object.hasOwn(read, '--dark-only') && !Object.hasOwn(read, '--child-only'))
+  const patched = patchRootVars(source, { '--color-primary': '#222', '--dark-only': '#444' })
+  const readPatched = tokensOf(patched)
+  check('改变量：保留嵌套规则，只更新和补齐 :root 直接声明', patched.includes(media) && patched.includes(child) &&
+    readPatched['--color-primary'] === '#222' && readPatched['--dark-only'] === '#444', patched)
+}
+
+// ── 可视化 CRUD：新建、读取、编辑、复制、删除与安全边界 ──
+{
+  const crudDir = path.join(tmp, 'crud')
+  const created = createSystem(crudDir, {
+    name: '极简暖白',
+    colors: { bg: '#faf8f5', surface: '#ffffff', text: '#1c1917', muted: '#78716c', primary: '#f59e0b', accent: '#0ea5e9', line: '#e7e5e4' },
+    fonts: { sans: '"PingFang SC", sans-serif', display: 'Georgia, "Songti SC", serif' },
+    radius: 'pill',
+    notes: '# 极简暖白\n\n留白充足，按钮全圆角。\n',
+    makeDefault: true,
+  })
+  const createdTok = tokensOf(fs.readFileSync(path.join(created.dir, 'tokens.css'), 'utf8'))
+  check('新建规范：五个文件齐全、亮主色自动配深字、设默认生效',
+    created.name === '极简暖白' &&
+    created.default === true &&
+    created.hasSpecimen === true &&
+    created.radius.pill === true &&
+    createdTok['--color-primary'] === '#f59e0b' &&
+    createdTok['--color-primary-ink'] === '#111111' &&
+    created.notes.includes('按钮全圆角') &&
+    ['tokens.css', 'components.css', 'components.html', 'DESIGN.md', 'system.json'].every((f) => fs.existsSync(path.join(created.dir, f))),
+    JSON.stringify({ id: created.id, ink: createdTok['--color-primary-ink'], pill: created.radius.pill }))
+
+  const created2 = createSystem(crudDir, { name: '极简暖白' })
+  check('新建同名规范：自动分配不冲突的文件夹名，不覆盖原规范', created2.id !== created.id && created2.id.startsWith(created.id + '-'), created2.id)
+
+  // 校验恶意输入被拒绝
+  let badColor = '', badFont = '', badName = ''
+  try { createSystem(crudDir, { name: '坏色', colors: { primary: 'not-a-color' } }) } catch (e) { badColor = e.message }
+  try { createSystem(crudDir, { name: '坏字', fonts: { sans: 'Inter; } body { display: none' } }) } catch (e) { badFont = e.message }
+  try { createSystem(crudDir, { name: '   ' }) } catch (e) { badName = e.message }
+  check('新建规范：拦截无效颜色、CSS 注入字体和空名称', !!badColor && !!badFont && !!badName, JSON.stringify({ badColor, badFont, badName }))
+
+  // 编辑自定义规范
+  const edited = updateSystem(crudDir, created.id, {
+    name: '极简深蓝',
+    colors: { ...created.colors, primary: '#1d4ed8' },
+    fonts: { sans: '"PingFang SC", sans-serif', display: '' },
+    radius: 'sharp',
+    notes: '# 极简深蓝\n\n全直角、克制蓝。\n',
+  })
+  const editedTok = tokensOf(fs.readFileSync(path.join(edited.dir, 'tokens.css'), 'utf8'))
+  const editedSpec = fs.readFileSync(path.join(edited.dir, 'components.html'), 'utf8')
+  const editedComp = fs.readFileSync(path.join(edited.dir, 'components.css'), 'utf8')
+  check('编辑规范：主色改深后按钮字自动切白、圆角切直角同步 components.css、样张同步标题',
+    edited.name === '极简深蓝' &&
+    editedTok['--color-primary'] === '#1d4ed8' &&
+    editedTok['--color-primary-ink'] === '#ffffff' &&
+    editedTok['--font-display'] === 'var(--font-sans)' &&
+    editedTok['--radius-md'] === '0px' &&
+    edited.radius.pill === false &&
+    /border-radius:\s*var\(--radius-md\)/.test(editedComp) &&
+    editedSpec.includes('极简深蓝') &&
+    edited.notes.includes('克制蓝'),
+    JSON.stringify({ ink: editedTok['--color-primary-ink'], disp: editedTok['--font-display'], rad: editedTok['--radius-md'] }))
+
+  // 市场规范编辑：保留额外变量、oklch 未改颜色、自定义样张和 market 来源，去掉 market.self
+  const mkId = 'demo__alice'
+  const mkDir = path.join(crudDir, mkId)
+  fs.mkdirSync(mkDir, { recursive: true })
+  fs.writeFileSync(path.join(mkDir, 'tokens.css'), ':root {\n  --color-bg: oklch(98% 0.01 85);\n  --color-primary: #224466;\n  --color-primary-ink: #fafafa;\n  --brand-glow: 0 0 12px #224466;\n}\n[data-theme="dark"] {\n  --color-bg: #0a0a0a;\n}\n')
+  fs.writeFileSync(path.join(mkDir, 'components.html'), '<!doctype html><html><body>MARKET-CUSTOM-HTML</body></html>')
+  fs.writeFileSync(path.join(mkDir, 'DESIGN.md'), '# 原说明')
+  fs.writeFileSync(path.join(mkDir, 'system.json'), JSON.stringify({ name: '市场规范', market: { id: 'alice__demo', rev: '1', self: 'abc123' }, createdAt: 100 }))
+  const mkCur = getSystem(crudDir, mkId)
+  const mkEd = updateSystem(crudDir, mkId, { name: '我改过的市场规范', colors: mkCur.colors, notes: '# 我改过的说明' })
+  const mkCss = fs.readFileSync(path.join(mkDir, 'tokens.css'), 'utf8')
+  const mkMeta = JSON.parse(fs.readFileSync(path.join(mkDir, 'system.json'), 'utf8'))
+  check('编辑市场规范：未改颜色保留 oklch 和额外变量、不动市场样张、保 market 删 self',
+    mkEd.name === '我改过的市场规范' &&
+    mkCss.includes('oklch(98% 0.01 85)') &&
+    mkCss.includes('--brand-glow: 0 0 12px #224466;') &&
+    mkCss.includes('--color-primary-ink: #fafafa;') &&
+    fs.readFileSync(path.join(mkDir, 'components.html'), 'utf8').includes('MARKET-CUSTOM-HTML') &&
+    mkMeta.market?.id === 'alice__demo' &&
+    !mkMeta.market?.self,
+    JSON.stringify({ mkMeta, mkCss }))
+
+  // 复制规范（含软链接安全跳过）
+  if (process.platform !== 'win32') {
+    const extSecret = path.join(tmp, 'secret.txt')
+    fs.writeFileSync(extSecret, 'secret-data')
+    fs.symlinkSync(extSecret, path.join(mkDir, 'leak.txt'))
+  }
+  const dup = duplicateSystem(crudDir, mkId)
+  const dupMeta = JSON.parse(fs.readFileSync(path.join(dup.dir, 'system.json'), 'utf8'))
+  check('复制规范：新建独立目录、保留市场来源但去 self、不复制软链接',
+    dup.id !== mkId &&
+    dup.name.includes('副本') &&
+    dupMeta.market?.id === 'alice__demo' &&
+    !dupMeta.market?.self &&
+    !fs.existsSync(path.join(dup.dir, 'leak.txt')),
+    JSON.stringify({ dupId: dup.id, dupMeta }))
+
+  // 删除默认规范同时清空 default，且拒绝路径穿越和软链接
+  deleteSystem(crudDir, created.id)
+  check('删除默认规范：目录已删且默认已清空', !fs.existsSync(created.dir) && !defaultSystem(crudDir))
+  let travErr = ''
+  try { deleteSystem(crudDir, '../proj') } catch (e) { travErr = e.message }
+  check('删除规范：拦截路径穿越', !!travErr && fs.existsSync(proj), travErr)
+  if (process.platform !== 'win32') {
+    const extDir = path.join(tmp, 'ext-keep')
+    fs.mkdirSync(extDir)
+    fs.writeFileSync(path.join(extDir, 'tokens.css'), ':root { --color-bg: #fff; }')
+    fs.symlinkSync(extDir, path.join(crudDir, 'sym-sys'))
+    let symErr = ''
+    try { deleteSystem(crudDir, 'sym-sys') } catch (e) { symErr = e.message }
+    check('删除规范：拒绝软链接，绝不删外部目录', !!symErr && fs.existsSync(path.join(extDir, 'tokens.css')), symErr)
+  }
+}
+
+// ── 回归：只改名不污染第三方 tokens.css ──
+{
+  const vLib = path.join(tmp, 'vendor-lib')
+  const vId = 'vendor-sys'
+  const vDir = path.join(vLib, vId)
+  fs.mkdirSync(vDir, { recursive: true })
+  const vendorCss = [
+    ':root, html {',
+    '  --color-bg: #fff;',
+    '  --color-primary: #224466;',
+    '}',
+    '@media (max-width: 600px) {',
+    '  :root { --color-bg: #111; }',
+    '}',
+    '',
+  ].join('\n')
+  fs.writeFileSync(path.join(vDir, 'tokens.css'), vendorCss)
+  fs.writeFileSync(path.join(vDir, 'system.json'), JSON.stringify({ name: '第三方规范', sources: ['https://vendor.example'], createdAt: 1 }))
+  const vTok = tokensOf(vendorCss)
+  check('第三方 tokens.css：读到顶层 :root, html 里的底色，不读 @media 里的', vTok['--color-bg'] === '#fff' && vTok['--color-primary'] === '#224466', JSON.stringify(vTok))
+  updateSystem(vLib, vId, { name: '只改个名' })
+  const vAfter = fs.readFileSync(path.join(vDir, 'tokens.css'), 'utf8')
+  check('第三方 tokens.css：只改名不改色，原文不动、不平白补 --color-primary-ink', vAfter === vendorCss && !Object.hasOwn(tokensOf(vAfter), '--color-primary-ink'), vAfter)
+}
+
+// ── 回归：patchRootVars 插在 @charset / @import 之后 ──
+{
+  const lead = '@charset "utf-8";\n@import url("base.css");\nbody { color: #000; }'
+  const out = patchRootVars(lead, { '--color-bg': '#ffffff', '--color-primary': '#d9480f' })
+  const iCharset = out.indexOf('@charset')
+  const iImport = out.indexOf('@import')
+  const iRoot = out.indexOf(':root')
+  check('patchRootVars：没有 :root 时新块插在 @charset / @import 之后',
+    iCharset === 0 && iImport > iCharset && iRoot > iImport &&
+    out.startsWith('@charset "utf-8";\n@import url("base.css");\n') &&
+    tokensOf(out)['--color-primary'] === '#d9480f', out)
+  const dataImports = '@charset "utf-8";\n@import url(data:text/css;charset=utf-8,.x%7Bcolor:red;%7D);\n@import url("next.css");\n'
+  const inserted = patchRootVars(dataImports + 'body { color: #000; }', { '--color-primary': '#d9480f' })
+  check('patchRootVars：无引号 data URL 的分号不截断 @import', inserted.startsWith(dataImports + ':root {'), inserted)
+  check('patchRootVars：data URL 后已有 :root 时直接更新',
+    patchRootVars(dataImports + ':root { --a: url(data:text/plain;a;b); --b: red; }', { '--a': 'url(new.css)' }) ===
+    dataImports + ':root { --a: url(new.css); --b: red; }')
+}
+
+// ── 回归：原子写断开硬链接，不写穿到库外面的文件 ──
+if (process.platform !== 'win32') {
+  const hlLib = path.join(tmp, 'hardlink-lib')
+  const hlId = 'hard'
+  const hlDir = path.join(hlLib, hlId)
+  fs.mkdirSync(hlDir, { recursive: true })
+  const hlOrig = ':root {\n  --color-bg: #ffffff;\n  --color-primary: #224466;\n  --color-primary-ink: #ffffff;\n}\n'
+  const extCss = path.join(tmp, 'ext-hardlink.css')
+  fs.writeFileSync(extCss, hlOrig)
+  fs.linkSync(extCss, path.join(hlDir, 'tokens.css'))
+  fs.writeFileSync(path.join(hlDir, 'system.json'), JSON.stringify({ name: '硬链接规范', sources: ['https://hard.example'], createdAt: 2 }))
+  const hlGot = updateSystem(hlLib, hlId, { colors: { primary: '#b54708' } })
+  const hlCss = fs.readFileSync(path.join(hlDir, 'tokens.css'), 'utf8')
+  const extAfter = fs.readFileSync(extCss, 'utf8')
+  check('原子写：改主色后规范里的 tokens.css 更新，外部硬链接文件一点不动',
+    tokensOf(hlCss)['--color-primary'] === '#b54708' && hlGot.colors.primary === '#b54708' &&
+    extAfter === hlOrig && hlCss !== extAfter, JSON.stringify({ extAfter, hlCss }))
+}
+
+// ── 回归：样张哈希保护（自动同步 vs 用户手改） ──
+{
+  const specLib = path.join(tmp, 'spec-lib')
+  const s1 = createSystem(specLib, { name: '样张保护' })
+  const meta1 = JSON.parse(fs.readFileSync(path.join(s1.dir, 'system.json'), 'utf8'))
+  check('样张哈希：新建规范在 system.json 记下 specimenHash', typeof meta1.specimenHash === 'string' && /^[0-9a-f]{64}$/.test(meta1.specimenHash), String(meta1.specimenHash))
+  const ex = await extractSystem({ browser: null, sources: [proj], name: '提取哈希', dir: specLib, makeDefault: false })
+  const metaEx = JSON.parse(fs.readFileSync(path.join(ex.dir, 'system.json'), 'utf8'))
+  const exSpec = fs.readFileSync(path.join(ex.dir, 'components.html'), 'utf8')
+  check('样张哈希：提取规范也记下 specimenHash，且与样张对得上', typeof metaEx.specimenHash === 'string' && metaEx.specimenHash === sha(exSpec), String(metaEx.specimenHash))
+
+  // 未手改（哈希对得上）+ 外链字体：改名 / 改色应同步重建样张并保留外链
+  const specFile = path.join(s1.dir, 'components.html')
+  const fontUrl = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap'
+  const withLink = fs.readFileSync(specFile, 'utf8').replace('</head>', `<link rel="stylesheet" href="${fontUrl}">\n</head>`)
+  fs.writeFileSync(specFile, withLink)
+  const m1 = JSON.parse(fs.readFileSync(path.join(s1.dir, 'system.json'), 'utf8'))
+  m1.specimenHash = sha(withLink)
+  fs.writeFileSync(path.join(s1.dir, 'system.json'), JSON.stringify(m1, null, 2))
+
+  const synced = updateSystem(specLib, s1.id, { name: '样张同步', colors: { primary: '#7c3aed' } })
+  const specSynced = fs.readFileSync(specFile, 'utf8')
+  const metaSynced = JSON.parse(fs.readFileSync(path.join(s1.dir, 'system.json'), 'utf8'))
+  check('样张：没手改过时改名改色会同步标题和色值，外链字体保留、哈希更新',
+    specSynced.includes('样张同步') && specSynced.includes('#7c3aed') &&
+    specSynced.includes('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600') &&
+    metaSynced.specimenHash === sha(specSynced) && synced.name === '样张同步', specSynced.slice(0, 400))
+
+  // 用户手改过（哈希对不上）：绝不覆盖
+  const manual = specSynced.replace('</body>', '<!-- user-custom -->\n</body>')
+  fs.writeFileSync(specFile, manual)
+  const stillEdited = updateSystem(specLib, s1.id, { name: '再改一次', colors: { primary: '#0891b2' } })
+  const specAfterManual = fs.readFileSync(specFile, 'utf8')
+  const tokAfterManual = tokensOf(fs.readFileSync(path.join(s1.dir, 'tokens.css'), 'utf8'))
+  check('样张：用户手改过 components.html 后改名改色绝不覆盖（tokens 照常更新）',
+    specAfterManual === manual && specAfterManual.includes('<!-- user-custom -->') &&
+    stillEdited.name === '再改一次' && tokAfterManual['--color-primary'] === '#0891b2', specAfterManual.slice(0, 300))
+
+  const legacyFile = path.join(ex.dir, 'components.html')
+  const legacyMetaFile = path.join(ex.dir, 'system.json')
+  const { specimenHash, ...legacyMeta } = metaEx
+  const legacyHtml = exSpec.replace('<!-- dsh-specimen -->\n', '').replaceAll('设计规范', '设计系统')
+    .replace('</title>\n\n', `</title>\n<link rel="stylesheet" href="${fontUrl.replace('&', '&amp;')}">\n`)
+  const writeLegacy = (html) => {
+    fs.writeFileSync(legacyFile, html)
+    fs.writeFileSync(legacyMetaFile, JSON.stringify(legacyMeta))
+  }
+  const readSpec = (root) => fs.readFileSync(path.join(root, 'components.html'), 'utf8')
+  const readHash = (root) => JSON.parse(fs.readFileSync(path.join(root, 'system.json'), 'utf8')).specimenHash
+  writeLegacy(legacyHtml)
+  const legacyCopy = duplicateSystem(specLib, ex.id, '旧样张副本')
+  const copiedHtml = readSpec(legacyCopy.dir)
+  check('旧样张：复制自动样张时改名并记录新哈希', copiedHtml.includes('<title>旧样张副本（设计规范）</title>') &&
+    readHash(legacyCopy.dir) === sha(copiedHtml) && readSpec(ex.dir) === legacyHtml && !readHash(ex.dir))
+  updateSystem(specLib, ex.id, { name: '旧样张更新', colors: { primary: '#7c3aed' } })
+  const migrated = readSpec(ex.dir)
+  check('旧样张：更新自动样张的标题和色值，保留外链并记录新哈希', migrated.includes('<title>旧样张更新（设计规范）</title>') &&
+    migrated.includes('#7c3aed') && migrated.includes(fontUrl.replace('&', '&amp;')) && readHash(ex.dir) === sha(migrated))
+
+  const customizations = [
+    ['样式', legacyHtml.replace('max-width: 1120px', 'max-width: 1200px')],
+    ['内容', legacyHtml.replace('</main>', '<p>自定义内容</p>\n</main>')],
+    ['脚本', legacyHtml.replace('</body>', '<script>/* 用户脚本 */</script>\n</body>')],
+  ]
+  for (const [kind, editedHtml] of customizations) {
+    writeLegacy(editedHtml)
+    updateSystem(specLib, ex.id, { name: '手改旧样张' })
+    const copy = duplicateSystem(specLib, ex.id, `保留旧样张${kind}`)
+    check(`旧样张：更新和复制时保留用户手改的${kind}`, readSpec(ex.dir) === editedHtml && readSpec(copy.dir) === editedHtml &&
+      !readHash(ex.dir) && !readHash(copy.dir))
+  }
+  fs.rmSync(legacyFile)
+  const missingCopy = duplicateSystem(specLib, ex.id, '补齐缺失样张')
+  check('样张：复制无样张的规范时补齐并记录哈希', readHash(missingCopy.dir) === sha(readSpec(missingCopy.dir)) &&
+    !fs.existsSync(legacyFile))
+}
+
+// ── 回归：市场规范不支持 pill ──
+{
+  const mkLib = path.join(tmp, 'market-lib')
+  const mkId = 'market-pill'
+  const mkDir = path.join(mkLib, mkId)
+  fs.mkdirSync(mkDir, { recursive: true })
+  fs.writeFileSync(path.join(mkDir, 'tokens.css'), ':root {\n  --color-bg: #ffffff;\n  --color-primary: #224466;\n  --radius-sm: 4px;\n  --radius-md: 8px;\n  --radius-lg: 12px;\n  --radius-xl: 16px;\n}\n')
+  const mkComp = '.btn {\n  border-radius: var(--radius-md);\n}\n.tag {\n  border-radius: var(--radius-sm);\n}\n'
+  fs.writeFileSync(path.join(mkDir, 'components.css'), mkComp)
+  fs.writeFileSync(path.join(mkDir, 'system.json'), JSON.stringify({ name: '市场胶囊', market: { id: 'alice__pill', rev: '2' }, createdAt: 5 }))
+  const got = updateSystem(mkLib, mkId, { radius: 'pill' })
+  const gotComp = fs.readFileSync(path.join(mkDir, 'components.css'), 'utf8')
+  const gotTok = tokensOf(fs.readFileSync(path.join(mkDir, 'tokens.css'), 'utf8'))
+  check('市场规范：传 pill 也不改 components.css，radius.pill 为 false',
+    gotComp === mkComp && got.radius.pill === false && gotTok['--radius-md'] === '16px',
+    JSON.stringify({ pill: got.radius.pill, comp: gotComp, rad: gotTok['--radius-md'] }))
 }
 
 fs.rmSync(tmp, { recursive: true, force: true })
