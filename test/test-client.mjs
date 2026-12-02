@@ -13,10 +13,24 @@ const src = fs.readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8'
 
 let keptRefs = null // 要跨两次渲染记住 useRef 的测试：置成 [] 再按顺序取
 let keptAt = 0
+let hookRun = null // 要真记状态的测试（live() 渲染时才开着）：{ states, at }；找元素时展开子组件不算
+let fxRun = null // 要真跑 effect 的测试（liveFx() 渲染时才开着）：{ deps, at, queue }；依赖没变的不再跑
 const react = {
   createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
-  useState: (init) => [typeof init === 'function' ? init() : init, () => {}],
-  useEffect: () => {},
+  useState: (init) => {
+    if (!hookRun) return [typeof init === 'function' ? init() : init, () => {}]
+    const box = hookRun, i = box.at++
+    if (!(i in box.states)) box.states[i] = typeof init === 'function' ? init() : init
+    return [box.states[i], (v) => { box.states[i] = typeof v === 'function' ? v(box.states[i]) : v }]
+  },
+  useEffect: (fn, deps) => {
+    if (!fxRun) return
+    const box = fxRun, i = box.at++
+    const old = box.deps[i]
+    if (old && deps && old.length === deps.length && deps.every((d, j) => Object.is(d, old[j]))) return
+    box.deps[i] = deps || null
+    box.queue.push(fn)
+  },
   useRef: (v = null) => {
     if (!keptRefs) return { current: v }
     if (keptAt >= keptRefs.length) keptRefs.push({ current: v })
@@ -275,13 +289,15 @@ check('社区风格按自身气质或已知标签归类，其余进入社区', [
   const mine = mod._test.LibraryView({ t: mod._test.makeT({}), tab: 'works', setTab: (k) => { opened = k } })
   const tabs = findEl(mine, (el) => el.props?.className?.includes('ddp-mineseg'))
   const buttons = tabs?.children.flat() || []
-  buttons.find((button) => text(button) === '品牌')?.props.onClick()
-  check('作品加载时也能从我的进入品牌，收藏和外壳入口同时可见', opened === 'brand' && buttons.map(text).join(',') === '设计,收藏,品牌' && !!findEl(mine, el => el.props?.className?.includes('dd-mine-more')))
+  buttons.find((button) => text(button) === '设计规范')?.props.onClick()
+  check('作品加载时也能从我的进入设计规范，收藏和外壳入口同时可见', opened === 'brand' && buttons.map(text).join(',') === '设计,收藏,设计规范' && !!findEl(mine, el => el.props?.className?.includes('dd-mine-more')))
+  const mineEn = mod._test.LibraryView({ t: mod._test.makeT({ locale: { bind: () => (key) => mod._test.EN[key] } }), tab: 'works', setTab: () => {} })
+  check('英文我的页签：Designs / Favorites / Guidelines', (findEl(mineEn, (el) => el.props?.className?.includes('ddp-mineseg'))?.children.flat() || []).map(text).join(',') === 'Designs,Favorites,Guidelines')
 }
 // 回到顶部、点当前页签回顶、二级栏吸顶
 {
   const { homeTabAct, scrollToTop, ToTop, TOP_AT, LibraryView, makeT, EN, STYLE } = mod._test
-  check('一级页签：别的页签切过去，当前页签在素材详情里回列表，已在列表、首页或品牌页回顶',
+  check('一级页签：别的页签切过去，当前页签在素材详情里回列表，已在列表、首页或设计规范页回顶',
     homeTabAct('', '', '') === 'top' && homeTabAct('templates', 'assets', '') === 'top' && homeTabAct('styles', 'assets', 'warm') === 'list' &&
     homeTabAct('works', 'mine', '') === 'top' && homeTabAct('brand', 'mine', 'sys') === 'top' && homeTabAct('templates', 'mine', '') === 'go' &&
     homeTabAct('', 'assets', '') === 'go' && homeTabAct('works', '', '') === 'go')
@@ -463,7 +479,7 @@ check('初始选中网页、1280×800 和让 AI 挑，可加入对话', !!findEl
   !!findEl(initial, el => el.type === 'button' && el.props['aria-pressed'] && el.props['aria-label'] === '默认 1280×800') && text(initial).includes('让 AI 挑') &&
   !!findEl(initial, el => el.type === 'button' && !el.props.disabled && text(el) === '加入对话'))
 const plusNames = findComp(bar, 'HomeMore').props.items.map(x => x[1])
-check('首页顶栏含独立文件夹入口，新建面板有自己的参考图入口', plusNames.join(' ') === '新建设计 打开 HTML… 打开设计文件夹 从设计包开始… 参考图… 品牌设计系统… 怎么用' && text(initial).includes(plusNames[4]) && [plusNames[3], plusNames[5]].every(name => !text(initial).includes(name)))
+check('首页顶栏含独立文件夹入口，新建面板有自己的参考图入口', plusNames.join(' ') === '新建设计 打开 HTML… 打开设计文件夹 从设计包开始… 参考图… 设计规范… 怎么用' && text(initial).includes(plusNames[4]) && [plusNames[3], plusNames[5]].every(name => !text(initial).includes(name)))
 for (const lang of ['zh', 'en']) {
   const t = mod._test.makeT(lang === 'zh' ? {} : { locale: { bind: () => key => mod._test.EN[key] } })
   const style = mod._test.STYLES.find(x => x.id === 'warm')
@@ -1185,6 +1201,9 @@ for (const [tt, lang] of [[tZ, '中文'], [tE, '英文']]) {
     ['look', 'chipSysAp', tt('sysApplyText', { name: 'Acme', dir: '/Users/me/.dsh/design-systems/acme' }) + '\n'],
     ['look', 'chipLook', formatStyle(tt, STYLES.find((x) => x.id === 'warm'), false)],
     ['look', 'chipLook', formatStyle(tt, STYLES.find((x) => x.id === 'glass'), true)],
+    ['look', 'chipLook', formatStyle(tt, STYLES.find((x) => x.id === 'warm'), false, true)],
+    // 改名前（「品牌设计系统」）自动挑风格卡的旧消息：照样认成风格标签
+    ['look', 'chipLook', formatStyle(tt, STYLES.find((x) => x.id === 'warm'), false, true).replace(tt('styleAuto'), tt('styleAutoOld'))],
     ['look', '--brand', formatToken({ name: '--brand', value: '#c2410c', href: 'http://127.0.0.1:9/tokens.css' }, fileSt)],
     ['look', 'chipTokens', tt('tokensAskText') + '\n'],
     ['look', 'chipTryFix', tt('tryFixText', { name: '温暖手作', n: 12, files: 'home.html（8）、app.css（4）', dark: tt('tryFixDark') }) + '\n'],
@@ -1609,6 +1628,419 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
     else delete globalThis.localStorage
     window.dispatchEvent = dispatch
+  }
+}
+
+// 设计规范（2.3）：「品牌 / 设计系统」统一叫设计规范；列表卡片、⋯ 菜单、新建 / 编辑表单、只发改了的字段
+{
+  const T = mod._test
+  const t = T.makeT({})
+  const tE = T.makeT({ locale: { bind: () => (key) => T.EN[key] } })
+  const Z = T.ZH, E = T.EN
+  const findAll = (el, ok, out = []) => { findEl(el, (x) => { if (ok(x)) out.push(x); return false }); return out }
+  check('改名：品牌、设计系统都叫设计规范，规范与组件改叫规矩与组件（中英文）',
+    [Z.lookBrand, Z.systems, Z.mkTypeSys, Z.chipSysEx, Z.chipSysNew, Z.chipSysAp, Z.askBrand].join() === '设计规范,设计规范,设计规范,提取设计规范,用设计规范新建,套用设计规范,设计规范…' &&
+    Z.lookRules === '规矩与组件' && Z.mkInstall === '装进我的规范' && Z.sysApply === '应用这套规范' && Z.mkInstalled.includes('我的设计规范') &&
+    E.lookBrand === 'Guidelines' && E.mkTypeSys === 'Design guidelines' && E.mkInstall === 'Add to my guidelines' && E.lookRules === 'Rules & components' && E.sysApply === 'Apply guidelines')
+  check('设计规范和规矩与组件不撞名，状态里看技能也不叫设计规范', Z.lookBrand !== Z.lookRules && E.lookBrand !== E.lookRules && !Z.stSkill.includes('设计规范'))
+  const PROTO = new Set(['sysExtractText', 'sysNewText', 'sysApplyText', 'styleAutoOld']) // 发给模型的协议文字：旧聊天记录、技能都认，原样留着
+  const left = Object.keys(Z).filter((k) => typeof Z[k] === 'string' && !PROTO.has(k) && /设计系统/.test(Z[k]))
+  const leftEn = Object.keys(E).filter((k) => typeof E[k] === 'string' && !PROTO.has(k) && /design system|brand system/i.test(E[k]))
+  check('界面文案里不再出现「设计系统」（协议文字除外）', !left.length && !leftEn.length, [...left, ...leftEn].join(' '))
+  check('协议前缀保持不变：〔提取设计系统〕〔用设计系统新建〕〔套用设计系统〕', Z.sysExtractText.startsWith('〔提取设计系统〕') && Z.sysNewText.startsWith('〔用设计系统新建〕') && Z.sysApplyText.startsWith('〔套用设计系统〕') &&
+    E.sysExtractText.startsWith('[Design system]') && E.sysNewText.startsWith('[New design system project]') && E.sysApplyText.startsWith('[Design system]'))
+  // 小工具
+  check('设计规范：十六进制补全、主按钮字色、圆角档位', T.sysHex('#ABC') === '#aabbcc' && T.sysHex('abc123') === '#abc123' && T.sysHex('#12') === '' && T.sysHex('red') === '' &&
+    T.sysInk('#ffffff') === '#111111' && T.sysInk('#2563eb') === '#ffffff' && T.sysInk('#c6ff3d') === '#111111' &&
+    T.SYS_RADII.every(([k, , v]) => T.sysRadiusKey({ ...v }) === k) && T.sysRadiusKey({ sm: 7, md: 10, lg: 14, xl: 20, pill: false }) === '' &&
+    T.SYS_ROLES.map(([k]) => k).join() === 'bg,surface,text,muted,primary,accent,line' && T.SYS_RADII.map(([k]) => k).join() === 'sharp,subtle,normal,soft,pill')
+  const detail = { id: 'acme', name: 'Acme 官网', colors: { bg: '#f6efe6', surface: '#fffaf3', text: '#2b1d14', muted: '#8a7360', primary: '#6b3e26', accent: '#d9822b', line: '#e6d6c3' }, fonts: { display: '', sans: '"PingFang SC", "Microsoft YaHei", system-ui, sans-serif' }, radius: { sm: 7, md: 10, lg: 14, xl: 20, pill: false }, notes: '# Acme\n' }
+  const base = T.sysFormOf(detail)
+  check('编辑：没改什么就什么都不发；只发改了的字段，自定义圆角没点别的档不动', JSON.stringify(T.sysPayload(base, base)) === '{}' && base.radius === '' &&
+    JSON.stringify(T.sysPayload({ ...base, name: ' Acme 2 ', colors: { ...base.colors, primary: '#e11d48' }, radius: 'pill' }, base)) === JSON.stringify({ name: 'Acme 2', colors: { primary: '#e11d48' }, radius: 'pill' }) &&
+    JSON.stringify(T.sysPayload({ ...base, display: '"Songti SC", "SimSun", serif', notes: '' }, base)) === JSON.stringify({ fonts: { display: '"Songti SC", "SimSun", serif' }, notes: '' }))
+  const blank = T.sysFormOf(null)
+  const created = T.sysPayload({ ...blank, name: '  新规范 ' }, null)
+  check('新建：名字去掉首尾空格，7 个颜色、字体、圆角（默认常规）、说明全发', created.name === '新规范' && Object.keys(created.colors).length === 7 && created.radius === 'normal' && created.fonts.display === '' && !!created.fonts.sans && created.notes === '')
+  // 实时样张：颜色、圆角、字体都来自表单
+  const pv = T.SysPreview({ t, f: { ...base, radius: 'pill', r: T.SYS_RADII[4][2], display: '"Songti SC", serif' } })
+  check('实时样张：主色、胶囊按钮、标题字体跟着表单', pv.props.style['--p'] === '#6b3e26' && pv.props.style['--rb'] === '999px' && pv.props.style['--fd'] === '"Songti SC", serif' && pv.props.style['--pi'] === '#ffffff' &&
+    ['标题样式 Aa', '主按钮', '次按钮', '输入框', '标签'].every((s) => text(pv).includes(s)))
+  // 列表：卡片、按钮、⋯ 菜单（预览样张只在有样张时出现，删除是危险项）
+  const sys = (id, extra = {}) => ({ id, name: id === 'acme' ? 'Acme 官网' : '小巷面馆', dir: '/s/' + id, specimen: '/s/' + id + '/components.html', hasSpecimen: true, sources: [], custom: true, colors: detail.colors, font: '"PingFang SC", "Microsoft YaHei", system-ui, sans-serif', radius: '12px', default: false, ...extra })
+  const prevCache = T.sysCache.v
+  T.sysCache.v = { dir: '/s', systems: [sys('acme', { default: true }), sys('noodle', { hasSpecimen: false, specimen: '' })] }
+  const got = []
+  const props = { t, rev: 0, selected: 'noodle', hasDesign: true, onSay: (m) => got.push('say:' + m), onExtract: () => {}, onApply: (x) => got.push('apply:' + x.id), onOpenSpecimen: (x) => got.push('spec:' + x.specimen) }
+  const panel = T.SystemsPanel(props)
+  const cards = findAll(panel, (el) => typeof el.props?.className === 'string' && el.props.className.split(' ')[0] === 'dd-sysc')
+  const btns = (el) => findAll(el, (x) => x.type === 'button').map(text)
+  check('设计规范列表：选中的排最前，卡片有名字、默认标、颜色数 / 字体 / 圆角', cards.map((c) => c.props['data-id']).join() === 'noodle,acme' && text(cards[1]).includes('默认') &&
+    ['7 个颜色', '苹方', '圆角 12px'].every((s) => text(cards[0]).includes(s)) && !text(cards[0]).includes('·'))
+  check('设计规范卡片：编辑、设为默认 / 不再默认、应用这套规范', btns(cards[0]).filter(Boolean).join() === '编辑,设为默认,应用这套规范' && btns(cards[1]).filter(Boolean).join() === '编辑,不再默认,应用这套规范')
+  const raw = (el, ok) => { // 不展开组件：找 DropMenu 这类元素本身
+    if (el == null || el === false || typeof el !== 'object') return null
+    if (Array.isArray(el)) { for (const x of el) { const r = raw(x, ok); if (r) return r } return null }
+    if (ok(el)) return el
+    return raw(el.props && el.props.children, ok) || raw(el.children || [], ok)
+  }
+  const menuOf = (c) => raw(c, (x) => x.type && x.type.name === 'DropMenu')?.props.items.filter(Boolean)
+  const m0 = menuOf(cards[0]), m1 = menuOf(cards[1])
+  check('⋯ 菜单：预览样张（有样张才有）、复制一份、在文件夹里显示、删除（危险项）', m1.filter((x) => typeof x !== 'string').map((x) => x[2]).join() === '预览样张,复制一份,在文件夹里显示,删除' &&
+    m0.filter((x) => typeof x !== 'string').map((x) => x[2]).join() === '复制一份,在文件夹里显示,删除' && m1.at(-1)[0] === 'danger')
+  m1[0][5]()
+  findAll(cards[1], (x) => x.type === 'button' && text(x) === '应用这套规范')[0].props.onClick()
+  check('预览样张直接打开 components.html；应用这套规范交给宿主加入对话', got.join() === 'spec:/s/acme/components.html,apply:acme', got.join())
+  check('删除不用浏览器自带的确认框', !/\bconfirm\s*\(/.test(String(T.SystemsPanel)) && !/\bconfirm\s*\(/.test(String(T.SystemEditor)))
+  check('没打开设计时不显示应用按钮', !text(T.SystemsPanel({ ...props, hasDesign: false })).includes('应用这套规范'))
+  const panelEn = T.SystemsPanel({ ...props, t: tE })
+  check('英文：New guidelines、Edit、Apply guidelines', ['New guidelines', 'Edit', 'Apply guidelines', '7 colors', '12px corners'].every((s) => text(panelEn).includes(s)), text(panelEn).slice(0, 300))
+  T.sysCache.v = { dir: '/s', systems: [] }
+  const empty = T.SystemsPanel(props)
+  const emp = findEl(empty, (el) => el.props?.className === 'dd-emp')
+  check('空态：还没有设计规范，新建规范（主按钮）+ 从网站提取，提取地址框一直在', text(emp).includes('还没有设计规范') && btns(emp).join() === '新建规范,从网站提取' &&
+    !!findEl(emp, (x) => x.type === 'button' && x.props.className.includes('pri') && text(x) === '新建规范') && !!findEl(empty, (x) => x.type === 'form' && x.props.className === 'dd-sysf'))
+  T.sysCache.v = prevCache
+  // 编辑页：返回 + 标题、实时样张、名称、7 个颜色、标题 / 正文字体、圆角 5 档、规范说明、取消 + 保存
+  T.sysCache.detail.set('acme', detail)
+  const ed = T.SystemEditor({ t, id: 'acme', onDone: () => {}, onCancel: () => {} })
+  const inputs = findAll(ed, (x) => x.type === 'input')
+  const radios = findAll(ed, (x) => x.props?.role === 'radio')
+  const save = findAll(ed, (x) => x.type === 'button' && text(x) === '保存规范')[0]
+  check('编辑页：标题、名称、7 个颜色（色块 + 十六进制）、两个字体下拉、5 档圆角（自定义 10px 不强改）、说明',
+    text(ed).includes('编辑设计规范') && inputs.find((x) => x.props.maxLength === 40)?.props.value === 'Acme 官网' &&
+    inputs.filter((x) => x.props.type === 'color').length === 7 && inputs.filter((x) => x.props.className === 'hx').map((x) => x.props.value).join() === Object.values(detail.colors).join() &&
+    findAll(ed, (x) => x.type === 'select').length === 2 && radios.map(text).join() === '直角,微圆,常规,柔和,胶囊' && !radios.some((x) => x.props['aria-checked']) && text(ed).includes('现在是 10px') &&
+    findAll(ed, (x) => x.type === 'textarea')[0]?.props.value === '# Acme\n' && text(ed).includes('DESIGN.md') && !!findEl(ed, (x) => x.props?.className === 'dd-syspv'))
+  check('编辑页：没改动时保存按钮不可点，也没有「设为默认」勾选', !!save && save.props.disabled === true && !findAll(ed, (x) => x.props?.type === 'checkbox').length)
+  const nw = T.SystemEditor({ t, id: '', onDone: () => {}, onCancel: () => {} })
+  const selects = findAll(nw, (x) => x.type === 'select')
+  check('新建页：标题、默认常规圆角、标题字体同正文、可勾设为默认，名字为空不能保存',
+    text(nw).includes('新建设计规范') && findAll(nw, (x) => x.props?.role === 'radio' && x.props['aria-checked']).map(text).join() === '常规' &&
+    selects[0].props.value === '' && text(selects[0]).includes('同正文字体') && !!findAll(nw, (x) => x.props?.type === 'checkbox').length &&
+    findAll(nw, (x) => x.type === 'button' && text(x) === '保存规范')[0].props.disabled === true)
+  T.sysCache.detail.delete('acme')
+
+  // 审查补测：圆角四档精确匹配、市场规范不给胶囊、手输色值、非法草稿拦保存、保存中不能返回
+  check('圆角：中号对上但小号 / 大号 / 特大号 / 胶囊有一个不一样，都算自定义', T.sysRadiusKey({ sm: 4, md: 12, lg: 16, xl: 24, pill: false }) === '' &&
+    T.sysRadiusKey({ sm: 8, md: 12, lg: 20, xl: 24, pill: false }) === '' && T.sysRadiusKey({ sm: 8, md: 12, lg: 16, xl: 30, pill: false }) === '' &&
+    T.sysRadiusKey({ sm: 8, md: 12, lg: 16, xl: 24, pill: true }) === '' && T.sysRadiusKey({ sm: 10, md: 16, lg: 22, xl: 28 }) === '' &&
+    T.sysRadiusKey({ sm: 8, md: 12, lg: 16, xl: 24, pill: false }) === 'normal' && T.sysRadiusKey({ sm: '8', md: '12', lg: '16', xl: '24' }) === 'normal' && T.sysRadiusKey(null) === 'normal')
+  // 真记状态地渲染：每次调 render() 按上次的状态重新画一遍
+  const live = (Comp, props) => {
+    const box = { states: [], at: 0 }, refs = []
+    return () => {
+      const prev = [keptRefs, keptAt]
+      box.at = 0; hookRun = box; keptRefs = refs; keptAt = 0
+      try { return Comp(props) } finally { hookRun = null; [keptRefs, keptAt] = prev }
+    }
+  }
+  const mkt = { ...detail, id: 'mk', market: { id: 'acme-mk', rev: 3 }, radius: { sm: 8, md: 12, lg: 16, xl: 24, pill: false } }
+  T.sysCache.detail.set('mk', mkt)
+  const mkForm = T.sysFormOf(mkt)
+  const mkEd = T.SystemEditor({ t, id: 'mk', onDone: () => {}, onCancel: () => {} })
+  check('市场装来的规范：表单记着 market，圆角只给 4 档（没有胶囊），本地的照旧 5 档', mkForm.market === true && T.sysFormOf(detail).market === false && mkForm.radius === 'normal' &&
+    findAll(mkEd, (x) => x.props?.role === 'radio').map(text).join() === '直角,微圆,常规,柔和' &&
+    findAll(T.SystemEditor({ t, id: '', onDone: () => {}, onCancel: () => {} }), (x) => x.props?.role === 'radio').length === 5)
+  T.sysCache.detail.delete('mk')
+  T.sysCache.detail.set('acme', detail)
+  let cancels = 0
+  const render = live(T.SystemEditor, { t, id: 'acme', onDone: () => {}, onCancel: () => { cancels++ } })
+  const hexOf = (el, i) => findAll(el, (x) => x.type === 'input' && x.props.className === 'hx')[i]
+  const pvOf = (el) => findEl(el, (x) => x.props?.className === 'dd-syspv')
+  const saveOf = (el) => findAll(el, (x) => x.type === 'button' && text(x) === '保存规范')[0]
+  let ui = render()
+  hexOf(ui, 4).props.onChange({ target: { value: '#e11' } })
+  ui = render()
+  const mid = { input: hexOf(ui, 4).props.value, pv: pvOf(ui).props.style['--p'] }
+  hexOf(ui, 4).props.onChange({ target: { value: '#e11d48' } })
+  ui = render()
+  const full = { pv: pvOf(ui).props.style['--p'] }
+  hexOf(ui, 4).props.onBlur()
+  ui = render()
+  check('手输主色：打到 #e11 不提前改成 #ee1111，打满 6 位马上换色', mid.input === '#e11' && mid.pv === '#6b3e26' && full.pv === '#e11d48' && hexOf(ui, 4).props.value === '#e11d48', JSON.stringify({ mid, full }))
+  hexOf(ui, 5).props.onChange({ target: { value: '#0f0' } })
+  ui = render()
+  const before = pvOf(ui).props.style['--a']
+  hexOf(ui, 5).props.onBlur()
+  ui = render()
+  check('3 位简写失焦才展开成 6 位写进去', before === '#d9822b' && pvOf(ui).props.style['--a'] === '#00ff00' && hexOf(ui, 5).props.value === '#00ff00', before)
+  hexOf(ui, 6).props.onChange({ target: { value: '#abc' } })
+  ui = render()
+  hexOf(ui, 6).props.onKeyDown({ key: 'Enter', keyCode: 13, nativeEvent: {}, preventDefault: () => {} })
+  ui = render()
+  check('3 位简写按回车也展开', hexOf(ui, 6).props.value === '#aabbcc' && pvOf(ui).props.style['--l'] === '#aabbcc')
+  const okBefore = saveOf(ui).props.disabled
+  hexOf(ui, 1).props.onChange({ target: { value: '#ff' } })
+  ui = render()
+  const badNow = saveOf(ui).props.disabled
+  hexOf(ui, 1).props.onBlur()
+  ui = render()
+  const badAfterBlur = { dis: saveOf(ui).props.disabled, v: hexOf(ui, 1).props.value, inv: hexOf(ui, 1).props['aria-invalid'] }
+  const nameIn = findAll(ui, (x) => x.type === 'input' && x.props.maxLength === 40)[0]
+  check('有没输完的非法色值：保存按钮不可点，失焦后还标红拦着，名字框不跟着标红', okBefore === false && badNow === true && badAfterBlur.dis === true && badAfterBlur.v === '#ff' && badAfterBlur.inv === true && !nameIn.props['aria-invalid'], JSON.stringify({ okBefore, badNow, badAfterBlur }))
+  hexOf(ui, 1).props.onChange({ target: { value: '' } })
+  ui = render()
+  hexOf(ui, 1).props.onBlur()
+  ui = render()
+  check('色值清空后失焦：回到原来的色，保存又能点', hexOf(ui, 1).props.value === detail.colors.surface && saveOf(ui).props.disabled === false)
+  // 保存中：返回 / 取消按钮不可点，真点了也不走
+  const realFetch = globalThis.fetch
+  globalThis.fetch = () => new Promise(() => {}) // 一直不回：停在保存中
+  try {
+    saveOf(ui).props.onClick()
+    ui = render()
+    const backBtn = findAll(ui, (x) => x.type === 'button' && text(x) === '返回')[0]
+    const cancelBtn = findAll(ui, (x) => x.type === 'button' && text(x) === '取消')[0]
+    backBtn.props.onClick()
+    cancelBtn.props.onClick()
+    ui = render()
+    check('保存中：返回、取消按钮不可点，点了也不回列表、不弹放弃确认', backBtn.props.disabled === true && cancelBtn.props.disabled === true && saveOf(ui).props.disabled === true && cancels === 0 && !findEl(ui, (x) => x.props?.className === 'sure'))
+  } finally {
+    globalThis.fetch = realFetch
+  }
+  // 没在保存：有改动点返回先问，点「离开」才回去
+  const render2 = live(T.SystemEditor, { t, id: 'acme', onDone: () => {}, onCancel: () => { cancels++ } })
+  ui = render2()
+  findAll(ui, (x) => x.type === 'input' && x.props.maxLength === 40)[0].props.onChange({ target: { value: 'Acme 新名' } })
+  ui = render2()
+  findAll(ui, (x) => x.type === 'button' && text(x) === '返回')[0].props.onClick()
+  ui = render2()
+  const bar = findEl(ui, (x) => x.props?.className === 'sure')
+  const asked2 = !!bar && cancels === 0
+  findAll(bar, (x) => x.type === 'button' && text(x) === '放弃改动')[0]?.props.onClick()
+  check('有改动点返回：先出放弃确认，点了离开才回列表', asked2 && cancels === 1, JSON.stringify({ asked2, cancels, bar: text(bar) }))
+  T.sysCache.detail.delete('acme')
+
+  // ── 终审补测：缓存刷新按字段合并、保存中锁表单 + 拦离开、字体库字体真加载进样张、两个入口的离开都走 guardBrandLeave ──
+  const tick = () => new Promise((r) => setTimeout(r, 0))
+  // 真跑 effect 的渲染：每次 render() 按上次的状态重画，再把依赖变了的 effect 跑一遍
+  const liveFx = (Comp, props) => {
+    const box = { states: [], at: 0 }, refs = [], fx = { deps: [], at: 0, queue: [] }
+    return () => {
+      const prev = [keptRefs, keptAt]
+      box.at = 0; hookRun = box; keptRefs = refs; keptAt = 0; fx.at = 0; fxRun = fx
+      let out
+      try { out = Comp(props) } finally { hookRun = null; fxRun = null; [keptRefs, keptAt] = prev }
+      for (const fn of fx.queue.splice(0)) fn()
+      return out
+    }
+  }
+  // 假的 document：head 里放 <style>，fonts.load 记下要载哪个
+  const mkDoc = (load = () => Promise.resolve([{ status: 'loaded' }])) => {
+    const head = {
+      children: [],
+      appendChild(el) { el.parentNode = head; head.children.push(el); return el },
+      removeChild(el) { head.children = head.children.filter((x) => x !== el); el.parentNode = null; return el },
+      querySelectorAll(sel) { return sel === 'style[data-dsh-sys-font]' ? head.children.filter((x) => x.getAttribute('data-dsh-sys-font') != null) : [] },
+    }
+    const doc = {
+      head, loads: [],
+      createElement: (tag) => ({ tag, attrs: {}, textContent: '', parentNode: null, setAttribute(k, v) { this.attrs[k] = String(v) }, getAttribute(k) { return k in this.attrs ? this.attrs[k] : null } }),
+      fonts: { load(spec) { doc.loads.push(spec); return load(spec) } },
+    }
+    return doc
+  }
+  const nameOf = (el) => findAll(el, (x) => x.type === 'input' && x.props.maxLength === 40)[0]
+
+  // 1) 缓存先摆、详情后到：另一个窗口改了颜色 / 说明，这里只改了名字
+  {
+    const prev = T.sysFormOf(detail)
+    const other = { ...detail, colors: { ...detail.colors, primary: '#0e7490', line: '#cccccc' }, notes: '# 另一个窗口改的\n' }
+    const next = T.sysFormOf(other)
+    const m = T.sysMergeForm({ ...prev, name: 'Acme 新名' }, prev, next)
+    check('缓存刷新：只改了名字 → 留另一窗口的新颜色、新说明 + 你的新名字，差量只有 name',
+      m.name === 'Acme 新名' && m.colors.primary === '#0e7490' && m.colors.line === '#cccccc' && m.notes === '# 另一个窗口改的\n' &&
+      JSON.stringify(T.sysPayload(m, next)) === JSON.stringify({ name: 'Acme 新名' }), JSON.stringify(T.sysPayload(m, next)))
+    const mine = T.sysMergeForm({ ...prev, colors: { ...prev.colors, accent: '#ff0000' }, radius: 'pill', r: T.SYS_RADII[4][2] }, prev, next)
+    const same = T.sysMergeForm(prev, prev, next)
+    check('缓存刷新：你改过的颜色、圆角留你的，没动的换成最新的；什么都没动就整份是最新的；没有缓存直接用最新的',
+      mine.colors.accent === '#ff0000' && mine.colors.primary === '#0e7490' && mine.radius === 'pill' &&
+      JSON.stringify(T.sysPayload(mine, next)) === JSON.stringify({ colors: { accent: '#ff0000' }, radius: 'pill' }) &&
+      JSON.stringify(T.sysPayload(same, next)) === '{}' && T.sysMergeForm(null, null, next) === next && T.sysMergeForm(m, null, next) === next)
+    const hx0 = { primary: '#6B3E26', line: '#e6', accent: '#00f' }
+    const hx = T.sysSyncHexes(hx0, prev, next)
+    check('缓存刷新：服务端改了的颜色，框里还留着的旧值草稿丢掉；没输完的、服务端没改的留着；都不用动就原样',
+      hx.primary === undefined && hx.line === '#e6' && hx.accent === '#00f' && T.sysSyncHexes({ accent: '#00f' }, prev, next) !== hx0 && T.sysSyncHexes(hx0, prev, prev) === hx0)
+  }
+
+  // 2) 字体库字体在设计台页面里注册 @font-face：去重、单 / 多字重、载不上拿掉下次再试
+  {
+    T.SYS_FACES.clear()
+    const doc = mkDoc()
+    const one = { id: 'zcool-kuaile', family: 'ZCOOL KuaiLe', weights: [400] }
+    const vf = { id: 'noto-serif-sc', family: 'Noto Serif SC', weights: [200, 900] }
+    const p1 = T.sysLoadFont(one, doc), p2 = T.sysLoadFont(one, doc)
+    const css1 = doc.head.children[0]?.textContent || ''
+    const ok1 = await p1
+    check('字体库字体：同一个 id 只放一段 <style data-dsh-sys-font>、只载一次，地址走 /api/fonts?id=',
+      p1 === p2 && doc.head.children.length === 1 && doc.head.children[0].getAttribute('data-dsh-sys-font') === 'zcool-kuaile' && ok1 === true &&
+      css1.includes('font-family: "ZCOOL KuaiLe"') && css1.includes('src: url("/dsh-design-studio/api/fonts?id=zcool-kuaile") format("woff2")') && css1.includes('font-display: swap') &&
+      doc.loads.length === 1 && doc.loads[0] === '400 1em "ZCOOL KuaiLe"', css1)
+    check('字体库字体：字重和 lib/fonts.js 一样——单字重写 100 900（不让浏览器描粗），可变字体写自己的范围',
+      css1.includes('font-weight: 100 900') && T.sysFaceCss(vf).includes('font-weight: 200 900') && T.sysFaceCss({ id: 'x', family: 'X' }).includes('font-weight: 100 900'))
+    const doc2 = mkDoc(() => Promise.resolve([]))
+    const another = mkDoc()
+    another.head.appendChild(Object.assign(another.createElement('style'), { attrs: { 'data-dsh-sys-font': 'noto-serif-sc' } }))
+    const got2 = await T.sysLoadFont(vf, doc2)
+    const gone = doc2.head.children.length === 0 && !T.SYS_FACES.has('noto-serif-sc')
+    const doc3 = mkDoc(() => Promise.reject(new Error('NetworkError')))
+    const got3 = await T.sysLoadFont({ ...vf, id: 'lxgw-wenkai', family: 'LXGW WenKai' }, doc3)
+    const got4 = await T.sysLoadFont(vf, another)
+    check('字体库字体：没载上（还没下 / 离线）不报错、把那段拿掉、下次能重试；页面里已有同 id 那段不再放第二段；没有 document 直接算没载上',
+      got2 === false && gone && got3 === false && doc3.head.children.length === 0 && got4 === true && another.head.children.length === 1 && (await T.sysLoadFont(one, null)) === false && (await T.sysLoadFont({ id: 'q', family: 'Q' }, null)) === false)
+    T.SYS_FACES.clear()
+  }
+
+  // 3) 真跑 effect：缓存先摆 → 改名字 → 详情回来（另一窗口改了主色、说明）→ 合并；选字体库的字体 → 样张注册真字体
+  {
+    const realFetch = globalThis.fetch, realAdd = window.addEventListener, realRemove = window.removeEventListener
+    const hadDoc = 'document' in globalThis, realDoc = globalThis.document
+    const LIBF = { id: 'zcool-qingke', family: 'ZCOOL QingKe HuangYou', weights: [400], stack: '"ZCOOL QingKe HuangYou", "PingFang SC", sans-serif', zh: '站酷庆科黄油体', en: 'ZCOOL QingKe', lang: 'zh', size: 1000 }
+    const other = { ...detail, colors: { ...detail.colors, primary: '#0e7490' }, notes: '# 另一个窗口改的\n' }
+    const doc = mkDoc()
+    let releaseDetail = null, saves = 0
+    const reply = (data) => Promise.resolve({ ok: true, json: async () => data })
+    window.addEventListener = () => {}; window.removeEventListener = () => {}
+    globalThis.document = doc
+    globalThis.fetch = (url, opt) => {
+      if (/\/api\/fonts$/.test(url)) return reply({ fonts: [LIBF], ready: true })
+      if (/systems\?id=acme$/.test(url)) return releaseDetail ? new Promise(() => {}) : new Promise((r) => { releaseDetail = () => r({ ok: true, json: async () => ({ system: other }) }) })
+      if (/\/api\/systems$/.test(url) && opt && opt.method === 'POST') { saves++; return new Promise(() => {}) } // 一直不回：停在保存中
+      return new Promise(() => {})
+    }
+    T.SYS_FACES.clear()
+    try {
+      T.sysCache.detail.set('acme', detail)
+      const guard = new Set()
+      let cancels3 = 0
+      const r3 = liveFx(T.SystemEditor, { t, id: 'acme', guard, onDone: () => {}, onCancel: () => { cancels3++ } })
+      let u = r3()
+      nameOf(u).props.onChange({ target: { value: 'Acme 新名' } })
+      u = r3()
+      releaseDetail()
+      await tick(); await tick()
+      u = r3()
+      const hx = findAll(u, (x) => x.type === 'input' && x.props.className === 'hx').map((x) => x.props.value)
+      check('缓存刷新（真跑 effect）：缓存先摆、改了名字，详情回来后名字留你的、主色和说明换成另一窗口的，还标着未保存',
+        nameOf(u).props.value === 'Acme 新名' && hx[4] === '#0e7490' && findAll(u, (x) => x.type === 'textarea')[0].props.value === '# 另一个窗口改的\n' &&
+        pvOf(u).props.style['--p'] === '#0e7490' && !!findEl(u, (x) => x.props?.className === 'dirty'), JSON.stringify({ name: nameOf(u).props.value, hx }))
+      // 选字体库的字体：样张用它的字体栈，设计台页面里注册它的 @font-face、载好了重画
+      const sel = findAll(u, (x) => x.type === 'select')[0]
+      sel.props.onChange({ target: { value: LIBF.stack } })
+      u = r3()
+      await tick(); await tick()
+      u = r3()
+      const face = doc.head.children.find((x) => x.getAttribute('data-dsh-sys-font') === 'zcool-qingke')
+      check('实时样张：选了字体库的标题字体（字体库已下好）→ 样张用它，设计台页面注册 @font-face 并真去载',
+        pvOf(u).props.style['--fd'] === LIBF.stack && !!face && face.textContent.includes('fonts?id=zcool-qingke') && doc.loads.includes('400 1em "ZCOOL QingKe HuangYou"') &&
+        doc.head.children.length === 1 && findAll(u, (x) => x.type === 'select')[0].props.style.fontFamily === LIBF.stack)
+      u = r3()
+      check('实时样张：再画几遍也不重复注册、不重复载', doc.head.children.length === 1 && doc.loads.length === 1)
+      // 保存中：整张表单锁着，再输的字不算；外面要离开（关面板 / 切页签 / 开别的面板）一律先不走、也不弹放弃确认
+      const fakeEl = { isConnected: true, closest: (s) => (s === '.dd-sheet' ? fakeEl : null), querySelector: () => null }
+      u.props.ref.current = fakeEl
+      saveOf(u).props.onClick()
+      u = r3()
+      const ctrls = findAll(u, (x) => (x.type === 'input' || x.type === 'select' || x.type === 'textarea' || x.props?.role === 'radio'))
+      const locked = ctrls.length >= 7 * 2 + 2 + 1 + 5 + 1 && ctrls.every((x) => x.props.disabled === true)
+      nameOf(u).props.onChange({ target: { value: '保存中又输的字' } })
+      findAll(u, (x) => x.type === 'textarea')[0].props.onChange({ target: { value: 'x' } })
+      u = r3()
+      let gone = 0
+      const leftLook = T.sysLeave(guard, () => { gone++ }, '.dd-sheet')
+      const leftAny = T.sysLeave(guard, () => { gone++ })
+      u = r3()
+      check('保存中：名字 / 颜色 / 字体 / 圆角 / 说明全锁着，再输的不算；关面板、切页签、开别的面板一律先不走，也不弹放弃确认',
+        saves === 1 && locked && nameOf(u).props.value === 'Acme 新名' && findAll(u, (x) => x.type === 'textarea')[0].props.value === '# 另一个窗口改的\n' &&
+        leftLook === false && leftAny === false && gone === 0 && !findEl(u, (x) => x.props?.className === 'sure') && cancels3 === 0 && guard.size === 1,
+        JSON.stringify({ saves, locked, n: ctrls.length, gone, leftLook }))
+      const leftLib = T.sysLeave(guard, () => { gone++ }, '.ddp-library-page')
+      check('不在这块里的编辑页不拦：主题面板里的编辑页不管「我的」那边换页签', leftLib === true && gone === 1)
+    } finally {
+      globalThis.fetch = realFetch
+      window.addEventListener = realAdd; window.removeEventListener = realRemove
+      if (hadDoc) globalThis.document = realDoc; else delete globalThis.document
+      T.sysCache.detail.delete('acme')
+      T.SYS_FACES.clear()
+    }
+  }
+
+  // 4) 有改动时外面要离开：拉出「放弃改动？」；继续编辑不走；放弃改动才走（go 里又调到别的要问的入口不再问第二遍）
+  {
+    const realFetch = globalThis.fetch, realAdd = window.addEventListener, realRemove = window.removeEventListener
+    window.addEventListener = () => {}; window.removeEventListener = () => {}
+    globalThis.fetch = () => new Promise(() => {})
+    try {
+      T.sysCache.detail.set('acme', detail)
+      const guard = new Set()
+      const r4 = liveFx(T.SystemEditor, { t, id: 'acme', guard, onDone: () => {}, onCancel: () => {} })
+      let u = r4()
+      const fakeEl = { isConnected: true, closest: (s) => (s === '.ddp-library-page' ? fakeEl : null), querySelector: () => null }
+      u.props.ref.current = fakeEl
+      const clean = T.sysLeave(guard, () => {}, '.ddp-library-page')
+      nameOf(u).props.onChange({ target: { value: 'Acme 改' } })
+      u = r4()
+      const trail = []
+      const held = T.sysLeave(guard, () => { trail.push('tab'); T.sysLeave(guard, () => trail.push('inner'), '.ddp-library-page') }, '.ddp-library-page')
+      u = r4()
+      const bar1 = findEl(u, (x) => x.props?.className === 'sure')
+      findAll(bar1, (x) => x.type === 'button' && text(x) === '继续编辑')[0]?.props.onClick()
+      u = r4()
+      const stayed = !findEl(u, (x) => x.props?.className === 'sure') && trail.length === 0
+      T.sysLeave(guard, () => { trail.push('tab'); T.sysLeave(guard, () => trail.push('inner'), '.ddp-library-page') }, '.ddp-library-page')
+      u = r4()
+      const bar2 = findEl(u, (x) => x.props?.className === 'sure')
+      findAll(bar2, (x) => x.type === 'button' && text(x) === '放弃改动')[0]?.props.onClick()
+      u = r4()
+      const again = T.sysLeave(guard, () => trail.push('later'), '.ddp-library-page')
+      u = r4()
+      check('「我的 › 设计规范」有改动时切页签：先问；继续编辑不走；放弃改动才走，走的那一下里再调到要问的入口不问第二遍；之后再离开照样问',
+        clean === true && held === false && !!bar1 && stayed && trail.join() === 'tab,inner' && again === false && !!findEl(u, (x) => x.props?.className === 'sure'), JSON.stringify({ clean, held, trail, again }))
+      fakeEl.isConnected = false
+      check('编辑页已经不在页面上（卸掉了）：不拦', T.sysLeave(guard, () => trail.push('gone'), '.ddp-library-page') === true && trail.at(-1) === 'gone')
+    } finally {
+      globalThis.fetch = realFetch
+      window.addEventListener = realAdd; window.removeEventListener = realRemove
+      T.sysCache.detail.delete('acme')
+    }
+  }
+  check('拦不拦：不在这块里 / 正在放弃改动往外走 → 放行；正在保存 → 先不走；有改动 → 问',
+    T.sysHoldOf(null, '', { dirty: true }) === 'pass' && T.sysHoldOf({ isConnected: false }, '', { dirty: true }) === 'pass' &&
+    T.sysHoldOf({ isConnected: true, closest: () => null }, '.dd-sheet', { dirty: true }) === 'pass' &&
+    T.sysHoldOf({ isConnected: true, closest: () => ({}) }, '.dd-sheet', { dirty: true, leaving: true }) === 'pass' &&
+    T.sysHoldOf({ isConnected: true, closest: () => ({}) }, '.dd-sheet', { busy: true }) === 'block' &&
+    T.sysHoldOf({ isConnected: true, closest: () => ({}) }, '', { dirty: true }) === 'ask' && T.sysHoldOf({ isConnected: true, closest: () => ({}) }, '', {}) === 'pass')
+
+  // 5) 两个入口凡是会把编辑页卸掉的动作都先过 guardBrandLeave
+  {
+    const wired = {
+      // 主题 › 设计规范：开别的面板、关面板、切页签
+      toggleHist: /const toggleHist = lookLeave\(/, togglePhone: /const togglePhone = lookLeave\(/, togglePub: /const togglePub = lookLeave\(/,
+      toggleStyle: /const toggleStyle = lookLeave\(/, toggleMark: /const toggleMark = lookLeave\(/, toggleAn: /const toggleAn = lookLeave\(/,
+      openPane: /const openPane = lookLeave\(/, shareTo: /const shareTo = lookLeave\(/, startDemo: /const startDemo = lookLeave\(/, fixTryLeft: /const fixTryLeft = lookLeave\(/,
+      runCheck: /const runCheck = lookLeave\(runCheckNow\)/, closeSheet: /const closeSheet = \(\) => guardBrandLeave\(closeSheetNow, '\.dd-sheet'\)/,
+      closeLook: /const closeLook = \(\) => guardBrandLeave\(/, lookTab: /tab: lookTab, onTab: \(k\) => \(k === lookTab \? setLookTab\(k\) : guardBrandLeave\(\(\) => setLookTab\(k\), '\.dd-sheet'\)\)/,
+      openLook: /const openLook = \(tab\) => \(tab && tab !== 'brand' \? guardBrandLeave\(/,
+      // 我的 › 设计规范：换页签、回首页、回到当前设计、关设计库
+      toLib: /function toLib\(k, id\) \{\s*if \(k !== 'brand'\) return libLeave\(/, homeOpen: /const homeOpen = \(\) => libLeave\(/,
+      homeClose: /const homeClose = \(restore = true\) => libLeave\(/, homeAway: /if \(overlayOpen\) libLeave\(/, closeHomePages: /function closeHomePages\(\) \{\s*libLeave\(/,
+      libClose: /onClose: \(\) => libLeave\(\(\) => \{\s*if \(url && directLibrary\.current\) return closeHomePages\(\)/,
+      homeTab: /else libLeave\(\(\) => \{ setLib\(''\); setLibFocus\(''\) \}\)/, guide: /guardBrandLeave\(\(\) => guideTryNow\(id\)\)/,
+    }
+    const miss = Object.entries(wired).filter(([, re]) => !re.test(src)).map(([k]) => k)
+    check('两个入口的离开都走 guardBrandLeave：主题面板开别的面板 / 关面板 / 切页签，我的换页签 / 回首页 / 回到当前设计', !miss.length && !/\bsysHold\b/.test(src) &&
+      /const lookLeave = \(fn\) => \(\.\.\.a\) => guardBrandLeave\(\(\) => fn\(\.\.\.a\), '\.dd-sheet'\)/.test(src) && /const libLeave = \(go\) => guardBrandLeave\(go, '\.ddp-library-page'\)/.test(src), miss.join())
+    // 「我的」页签按钮只经宿主的 setTab（toLib）走：宿主拦下时这里什么都不换
+    const guard = new Set([(go, scope) => scope === '.ddp-library-page'])
+    const opened = []
+    const view = T.LibraryView({ t, tab: 'brand', brandPanel: null, setTab: (k) => T.sysLeave(guard, () => opened.push(k), '.ddp-library-page') })
+    const segBtns = findEl(view, (el) => el.props?.className?.includes('ddp-mineseg'))?.children.flat() || []
+    segBtns.find((b) => text(b) === '收藏')?.props.onClick()
+    segBtns.find((b) => text(b) === '设计')?.props.onClick()
+    guard.clear()
+    segBtns.find((b) => text(b) === '收藏')?.props.onClick()
+    check('「我的」切页签：编辑页拦着时不换，放行了才换', opened.join() === 'inspire', opened.join())
   }
 }
 
