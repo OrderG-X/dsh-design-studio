@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>设备状态栏</title>
+<script type="application/json" id="meta">{"id":"hmi-status-bar","zh":"设备状态栏","en":"Device Status Bar","cat":"embedded","desc":"嵌入式顶栏：信号 / WiFi / 蓝牙 / 电池 / 时钟，点一下切换告警指示灯","desc_en":"An embedded top bar with signal, WiFi, Bluetooth, battery and clock; tap to cycle the alarm lamp","needs":"js","play":"press","hint":"点告警灯","hint_en":"Tap the alarm lamp","source":null,"prompt":"设备状态栏：嵌入式顶栏一整条，左边是等宽时钟和站点名，右边依次排信号格、WiFi、蓝牙、电池四个单色图标，电池带百分比读数。下面一条 44px 高的大触控告警指示灯，点一下在正常 / 预警 / 故障三态之间循环：灯芯换成绿、琥珀、红，故障时整条边框变红并闪烁，右侧状态字跟着换。图标用 Tabler 的真实单色路径，纯色分层加 1px 边框，没有模糊没有光晕，方便 1:1 转 LVGL。颜色读 --color-bg / --color-surface / --color-text / --color-muted / --color-line / --color-primary。","prompt_en":"Device status bar: one embedded top strip with a mono clock and site name on the left, then signal bars, WiFi, Bluetooth and a battery icon with a readout on the right. Below it sits a 44px tall touch row for the alarm lamp; tapping cycles normal, warning and fault, so the lamp turns green, amber or red. Icons are real monochrome Tabler paths. Flat fills and 1px borders only, for a 1:1 LVGL port. Reads --color-surface / --color-text / --color-muted / --color-primary."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#e6e8ec;--color-surface:#fff;--color-text:#111418;--color-muted:#58616d;--color-line:rgba(17,20,24,.18);--color-primary:#0b6fd4;--color-ok:#0d7a43;--color-warning:#a15c00;--color-danger:#c0271f;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif;--font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#0d0f12;--color-surface:#1a1d22;--color-text:#eef1f5;--color-muted:#9099a5;--color-line:rgba(255,255,255,.2);--color-primary:#3d9bff;--color-ok:#3ddc84;--color-warning:#ffb020;--color-danger:#ff5247}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 设备状态栏。颜色读设计变量：--color-surface / --color-text / --color-muted / --color-line / --color-primary */
+.c-hmi-status-bar{--sb-lamp:var(--color-ok,#0d7a43);width:320px;box-sizing:border-box;padding:8px;display:grid;gap:6px;background:var(--color-surface,#fff);border:1px solid var(--color-line,rgba(0,0,0,.18));border-radius:6px;font-family:var(--font-sans,system-ui)}
+.c-hmi-status-bar[data-level="1"]{--sb-lamp:var(--color-warning,#a15c00)}
+.c-hmi-status-bar[data-level="2"]{--sb-lamp:var(--color-danger,#c0271f)}
+.c-hmi-status-bar .sb-bar{display:flex;align-items:center;gap:8px;height:36px;padding:0 8px;background:var(--color-bg,#e6e8ec);border:1px solid var(--color-line,rgba(0,0,0,.18));border-radius:4px}
+.c-hmi-status-bar .sb-time{font:600 16px/1 var(--font-mono,monospace);font-variant-numeric:tabular-nums;color:var(--color-text,#111418)}
+.c-hmi-status-bar .sb-name{font:500 12px/1 var(--font-sans,system-ui);color:var(--color-muted,#58616d);white-space:nowrap}
+.c-hmi-status-bar .sb-gap{flex:1}
+.c-hmi-status-bar .sb-ico{display:grid;place-items:center;width:20px;height:20px;color:var(--color-text,#111418)}
+.c-hmi-status-bar .sb-ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.c-hmi-status-bar .sb-ico.off{color:var(--color-muted,#58616d);opacity:.45}
+.c-hmi-status-bar .sb-batt{display:flex;align-items:center;gap:4px;color:var(--color-text,#111418)}
+.c-hmi-status-bar .sb-batt svg{width:22px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.c-hmi-status-bar .sb-batt b{font:600 13px/1 var(--font-mono,monospace);font-variant-numeric:tabular-nums}
+.c-hmi-status-bar .sb-batt i{font:500 10px/1 var(--font-mono,monospace);font-style:normal;color:var(--color-muted,#58616d)}
+.c-hmi-status-bar .sb-alarm{display:flex;align-items:center;gap:10px;width:100%;height:44px;padding:0 12px;box-sizing:border-box;font:inherit;color:var(--color-text,#111418);background:var(--color-surface,#fff);border:1px solid var(--color-line,rgba(0,0,0,.18));border-radius:4px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .18s,background-color .18s}
+.c-hmi-status-bar[data-level="2"] .sb-alarm{border-color:var(--sb-lamp);background:var(--color-bg,#e6e8ec);animation:hmi-status-bar-blink 1s steps(2,jump-none) infinite}
+.c-hmi-status-bar .sb-led{flex:none;width:12px;height:12px;border-radius:50%;background:var(--sb-lamp);border:1px solid var(--sb-lamp);transition:background-color .18s,border-color .18s}
+.c-hmi-status-bar .sb-txt{flex:1;text-align:left;font:600 13px/1 var(--font-sans,system-ui);white-space:nowrap}
+.c-hmi-status-bar .sb-state{font:600 13px/1 var(--font-sans,system-ui);padding:5px 9px;border:1px solid var(--sb-lamp);border-radius:3px;color:var(--sb-lamp);white-space:nowrap;transition:color .18s,border-color .18s,background-color .18s}
+.c-hmi-status-bar[data-level="2"] .sb-state{background:var(--sb-lamp);color:#fff}
+.c-hmi-status-bar .sb-alarm:focus-visible{outline:2px solid var(--color-primary,#0b6fd4);outline-offset:2px}
+@keyframes hmi-status-bar-blink{50%{opacity:.6}}
+@media (prefers-reduced-motion:reduce){.c-hmi-status-bar *{animation:none!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-hmi-status-bar" data-comp="hmi-status-bar" data-level="0">
+  <div class="sb-bar">
+    <span class="sb-time">14:32</span>
+    <span class="sb-name">泵站 A2</span>
+    <span class="sb-gap"></span>
+    <span class="sb-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18l0 -3"/><path d="M10 18l0 -6"/><path d="M14 18l0 -9"/><path d="M18 18l0 .01"/></svg></span>
+    <span class="sb-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 18l.01 0"/><path d="M9.172 15.172a4 4 0 0 1 5.656 0"/><path d="M6.343 12.343a8 8 0 0 1 11.314 0"/><path d="M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0"/></svg></span>
+    <span class="sb-ico off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8l10 8l-5 4l0 -16l5 4l-10 8"/></svg></span>
+    <span class="sb-batt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2"/><path d="M7 10l0 4"/><path d="M10 10l0 4"/><path d="M13 10l0 4"/></svg><b>86</b><i>%</i></span>
+  </div>
+  <button type="button" class="sb-alarm" aria-label="告警指示灯：正常，点一下切换">
+    <span class="sb-led"></span>
+    <span class="sb-txt">告警指示灯</span>
+    <span class="sb-state">正常</span>
+  </button>
+</div>
+</div>
+<script data-comp>
+/* 设备状态栏逻辑：点告警灯在 正常 → 预警 → 故障 之间循环；时钟每 20 秒对一次表。一页可放多个。 */
+(() => {
+  const NAMES = ['正常', '预警', '故障']
+  document.querySelectorAll('.c-hmi-status-bar').forEach((el) => {
+    const btn = el.querySelector('.sb-alarm'), state = el.querySelector('.sb-state'), time = el.querySelector('.sb-time')
+    let level = +el.dataset.level || 0
+    const paint = () => {
+      el.dataset.level = level
+      state.textContent = NAMES[level]
+      btn.setAttribute('aria-label', `告警指示灯：${NAMES[level]}，点一下切换`)
+      el.dispatchEvent(new CustomEvent('alarm', { detail: level }))
+    }
+    const set = (n) => { level = ((n % 3) + 3) % 3; paint() }
+    btn.addEventListener('click', () => set(level + 1))
+    const clock = () => { const d = new Date(); time.textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') }
+    clock(); setInterval(clock, 20000)
+    el.sbAlarm = (n) => set(n) // 给演示舞台用
+    paint()
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => { const id = setTimeout(() => { timers = timers.filter(t => t !== id); if (playing && !busy()) fn() }, ms); timers.push(id) } // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !busy() && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  let i = 0
+  const DEMO = {
+    settle () { el.sbAlarm(2) }, // 落定状态：故障灯亮
+    loop (later) { el.sbAlarm(i++ % 3); later(() => DEMO.loop(later), 1400) },
+    stop () {},
+  }
+  // =====================
+  let focused = false
+  const busy = () => hovering || focused
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; if (!busy()) go(1400) })
+  document.body.addEventListener('focusin', () => { focused = true; stop() })
+  document.body.addEventListener('focusout', (e) => { if (!document.body.contains(e.relatedTarget)) { focused = false; if (!busy()) go(1400) } })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>圆弧仪表</title>
+<script type="application/json" id="meta">{"id":"hmi-arc-gauge","zh":"圆弧仪表","en":"Arc Gauge","cat":"embedded","desc":"工控 240° 圆弧表，拖动或点击调值，越限自动切色","desc_en":"A 240-degree industrial arc gauge; drag or tap to set the value, color switches on limits","needs":"js","play":"drag","hint":"拖动调值","hint_en":"Drag to set","source":null,"prompt":"工控圆弧表：SVG 画 240° 仪表盘（-120° 到 120°），外圈 41 根刻度。值低于预警线用主色，到预警切琥珀，超限切红并让状态牌变成实底。圆心是等宽大数字加单位，弧上有个圆形滑块标出当前值；底部一行左边是位号，右边是状态牌（正常 / 预警 / 超限）。按住弧上任意位置拖动或直接点一下就能调值，键盘左右键每次一格。纯色分层加 1px 边框，没有模糊没有光晕，方便 1:1 转 LVGL。颜色读 --color-bg / --color-surface / --color-text / --color-muted / --color-line / --color-primary。","prompt_en":"Industrial arc gauge: an SVG dial sweeping 240 degrees (-120 to 120) with 41 ticks. The arc is --color-primary, turns amber at the warning limit and red past the alarm limit. A big tabular number plus unit sits in the center, a round thumb marks the value, and the footer shows the tag and a state chip. Drag or tap the arc to set it; arrow keys step. Flat fills and 1px borders only, for a 1:1 LVGL port. Reads --color-surface / --color-text / --color-muted / --color-primary."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#e6e8ec;--color-surface:#fff;--color-text:#111418;--color-muted:#58616d;--color-line:rgba(17,20,24,.18);--color-primary:#0b6fd4;--color-ok:#0d7a43;--color-warning:#a15c00;--color-danger:#c0271f;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif;--font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#0d0f12;--color-surface:#1a1d22;--color-text:#eef1f5;--color-muted:#9099a5;--color-line:rgba(255,255,255,.2);--color-primary:#3d9bff;--color-ok:#3ddc84;--color-warning:#ffb020;--color-danger:#ff5247}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 圆弧仪表。颜色读设计变量：--color-surface / --color-text / --color-muted / --color-line / --color-primary */
+.c-hmi-arc-gauge{--ag-acc:var(--color-primary,#0b6fd4);position:relative;width:296px;height:192px;box-sizing:border-box;padding:6px 10px 8px;display:grid;grid-template-rows:minmax(0,1fr) 24px;gap:2px;background:var(--color-surface,#fff);border:1px solid var(--color-line,rgba(0,0,0,.18));border-radius:6px;font-family:var(--font-sans,system-ui);outline:none;touch-action:none;cursor:pointer}
+.c-hmi-arc-gauge[data-state=warn]{--ag-acc:var(--color-warning,#a15c00)}
+.c-hmi-arc-gauge[data-state=alarm]{--ag-acc:var(--color-danger,#c0271f)}
+.c-hmi-arc-gauge .ag-dial{position:relative;min-height:0}
+.c-hmi-arc-gauge .ag-svg{display:block;width:100%;height:100%;overflow:visible}
+.c-hmi-arc-gauge .ag-track{fill:none;stroke:var(--color-line,rgba(0,0,0,.18));stroke-width:10}
+.c-hmi-arc-gauge .ag-fill{fill:none;stroke:var(--ag-acc);stroke-width:10;transition:stroke .2s}
+.c-hmi-arc-gauge .ag-ticks line{stroke:var(--color-muted,#58616d);stroke-width:1;opacity:.4;transition:stroke .2s,opacity .2s}
+.c-hmi-arc-gauge .ag-ticks line.on{stroke:var(--ag-acc);opacity:1}
+.c-hmi-arc-gauge .ag-thumb circle{fill:var(--color-surface,#fff);stroke:var(--ag-acc);stroke-width:2.5;transition:stroke .2s}
+.c-hmi-arc-gauge .ag-read{position:absolute;left:0;right:0;top:38%;display:grid;justify-items:center;gap:1px;pointer-events:none}
+.c-hmi-arc-gauge .ag-num{font:600 38px/1 var(--font-mono,monospace);font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:var(--color-text,#111418)}
+.c-hmi-arc-gauge .ag-unit{font:600 11px/1 var(--font-mono,monospace);letter-spacing:.08em;color:var(--color-muted,#58616d)}
+.c-hmi-arc-gauge .ag-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.c-hmi-arc-gauge .ag-tag{font:500 11px/1 var(--font-sans,system-ui);color:var(--color-muted,#58616d);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-hmi-arc-gauge .ag-chip{font:600 11px/1 var(--font-sans,system-ui);padding:5px 9px;border:1px solid var(--ag-acc);border-radius:3px;color:var(--ag-acc);white-space:nowrap;transition:background-color .2s,color .2s}
+.c-hmi-arc-gauge[data-state=alarm] .ag-chip{background:var(--ag-acc);color:#fff;animation:hmi-arc-gauge-blink 1s steps(2,jump-none) infinite}
+.c-hmi-arc-gauge:focus-visible{outline:2px solid var(--ag-acc);outline-offset:2px}
+@keyframes hmi-arc-gauge-blink{50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.c-hmi-arc-gauge *{animation:none!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-hmi-arc-gauge" data-comp="hmi-arc-gauge" role="slider" tabindex="0" aria-label="出口压力" aria-valuemin="0" aria-valuemax="100" aria-valuenow="42" data-min="0" data-max="100" data-value="42" data-step="1" data-warn="70" data-alarm="88" data-state="ok">
+  <div class="ag-dial">
+    <svg class="ag-svg" viewBox="0 0 200 150" aria-hidden="true">
+      <path class="ag-track" d="M30.72 140A80 80 0 1 1 169.28 140"/>
+      <path class="ag-fill" d=""/>
+      <g class="ag-ticks"></g>
+      <g class="ag-thumb"><circle r="6.5"/></g>
+    </svg>
+    <div class="ag-read"><b class="ag-num">42</b><span class="ag-unit">bar</span></div>
+  </div>
+  <div class="ag-foot"><span class="ag-tag">P-101 出口压力</span><span class="ag-chip">正常</span></div>
+</div>
+</div>
+<script data-comp>
+/* 圆弧仪表逻辑：角度 ↔ 数值，拖动 / 点击 / 键盘都能改，越限自动切色。一页可放多个。 */
+(() => {
+  const A0 = -120, A1 = 120, CX = 100, CY = 100, R = 80, N = 40
+  document.querySelectorAll('.c-hmi-arc-gauge').forEach((el) => {
+    const min = +el.dataset.min, max = +el.dataset.max, step = +el.dataset.step || 1, warn = +el.dataset.warn, alarm = +el.dataset.alarm
+    const dial = el.querySelector('.ag-dial'), fill = el.querySelector('.ag-fill'), thumb = el.querySelector('.ag-thumb'), ticksEl = el.querySelector('.ag-ticks')
+    const num = el.querySelector('.ag-num'), chip = el.querySelector('.ag-chip')
+    const pt = (a, r) => { const t = a * Math.PI / 180; return [CX + r * Math.sin(t), CY - r * Math.cos(t)] }
+    const arc = (a0, a1) => { const [x0, y0] = pt(a0, R), [x1, y1] = pt(a1, R); return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${R} ${R} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}` }
+    ticksEl.innerHTML = Array.from({ length: N + 1 }, (_, i) => { const a = A0 + (A1 - A0) * i / N, [x0, y0] = pt(a, i % 5 ? 63 : 59), [x1, y1] = pt(a, 70); return `<line x1="${x0.toFixed(2)}" y1="${y0.toFixed(2)}" x2="${x1.toFixed(2)}" y2="${y1.toFixed(2)}"/>` }).join('')
+    const ticks = [...ticksEl.children]
+    let val = +el.dataset.value, drag = false
+    const paint = () => {
+      const k = (val - min) / (max - min), a = A0 + (A1 - A0) * k
+      fill.setAttribute('d', k > 0.001 ? arc(A0, a) : '')
+      const [tx, ty] = pt(a, R)
+      thumb.setAttribute('transform', `translate(${tx.toFixed(2)} ${ty.toFixed(2)})`)
+      const st = val >= alarm ? 'alarm' : val >= warn ? 'warn' : 'ok'
+      el.dataset.state = st
+      chip.textContent = st === 'alarm' ? '超限' : st === 'warn' ? '预警' : '正常'
+      num.textContent = String(val)
+      el.setAttribute('aria-valuenow', val); el.dataset.value = val
+      ticks.forEach((t, i) => t.classList.toggle('on', i <= k * N + 0.001))
+    }
+    const set = (v) => { const nv = Math.max(min, Math.min(max, Math.round(v / step) * step)); if (nv === val) return; val = nv; paint(); el.dispatchEvent(new CustomEvent('gauge', { detail: nv })) }
+    const at = (e) => { // 指针位置 → 弧上的角度（超出两端就夹住）
+      const r = dial.getBoundingClientRect(), k = Math.min(r.width / 200, r.height / 150)
+      const cx = r.left + (r.width - 200 * k) / 2 + CX * k, cy = r.top + (r.height - 150 * k) / 2 + CY * k
+      return Math.max(A0, Math.min(A1, Math.atan2(e.clientX - cx, -(e.clientY - cy)) * 180 / Math.PI))
+    }
+    const from = (e) => min + (at(e) - A0) / (A1 - A0) * (max - min)
+    el.addEventListener('pointerdown', (e) => { drag = true; try { el.setPointerCapture(e.pointerId) } catch (_) { /* 合成事件没有可捕获的指针 */ } set(from(e)) })
+    el.addEventListener('pointermove', (e) => { if (drag) set(from(e)) })
+    const end = () => { drag = false }
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end)
+    el.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!d) return; e.preventDefault(); set(val + d * step) })
+    el.agTo = (x) => set(x) // 给演示舞台用
+    paint()
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => { const id = setTimeout(() => { timers = timers.filter(t => t !== id); if (playing && !busy()) fn() }, ms); timers.push(id) } // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !busy() && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const seq = [42, 74, 93, 26]; let i = 0
+  const DEMO = {
+    settle () { el.agTo(42) }, // 落定状态：42 bar
+    loop (later) { el.agTo(seq[i++ % seq.length]); later(() => DEMO.loop(later), 1500) },
+    stop () {},
+  }
+  // =====================
+  let focused = false
+  const busy = () => hovering || focused
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; if (!busy()) go(1400) })
+  document.body.addEventListener('focusin', () => { focused = true; stop() })
+  document.body.addEventListener('focusout', (e) => { if (!document.body.contains(e.relatedTarget)) { focused = false; if (!busy()) go(1400) } })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

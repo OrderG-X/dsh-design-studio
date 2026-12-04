@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>实时波形窗</title>
+<script type="application/json" id="meta">{"id":"hmi-waveform-scope","zh":"实时波形窗","en":"Waveform Scope","cat":"embedded","desc":"示波 / 监护网格 + SVG 实时折线，冻结 / 运行切换与峰值读数","desc_en":"A scope grid with a live SVG trace, a freeze and run toggle and a peak readout","needs":"js","play":"auto","hint":"看波形","hint_en":"Watch the trace","source":null,"prompt":"实时波形窗：一块示波 / 监护屏。上面一行左边是通道名和峰值读数，右边是 44px 高的大触控「冻结 / 运行」键。下面是 SVG 画的示波区：10×6 的 1px 网格加一条 1.5px 的实时折线，折线每帧向左滚动，峰值读数跟着更新；按下冻结键后波形停住、按键换成「运行」，再按一下继续走。网格和折线都是 SVG 线条，没有模糊没有光晕，方便 1:1 转 LVGL。颜色读 --color-bg / --color-surface / --color-text / --color-muted / --color-line / --color-primary。","prompt_en":"Realtime waveform window: a scope grid with an SVG polyline that scrolls a live trace across it. A freeze and run button toggles the sweep, and a peak readout with unit updates while it runs. The trace is a single 1.5px stroke in --color-primary over a 1px grid, with no blur or glow, for a 1:1 LVGL port. Reads --color-surface / --color-text / --color-muted / --color-line / --color-primary; reduced motion: the trace holds still."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#e6e8ec;--color-surface:#fff;--color-text:#111418;--color-muted:#58616d;--color-line:rgba(17,20,24,.18);--color-primary:#0b6fd4;--color-ok:#0d7a43;--color-warning:#a15c00;--color-danger:#c0271f;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif;--font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#0d0f12;--color-surface:#1a1d22;--color-text:#eef1f5;--color-muted:#9099a5;--color-line:rgba(255,255,255,.2);--color-primary:#3d9bff;--color-ok:#3ddc84;--color-warning:#ffb020;--color-danger:#ff5247}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 实时波形窗。颜色读设计变量：--color-surface / --color-text / --color-muted / --color-line / --color-primary */
+.c-hmi-waveform-scope{width:320px;height:204px;box-sizing:border-box;padding:8px;display:grid;grid-template-rows:44px minmax(0,1fr);gap:8px;background:var(--color-surface,#fff);border:1px solid var(--color-line,rgba(0,0,0,.18));border-radius:6px;font-family:var(--font-sans,system-ui)}
+.c-hmi-waveform-scope .ws-head{display:flex;align-items:center;gap:8px}
+.c-hmi-waveform-scope .ws-meta{flex:1;min-width:0;display:grid;gap:3px}
+.c-hmi-waveform-scope .ws-ch{font:600 12px/1 var(--font-sans,system-ui);color:var(--color-muted,#58616d);white-space:nowrap}
+.c-hmi-waveform-scope .ws-peak{font:600 15px/1 var(--font-mono,monospace);font-variant-numeric:tabular-nums;color:var(--color-text,#111418);white-space:nowrap}
+.c-hmi-waveform-scope .ws-peak small{font-size:11px;font-weight:500;color:var(--color-muted,#58616d);margin-right:4px}
+.c-hmi-waveform-scope .ws-btn{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;width:92px;height:44px;padding:0;font:600 13px/1 var(--font-sans,system-ui);color:var(--color-text,#111418);background:var(--color-surface,#fff);border:1px solid var(--color-line,rgba(0,0,0,.18));border-radius:4px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .14s,color .14s,border-color .14s}
+.c-hmi-waveform-scope .ws-btn:active{background:var(--color-bg,#e6e8ec)}
+.c-hmi-waveform-scope .ws-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.c-hmi-waveform-scope .ws-btn .ws-run{display:none}
+.c-hmi-waveform-scope[data-run="0"] .ws-btn{background:var(--color-primary,#0b6fd4);border-color:var(--color-primary,#0b6fd4);color:#fff}
+.c-hmi-waveform-scope[data-run="0"] .ws-btn .ws-run{display:block}
+.c-hmi-waveform-scope[data-run="0"] .ws-btn .ws-hold{display:none}
+.c-hmi-waveform-scope .ws-screen{position:relative;overflow:hidden;background:var(--color-bg,#e6e8ec);border:1px solid var(--color-line,rgba(0,0,0,.18));border-radius:4px}
+.c-hmi-waveform-scope .ws-svg{display:block;width:100%;height:100%}
+.c-hmi-waveform-scope .ws-grid line{stroke:var(--color-line,rgba(0,0,0,.18));stroke-width:1;vector-effect:non-scaling-stroke}
+.c-hmi-waveform-scope .ws-trace{fill:none;stroke:var(--color-primary,#0b6fd4);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.c-hmi-waveform-scope .ws-tag{position:absolute;right:6px;top:6px;font:600 10px/1 var(--font-mono,monospace);letter-spacing:.06em;color:var(--color-muted,#58616d)}
+.c-hmi-waveform-scope[data-run="0"] .ws-tag{color:var(--color-primary,#0b6fd4);animation:hmi-waveform-scope-hold 1s steps(2,jump-none) infinite}
+.c-hmi-waveform-scope .ws-btn:focus-visible{outline:2px solid var(--color-primary,#0b6fd4);outline-offset:2px}
+@keyframes hmi-waveform-scope-hold{50%{opacity:.4}}
+@media (prefers-reduced-motion:reduce){.c-hmi-waveform-scope *{animation:none!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-hmi-waveform-scope" data-comp="hmi-waveform-scope" data-run="1">
+  <div class="ws-head">
+    <div class="ws-meta"><span class="ws-ch">CH1 出口压力</span><span class="ws-peak"><small>峰值</small><span class="ws-val">4.82 bar</span></span></div>
+    <button type="button" class="ws-btn" aria-label="冻结波形">
+      <svg class="ws-hold" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -12"/><path d="M14 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -12"/></svg>
+      <svg class="ws-run" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13 -8l-13 -8"/></svg>
+      <span class="ws-hold">冻结</span><span class="ws-run">运行</span>
+    </button>
+  </div>
+  <div class="ws-screen">
+    <svg class="ws-svg" viewBox="0 0 300 120" preserveAspectRatio="none" aria-hidden="true">
+      <g class="ws-grid"></g>
+      <polyline class="ws-trace" points=""/>
+    </svg>
+    <span class="ws-tag">RUN</span>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 实时波形窗逻辑：每帧往左滚一条折线并更新峰值；冻结键停住 / 继续。一页可放多个。 */
+(() => {
+  const N = 60, W = 300, H = 120
+  const wave = (x, ph) => Math.sin(x * 0.21 + ph) * 26 + Math.sin(x * 0.07 - ph * 0.6) * 14 + Math.sin(x * 0.55 + ph * 1.7) * 5
+  document.querySelectorAll('.c-hmi-waveform-scope').forEach((el) => {
+    const grid = el.querySelector('.ws-grid'), trace = el.querySelector('.ws-trace'), val = el.querySelector('.ws-val'), tag = el.querySelector('.ws-tag'), btn = el.querySelector('.ws-btn')
+    grid.innerHTML = Array.from({ length: 11 }, (_, i) => `<line x1="${i * 30}" y1="0" x2="${i * 30}" y2="${H}"/>`).join('') + Array.from({ length: 7 }, (_, i) => `<line x1="0" y1="${i * 20}" x2="${W}" y2="${i * 20}"/>`).join('')
+    let ph = 0, run = true, raf = 0
+    const draw = () => {
+      let peak = 0; const pts = []
+      for (let i = 0; i < N; i++) { const v = wave(i, ph); peak = Math.max(peak, Math.abs(v)); pts.push(`${(i * W / (N - 1)).toFixed(1)},${(H / 2 - v).toFixed(1)}`) }
+      trace.setAttribute('points', pts.join(' '))
+      val.textContent = `${(peak / 9).toFixed(2)} bar`
+    }
+    const tick = () => { ph += 0.16; draw(); raf = run ? requestAnimationFrame(tick) : 0 }
+    const set = (on) => { run = on; el.dataset.run = on ? '1' : '0'; tag.textContent = on ? 'RUN' : 'HOLD'; btn.setAttribute('aria-label', on ? '冻结波形' : '继续运行'); cancelAnimationFrame(raf); raf = 0; if (on) raf = requestAnimationFrame(tick); else draw() }
+    btn.addEventListener('click', () => set(!run))
+    el.wsRun = (on) => set(on) // 给演示舞台用
+    set(true)
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => { const id = setTimeout(() => { timers = timers.filter(t => t !== id); if (playing && !busy()) fn() }, ms); timers.push(id) } // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !busy() && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.wsRun(false) }, // 落定状态：冻结，画面不跳
+    loop (later) { el.wsRun(true); later(() => el.wsRun(false), 1900); later(() => DEMO.loop(later), 3000) }, // 跑一段 → 冻结 → 再跑
+    stop () { el.wsRun(false) },
+  }
+  // =====================
+  let focused = false
+  const busy = () => hovering || focused
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; if (!busy()) go(1400) })
+  document.body.addEventListener('focusin', () => { focused = true; stop() })
+  document.body.addEventListener('focusout', (e) => { if (!document.body.contains(e.relatedTarget)) { focused = false; if (!busy()) go(1400) } })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

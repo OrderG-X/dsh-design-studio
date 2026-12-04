@@ -28,9 +28,9 @@
 
 Describe what you want and watch **web pages, mobile apps, WeChat mini programs, desktop windows, tablets, posters, slides, emails, resumes, forms & certificates, dashboards, diagrams & roadmaps, DSH plugin shells, and embedded displays** build screen by screen inside device frames in the DSH right sidebar. Compare three directions, pick your favorite, edit by clicking or sketching directly on the canvas, and export or hand off to production code.
 
-| Templates | Style Wall | Components | Design Targets |
+| Templates | Style Wall | Components | Icon Library |
 | :---: | :---: | :---: | :---: |
-| **100** (12 categories) | **46** (5 mood groups) | **122** (live interactive) | **14** (incl. embedded) |
+| **106** (incl. embedded) | **50** (incl. HMI) | **132** (incl. HMI) | **1,506** (110 offline built-in) |
 
 ---
 
@@ -73,12 +73,12 @@ Describe what you want and watch **web pages, mobile apps, WeChat mini programs,
 
 ---
 
-## ✨ What's New in v2.3
+## ✨ What's New in v2.4
 
-- **Visual Design Guidelines Workbench (Zero-Token Editing)**: Unified "Design system / Brand" naming to **Design guidelines** (and **Rules & components** inside the theme drawer). Create guidelines from scratch or visually edit saved ones—7 core colors, real `@font-face` previews for bundled commercial fonts, radius presets, notes (`DESIGN.md`), live mini specimen, full specimen preview, duplicate, reveal in folder, inline delete confirmation, and unsaved-edit leave guards across both **Theme › Guidelines** and **Mine › Guidelines**.
-- **Templates 32 → 100 (+68)**: Added fixed-canvas **Dashboard (1920×1080)**, **Resume (A4)**, and **Forms & Certificates** kinds, plus open-source license support (`MIT / Apache-2.0 / BSD / ISC / CC-BY-3.0`) with full attribution in the shared gallery.
-- **Style Wall 26 → 46 (+20)**: Added 20 high-contrast light & dark CC0 style cards automatically grouped into **Minimal / Tactile / Trendy / Business / Eastern**.
-- **Navigation & Refresh Polish**: Frosted sticky secondary nav bar on scroll, tap active primary/secondary tab to scroll smoothly to top, floating circular Back-to-top button, and unified top-right refresh menu across templates, styles, and design guidelines.
+- **Built-in Monochrome Icon Library (`find_icons` / `use_icons`, zero UI bloat)**: Ships **1,506** curated Tabler & Phosphor monochrome SVG icons (110 uniform-stroke Tabler icons baked in at 47 KB for instant offline use; 1,396 extended icons fetched on demand via `dsh-design-icons` with SHA-256 verification). Merges cleanly into `icons.svg` for `<use>` across all targets and exports natively to LVGL A8 C arrays and QML PNGs.
+- **Authentic Embedded HMI Styles & Craft**: Keeps the 2.0 shell and 20 built-in style wall cards intact while adding **5** LVGL-safe embedded HMI styles (Industrial Steel, Smart Panel Matte, Clinical Monitor, Appliance Graphite, High-Contrast OLED), replacing the mismatched light web SaaS default and upgrading `references/embedded.md` with 5 hardware screen layout archetypes.
+- **10 Live Embedded HMI Components (122 → 132)**: Added the **Embedded / HMI** filter to **Library → Components** with 10 LVGL-faithful interactive widgets (Arc Gauge, Status Bar, Alarm Banner, Rotary Focus, Industrial Numpad, Thermostat Ring, Stepper Param, Tank Level, Waveform Scope, Rocker Switch).
+- **First Embedded Gallery Pack**: Published **4** HMI style cards and **6** multi-screen embedded templates (CNC 800×480, Smart Thermostat 480×480, Patient Monitor 1024×600, EV Charger 800×480, Espresso Bar 480×272, Handheld OLED Meter 240×240) to the shared gallery.
 
 ---
 
@@ -87,7 +87,7 @@ Describe what you want and watch **web pages, mobile apps, WeChat mini programs,
 | Area | Highlights |
 | :--- | :--- |
 | **Canvas & Multi-Direction** | Three-page studio (Home / Library / Mine); live multi-cursor generation; 3-direction comparison & per-screen variants; open or drag-and-drop existing HTML files or live local dev servers with HMR |
-| **Library & Assets** | **100** templates, **46** try-on styles, **122** interactive components (App, mini program, web, charts), **5** design guidelines, **64** AI placeholder images, **18** free commercial fonts; create, visually edit, duplicate & delete design guidelines, extract from any website or install from the library, plus one-click community submissions |
+| **Library & Assets** | **106** templates (incl. 6 embedded HMI), **50** try-on styles, **132** interactive components (App, mini program, web, charts, embedded HMI), **1,506** monochrome icons (110 offline built-in + Tabler/Phosphor pack), **5** design guidelines, **64** AI placeholder images, **18** free commercial fonts; visual zero-token guidelines editor & one-click community submissions |
 | **Editing, Prototyping & Check** | Click/region pick & freehand markup inserted as clean chips; live text/style/page-setting edits with undo/redo; clickable prototypes, per-screen states, `mock.json` reactive mock data & reusable `<c-*>` components; automated checks (overflow, contrast, tap size, notch & WeChat capsule safe areas) |
 | **Export, Share & Code Handoff** | Export PNG showcases, PDF, clickable PPTX (up to 1,000 screens), self-contained interactive HTML demos, temporary online links, and mobile QR live preview; convert designs to **React, Vue, Next.js, plain HTML, uni-app, native WeChat Mini Program, LVGL (C), or Qt Quick / QML** with pixel-by-pixel visual comparison |
 

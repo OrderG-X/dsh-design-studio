@@ -888,8 +888,12 @@ const { STYLES, formatStyle, accentUse } = mod._test
   check('风格卡：服务端（pick_style）那份和右侧栏一字不差', JSON.stringify(server.STYLES) === JSON.stringify(STYLES))
   check('自动风格：服务端的题材规则和右侧栏一样', server.AUTO_STYLE.every(([k, re]) => clientSrc.includes(`['${k}', /${re.source}/`)) && [server.SAID_STYLE, server.NOT_STYLE_FENG, server.PROPOSAL, server.DIAGRAM_WORD].every((re) => clientSrc.includes(re.source)))
   check('自动风格：嵌入式屏幕换掉画不出来的卡，服务端和右侧栏一样', clientSrc.includes(`const EMBED_SWAP = { ${Object.entries(server.EMBED_SWAP).map(([k, v]) => `${k}: '${v}'`).join(', ')} }`)
-    && server.autoStyle('智能家居中控屏：空调、灯光、窗帘', 'embedded').id === 'tech' && server.autoStyle('智能家居中控屏：空调、灯光、窗帘', 'tablet').id === 'glass'
+    && server.autoStyle('智能家居中控屏：空调、灯光、窗帘', 'embedded') === null && server.autoStyle('智能家居中控屏：空调、灯光、窗帘', 'tablet').id === 'glass'
     && server.pickStyles('音乐播放器面板', 'embedded', 3).every((x) => !server.EMBED_SWAP[x.id]), clientSrc.match(/const EMBED_SWAP = .*/)?.[0])
+  check('嵌入式 HMI 风格：服务端（pick_style）那份和右侧栏一字不差，题材规则也一样', JSON.stringify(server.EMBEDDED_STYLES) === JSON.stringify(mod._test.EMBEDDED_STYLES)
+    && server.EMBED_TOPIC.every(([k, re]) => clientSrc.includes(`['${k}', /${re.source}/${re.flags}]`)) && server.EMBED_TOPIC.length === mod._test.EMBED_TOPIC.length
+    && ['智能家居中控屏：空调、灯光、窗帘', '病房监护仪 心电 血氧', '咖啡机触控屏', '万用表 160x80', 'PLC 产线看板', ''].every((s) => server.embedStyles(s).map((x) => x.id).join() === mod._test.embedStyles(s).map((x) => x.id).join()))
+  check('嵌入式 HMI 风格：不进 20 张（风格墙、全部风格、市场词表照旧），id 带 hmi- 前缀不和 20 张撞', server.STYLES.length === 20 && server.EMBEDDED_STYLES.length === 5 && server.EMBEDDED_STYLES.every((x) => /^hmi-[a-z]+$/.test(x.id) && !server.STYLES.some((s) => s.id === x.id)))
   check('自动风格：服务端的兜底和右侧栏一样', clientSrc.includes(`const AUTO_SPREAD = ${JSON.stringify(server.AUTO_SPREAD).replace(/"/g, "'").replace(/,/g, ', ')}`) && Object.entries(server.AUTO_BY_KIND).every(([k, v]) => new RegExp(`const AUTO_BY_KIND = \\{[^}]*\\b${k}: '${v}'`).test(clientSrc)))
 }
 {
@@ -915,8 +919,14 @@ const { STYLES, formatStyle, accentUse } = mod._test
     check('外观换风格的推荐：五张不重样；吃的先给暖调、复古，跑步先给运动，没认出按类型再按常用补满',
       [food, run, none].every((x) => x.length === 5 && new Set(x).size === 5) && food[0] === 'warm' && food.includes('retro') && run[0] === 'sport' && none[0] === 'swiss',
       [food, run, none].map((x) => x.join(' ')).join(' | '))
+    const emb = ids('病房监护仪 实时监护 报警限值', 'embedded')
+    const embNone = ids('', 'embedded')
+    check('外观换风格的推荐：嵌入式屏幕给五张 HMI 风格（对上题材的在前），不推白底网页卡',
+      [emb, embNone].every((x) => x.length === 5 && new Set(x).size === 5 && x.every((id) => id.startsWith('hmi-'))) && emb[0] === 'hmi-medical' && embNone[0] === 'hmi-industrial',
+      [emb, embNone].map((x) => x.join(' ')).join(' | '))
   }
   check('自动风格：兜底不给米色系的卡', ['做一张招聘海报|poster', '帮我做个记账 App|app', '做个工具网站|web', '会员月报邮件|email'].every((x) => { const [a, k] = x.split('|'); return !['warm', 'cream', 'japandi', 'ink', 'retro'].includes(id(a, k)) }))
+  check('自动风格：嵌入式屏幕首页不附卡（显示「自动」，交给 pick_style 出 HMI 风格），不再塞白底 tech 网页卡', ['智能家居中控屏：空调、灯光、窗帘', '数控机床主轴监控', '病房监护仪', '一个设备的触控屏', 'A coffee machine touch panel'].every((s) => id(s, 'embedded') === null) && id('数控机床主轴监控', 'desktop') !== null)
   check('自动风格：没认出题材按类型给，App 不给米色系', id('一份 5 页的季度业务复盘幻灯片', 'slides') === 'swiss' && !['warm', 'cream', 'japandi', 'ink'].includes(id('帮我做个记账 App', 'app')) && id('', 'app') === null)
   const tz = makeT({ locale: { t: (k) => k } })
   const msg = formatStyle((k, v) => { let x = ZH[k] || k; for (const [a, b] of Object.entries(v || {})) x = x.split(`{${a}}`).join(b); return x }, STYLES.find((x) => x.id === 'sport'), false, true)

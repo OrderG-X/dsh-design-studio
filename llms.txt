@@ -17,11 +17,12 @@
 3. Click "Enable now", create a session, and select the bundled "Design Mode" preset.
 4. Supports macOS and Windows (DSH Desktop and Web).
 
-## Key Numbers (v2.3.0)
+## Key Numbers (v2.4.0)
 
-- 100 templates across 12 categories (App, WeChat Mini Program, Web, Poster, Slides, Tablet, Desktop, Email, Resume, Forms & Certificates, Dashboard, Diagrams)
-- 46 style cards across 5 mood groups (Minimal, Tactile, Trendy, Business, Eastern) with live try-on
-- 122 live interactive UI components (App screens, mini programs/e-commerce, web blocks, charts, micro-interactions)
+- 106 templates across 13 categories (App, WeChat Mini Program, Web, Poster, Slides, Tablet, Desktop, Email, Resume, Forms & Certificates, Dashboard, Diagrams, Embedded HMI)
+- 50 style cards across 5 mood groups (Minimal, Tactile, Trendy, Business, Eastern) with live try-on, plus 5 LVGL-safe embedded HMI styles
+- 132 live interactive UI components (App screens, mini programs/e-commerce, web blocks, charts, embedded HMI widgets, micro-interactions)
+- 1,506 curated monochrome SVG icons (Tabler & Phosphor, MIT; 110 offline built-in + `dsh-design-icons` on-demand pack)
 - 5 design guidelines (create, visually edit, duplicate & delete; extract from a site or project, or install from the library), 64 AI placeholder images (`dsh-design-photos`), 18 free commercial fonts
 - 14 supported design canvas kinds (including DSH plugin frames and embedded LVGL/QML displays)
 
@@ -41,6 +42,7 @@
 - `look_design`: captures design screenshots for multimodal visual inspection.
 - `extract_design_system`: extracts tokens (colors, typography, radii, components) from an existing site or codebase.
 - `handoff_design` & `compare_design`: prepares handoff specs and performs pixel-by-pixel design-vs-implementation comparison.
+- `find_icons` & `use_icons`: searches the 1,506-icon Tabler/Phosphor catalog offline and merges selected `<symbol>` entries into `icons.svg` (110 built-in icons work with zero network; natively exported to LVGL A8 / QML PNG).
 - `find_photos`: searches the bundled 64 AI placeholder photo library.
 - `save_frame`: saves reusable outer application shell frames.
 

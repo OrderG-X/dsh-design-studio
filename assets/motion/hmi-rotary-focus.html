@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>旋钮焦点框</title>
+<script type="application/json" id="meta">{"id":"hmi-rotary-focus","zh":"旋钮焦点框","en":"Rotary Focus","cat":"embedded","desc":"模拟物理旋钮左右切换列表焦点，2.5px 亮边聚焦，按下确认","desc_en":"A knob steps the list focus left and right with a 2.5px bright frame; press to confirm","needs":"js","play":"press","hint":"左右转一下","hint_en":"Turn left or right","source":null,"prompt":"旋钮焦点框：模拟物理旋钮选列表。右边五行参数，每行左边是标签、右边是等宽数值；当前焦点行套一圈 2.5px 亮边、底色变亮，左侧还有一个三角小标记。左边是 72px 的旋钮：按住左右拖，每 22px 走一格，指针跟着转；下面两个箭头键也能上下走，最底下的大按钮是确认，按下后焦点行闪一下。键盘方向键同样可用，直接点某一行也能把焦点移过去。纯色分层加 1px 边框，没有模糊没有光晕，方便 1:1 转 LVGL。颜色读 --color-bg / --color-surface / --color-text / --color-muted / --color-line / --color-primary。","prompt_en":"Rotary focus frame: a list of five parameter rows driven like a physical knob. Turning left or right moves a 2.5px bright focus frame to the next row, which also gets a triangle marker and a brighter background; pressing the center button confirms and flashes the row. Arrow keys and row taps work too. Flat fills and 1px borders only, for a 1:1 LVGL port. Reads --color-surface / --color-text / --color-muted / --color-line / --color-primary; reduced motion: instant."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#e6e8ec;--color-surface:#fff;--color-text:#111418;--color-muted:#58616d;--color-line:rgba(17,20,24,.18);--color-primary:#0b6fd4;--color-ok:#0d7a43;--color-warning:#a15c00;--color-danger:#c0271f;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif;--font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#0d0f12;--color-surface:#1a1d22;--color-text:#eef1f5;--color-muted:#9099a5;--color-line:rgba(255,255,255,.2);--color-primary:#3d9bff;--color-ok:#3ddc84;--color-warning:#ffb020;--color-danger:#ff5247}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 旋钮焦点框。颜色读设计变量：--color-surface / --color-text / --color-muted / --color-line / --color-primary */
+.c-hmi-rotary-focus{width:320px;height:204px;box-sizing:border-box;padding:8px;display:grid;grid-template-columns:112px minmax(0,1fr);gap:8px;background:var(--color-surface,#fff);border:1px solid var(--color-line,rgba(0,0,0,.18));border-radius:6px;font-family:var(--font-sans,system-ui);outline:none}
+.c-hmi-rotary-focus .rf-side{display:grid;grid-template-rows:72px 44px 44px;gap:6px;align-content:start}
+.c-hmi-rotary-focus .rf-knob{position:relative;justify-self:center;width:72px;height:72px;border-radius:50%;background:var(--color-bg,#e6e8ec);border:1px solid var(--color-line,rgba(0,0,0,.18));transform:rotate(var(--r,0deg));transition:transform .16s cubic-bezier(.3,1.3,.5,1);cursor:grab;touch-action:none}
+.c-hmi-rotary-focus .rf-knob.drag{cursor:grabbing}
+.c-hmi-rotary-focus .rf-knob i{position:absolute;left:50%;top:7px;width:4px;height:15px;margin-left:-2px;border-radius:2px;background:var(--color-primary,#0b6fd4)}
+.c-hmi-rotary-focus .rf-nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.c-hmi-rotary-focus .rf-nav button,.c-hmi-rotary-focus .rf-ok{display:grid;place-items:center;padding:0;font:inherit;color:var(--color-text,#111418);background:var(--color-surface,#fff);border:1px solid var(--color-line,rgba(0,0,0,.18));border-radius:4px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .12s}
+.c-hmi-rotary-focus .rf-nav button:active,.c-hmi-rotary-focus .rf-ok:active{background:var(--color-bg,#e6e8ec)}
+.c-hmi-rotary-focus .rf-nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.c-hmi-rotary-focus .rf-ok{font:700 14px/1 var(--font-sans,system-ui);color:#fff;background:var(--color-primary,#0b6fd4);border-color:var(--color-primary,#0b6fd4)}
+.c-hmi-rotary-focus .rf-ok:active{background:var(--color-primary,#0b6fd4)}
+.c-hmi-rotary-focus .rf-list{display:grid;grid-template-rows:repeat(5,32px);gap:4px;align-content:start}
+.c-hmi-rotary-focus .rf-row{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px 0 16px;font:inherit;color:var(--color-text,#111418);background:var(--color-bg,#e6e8ec);border:1px solid var(--color-line,rgba(0,0,0,.18));border-radius:4px;cursor:pointer;text-align:left;-webkit-tap-highlight-color:transparent;transition:background-color .14s,outline-color .14s}
+.c-hmi-rotary-focus .rf-row::before{content:"";position:absolute;left:5px;top:50%;margin-top:-4px;border:4px solid transparent;border-left-color:var(--color-primary,#0b6fd4);opacity:0;transition:opacity .14s}
+.c-hmi-rotary-focus .rf-row[aria-current=true]{background:var(--color-surface,#fff);outline:2.5px solid var(--color-primary,#0b6fd4);outline-offset:-2.5px}
+.c-hmi-rotary-focus .rf-row[aria-current=true]::before{opacity:1}
+.c-hmi-rotary-focus .rf-k{font:600 13px/1 var(--font-sans,system-ui);white-space:nowrap}
+.c-hmi-rotary-focus .rf-v{font:600 13px/1 var(--font-mono,monospace);font-variant-numeric:tabular-nums;color:var(--color-muted,#58616d);white-space:nowrap}
+.c-hmi-rotary-focus .rf-row[aria-current=true] .rf-v{color:var(--color-text,#111418)}
+.c-hmi-rotary-focus .rf-row.ok{animation:hmi-rotary-focus-flash .34s ease-out}
+.c-hmi-rotary-focus .rf-nav button:focus-visible,.c-hmi-rotary-focus .rf-ok:focus-visible,.c-hmi-rotary-focus .rf-row:focus-visible{outline:2px solid var(--color-primary,#0b6fd4);outline-offset:2px}
+@keyframes hmi-rotary-focus-flash{from{background-color:var(--color-primary,#0b6fd4);color:#fff}}
+@media (prefers-reduced-motion:reduce){.c-hmi-rotary-focus *{animation:none!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-hmi-rotary-focus" data-comp="hmi-rotary-focus" tabindex="0" aria-label="参数列表，方向键切换焦点，回车确认">
+  <div class="rf-side">
+    <div class="rf-knob" aria-hidden="true"><i></i></div>
+    <div class="rf-nav">
+      <button type="button" data-d="-1" aria-label="上一个"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6l6 6"/></svg></button>
+      <button type="button" data-d="1" aria-label="下一个"><svg viewBox="0 0 24 24"><path d="M9 6l6 6l-6 6"/></svg></button>
+    </div>
+    <button type="button" class="rf-ok">确认</button>
+  </div>
+  <div class="rf-list">
+    <button type="button" class="rf-row" aria-current="true"><span class="rf-k">设定压力</span><span class="rf-v">4.20 bar</span></button>
+    <button type="button" class="rf-row" aria-current="false"><span class="rf-k">设定流量</span><span class="rf-v">18.5 L/m</span></button>
+    <button type="button" class="rf-row" aria-current="false"><span class="rf-k">加热温度</span><span class="rf-v">62.0 ℃</span></button>
+    <button type="button" class="rf-row" aria-current="false"><span class="rf-k">搅拌转速</span><span class="rf-v">120 rpm</span></button>
+    <button type="button" class="rf-row" aria-current="false"><span class="rf-k">冷却阀位</span><span class="rf-v">35 %</span></button>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 旋钮焦点框逻辑：旋钮拖动 / 箭头键 / 点行都能移动焦点，确认键让当前行闪一下。一页可放多个。 */
+(() => {
+  const STEP = 22 // 旋钮每拖 22px 走一格
+  document.querySelectorAll('.c-hmi-rotary-focus').forEach((el) => {
+    const knob = el.querySelector('.rf-knob'), rows = [...el.querySelectorAll('.rf-row')], navs = [...el.querySelectorAll('.rf-nav button')], ok = el.querySelector('.rf-ok')
+    let cur = 0, acc = 0, last = null
+    const paint = () => {
+      rows.forEach((r, i) => r.setAttribute('aria-current', String(i === cur)))
+      knob.style.setProperty('--r', (cur * 30 - 60) + 'deg')
+      el.dispatchEvent(new CustomEvent('focus', { detail: cur }))
+    }
+    const move = (d) => { const n = Math.max(0, Math.min(rows.length - 1, cur + d)); if (n === cur) return; cur = n; paint() }
+    const confirm = () => { const r = rows[cur]; r.classList.remove('ok'); void r.offsetWidth; r.classList.add('ok'); el.dispatchEvent(new CustomEvent('confirm', { detail: cur })) }
+    navs.forEach((b) => b.addEventListener('click', () => move(+b.dataset.d)))
+    rows.forEach((r, i) => r.addEventListener('click', () => { if (i === cur) confirm(); else { cur = i; paint() } }))
+    ok.addEventListener('click', confirm)
+    knob.addEventListener('pointerdown', (e) => { last = e.clientX; acc = 0; knob.classList.add('drag'); try { knob.setPointerCapture(e.pointerId) } catch (_) { /* 合成事件没有可捕获的指针 */ } })
+    knob.addEventListener('pointermove', (e) => { if (last === null) return; acc += e.clientX - last; last = e.clientX; while (Math.abs(acc) >= STEP) { const d = acc > 0 ? 1 : -1; acc -= d * STEP; move(d) } })
+    const end = () => { last = null; knob.classList.remove('drag') }
+    knob.addEventListener('pointerup', end); knob.addEventListener('pointercancel', end)
+    el.addEventListener('keydown', (e) => {
+      const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]
+      if (d) { e.preventDefault(); move(d) } else if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); confirm() }
+    })
+    el.rfTo = (i, c) => { cur = Math.max(0, Math.min(rows.length - 1, i)); paint(); if (c) confirm() } // 给演示舞台用
+    paint()
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => { const id = setTimeout(() => { timers = timers.filter(t => t !== id); if (playing && !busy()) fn() }, ms); timers.push(id) } // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !busy() && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  let i = 0
+  const DEMO = {
+    settle () { el.rfTo(2, false) }, // 落定状态：焦点停在第 3 行
+    loop (later) { // 一格一格往下走，走到头确认一下再回到第一行
+      el.rfTo(i % 5, false); if (i % 5 === 4) later(() => el.rfTo(4, true), 380)
+      i++; later(() => DEMO.loop(later), 1150)
+    },
+    stop () {},
+  }
+  // =====================
+  let focused = false
+  const busy = () => hovering || focused
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; if (!busy()) go(1400) })
+  document.body.addEventListener('focusin', () => { focused = true; stop() })
+  document.body.addEventListener('focusout', (e) => { if (!document.body.contains(e.relatedTarget)) { focused = false; if (!busy()) go(1400) } })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>
