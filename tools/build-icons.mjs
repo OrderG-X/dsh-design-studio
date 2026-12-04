@@ -83,7 +83,7 @@ for (const [cat, lines] of Object.entries(concepts)) {
     for (const [suffix, zh] of Object.entries(variants)) {
       const name = tabler + '-' + suffix
       if (meta[name] && !explicit.has(name)) {
-        add('tabler', name, 'outline', cat, [words[0] + '·' + zh, ...words, zh], aliases)
+        add('tabler', name, 'outline', cat, [words[0] + '（' + zh + '）', ...words, zh], aliases)
       }
     }
   }
