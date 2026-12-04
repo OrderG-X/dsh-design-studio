@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>参数步进器</title>
+<script type="application/json" id="meta">{"id":"hmi-stepper-param","zh":"参数步进器","en":"Parameter Stepper","cat":"embedded","desc":"工业参数 -/+ 大触控调节，带单位、进度刻条和上下限禁点态","desc_en":"An industrial -/+ parameter stepper with unit, progress bar and disabled states at both limits","needs":"js","play":"press","hint":"点加减","hint_en":"Tap plus or minus","source":null,"prompt":"参数步进器：一条工业参数调节行。上面是参数名和单位，中间左边 64px 的减键、右边 64px 的加键，正中是等宽大数值；下面一条 20 段的进度刻条，数值越大点亮越多；最底下一行写着最小值、最大值和当前状态。按住加减键会连续走步，到下限或上限时对应的键变灰不能再按，状态字同时提示「已达上限」或「已达下限」。纯色分层加 1px 边框，没有模糊没有光晕，方便 1:1 转 LVGL。颜色读 --color-bg / --color-surface / --color-text / --color-muted / --color-line / --color-primary。","prompt_en":"Parameter stepper: an industrial setpoint row with a big tabular value and unit, large minus and plus touch keys on each side, and a segmented progress bar underneath that fills as the value rises. Holding a key repeats the step. At the low or high limit the matching key is disabled and greyed out. Flat fills and 1px borders only, for a 1:1 LVGL port. Reads --color-surface / --color-text / --color-muted / --color-line / --color-primary; reduced motion: instant."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#e6e8ec;--color-surface:#fff;--color-text:#111418;--color-muted:#58616d;--color-line:rgba(17,20,24,.18);--color-primary:#0b6fd4;--color-ok:#0d7a43;--color-warning:#a15c00;--color-danger:#c0271f;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif;--font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#0d0f12;--color-surface:#1a1d22;--color-text:#eef1f5;--color-muted:#9099a5;--color-line:rgba(255,255,255,.2);--color-primary:#3d9bff;--color-ok:#3ddc84;--color-warning:#ffb020;--color-danger:#ff5247}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 参数步进器。颜色读设计变量：--color-surface / --color-text / --color-muted / --color-line / --color-primary */
+.c-hmi-stepper-param{width:320px;height:158px;box-sizing:border-box;padding:10px;display:grid;grid-template-rows:16px 64px 16px 14px;gap:8px;background:var(--color-surface,#fff);border:1px solid var(--color-line,rgba(0,0,0,.18));border-radius:6px;font-family:var(--font-sans,system-ui)}
+.c-hmi-stepper-param .sp-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.c-hmi-stepper-param .sp-name{font:600 13px/16px var(--font-sans,system-ui);color:var(--color-text,#111418);white-space:nowrap}
+.c-hmi-stepper-param .sp-unit{font:600 11px/16px var(--font-mono,monospace);letter-spacing:.06em;color:var(--color-muted,#58616d);white-space:nowrap}
+.c-hmi-stepper-param .sp-main{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;gap:8px;align-items:stretch}
+.c-hmi-stepper-param .sp-main button{display:grid;place-items:center;padding:0;color:var(--color-text,#111418);background:var(--color-surface,#fff);border:1px solid var(--color-line,rgba(0,0,0,.18));border-radius:6px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .12s,transform .08s,color .12s}
+.c-hmi-stepper-param .sp-main button:active{background:var(--color-bg,#e6e8ec);transform:scale(.95)}
+.c-hmi-stepper-param .sp-main button[disabled]{color:var(--color-muted,#58616d);background:var(--color-bg,#e6e8ec);cursor:default;transform:none;opacity:.55}
+.c-hmi-stepper-param .sp-main svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.c-hmi-stepper-param .sp-val{display:flex;align-items:baseline;justify-content:center;gap:4px;background:var(--color-bg,#e6e8ec);border:1px solid var(--color-line,rgba(0,0,0,.18));border-radius:6px;overflow:hidden}
+.c-hmi-stepper-param .sp-num{font:600 38px/64px var(--font-mono,monospace);font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:var(--color-text,#111418)}
+.c-hmi-stepper-param .sp-num.bump{animation:hmi-stepper-param-bump .16s ease-out}
+.c-hmi-stepper-param .sp-bar{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:2px;align-items:stretch}
+.c-hmi-stepper-param .sp-bar i{background:var(--color-line,rgba(0,0,0,.18));border-radius:1px;transition:background-color .14s}
+.c-hmi-stepper-param .sp-bar i.on{background:var(--color-primary,#0b6fd4)}
+.c-hmi-stepper-param .sp-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;font:500 11px/14px var(--font-mono,monospace);font-variant-numeric:tabular-nums;color:var(--color-muted,#58616d);white-space:nowrap}
+.c-hmi-stepper-param .sp-state{font-family:var(--font-sans,system-ui);font-weight:600;color:var(--color-muted,#58616d)}
+.c-hmi-stepper-param[data-limit] .sp-state{color:var(--color-warning,#a15c00)}
+.c-hmi-stepper-param .sp-main button:focus-visible{outline:2px solid var(--color-primary,#0b6fd4);outline-offset:2px}
+@keyframes hmi-stepper-param-bump{from{transform:translateY(5px);opacity:.45}}
+@media (prefers-reduced-motion:reduce){.c-hmi-stepper-param *{animation:none!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-hmi-stepper-param" data-comp="hmi-stepper-param" data-min="0" data-max="1200" data-step="20" data-value="640" data-unit="rpm">
+  <div class="sp-head"><span class="sp-name">设定转速</span><span class="sp-unit">RPM</span></div>
+  <div class="sp-main">
+    <button type="button" data-d="-1" aria-label="减小"><svg viewBox="0 0 24 24"><path d="M5 12l14 0"/></svg></button>
+    <div class="sp-val"><span class="sp-num">640</span></div>
+    <button type="button" data-d="1" aria-label="增大"><svg viewBox="0 0 24 24"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg></button>
+  </div>
+  <div class="sp-bar" aria-hidden="true"></div>
+  <div class="sp-foot"><span>MIN 0</span><span class="sp-state">可调</span><span>MAX 1200</span></div>
+</div>
+</div>
+<script data-comp>
+/* 参数步进器逻辑：点一下走一步，按住 380ms 后每 90ms 连走；到上下限对应的键变灰。一页可放多个。 */
+(() => {
+  document.querySelectorAll('.c-hmi-stepper-param').forEach((el) => {
+    const min = +el.dataset.min, max = +el.dataset.max, step = +el.dataset.step || 1
+    const num = el.querySelector('.sp-num'), state = el.querySelector('.sp-state'), bar = el.querySelector('.sp-bar')
+    const btns = [...el.querySelectorAll('.sp-main button')]
+    bar.innerHTML = '<i></i>'.repeat(20)
+    const segs = [...bar.children]
+    let val = +el.dataset.value, rep = 0, t1 = 0, t2 = 0
+    const paint = (bump) => {
+      num.textContent = String(val)
+      if (bump) { num.classList.remove('bump'); void num.offsetWidth; num.classList.add('bump') }
+      const k = (val - min) / (max - min)
+      segs.forEach((s, i) => s.classList.toggle('on', i < Math.round(k * 20)))
+      btns[0].disabled = val <= min; btns[1].disabled = val >= max
+      if (val >= max) { el.dataset.limit = 'max'; state.textContent = '已达上限' }
+      else if (val <= min) { el.dataset.limit = 'min'; state.textContent = '已达下限' }
+      else { delete el.dataset.limit; state.textContent = '可调' }
+      el.dataset.value = val
+      el.dispatchEvent(new CustomEvent('param', { detail: val }))
+    }
+    const go = (d, bump) => { const nv = Math.max(min, Math.min(max, val + d * step)); if (nv === val) return; val = nv; paint(bump) }
+    const stop = () => { clearTimeout(t1); clearInterval(t2); t1 = t2 = 0 }
+    btns.forEach((b) => {
+      const d = +b.dataset.d
+      b.addEventListener('pointerdown', (e) => { if (e.button) return; stop(); rep = 0; t1 = setTimeout(() => { t2 = setInterval(() => { rep++; go(d, true) }, 90) }, 380) })
+      b.addEventListener('pointerup', stop); b.addEventListener('pointerleave', stop); b.addEventListener('pointercancel', stop)
+      b.addEventListener('click', () => { if (rep) { rep = 0; return } go(d, true) }) // 长按已经走过了，收手那一下不再多走一步
+    })
+    el.spTo = (v) => { val = Math.max(min, Math.min(max, v)); paint(true) } // 给演示舞台用
+    paint(false)
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => { const id = setTimeout(() => { timers = timers.filter(t => t !== id); if (playing && !busy()) fn() }, ms); timers.push(id) } // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !busy() && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const seq = [640, 900, 1200, 1200, 760, 380, 0, 0]; let i = 0
+  const DEMO = {
+    settle () { el.spTo(1200) }, // 落定状态：顶到上限，加键变灰
+    loop (later) { el.spTo(seq[i++ % seq.length]); later(() => DEMO.loop(later), 1150) },
+    stop () {},
+  }
+  // =====================
+  let focused = false
+  const busy = () => hovering || focused
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; if (!busy()) go(1400) })
+  document.body.addEventListener('focusin', () => { focused = true; stop() })
+  document.body.addEventListener('focusout', (e) => { if (!document.body.contains(e.relatedTarget)) { focused = false; if (!busy()) go(1400) } })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

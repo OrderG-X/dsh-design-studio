@@ -89,7 +89,7 @@ check('工作台本体不再自己挂技能（交给技能那行）', mounted.le
 // 工具那行：挂 preview_page；工作台关着时调用会说清楚
 const tools = []
 toolRow.apply({ tools: { register: (t) => tools.push(t) } })
-check('工具那行挂上 preview_page、check_design、look_design、extract_design_system、handoff_design、compare_design、find_photos、use_fonts、pick_style、save_frame', tools.map((x) => x.name).join() === 'preview_page,read_design_changes,check_design,look_design,extract_design_system,handoff_design,compare_design,find_photos,use_fonts,pick_style,save_frame' && tools[0].parameters.required.includes('target') && tools.find(x => x.name === 'extract_design_system').parameters.required.includes('sources') && tools.find(x => x.name === 'compare_design').parameters.required.includes('url'))
+check('工具那行挂上 preview_page、check_design、look_design、extract_design_system、handoff_design、compare_design、find_photos、find_icons、use_icons、use_fonts、pick_style、save_frame', tools.map((x) => x.name).join() === 'preview_page,read_design_changes,check_design,look_design,extract_design_system,handoff_design,compare_design,find_photos,find_icons,use_icons,use_fonts,pick_style,save_frame' && tools[0].parameters.required.includes('target') && tools.find(x => x.name === 'extract_design_system').parameters.required.includes('sources') && tools.find(x => x.name === 'compare_design').parameters.required.includes('url'))
 const saved = studio.tracker
 studio.tracker = null
 let msg = ''

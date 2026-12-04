@@ -54,7 +54,7 @@
    <meta name="dsh-design" content="app">          <!-- 类型；小程序写 miniprogram；Windows 软件写 desktop windows；海报可带尺寸：poster 1080x1920；图表写 diagram 1600x1000；DSH 插件写 dshplugin 1280x800；嵌入式屏幕写 embedded 480x272；简历写 resume；单据证书写 document，横版证书写 document 1123x794；数据大屏写 bigscreen，4K 写 bigscreen 3840x2160；套外壳照外壳里写好的那行，别改 -->
    ```
 
-   **几屏共用的东西只写一份**：样式放 `tokens.css` 和公共的 `app.css`；图标、书封这类 SVG 放进 `icons.svg`（每个图标一个 `<symbol id="…">`），用 `<svg><use href="icons.svg#cart"></use></svg>` 引用——换风格时改一处所有屏一起变，不会漏改。**4 屏以上、同一块出现在 2 屏以上**（标签栏、顶栏、卡片、列表项、按钮组等），先在 `components/` 下写组件（`components/<名>.html`，组件文件只放 `components/` 下），各屏用 `<c-名>` 引用，改组件所有屏一起变；3 屏以内或只出现一次的块照常写（用户明确要抽组件、或要把老设计改成组件时照做），共用样式放 `app.css`，别在各屏 `<style>` 里各写一份（`check_design` 会提醒「部件各屏写得不一样」）。详细规则见 `references/components.md`，最小例子（上为组件文件，下为页面用法）：
+   **几屏共用的东西只写一份**：样式放 `tokens.css` 和公共的 `app.css`；图标优先用 `find_icons` + `use_icons` 自动写入 `icons.svg`（每个图标一个 `<symbol id="ic-…">`），用 `<svg class="icon"><use href="icons.svg#ic-…"></use></svg>` 引用——换风格时改一处所有屏一起变，不会漏改。**4 屏以上、同一块出现在 2 屏以上**（标签栏、顶栏、卡片、列表项、按钮组等），先在 `components/` 下写组件（`components/<名>.html`，组件文件只放 `components/` 下），各屏用 `<c-名>` 引用，改组件所有屏一起变；3 屏以内或只出现一次的块照常写（用户明确要抽组件、或要把老设计改成组件时照做），共用样式放 `app.css`，别在各屏 `<style>` 里各写一份（`check_design` 会提醒「部件各屏写得不一样」）。详细规则见 `references/components.md`，最小例子（上为组件文件，下为页面用法）：
 
    ```html
    <!-- components/activity-card.html -->
@@ -174,7 +174,7 @@
 
 **字体**：默认用系统字体栈（见「中文排版」）。用户点名要某种字体，或这套设计要系统字体给不了的气质（国风书法标题、潮流海报、手账手写、杂志感衬线），调 `use_fonts` 从自带字体库放进来（免费可商用，工具说明里列着有哪些）：先建好 `tokens.css`，再调 `use_fonts`（`font` 写字体名，`var` 写要换的变量，如 `--font-display`），它会复制字体文件、在 tokens.css 开头写好 `@font-face`（「dsh-fonts」那段由设计台管，别改）。之后改 tokens.css 用局部修改，别整个重写，重写了再调一次。一套设计最多两款库里的字体（标题一款、正文一款）；书法、手写字体只用在大标题，正文用它很难读。不引用外网字体（Google Fonts 之类）。
 
-**图标**：用一套线性 SVG 图标（同样的线宽 1.75–2、圆角端点、24 网格，一个图标不超过 4–5 条路径）。只有一两屏可以内联写进 HTML；几屏共用的放进 `icons.svg` 用 `<use>` 引用（见第 3 步）。功能入口的图标放进统一的浅染圆角底里，比裸图标精致。不要用 emoji 当图标。
+**图标**：优先调 `find_icons` 搜、`use_icons` 放：设计台内置 Tabler、Phosphor 两套开源单色图标库（MIT，断网也有百余个常用图标），`use_icons` 自动写进这套设计的 `icons.svg`，页面用 `<svg><use href="icons.svg#ic-…"/></svg>` 引用（id 照工具返回的写）。别凭记忆手画 SVG 路径（线宽、圆角、视觉大小对不齐，一眼就假）；库里实在没有的才自己画，照同一套的线宽（1.75–2）、圆角端点、24 网格。一套设计只用一个图标风格（线性或实心）。网页、App 里功能入口的图标可以放进统一的浅染圆角底，比裸图标精致；**嵌入式屏幕（embedded）不套浅染圆角底**，照 `references/embedded.md` 做。不要用 emoji 当图标。
 
 **状态**：按钮的悬停 / 按下 / 禁用，输入框的聚焦 / 出错，列表的空状态、加载、出错——用户会点的地方都要有。
 

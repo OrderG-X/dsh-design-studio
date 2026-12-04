@@ -2,7 +2,8 @@
  * pick_style：按题材挑风格卡、给模型的字带全套、定没定风格由模型判断
  *   node test/test-styles.mjs
  */
-import { STYLES, autoStyle, pickStyles, pickStyleText } from '../lib/styles.js'
+import { STYLES, EMBEDDED_STYLES, autoStyle, pickStyles, pickStyleText } from '../lib/styles.js'
+import { contrast, parseColor } from '../lib/system.js'
 import { styleTool } from '../lib/index.js'
 
 let pass = 0
@@ -36,6 +37,22 @@ check('工具：subject 必填', /不能空/.test((await styleTool.execute({})).
 check('工具：返回挑好的卡', (await styleTool.execute({ subject: '奶茶店点单小程序', kind: 'miniprogram' })).text.startsWith('活泼年轻——'))
 check('像申报书那种图：首页不附卡；pick_style 先说申报书图用炫酷样式、卡照给（「个税申报流程图」这种由模型照卡做）；别的照常只给卡', autoStyle('帮我画课题申报书的技术路线图，课题是《三环联动社区阅读推广模式研究》', 'diagram') === null && /申报书炫酷样式/.test(pickStyleText('课题申报书技术路线图：三环联动社区阅读推广', 'diagram')) && /配色：|Colors:/.test(pickStyleText('课题申报书技术路线图：三环联动社区阅读推广', 'diagram')) && /风格或配色/.test(pickStyleText('课题申报书技术路线图：三环联动社区阅读推广', 'diagram')) && /申报书炫酷样式/.test(pickStyleText('课题申报书技术路线图', '', 3)) && /方向 C/.test(pickStyleText('课题申报书技术路线图', '', 3)) && /proposal style/.test(pickStyleText('A research proposal roadmap', 'diagram')) && /配色：|Colors:/.test(pickStyleText('A research proposal roadmap', 'diagram')) && /申报书炫酷样式/.test(pickStyleText('个人所得税申报流程图', 'diagram')) && /配色：|Colors:/.test(pickStyleText('个人所得税申报流程图', 'diagram')) && /照卡做的那类：先把/.test(pickStyleText('课题申报书技术路线图：三环联动社区阅读推广', 'diagram')) && !/否则：/.test(pickStyleText('课题申报书技术路线图：三环联动社区阅读推广', 'diagram')) && /照卡做的那类：每个方向/.test(pickStyleText('课题申报书技术路线图', '', 3)) && /For the kinds that use the card: put/.test(pickStyleText('A research proposal roadmap', 'diagram')) && /否则：先把/.test(pickStyleText('零基础学 Python 思维导图', 'diagram')) && !/申报书炫酷样式/.test(pickStyleText('零基础学 Python 思维导图', 'diagram')) && !/申报书炫酷样式/.test(pickStyleText('课题申报管理系统', 'web')))
 check('DSH 插件：首页不自动挑风格卡（默认用 DSH 的样子）；模型自己调 pick_style 照样给卡、几张都不报错', autoStyle('做一个番茄钟插件', 'dshplugin') === null && [undefined, 1, 2, 3].every((c) => pickStyleText('做一个番茄钟插件', 'dshplugin', c).length > 100))
+
+// ── 嵌入式屏幕：专门的 HMI 风格，不落回白底网页卡 ──
+check('嵌入式：首页不附卡（交给 pick_style）', ['智能家居中控屏：空调、灯光、窗帘', '数控机床主轴监控', '病房监护仪', '咖啡机触控屏', '万用表 160x80', '一个设备的触控屏'].every((s) => autoStyle(s, 'embedded') === null))
+check('嵌入式：按题材挑 HMI 风格', id('病房监护仪：心电、血氧、血压', 'embedded') === 'hmi-medical' && id('ICU patient monitor', 'embedded') === 'hmi-medical' && id('智能家居中控屏：空调、灯光、窗帘', 'embedded') === 'hmi-smarthome' && id('4 寸方屏温控面板，地暖和新风', 'embedded') === 'hmi-smarthome' && id('A smart thermostat panel', 'embedded') === 'hmi-smarthome' && id('咖啡机触控屏', 'embedded') === 'hmi-appliance' && id('烤箱 480x272 小屏', 'embedded') === 'hmi-appliance' && id('洗衣机面板', 'embedded') === 'hmi-appliance' && id('万用表 160x80 小屏', 'embedded') === 'hmi-oled' && id('手持测温枪 OLED 屏', 'embedded') === 'hmi-oled' && id('240x240 单色屏', 'embedded') === 'hmi-oled' && id('PLC 产线监控', 'embedded') === 'hmi-industrial' && id('CNC 数控机床主轴', 'embedded') === 'hmi-industrial' && id('直流充电桩', 'embedded') === 'hmi-industrial' && id('一个设备的触控屏', 'embedded') === 'hmi-industrial' && id('', 'embedded') === 'hmi-industrial',
+  ['病房监护仪', '智能家居', '咖啡机', '万用表', 'PLC', '空'].map((s) => id(s, 'embedded')).join())
+const emb3 = pickStyles('病房监护仪：心电、血氧、血压', 'embedded', 3)
+check('嵌入式：要三个方向也只在 HMI 风格里拉开，不出白底 tech 卡、不出画不出来的玻璃 / 柔光', emb3.length === 3 && new Set(emb3).size === 3 && emb3.every((x) => EMBEDDED_STYLES.includes(x)) && emb3[0].id === 'hmi-medical' && ['音乐播放器面板', '奶茶店点单', '做个记账工具'].every((s) => pickStyles(s, 'embedded', 3).every((x) => x.id.startsWith('hmi-') && x.id !== 'tech')), emb3.map((x) => x.id).join())
+const embT = pickStyleText('病房监护仪：心电、血氧、血压', 'embedded')
+const med = EMBEDDED_STYLES.find((x) => x.id === 'hmi-medical')
+check('嵌入式：给模型的字带全套 HMI 卡 + 板子的规矩（思源黑体、HMI 范式、find_icons、不套浅染底）', embT.startsWith(`${med.zh}——`) && embT.includes(med.c.bg) && embT.includes(med.nzh) && /use_fonts/.test(embT) && /find_icons/.test(embT) && /浅染圆角底/.test(embT) && /embedded\.md/.test(embT) && !/\btech\b|专业科技/.test(embT), embT.slice(0, 160))
+check('嵌入式：英文题目整段英文、三个方向分 A B C', (() => { const t = pickStyleText('A smart thermostat panel', 'embedded', 3); return t.startsWith('Direction A: Smart panel matte:') && /Direction C/.test(t) && /find_icons/.test(t) && !/[一-鿿]/.test(t) })())
+check('嵌入式：工具照样返回 HMI 卡', (await styleTool.execute({ subject: '数控机床主轴监控', kind: 'embedded' })).text.startsWith('工控暗钢——'))
+const ratio = (a, b) => contrast(parseColor(a), parseColor(b))
+const embLow = EMBEDDED_STYLES.flatMap((x) => [['text', 'bg'], ['text', 'surface'], ['muted', 'bg'], ['muted', 'surface'], ['on', 'primary'], ['link', 'bg'], ['link', 'surface']].filter(([a, b]) => ratio(x.c[a], x.c[b]) < 4.5).map(([a, b]) => `${x.id} ${a}/${b}`))
+check('嵌入式 HMI 风格：五套、不重名，正文 / 次要字 / 主色上的字 / 链接都 ≥ 4.5:1', EMBEDDED_STYLES.length === 5 && new Set(EMBEDDED_STYLES.map((x) => x.id)).size === 5 && !embLow.length, embLow.join(', '))
+check('嵌入式 HMI 风格：板子画得出来（不叠光斑渐变、阴影最多一层、不写毛玻璃）', EMBEDDED_STYLES.every((x) => !x.bgImage && (x.shadow === 'none' || !/,(?![^(]*\))/.test(x.shadow)) && !/inset/.test(x.shadow) && !/毛玻璃|backdrop/.test(x.nzh.replace(/不用毛玻璃|没有毛玻璃/g, '')) ))
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

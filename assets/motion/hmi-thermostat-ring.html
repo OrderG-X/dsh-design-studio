@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>温控调节环</title>
+<script type="application/json" id="meta">{"id":"hmi-thermostat-ring","zh":"温控调节环","en":"Thermostat Ring","cat":"embedded","desc":"圆形温度设定环，目标 / 室温双显，制冷 / 制热 / 自动三模式","desc_en":"A circular setpoint ring showing target and room temperature with cool, heat and auto modes","needs":"js","play":"drag","hint":"拖动设温度","hint_en":"Drag to set temp","source":null,"prompt":"温控调节环：左边是 SVG 画的圆形设定环，280° 弧加 29 根刻度，圆心是等宽大目标温度和单位，环下面一行是室温读数。沿着环拖动就能改目标温度，右下角两个加减键每次 0.5 ℃。右边三个模式键（制冷 / 制热 / 自动）切换模式，选中的那个填成实底，环的颜色跟着模式走。纯色分层加 1px 边框，没有模糊没有光晕，方便 1:1 转 LVGL。颜色读 --color-bg / --color-surface / --color-text / --color-muted / --color-line / --color-primary。","prompt_en":"Thermostat ring: a circular setpoint ring drawn in SVG with 29 ticks, a big tabular target temperature in the center with the room temperature below it. Drag around the ring or tap the minus and plus keys to change the target; three mode keys switch cool, heat and auto, and the ring color follows the mode. Flat fills and 1px borders only, for a 1:1 LVGL port. Reads --color-surface / --color-text / --color-muted / --color-line / --color-primary; reduced motion: instant."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#e6e8ec;--color-surface:#fff;--color-text:#111418;--color-muted:#58616d;--color-line:rgba(17,20,24,.18);--color-primary:#0b6fd4;--color-ok:#0d7a43;--color-warning:#a15c00;--color-danger:#c0271f;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif;--font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#0d0f12;--color-surface:#1a1d22;--color-text:#eef1f5;--color-muted:#9099a5;--color-line:rgba(255,255,255,.2);--color-primary:#3d9bff;--color-ok:#3ddc84;--color-warning:#ffb020;--color-danger:#ff5247}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 温控调节环。颜色读设计变量：--color-surface / --color-text / --color-muted / --color-line / --color-primary */
+.c-hmi-thermostat-ring{--tr-acc:var(--color-primary,#0b6fd4);width:320px;height:204px;box-sizing:border-box;padding:8px;display:grid;grid-template-columns:168px minmax(0,1fr);gap:8px;background:var(--color-surface,#fff);border:1px solid var(--color-line,rgba(0,0,0,.18));border-radius:6px;font-family:var(--font-sans,system-ui);outline:none;touch-action:none}
+.c-hmi-thermostat-ring[data-mode=heat]{--tr-acc:var(--color-warning,#a15c00)}
+.c-hmi-thermostat-ring[data-mode=auto]{--tr-acc:var(--color-ok,#0d7a43)}
+.c-hmi-thermostat-ring .tr-left{display:grid;grid-template-rows:minmax(0,1fr) 16px;gap:6px;min-height:0}
+.c-hmi-thermostat-ring .tr-ring{position:relative;min-height:0;cursor:pointer}
+.c-hmi-thermostat-ring .tr-svg{display:block;width:100%;height:100%;overflow:visible}
+.c-hmi-thermostat-ring .tr-track{fill:none;stroke:var(--color-line,rgba(0,0,0,.18));stroke-width:10}
+.c-hmi-thermostat-ring .tr-fill{fill:none;stroke:var(--tr-acc);stroke-width:10;transition:stroke .2s}
+.c-hmi-thermostat-ring .tr-ticks line{stroke:var(--color-muted,#58616d);stroke-width:1;opacity:.4}
+.c-hmi-thermostat-ring .tr-ticks line.on{stroke:var(--tr-acc);opacity:1}
+.c-hmi-thermostat-ring .tr-thumb circle{fill:var(--color-surface,#fff);stroke:var(--tr-acc);stroke-width:2.5;transition:stroke .2s}
+.c-hmi-thermostat-ring .tr-read{position:absolute;left:0;right:0;top:50%;margin-top:-24px;display:grid;justify-items:center;gap:3px;pointer-events:none}
+.c-hmi-thermostat-ring .tr-num{font:600 28px/1 var(--font-mono,monospace);font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:var(--color-text,#111418)}
+.c-hmi-thermostat-ring .tr-unit{font:600 11px/1 var(--font-mono,monospace);color:var(--color-muted,#58616d)}
+.c-hmi-thermostat-ring .tr-room{font:500 11px/16px var(--font-sans,system-ui);color:var(--color-muted,#58616d);text-align:center;white-space:nowrap}
+.c-hmi-thermostat-ring .tr-right{display:grid;grid-template-rows:repeat(3,40px) 44px;gap:6px;align-content:start}
+.c-hmi-thermostat-ring .tr-right button{display:flex;align-items:center;justify-content:center;padding:0;font:600 13px/1 var(--font-sans,system-ui);color:var(--color-text,#111418);background:var(--color-surface,#fff);border:1px solid var(--color-line,rgba(0,0,0,.18));border-radius:4px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .16s,color .16s,border-color .16s,transform .08s}
+.c-hmi-thermostat-ring .tr-right button:active{transform:scale(.97)}
+.c-hmi-thermostat-ring .tr-right button[aria-pressed=true]{background:var(--tr-acc);border-color:var(--tr-acc);color:var(--color-on-primary,var(--color-surface,#fff));animation:hmi-thermostat-ring-nudge .2s ease-out}
+.c-hmi-thermostat-ring .tr-step{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.c-hmi-thermostat-ring .tr-right button:focus-visible{outline:2px solid var(--color-primary,#0b6fd4);outline-offset:2px}
+.c-hmi-thermostat-ring .tr-step svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@keyframes hmi-thermostat-ring-nudge{50%{opacity:.6}}
+@media (prefers-reduced-motion:reduce){.c-hmi-thermostat-ring *{animation:none!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-hmi-thermostat-ring" data-comp="hmi-thermostat-ring" role="slider" tabindex="0" aria-label="目标温度" aria-valuemin="16" aria-valuemax="30" aria-valuenow="22.5" data-min="16" data-max="30" data-step="0.5" data-value="22.5" data-room="21.0" data-mode="cool">
+  <div class="tr-left">
+    <div class="tr-ring">
+      <svg class="tr-svg" viewBox="0 0 160 160" aria-hidden="true">
+        <path class="tr-track" d=""/>
+        <path class="tr-fill" d=""/>
+        <g class="tr-ticks"></g>
+        <g class="tr-thumb"><circle r="6.5"/></g>
+      </svg>
+      <div class="tr-read"><b class="tr-num">22.5</b><span class="tr-unit">℃</span></div>
+    </div>
+    <div class="tr-room">室温 21.0 ℃</div>
+  </div>
+  <div class="tr-right">
+    <button type="button" data-mode="cool" aria-pressed="true">制冷</button>
+    <button type="button" data-mode="heat" aria-pressed="false">制热</button>
+    <button type="button" data-mode="auto" aria-pressed="false">自动</button>
+    <div class="tr-step">
+      <button type="button" data-d="-1" aria-label="降温"><svg viewBox="0 0 24 24"><path d="M5 12l14 0"/></svg></button>
+      <button type="button" data-d="1" aria-label="升温"><svg viewBox="0 0 24 24"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg></button>
+    </div>
+  </div>
+</div>
+</div>
+<script data-comp>
+(() => {
+  const A0 = -140, A1 = 140, CX = 80, CY = 80, R = 62
+  document.querySelectorAll('.c-hmi-thermostat-ring').forEach((el) => {
+    const min = +el.dataset.min, max = +el.dataset.max, step = +el.dataset.step || 0.5
+    const ring = el.querySelector('.tr-ring'), track = el.querySelector('.tr-track'), fill = el.querySelector('.tr-fill'), thumb = el.querySelector('.tr-thumb'), ticksEl = el.querySelector('.tr-ticks')
+    const num = el.querySelector('.tr-num'), room = el.querySelector('.tr-room')
+    const modes = [...el.querySelectorAll('[data-mode]')], steps = [...el.querySelectorAll('.tr-step button')]
+    const N = Math.round((max - min) / step)
+    const pt = (a, r) => { const t = a * Math.PI / 180; return [CX + r * Math.sin(t), CY - r * Math.cos(t)] }
+    const arc = (a0, a1) => { const [x0, y0] = pt(a0, R), [x1, y1] = pt(a1, R); return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${R} ${R} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}` }
+    track.setAttribute('d', arc(A0, A1))
+    ticksEl.innerHTML = Array.from({ length: N + 1 }, (_, i) => { const a = A0 + (A1 - A0) * i / N, [x0, y0] = pt(a, i % 4 ? 48 : 45), [x1, y1] = pt(a, 53); return `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}"/>` }).join('')
+    const ticks = [...ticksEl.children]
+    let val = +el.dataset.value, mode = el.dataset.mode || 'cool', drag = false
+    const paint = () => {
+      const k = (val - min) / (max - min), a = A0 + (A1 - A0) * k
+      fill.setAttribute('d', k > 0.001 ? arc(A0, a) : '')
+      const [tx, ty] = pt(a, R)
+      thumb.setAttribute('transform', `translate(${tx.toFixed(1)} ${ty.toFixed(1)})`)
+      num.textContent = val.toFixed(1); room.textContent = `室温 ${(+el.dataset.room).toFixed(1)} ℃`
+      el.dataset.mode = mode; el.setAttribute('aria-valuenow', val); el.dataset.value = val
+      modes.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)))
+      ticks.forEach((t, i) => t.classList.toggle('on', i <= k * N + 0.001))
+      el.dispatchEvent(new CustomEvent('thermo', { detail: { value: val, mode } }))
+    }
+    const set = (v) => { const nv = Math.max(min, Math.min(max, Math.round(v / step) * step)); if (nv === val) return; val = nv; paint() }
+    const setMode = (m) => { if (m === mode) return; mode = m; paint() }
+    const at = (e) => {
+      const r = ring.getBoundingClientRect(), k = Math.min(r.width / 160, r.height / 160)
+      const cx = r.left + (r.width - 160 * k) / 2 + CX * k, cy = r.top + (r.height - 160 * k) / 2 + CY * k
+      return Math.max(A0, Math.min(A1, Math.atan2(e.clientX - cx, -(e.clientY - cy)) * 180 / Math.PI))
+    }
+    const from = (e) => min + (at(e) - A0) / (A1 - A0) * (max - min)
+    ring.addEventListener('pointerdown', (e) => { drag = true; try { ring.setPointerCapture(e.pointerId) } catch (_) {} set(from(e)) })
+    ring.addEventListener('pointermove', (e) => { if (drag) set(from(e)) })
+    const end = () => { drag = false }
+    ring.addEventListener('pointerup', end); ring.addEventListener('pointercancel', end)
+    steps.forEach((b) => b.addEventListener('click', () => set(val + (+b.dataset.d) * step)))
+    modes.forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)))
+    el.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!d) return; e.preventDefault(); set(val + d * step) })
+    el.trTo = (v, m) => { if (m) mode = m; set(v); paint() }
+    paint()
+  })
+})()
+</script>
+<script data-stage>
+(() => {
+  const q = new URLSearchParams(location.search), root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches, el = document.querySelector('.stage-fit > [data-comp]')
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'), hovering = false, focused = false, timers = []
+  const busy = () => hovering || focused
+  const later = (fn, ms) => { const id = setTimeout(() => { timers = timers.filter(t => t !== id); if (playing && !busy()) fn() }, ms); timers.push(id) }
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !busy() && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const seq = [[22.5, 'cool'], [18, 'cool'], [26, 'heat'], [24, 'auto'], [22.5, 'cool']]; let i = 0
+  const DEMO = {
+    settle () { el.trTo(22.5, 'cool') },
+    loop (later) { const [v, m] = seq[i++ % seq.length]; el.trTo(v, m); later(() => DEMO.loop(later), 1500) },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; if (!busy()) go(1400) })
+  document.body.addEventListener('focusin', () => { focused = true; stop() })
+  document.body.addEventListener('focusout', (e) => { if (!document.body.contains(e.relatedTarget)) { focused = false; if (!busy()) go(1400) } })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) {}
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>
