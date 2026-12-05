@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=480, initial-scale=1">
+<meta name="dsh-design" content="embedded 480x480">
+<title>灯光 · 青岚小筑</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="panel">
+    <header class="top">
+      <a class="key back" href="home.html" aria-label="回主页"><svg class="ic" aria-hidden="true"><use href="icons.svg#i-chev-left"/></svg></a>
+      <div class="title"><span class="t">客厅灯光</span><span class="s num" data-var="light_count">2 盏开着</span></div>
+      <span class="grow"></span>
+      <a class="key jump" href="climate.html"><svg class="ic" aria-hidden="true"><use href="icons.svg#i-thermometer"/></svg>温控</a>
+      <span class="time num" data-var="clock">19:42</span>
+    </header>
+
+    <main class="cols">
+      <section class="lamp" aria-label="主灯">
+        <div class="head"><svg class="ic" aria-hidden="true"><use href="icons.svg#i-ceiling-light"/></svg><span class="n">主灯</span></div>
+        <div class="vbar" role="slider" aria-label="主灯亮度" aria-valuenow="75" style="--value: 75%">
+          <span class="fill"></span><span class="grip"></span>
+          <span class="pct num"><span data-var="main_bri">75</span><span class="u">%</span></span>
+          <span class="lb">亮度</span>
+        </div>
+        <div class="ct-row"><span>色温</span><span class="v num" data-var="main_ct">4000 K</span></div>
+        <div class="ct" role="slider" aria-label="主灯色温" aria-valuenow="4000" style="--ct: 52%"><span class="knob"></span></div>
+      </section>
+      <section class="lamp" aria-label="灯带">
+        <div class="head"><svg class="ic" aria-hidden="true"><use href="icons.svg#i-led-strip"/></svg><span class="n">灯带</span></div>
+        <div class="vbar" role="slider" aria-label="灯带亮度" aria-valuenow="40" style="--value: 40%">
+          <span class="fill"></span><span class="grip"></span>
+          <span class="pct num"><span data-var="strip_bri">40</span><span class="u">%</span></span>
+          <span class="lb">亮度</span>
+        </div>
+        <div class="ct-row"><span>色温</span><span class="v num" data-var="strip_ct">2700 K</span></div>
+        <div class="ct" role="slider" aria-label="灯带色温" aria-valuenow="2700" style="--ct: 14%"><span class="knob"></span></div>
+      </section>
+      <section class="lamp off" aria-label="落地灯">
+        <div class="head"><svg class="ic" aria-hidden="true"><use href="icons.svg#i-lamp"/></svg><span class="n">落地灯</span></div>
+        <div class="vbar" role="slider" aria-label="落地灯亮度" aria-valuenow="0" style="--value: 0%">
+          <span class="fill"></span>
+          <span class="pct">关</span>
+          <span class="lb">亮度</span>
+        </div>
+        <div class="ct-row"><span>色温</span><span class="v num" data-var="floor_ct">3000 K</span></div>
+        <div class="ct" role="slider" aria-label="落地灯色温" aria-valuenow="3000" style="--ct: 24%"><span class="knob"></span></div>
+      </section>
+    </main>
+
+    <nav class="keys" aria-label="快捷键">
+      <button class="key main" type="button"><svg class="ic" aria-hidden="true"><use href="icons.svg#i-bulb"/></svg>全开</button>
+      <button class="key" type="button"><svg class="ic" aria-hidden="true"><use href="icons.svg#i-power"/></svg>全关</button>
+      <button class="key" type="button"><svg class="ic" aria-hidden="true"><use href="icons.svg#i-sun"/></svg>阅读</button>
+      <button class="key" type="button"><svg class="ic" aria-hidden="true"><use href="icons.svg#i-moon"/></svg>夜灯</button>
+    </nav>
+  </div>
+</body>
+</html>

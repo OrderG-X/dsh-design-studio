@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="dsh-design" content="bigscreen">
+<title>门店督导 · 禾集百货连锁大屏</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="screen.css">
+</head>
+<body>
+<div class="board">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">禾</span>
+      <span class="brand-name">禾集百货</span>
+      <span class="brand-div">全国连锁经营驾驶舱</span>
+    </div>
+    <nav class="tabs" aria-label="零售视图切换">
+      <a class="tab" href="01-overview.html">经营总览</a>
+      <a class="tab" href="02-merchandise.html">品类会员</a>
+      <a class="tab active" href="03-stores.html">门店督导</a>
+    </nav>
+    <div class="top-right">
+      <span class="store-badge">在营 128 家直营店</span>
+      <span class="clock num">2026-12-01 14:30:00</span>
+    </div>
+  </header>
+
+  <section class="kpi-row">
+    <div class="kpi-card teal">
+      <div class="kpi-top">
+        <span>日目标达成门店</span>
+        <span class="badge badge-teal">占比 81.3%</span>
+      </div>
+      <div class="kpi-main">
+        <span class="kpi-val num" style="color:var(--teal)">104<span class="kpi-unit">家</span></span>
+        <span style="color:var(--teal);font-size:16px">▲ 较昨日 +6 家</span>
+      </div>
+    </div>
+    <div class="kpi-card ochre">
+      <div class="kpi-top">
+        <span>午后待冲刺门店</span>
+        <span class="badge badge-ochre">进度 80%–99%</span>
+      </div>
+      <div class="kpi-main">
+        <span class="kpi-val num" style="color:var(--ochre)">19<span class="kpi-unit">家</span></span>
+        <span style="color:var(--muted);font-size:16px">已推晚间券包</span>
+      </div>
+    </div>
+    <div class="kpi-card danger">
+      <div class="kpi-top">
+        <span>缺货补货预警门店</span>
+        <span class="badge badge-danger">需当日调拨</span>
+      </div>
+      <div class="kpi-main">
+        <span class="kpi-val num" style="color:var(--danger)">5<span class="kpi-unit">家</span></span>
+        <span style="color:var(--primary);font-size:16px">合计 128 家在营</span>
+      </div>
+    </div>
+    <div class="kpi-card ink">
+      <div class="kpi-top">
+        <span>今日巡店整改闭环率</span>
+        <span class="badge badge-teal">抽检 48 家</span>
+      </div>
+      <div class="kpi-main">
+        <span class="kpi-val num">94.0<span class="kpi-unit">%</span></span>
+        <span style="color:var(--muted);font-size:16px">陈列合规 98.2%</span>
+      </div>
+    </div>
+  </section>
+
+  <main class="stores-grid">
+    <div class="col-stack-2">
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">五大区门店达标率</h2>
+          <span class="card-sub num">104 / 128 家</span>
+        </div>
+        <div class="rank-list">
+          <div class="rank-item">
+            <div class="rank-row">
+              <span>华东大区（37 / 42 店）</span>
+              <strong class="num" style="color:var(--teal)">88.1%</strong>
+            </div>
+            <div class="bar-bg"><div class="bar-val teal" style="width:88.1%"></div></div>
+          </div>
+          <div class="rank-item">
+            <div class="rank-row">
+              <span>华南大区（26 / 31 店）</span>
+              <strong class="num" style="color:var(--teal)">83.9%</strong>
+            </div>
+            <div class="bar-bg"><div class="bar-val teal" style="width:83.9%"></div></div>
+          </div>
+          <div class="rank-item">
+            <div class="rank-row">
+              <span>华北大区（19 / 24 店）</span>
+              <strong class="num" style="color:var(--ochre)">79.2%</strong>
+            </div>
+            <div class="bar-bg"><div class="bar-val ochre" style="width:79.2%"></div></div>
+          </div>
+          <div class="rank-item">
+            <div class="rank-row">
+              <span>西南大区（13 / 18 店）</span>
+              <strong class="num" style="color:var(--ochre)">72.2%</strong>
+            </div>
+            <div class="bar-bg"><div class="bar-val ochre" style="width:72.2%"></div></div>
+          </div>
+          <div class="rank-item">
+            <div class="rank-row">
+              <span>华中大区（9 / 13 店）</span>
+              <strong class="num" style="color:var(--primary)">69.2%</strong>
+            </div>
+            <div class="bar-bg"><div class="bar-val" style="width:69.2%"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title teal">补货预警高频品类</h2>
+          <span class="card-sub">当日待调拨 SKU</span>
+        </div>
+        <div class="rank-list">
+          <div class="rank-item">
+            <div class="rank-row">
+              <span>冬季鹅绒与磨毛床品</span>
+              <strong class="num" style="color:var(--primary)">14 款 · 紧急</strong>
+            </div>
+            <div class="bar-bg"><div class="bar-val" style="width:88%"></div></div>
+          </div>
+          <div class="rank-item">
+            <div class="rank-row">
+              <span>鲜烘短保烘焙轻食</span>
+              <strong class="num" style="color:var(--ochre)">9 款 · 二配中</strong>
+            </div>
+            <div class="bar-bg"><div class="bar-val ochre" style="width:62%"></div></div>
+          </div>
+          <div class="rank-item">
+            <div class="rank-row">
+              <span>山茶洗护季节礼盒</span>
+              <strong class="num" style="color:var(--teal)">6 款 · 已发车</strong>
+            </div>
+            <div class="bar-bg"><div class="bar-val teal" style="width:44%"></div></div>
+          </div>
+          <div class="rank-item">
+            <div class="rank-row">
+              <span>便携原叶冷萃饮品</span>
+              <strong class="num">4 款 · 常规补</strong>
+            </div>
+            <div class="bar-bg"><div class="bar-val slate" style="width:30%"></div></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">重点关注门店经营与督导明细</h2>
+        <span class="card-sub">含标杆门店、冲刺门店与缺货预警门店</span>
+      </div>
+      <div style="flex:1;overflow:hidden">
+        <table class="r-table">
+          <thead>
+            <tr>
+              <th>门店名称</th>
+              <th>所属大区</th>
+              <th>今日销售</th>
+              <th>目标达成进度</th>
+              <th>客单价</th>
+              <th>当前状态</th>
+              <th>督导事项与跟进</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>云溪旗舰店</strong></td>
+              <td>华东大区</td>
+              <td class="num"><strong>18.6 万</strong></td>
+              <td><span class="mini-prog"><span class="mini-track"><span class="mini-fill" style="width:100%"></span></span><strong class="num" style="color:var(--teal)">124%</strong></span></td>
+              <td class="num">¥ 104.2</td>
+              <td><span class="badge badge-teal">超额达标</span></td>
+              <td>冬被快闪堆头动销良好，维持备货</td>
+            </tr>
+            <tr>
+              <td><strong>青石广场店</strong></td>
+              <td>华南大区</td>
+              <td class="num"><strong>15.4 万</strong></td>
+              <td><span class="mini-prog"><span class="mini-track"><span class="mini-fill" style="width:100%"></span></span><strong class="num" style="color:var(--teal)">118%</strong></span></td>
+              <td class="num">¥ 96.8</td>
+              <td><span class="badge badge-teal">超额达标</span></td>
+              <td>小程序自提订单占比达 31%，增开专窗</td>
+            </tr>
+            <tr>
+              <td><strong>明湖中心店</strong></td>
+              <td>华东大区</td>
+              <td class="num"><strong>14.2 万</strong></td>
+              <td><span class="mini-prog"><span class="mini-track"><span class="mini-fill" style="width:100%"></span></span><strong class="num" style="color:var(--teal)">115%</strong></span></td>
+              <td class="num">¥ 92.5</td>
+              <td><span class="badge badge-teal">超额达标</span></td>
+              <td>会员日复购转化率居全区第一</td>
+            </tr>
+            <tr>
+              <td><strong>松风里社区店</strong></td>
+              <td>华东大区</td>
+              <td class="num"><strong>4.8 万</strong></td>
+              <td><span class="mini-prog"><span class="mini-track"><span class="mini-fill bad" style="width:76%"></span></span><strong class="num" style="color:var(--primary)">76%</strong></span></td>
+              <td class="num">¥ 79.4</td>
+              <td><span class="badge badge-danger">缺货预警</span></td>
+              <td>燕麦脆与四件套余量不足，区域仓已发车</td>
+            </tr>
+            <tr>
+              <td><strong>锦苑生活馆</strong></td>
+              <td>华北大区</td>
+              <td class="num"><strong>5.2 万</strong></td>
+              <td><span class="mini-prog"><span class="mini-track"><span class="mini-fill bad" style="width:78%"></span></span><strong class="num" style="color:var(--primary)">78%</strong></span></td>
+              <td class="num">¥ 82.0</td>
+              <td><span class="badge badge-danger">缺货预警</span></td>
+              <td>山茶礼盒售罄，16:00 城配车二次补齐</td>
+            </tr>
+            <tr>
+              <td><strong>清河湾商场店</strong></td>
+              <td>华中大区</td>
+              <td class="num"><strong>3.9 万</strong></td>
+              <td><span class="mini-prog"><span class="mini-track"><span class="mini-fill bad" style="width:72%"></span></span><strong class="num" style="color:var(--primary)">72%</strong></span></td>
+              <td class="num">¥ 74.6</td>
+              <td><span class="badge badge-danger">缺货预警</span></td>
+              <td>短保鲜食午间售罄，已加单夜间烘烤配额</td>
+            </tr>
+            <tr>
+              <td><strong>兰亭汇广场店</strong></td>
+              <td>西南大区</td>
+              <td class="num"><strong>6.4 万</strong></td>
+              <td><span class="mini-prog"><span class="mini-track"><span class="mini-fill warn" style="width:91%"></span></span><strong class="num" style="color:var(--ochre)">91%</strong></span></td>
+              <td class="num">¥ 86.1</td>
+              <td><span class="badge badge-ochre">午后冲刺</span></td>
+              <td>已开启 18:00 晚间满减券定向推送</td>
+            </tr>
+            <tr>
+              <td><strong>星河里生活馆</strong></td>
+              <td>华北大区</td>
+              <td class="num"><strong>12.9 万</strong></td>
+              <td><span class="mini-prog"><span class="mini-track"><span class="mini-fill" style="width:100%"></span></span><strong class="num" style="color:var(--teal)">112%</strong></span></td>
+              <td class="num">¥ 98.3</td>
+              <td><span class="badge badge-teal">超额达标</span></td>
+              <td>巡店陈列与试吃动线抽检满分通过</td>
+            </tr>
+            <tr>
+              <td><strong>梧桐岸精选店</strong></td>
+              <td>华中大区</td>
+              <td class="num"><strong>5.6 万</strong></td>
+              <td><span class="mini-prog"><span class="mini-track"><span class="mini-fill warn" style="width:88%"></span></span><strong class="num" style="color:var(--ochre)">88%</strong></span></td>
+              <td class="num">¥ 81.2</td>
+              <td><span class="badge badge-ochre">午后冲刺</span></td>
+              <td>即时配送运力偏紧，已加派 2 名拣货员</td>
+            </tr>
+            <tr>
+              <td><strong>南岸步道店</strong></td>
+              <td>华南大区</td>
+              <td class="num"><strong>11.8 万</strong></td>
+              <td><span class="mini-prog"><span class="mini-track"><span class="mini-fill" style="width:100%"></span></span><strong class="num" style="color:var(--teal)">109%</strong></span></td>
+              <td class="num">¥ 91.7</td>
+              <td><span class="badge badge-teal">超额达标</span></td>
+              <td>冷萃茶饮组合连带率提升至 28.4%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding-top:12px;margin-top:auto;border-top:1px solid var(--border);color:var(--muted);font-size:16px">
+        <span>在营 128 家：超额/达标 <strong class="num" style="color:var(--teal)">104</strong> · 待冲刺 <strong class="num" style="color:var(--ochre)">19</strong> · 缺货预警 <strong class="num" style="color:var(--danger)">5</strong></span>
+        <span>全国零售营运督导中心 · 值班督导：许砚书</span>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

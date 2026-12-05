@@ -38,19 +38,19 @@
 
 ![演示：一句话 → 三个方向 → 挑一个做全套 → 点一下改](assets/demo.gif)
 
-| 100 套全品类模板库（12 大分类） | v2.2 新增：数据大屏 · 简历 · 单据证书 |
+| 全品类模板库（持续更新，现已 112 套） | v2.2 新增：数据大屏 · 简历 · 单据证书 |
 | :---: | :---: |
-| ![100 套全品类模板库](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/templates-100.jpg) | ![v2.2 新增三大类型：数据大屏、简历、单据证书](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/new-kinds.jpg) |
+| ![全品类模板库（现已 112 套）](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/templates-100.jpg) | ![v2.2 新增三大类型：数据大屏、简历、单据证书](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/new-kinds.jpg) |
 
-| 46 套风格墙（深浅双全 · 一键试穿） | 122 个真实可交互组件库 |
+| 风格墙（深浅双全 · 一键试穿，现已 50 套） | 真实可交互组件库（现已 132 个） |
 | :---: | :---: |
-| ![46 套风格墙](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/styles-46.jpg) | ![122 个可交互组件库](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/components-122.jpg) |
+| ![风格墙（现已 50 套）](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/styles-46.jpg) | ![可交互组件库（现已 132 个）](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/components-122.jpg) |
 
 | 一键试穿整套主题 + 多屏连线 | 一键导出 6 屏全套作品展示图 |
 | :---: | :---: |
 | ![一键试穿整套主题](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/try-style.jpg) | ![一键导出全套展示图](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/showcase.jpg) |
 
-> 图中示例设计由 AI 生成。
+> 图中示例设计由 AI 生成；市场合集截自早期版本，最新数量以标题为准。
 
 ---
 
@@ -78,7 +78,7 @@
 - **全链路 Token 大瘦身（升级即生效，不改默认开关）**：13 个内置工具定义压缩 **49.0%**（11,816 → 6,029 字符，标准模式与设计模式每轮均受益）；`SKILL.md` 拆为两层按需加载，主文件压缩 **65.1%**（19,170 → 6,697 字符，细则拆入 `references/craft.md`、`workflow-extra.md`、`homeassistant.md`）；`look_design` 默认仅截当前选中/聚焦屏、长边降至 1024px、单次最多 4 张（问题局部图最多 2 张）；`read_design_changes` 超过 4KB 返回路径摘要且二进制仅返元数据，杜绝撑爆长上下文。
 - **拖侧栏分隔条自动缩放修复**：彻底修复舞台节点切换导致 `ResizeObserver` 失联、滚轮/拖动平移误锁死「跟随宽度」状态，以及小屏设备在宽侧栏被压死 100% 的三处 Bug（嵌入式小屏自动放大至 180%，手机/小程序/邮件至 135%，大画幅与 4 屏以上维持 100% 零闪屏）。
 - **打开现有项目改 UI + React 19 源码定位**：侧栏「+」与「更多」菜单新增 **「打开现有项目」**（桌面选目录与网页手输路径均自动识别），自动区分前端热重载、微信原生小程序（截图重建再写回）、Flutter 与嵌入式工程；`picker.js` 补齐 React 19 `_debugStack` / `_debugOwner` 业务源码文件定位（自动过滤编译行号与打包 chunk，兼容 React 18 `_debugSource`）。
-- **Flutter 转代码交接 + Home Assistant 仪表盘模板**：转代码面板与 `handoff_design` 原生支持 **Flutter（Dart）**（识别 `pubspec.yaml`、`ThemeData`/`ColorScheme` 映射、离网 `--no-web-resources-cdn` Flutter Web 与模拟器截图验收）；公共设计市场同步上架 **6 套 Home Assistant 标杆模板**（全屋中控屏、能源储能、手机随身控、86 盒方屏、户型图总控、NAS 与软路由监控，模板库 106 → 112）并配套 `references/homeassistant.md`。
+- **Flutter 转代码交接 + Home Assistant 仪表盘模板**：转代码面板与 `handoff_design` 原生支持 **Flutter（Dart）**（识别 `pubspec.yaml`、`ThemeData`/`ColorScheme` 映射、离网 `--no-web-resources-cdn` Flutter Web 与模拟器截图验收）；公共设计市场同步上架 **6 套 Home Assistant 标杆模板**（全屋中控屏、能源储能、手机随身控、86 盒方屏、户型图总控、NAS 与软路由监控，模板库新增 6 套、增至 112）并配套 `references/homeassistant.md`。
 
 ---
 
@@ -100,7 +100,7 @@
 <details>
 <summary><b>1. 设计工作台支持哪些设计类型和代码框架？</b></summary>
 
-支持 **14 种设计载体**：网页（Web）、手机 App、微信小程序、桌面软件（macOS / Windows）、平板、海报、幻灯片（PPT）、邮件、简历（A4）、单据与证书、数据大屏（1920×1080）、路线图与导图（思维导图 / 申报书技术路线图 / 架构图）、DSH 插件界面外壳、嵌入式小屏。代码交付支持 **React、Vue、Next.js、Flutter、纯 HTML、uni-app、原生微信小程序、LVGL (C) 和 Qt Quick / QML**。
+支持 **14 种设计载体**（另支持自定义外壳 `framed`）：网页（Web）、手机 App、微信小程序、桌面软件（macOS / Windows）、平板、海报、幻灯片（PPT）、邮件、简历（A4）、单据与证书、数据大屏（1920×1080）、路线图与导图（思维导图 / 申报书技术路线图 / 架构图）、DSH 插件界面外壳、嵌入式小屏。代码交付支持 **React、Vue、Next.js、Flutter、纯 HTML、uni-app、原生微信小程序、LVGL (C) 和 Qt Quick / QML**。
 </details>
 
 <details>

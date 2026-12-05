@@ -1,0 +1,26 @@
+:root {
+  --bg: #F3EFE6;
+  --surface: #FFFFFF;
+  --surface-tint: #FAF7F1;
+  --header-bg: #1D2126;
+  --border: #E0D7C8;
+  --border-strong: #CBBFA9;
+
+  --ink: #1A1D21;
+  --ink-sub: #454C55;
+  --muted: #5A626D;
+
+  --primary: #B5371E;
+  --primary-soft: #FDF2EE;
+  --teal: #1B6B63;
+  --teal-soft: #E4F3F1;
+  --ochre: #8F5A0D;
+  --ochre-bar: #C98620;
+  --ochre-soft: #FBF1DF;
+  --slate-bar: #3B495E;
+  --danger: #B91C1C;
+  --danger-soft: #FEEAEA;
+
+  --font-sans: "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "SF Mono", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", ui-monospace, monospace;
+}

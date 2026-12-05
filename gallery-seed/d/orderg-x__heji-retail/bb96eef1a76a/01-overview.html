@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="dsh-design" content="bigscreen">
+<title>经营总览 · 禾集百货连锁大屏</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="screen.css">
+</head>
+<body>
+<div class="board">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">禾</span>
+      <span class="brand-name">禾集百货</span>
+      <span class="brand-div">全国连锁经营驾驶舱</span>
+    </div>
+    <nav class="tabs" aria-label="零售视图切换">
+      <a class="tab active" href="01-overview.html">经营总览</a>
+      <a class="tab" href="02-merchandise.html">品类会员</a>
+      <a class="tab" href="03-stores.html">门店督导</a>
+    </nav>
+    <div class="top-right">
+      <span class="store-badge">在营 128 家直营店</span>
+      <span class="clock num">2026-12-01 14:30:00</span>
+    </div>
+  </header>
+
+  <section class="kpi-row">
+    <div class="kpi-card">
+      <div class="kpi-top">
+        <span>今日全渠道销售额（GMV）</span>
+        <span class="badge badge-red">达成 105.3%</span>
+      </div>
+      <div class="kpi-main">
+        <span class="kpi-val num" style="color:var(--primary)">684.2<span class="kpi-unit">万元</span></span>
+        <span style="color:var(--teal);font-size:16px;font-weight:700">▲ +11.4% 环比</span>
+      </div>
+    </div>
+    <div class="kpi-card teal">
+      <div class="kpi-top">
+        <span>今日成交总笔数</span>
+        <span class="badge badge-teal">客单价 ¥89.0</span>
+      </div>
+      <div class="kpi-main">
+        <span class="kpi-val num">76,840<span class="kpi-unit">笔</span></span>
+        <span style="color:var(--teal);font-size:16px;font-weight:700">▲ +8.2% 环比</span>
+      </div>
+    </div>
+    <div class="kpi-card ochre">
+      <div class="kpi-top">
+        <span>日目标达成门店</span>
+        <span class="badge badge-ochre">达标率 81.3%</span>
+      </div>
+      <div class="kpi-main">
+        <span class="kpi-val num">104<span class="kpi-unit">/ 128 家</span></span>
+        <span style="color:var(--muted);font-size:16px">待冲刺 19 家</span>
+      </div>
+    </div>
+    <div class="kpi-card ink">
+      <div class="kpi-top">
+        <span>会员销售占比</span>
+        <span class="badge badge-teal">复购 49,792 笔</span>
+      </div>
+      <div class="kpi-main">
+        <span class="kpi-val num" style="color:var(--teal)">64.8<span class="kpi-unit">%</span></span>
+        <span style="color:var(--ink-sub);font-size:16px">会员贡献 443.4 万</span>
+      </div>
+    </div>
+  </section>
+
+  <main class="body-3col">
+    <div class="col-stack-2">
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">五大区销售贡献</h2>
+          <span class="card-sub num">合计 684.2 万</span>
+        </div>
+        <div class="rank-list">
+          <div class="rank-item">
+            <div class="rank-row">
+              <span><span class="rank-idx">1</span>华东大区（42 店）</span>
+              <span class="num"><strong style="color:var(--primary)">246.3 万</strong> · 36.0%</span>
+            </div>
+            <div class="bar-bg"><div class="bar-val" style="width:96%"></div></div>
+          </div>
+          <div class="rank-item">
+            <div class="rank-row">
+              <span><span class="rank-idx">2</span>华南大区（31 店）</span>
+              <span class="num"><strong style="color:var(--primary)">164.2 万</strong> · 24.0%</span>
+            </div>
+            <div class="bar-bg"><div class="bar-val" style="width:66%"></div></div>
+          </div>
+          <div class="rank-item">
+            <div class="rank-row">
+              <span><span class="rank-idx teal">3</span>华北大区（24 店）</span>
+              <span class="num"><strong>129.8 万</strong> · 19.0%</span>
+            </div>
+            <div class="bar-bg"><div class="bar-val teal" style="width:53%"></div></div>
+          </div>
+          <div class="rank-item">
+            <div class="rank-row">
+              <span><span class="rank-idx teal">4</span>西南大区（18 店）</span>
+              <span class="num"><strong>88.9 万</strong> · 13.0%</span>
+            </div>
+            <div class="bar-bg"><div class="bar-val ochre" style="width:37%"></div></div>
+          </div>
+          <div class="rank-item">
+            <div class="rank-row">
+              <span><span class="rank-idx teal">5</span>华中大区（13 店）</span>
+              <span class="num"><strong>55.0 万</strong> · 8.0%</span>
+            </div>
+            <div class="bar-bg"><div class="bar-val slate" style="width:24%"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title teal">全渠道销售结构</h2>
+          <span class="card-sub">三端融合</span>
+        </div>
+        <div class="donut-grid">
+          <svg width="166" height="166" viewBox="0 0 182 182" aria-label="销售渠道占比环图">
+            <circle cx="91" cy="91" r="66" fill="none" stroke="#EDE6DA" stroke-width="22"/>
+            <circle cx="91" cy="91" r="66" fill="none" stroke="#B5371E" stroke-width="22" stroke-dasharray="257.1 157.6" stroke-dashoffset="103.7"/>
+            <circle cx="91" cy="91" r="66" fill="none" stroke="#1B6B63" stroke-width="22" stroke-dasharray="95.4 319.3" stroke-dashoffset="-153.4"/>
+            <circle cx="91" cy="91" r="66" fill="none" stroke="#C98620" stroke-width="22" stroke-dasharray="62.2 352.5" stroke-dashoffset="-248.8"/>
+            <text x="91" y="86" text-anchor="middle" fill="#1A1D21" font-size="26" font-weight="800" font-family="SF Mono, Menlo, monospace">684.2</text>
+            <text x="91" y="110" text-anchor="middle" fill="#5A626D" font-size="15">万元 GMV</text>
+          </svg>
+          <div class="legend-stack">
+            <div class="legend-item">
+              <span>门店收银</span>
+              <strong class="num" style="color:var(--primary)">62% · 424.2万</strong>
+            </div>
+            <div class="legend-item teal">
+              <span>线上自提</span>
+              <strong class="num" style="color:var(--teal)">23% · 157.4万</strong>
+            </div>
+            <div class="legend-item ochre">
+              <span>即时配送</span>
+              <strong class="num" style="color:var(--ochre)">15% · 102.6万</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-center-2">
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">今日分时销售额与进店客流走势</h2>
+          <span class="card-sub">柱：销售额（万元） · 线：进店客流（千人次）</span>
+        </div>
+        <div style="flex:1;display:flex;align-items:center;justify-content:center">
+          <svg width="860" height="390" viewBox="0 0 860 390" aria-label="9时至21时销售额与客流双轴趋势图">
+            <line x1="64" y1="36" x2="796" y2="36" stroke="#EAE2D3" stroke-dasharray="4 4"/>
+            <line x1="64" y1="110" x2="796" y2="110" stroke="#EAE2D3" stroke-dasharray="4 4"/>
+            <line x1="64" y1="184" x2="796" y2="184" stroke="#EAE2D3" stroke-dasharray="4 4"/>
+            <line x1="64" y1="258" x2="796" y2="258" stroke="#EAE2D3" stroke-dasharray="4 4"/>
+            <line x1="64" y1="332" x2="796" y2="332" stroke="#CBBFA9" stroke-width="1.5"/>
+
+            <text x="54" y="41" text-anchor="end" fill="#5A626D" font-size="15">90万</text>
+            <text x="54" y="115" text-anchor="end" fill="#5A626D" font-size="15">68万</text>
+            <text x="54" y="189" text-anchor="end" fill="#5A626D" font-size="15">45万</text>
+            <text x="54" y="263" text-anchor="end" fill="#5A626D" font-size="15">23万</text>
+            <text x="54" y="337" text-anchor="end" fill="#5A626D" font-size="15">0</text>
+
+            <text x="806" y="41" fill="#1B6B63" font-size="15">16k</text>
+            <text x="806" y="115" fill="#1B6B63" font-size="15">12k</text>
+            <text x="806" y="189" fill="#1B6B63" font-size="15">8k</text>
+            <text x="806" y="263" fill="#1B6B63" font-size="15">4k</text>
+
+            <rect x="86" y="246" width="38" height="86" rx="4" fill="#E39D8E"/>
+            <rect x="148" y="198" width="38" height="134" rx="4" fill="#D87D6A"/>
+            <rect x="210" y="138" width="38" height="194" rx="4" fill="#C4452B"/>
+            <rect x="272" y="88" width="38" height="244" rx="4" fill="#C4452B"/>
+            <rect x="334" y="124" width="38" height="208" rx="4" fill="#D87D6A"/>
+            <rect x="396" y="142" width="38" height="190" rx="4" fill="#C4452B"/>
+            <rect x="458" y="176" width="38" height="156" rx="4" fill="#E3C7B8" stroke="#C4452B" stroke-dasharray="4 3"/>
+            <rect x="520" y="132" width="38" height="200" rx="4" fill="#E3C7B8" stroke="#C4452B" stroke-dasharray="4 3"/>
+            <rect x="582" y="76" width="38" height="256" rx="4" fill="#E3C7B8" stroke="#C4452B" stroke-dasharray="4 3"/>
+            <rect x="644" y="64" width="38" height="268" rx="4" fill="#E3C7B8" stroke="#C4452B" stroke-dasharray="4 3"/>
+            <rect x="706" y="128" width="38" height="204" rx="4" fill="#E3C7B8" stroke="#C4452B" stroke-dasharray="4 3"/>
+
+            <polyline points="105,236 167,182 229,122 291,72 353,112 415,126" fill="none" stroke="#1B6B63" stroke-width="3.5" stroke-linejoin="round"/>
+            <polyline points="415,126 477,158 539,114 601,62 663,50 725,118" fill="none" stroke="#1B6B63" stroke-width="3" stroke-dasharray="7 5"/>
+            <circle cx="291" cy="72" r="6" fill="#1B6B63" stroke="#FFFFFF" stroke-width="2"/>
+            <circle cx="415" cy="126" r="7" fill="#C4452B" stroke="#FFFFFF" stroke-width="2.5"/>
+            <rect x="218" y="28" width="146" height="30" rx="5" fill="#1D2126"/>
+            <text x="291" y="48" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="700">午峰 74.6万 · 14.1k</text>
+            <rect x="356" y="80" width="118" height="28" rx="5" fill="#FCECE8" stroke="#C4452B"/>
+            <text x="415" y="99" text-anchor="middle" fill="#C4452B" font-size="14" font-weight="700">当前 14时</text>
+            <text x="663" y="34" text-anchor="middle" fill="#1B6B63" font-size="14" font-weight="700">预测晚峰 81.5万</text>
+
+            <text x="105" y="362" text-anchor="middle" fill="#5A626D" font-size="15">09时</text>
+            <text x="167" y="362" text-anchor="middle" fill="#5A626D" font-size="15">10时</text>
+            <text x="229" y="362" text-anchor="middle" fill="#5A626D" font-size="15">11时</text>
+            <text x="291" y="362" text-anchor="middle" fill="#1A1D21" font-size="15" font-weight="700">12时</text>
+            <text x="353" y="362" text-anchor="middle" fill="#5A626D" font-size="15">13时</text>
+            <text x="415" y="362" text-anchor="middle" fill="#C4452B" font-size="15" font-weight="700">14时</text>
+            <text x="477" y="362" text-anchor="middle" fill="#5A626D" font-size="15">15时</text>
+            <text x="539" y="362" text-anchor="middle" fill="#5A626D" font-size="15">17时</text>
+            <text x="601" y="362" text-anchor="middle" fill="#5A626D" font-size="15">18时</text>
+            <text x="663" y="362" text-anchor="middle" fill="#1B6B63" font-size="15" font-weight="700">19时</text>
+            <text x="725" y="362" text-anchor="middle" fill="#5A626D" font-size="15">21时</text>
+          </svg>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title teal">明星自有商品实时动销 Top 5</h2>
+          <span class="card-sub">当日累计销量与毛利率</span>
+        </div>
+        <div class="sku-grid">
+          <div class="sku-card">
+            <span class="sku-rank num">TOP 01</span>
+            <div class="sku-name">鲜烘燕麦脆礼盒</div>
+            <div class="sku-num num">4,820 件</div>
+            <span class="badge badge-teal">毛利 38.4%</span>
+          </div>
+          <div class="sku-card">
+            <span class="sku-rank num">TOP 02</span>
+            <div class="sku-name">山茶洗护双支装</div>
+            <div class="sku-num num">3,640 件</div>
+            <span class="badge badge-teal">毛利 42.1%</span>
+          </div>
+          <div class="sku-card">
+            <span class="sku-rank num">TOP 03</span>
+            <div class="sku-name">磨毛棉四件套</div>
+            <div class="sku-num num">2,190 件</div>
+            <span class="badge badge-red">毛利 44.6%</span>
+          </div>
+          <div class="sku-card">
+            <span class="sku-rank num">TOP 04</span>
+            <div class="sku-name">冷萃乌龙原叶茶</div>
+            <div class="sku-num num">6,410 瓶</div>
+            <span class="badge badge-ochre">毛利 33.2%</span>
+          </div>
+          <div class="sku-card">
+            <span class="sku-rank num">TOP 05</span>
+            <div class="sku-name">轻暖白鹅绒冬被</div>
+            <div class="sku-num num">1,120 床</div>
+            <span class="badge badge-red">毛利 46.8%</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-stack-2">
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">单店销售业绩 Top 6</h2>
+          <span class="card-sub">单位：万元</span>
+        </div>
+        <div class="rank-list">
+          <div class="rank-item">
+            <div class="rank-row">
+              <span><span class="rank-idx">1</span>云溪旗舰店（华东）</span>
+              <span class="num"><strong style="color:var(--primary)">18.6 万</strong> · 124%</span>
+            </div>
+            <div class="bar-bg"><div class="bar-val" style="width:96%"></div></div>
+          </div>
+          <div class="rank-item">
+            <div class="rank-row">
+              <span><span class="rank-idx">2</span>青石广场店（华南）</span>
+              <span class="num"><strong style="color:var(--primary)">15.4 万</strong> · 118%</span>
+            </div>
+            <div class="bar-bg"><div class="bar-val" style="width:82%"></div></div>
+          </div>
+          <div class="rank-item">
+            <div class="rank-row">
+              <span><span class="rank-idx">3</span>明湖中心店（华东）</span>
+              <span class="num"><strong style="color:var(--primary)">14.2 万</strong> · 115%</span>
+            </div>
+            <div class="bar-bg"><div class="bar-val" style="width:76%"></div></div>
+          </div>
+          <div class="rank-item">
+            <div class="rank-row">
+              <span><span class="rank-idx teal">4</span>星河里生活馆（华北）</span>
+              <span class="num"><strong>12.9 万</strong> · 112%</span>
+            </div>
+            <div class="bar-bg"><div class="bar-val teal" style="width:69%"></div></div>
+          </div>
+          <div class="rank-item">
+            <div class="rank-row">
+              <span><span class="rank-idx teal">5</span>南岸步道店（华南）</span>
+              <span class="num"><strong>11.8 万</strong> · 109%</span>
+            </div>
+            <div class="bar-bg"><div class="bar-val teal" style="width:63%"></div></div>
+          </div>
+          <div class="rank-item">
+            <div class="rank-row">
+              <span><span class="rank-idx teal">6</span>翠庭荟精选店（西南）</span>
+              <span class="num"><strong>10.7 万</strong> · 106%</span>
+            </div>
+            <div class="bar-bg"><div class="bar-val ochre" style="width:57%"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title teal">经营健康度指标</h2>
+          <span class="card-sub">供应链与毛利</span>
+        </div>
+        <div class="health-grid">
+          <div class="health-tile">
+            <span style="color:var(--muted)">综合毛利率</span>
+            <span class="health-val num" style="color:var(--teal)">34.6%</span>
+            <span style="color:var(--teal);font-size:16px">▲ +0.9 pct</span>
+          </div>
+          <div class="health-tile">
+            <span style="color:var(--muted)">库存周转天数</span>
+            <span class="health-val num">26.4 天</span>
+            <span style="color:var(--teal);font-size:16px">优于基准 30 天</span>
+          </div>
+          <div class="health-tile">
+            <span style="color:var(--muted)">核心单品缺货率</span>
+            <span class="health-val num" style="color:var(--primary)">1.2%</span>
+            <span style="color:var(--ochre);font-size:16px">5 店补货预警</span>
+          </div>
+          <div class="health-tile">
+            <span style="color:var(--muted)">坪效（日均）</span>
+            <span class="health-val num" style="color:var(--ochre)">¥ 148</span>
+            <span style="color:var(--muted);font-size:16px">元 / ㎡ · 日</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</body>
+</html>

@@ -1,6 +1,6 @@
 /**
  * 插件自带的离线种子（gallery-seed/）：断网、没有缓存目录时，设计库市场显示它；
- * 每种类型一套模板能「用这个开始」（文件、截图都核对得上），20 张风格卡都在，封面都在，都过落地检查
+ * 每种类型一套模板能「用这个开始」（文件、截图都核对得上），内置 20 张及社区风格卡都在，封面都在，都过落地检查
  *   node test/test-gallery-seed.mjs
  */
 import fs from 'node:fs'
@@ -26,15 +26,14 @@ try {
   check('种子不超过 2MB', size(seedDir) <= 2 * 1024 * 1024, `${size(seedDir)}`)
 
   // 断网、没有签名钥匙、没有缓存：只能用种子
-  const market = createMarket({ cacheDir: path.join(tmp, 'cache'), stateDir: path.join(tmp, 'state'), version: '0.11.0', registries: [], keys: [], seedDir, online: () => false })
+  const market = createMarket({ cacheDir: path.join(tmp, 'cache'), stateDir: path.join(tmp, 'state'), version: pkg.version, registries: [], keys: [], seedDir, online: () => false })
   const v = market.view()
   check('断网没缓存：显示种子', v.source === 'seed', v.source)
   const kinds = v.designs.map((e) => e.kind).sort()
-  // 图表（diagram，0.20.0）、DSH 插件（dshplugin）、嵌入式屏幕（embedded）是新加的类型，设计市场还没有这几类模板：市场收了以后重做种子，再把例外去掉
-  // 简历（resume）、单据证书（document）、数据大屏（bigscreen）：2.2 新加，市场收了开源改写的模板以后重做种子再去掉
-  const NOT_YET = ['diagram', 'dshplugin', 'framed', 'embedded', 'resume', 'document', 'bigscreen']
+  // 图表（diagram）、DSH 插件（dshplugin）、带壳预览（framed）：设计市场还没有这几类模板，市场收了以后重做种子再去掉
+  const NOT_YET = ['diagram', 'dshplugin', 'framed']
   check('每种类型一套模板（市场还没有的新类型除外）', JSON.stringify(kinds) === JSON.stringify(KINDS.filter((k) => !NOT_YET.includes(k)).sort()), JSON.stringify(kinds))
-  check('20 张风格卡都在', v.styles.length === STYLE_IDS.length && STYLE_IDS.every((id) => v.styles.some((s) => s.style && s.id.endsWith(`__${id}`))), `${v.styles.length}`)
+  check('20 张内置风格卡及社区风格卡都在', v.styles.length > STYLE_IDS.length && STYLE_IDS.every((id) => v.styles.some((s) => s.style && s.id.endsWith(`__${id}`))), `${v.styles.length}`)
   check('每套都有封面', v.designs.every((e) => e.thumb && market.thumbFile(e.id)))
   check('空白页那排有精选的', v.designs.some((e) => e.featured))
   for (const e of v.designs) {

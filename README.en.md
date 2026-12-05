@@ -38,19 +38,19 @@ Describe what you want and watch **web pages, mobile apps, WeChat mini programs,
 
 ![Demo: one sentence → three directions → pick one for the full set → click to edit](assets/demo.gif)
 
-| 100 Templates Library (12 Categories) | v2.2 New Kinds: Dashboard · Resume · Forms & Certs |
+| All-category Template Library (kept growing, 112 now) | v2.2 New Kinds: Dashboard · Resume · Forms & Certs |
 | :---: | :---: |
-| ![100 Templates Library](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/templates-100.jpg) | ![Dashboard, Resume, Forms & Certificates](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/new-kinds.jpg) |
+| ![All-category template library (112 now)](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/templates-100.jpg) | ![Dashboard, Resume, Forms & Certificates](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/new-kinds.jpg) |
 
-| 46-Card Style Wall (Light & Dark · Try-on) | 122 Live Interactive Components |
+| Style Wall (Light & Dark · Try-on, 50 now) | Live Interactive Component Library (132 now) |
 | :---: | :---: |
-| ![46-Card Style Wall](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/styles-46.jpg) | ![122 Interactive Components](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/components-122.jpg) |
+| ![Style wall (50 now)](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/styles-46.jpg) | ![Interactive component library (132 now)](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/components-122.jpg) |
 
 | One-Click Theme Try-on & Prototype Flows | Exported 6-Screen Presentation Showcase |
 | :---: | :---: |
 | ![One-Click Theme Try-on](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/try-style.jpg) | ![Exported 6-Screen Showcase](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/showcase.jpg) |
 
-> Sample designs shown are AI-generated.
+> Sample designs shown are AI-generated; gallery collage shots are from an earlier release, with current counts noted above.
 
 ---
 
@@ -78,7 +78,7 @@ Describe what you want and watch **web pages, mobile apps, WeChat mini programs,
 - **End-to-End Token Diet (instant on upgrade, no config change needed)**: All 13 registered tool schemas slimmed by **49.0%** (11,816 → 6,029 chars, cutting per-turn overhead in both Standard and Design modes); `SKILL.md` split into a two-layer progressive loader (**-65.1%**, 19,170 → 6,697 chars, with modular `references/craft.md`, `workflow-extra.md`, `homeassistant.md`); `look_design` now defaults to the selected/focused screen, caps screenshots at 1024px long edge & max 4 shots (2 issue crops); `read_design_changes` summarizes >4KB text and sends metadata only for binaries.
 - **Sidebar Drag Auto-Zoom Fixes**: Resolved 3 real bugs when resizing the DSH sidebar divider — `ResizeObserver` detachment across stage render branches, wheel/drag panning permanently locking width-follow, and small viewports capped at 100% in wide sidebars (embedded screens now scale up to 180%, phone/mini-program/email up to 135%, desktop/web & >4 screens stay at 100% with zero flicker).
 - **Open Existing Project + React 19 Source Locator**: Added **Open existing project** in both `+` and `More` menus (desktop picker & web path input) with automatic routing for web dev servers, native WeChat Mini Programs (screenshot-rebuild & write-back), Flutter, and embedded HMI projects; `picker.js` now resolves React 19 business source files via `_debugStack` / `_debugOwner` while filtering bundled chunks and preserving React 18 `_debugSource`.
-- **Flutter Code Handoff + Home Assistant Dashboards**: `handoff_design` and the Handoff panel now natively support **Flutter (Dart)** (`pubspec.yaml` detection, `ThemeData`/`ColorScheme`/`TextTheme` mapping, offline `--no-web-resources-cdn` Flutter Web & simulator screenshot checks); published **6 Home Assistant dashboard templates** (Wall Hub, Energy & Battery, Mobile Companion, 86-Box Panel, Floorplan, Homelab & NAS Monitor; 106 → 112 templates) plus `references/homeassistant.md`.
+- **Flutter Code Handoff + Home Assistant Dashboards**: `handoff_design` and the Handoff panel now natively support **Flutter (Dart)** (`pubspec.yaml` detection, `ThemeData`/`ColorScheme`/`TextTheme` mapping, offline `--no-web-resources-cdn` Flutter Web & simulator screenshot checks); published **6 Home Assistant dashboard templates** (Wall Hub, Energy & Battery, Mobile Companion, 86-Box Panel, Floorplan, Homelab & NAS Monitor; 6 new templates, 112 in all) plus `references/homeassistant.md`.
 
 ---
 
@@ -100,7 +100,7 @@ Describe what you want and watch **web pages, mobile apps, WeChat mini programs,
 <details>
 <summary><b>1. Which design targets and code frameworks are supported?</b></summary>
 
-14 targets: Web, Mobile App, WeChat Mini Program, Desktop App (macOS/Windows), Tablet, Poster, Slides (PPT), Email, Resume (A4), Forms & Certificates, Data Dashboard (1920×1080), Diagrams & Roadmaps (mind map, technical roadmap, architecture diagram), DSH Plugin UI shells, and Embedded Displays. Code handoff supports **React, Vue, Next.js, Flutter, plain HTML, uni-app, native WeChat Mini Program, LVGL (C), and Qt Quick / QML**.
+14 targets (plus custom `framed` shells): Web, Mobile App, WeChat Mini Program, Desktop App (macOS/Windows), Tablet, Poster, Slides (PPT), Email, Resume (A4), Forms & Certificates, Data Dashboard (1920×1080), Diagrams & Roadmaps (mind map, technical roadmap, architecture diagram), DSH Plugin UI shells, and Embedded Displays. Code handoff supports **React, Vue, Next.js, Flutter, plain HTML, uni-app, native WeChat Mini Program, LVGL (C), and Qt Quick / QML**.
 </details>
 
 <details>

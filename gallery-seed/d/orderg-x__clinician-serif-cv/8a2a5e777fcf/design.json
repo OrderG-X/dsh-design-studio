@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "type": "template",
+  "title": {
+    "zh": "临床医师稳重宋体简历",
+    "en": "Attending Physician Serif Resume"
+  },
+  "description": {
+    "zh": "传统行业稳重宋体 A4 简历与求职信套组：居中端庄抬头、通栏细线分隔与左侧宋体节标题，完整呈现临床履历、科研论文与执业资质，附同风格求职信",
+    "en": "Formal serif A4 resume and cover letter for a clinical physician: centered header, horizontal rules, side serif headings, and matching letter"
+  },
+  "kind": "resume",
+  "screens": [
+    {
+      "file": "resume-1.html",
+      "title": {
+        "zh": "简历第一页",
+        "en": "Resume Page 1"
+      }
+    },
+    {
+      "file": "resume-2.html",
+      "title": {
+        "zh": "简历第二页与学术成果",
+        "en": "Resume Page 2 & Academic"
+      }
+    },
+    {
+      "file": "cover-letter.html",
+      "title": {
+        "zh": "求职信",
+        "en": "Cover Letter"
+      }
+    }
+  ],
+  "style": "editorial",
+  "categories": ["health", "business"],
+  "tags": ["profile", "article", "report", "detail"],
+  "lang": "zh",
+  "license": "MIT",
+  "derivedFrom": "https://github.com/AmruthPillai/Reactive-Resume",
+  "assets": [
+    { "path": "assets/avatar-shen.svg", "source": "self" },
+    { "path": "assets/sign-shen.svg", "source": "self" }
+  ],
+  "author": {
+    "login": "orderg-x",
+    "id": 271418316
+  },
+  "ai": {
+    "generated": true,
+    "tool": "gemini-4-neon"
+  }
+}

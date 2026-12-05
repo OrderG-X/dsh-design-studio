@@ -1,0 +1,22 @@
+:root {
+  --page-w: 794px;
+  --page-h: 1123px;
+
+  --c-paper: #ffffff;
+  --c-primary: #1c403a;
+  --c-primary-tint: #f4f7f6;
+  --c-ink: #1e2321;
+  --c-ink-soft: #485450;
+  --c-rule: #bcc8c4;
+  --c-rule-light: #dce3e0;
+
+  --font-serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
+  --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --fs-name: 31px;
+  --fs-sec: 15px;
+  --fs-item: 13.5px;
+  --fs-body: 12.2px;
+  --fs-meta: 11.4px;
+  --lh-body: 1.58;
+}

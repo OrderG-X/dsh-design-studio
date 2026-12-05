@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="dsh-design" content="bigscreen">
+<title>品类会员 · 禾集百货连锁大屏</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="screen.css">
+</head>
+<body>
+<div class="board">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">禾</span>
+      <span class="brand-name">禾集百货</span>
+      <span class="brand-div">全国连锁经营驾驶舱</span>
+    </div>
+    <nav class="tabs" aria-label="零售视图切换">
+      <a class="tab" href="01-overview.html">经营总览</a>
+      <a class="tab active" href="02-merchandise.html">品类会员</a>
+      <a class="tab" href="03-stores.html">门店督导</a>
+    </nav>
+    <div class="top-right">
+      <span class="store-badge">在营 128 家直营店</span>
+      <span class="clock num">2026-12-01 14:30:00</span>
+    </div>
+  </header>
+
+  <section class="kpi-row">
+    <div class="kpi-card">
+      <div class="kpi-top">
+        <span>六大品类累计销售</span>
+        <span class="badge badge-red">自有品占 41%</span>
+      </div>
+      <div class="kpi-main">
+        <span class="kpi-val num" style="color:var(--primary)">684.2<span class="kpi-unit">万元</span></span>
+        <span style="color:var(--teal);font-size:16px;font-weight:700">加权毛利 34.6%</span>
+      </div>
+    </div>
+    <div class="kpi-card teal">
+      <div class="kpi-top">
+        <span>累计活跃会员总量</span>
+        <span class="badge badge-teal">本月新增 3.4 万</span>
+      </div>
+      <div class="kpi-main">
+        <span class="kpi-val num" style="color:var(--teal)">182.4<span class="kpi-unit">万人</span></span>
+        <span style="color:var(--muted);font-size:16px">黑卡 16.4 万人</span>
+      </div>
+    </div>
+    <div class="kpi-card ochre">
+      <div class="kpi-top">
+        <span>冬季暖居节领券核销率</span>
+        <span class="badge badge-ochre">带动 196 万</span>
+      </div>
+      <div class="kpi-main">
+        <span class="kpi-val num" style="color:var(--ochre)">42.6<span class="kpi-unit">%</span></span>
+        <span style="color:var(--teal);font-size:16px">▲ +4.8 pct</span>
+      </div>
+    </div>
+    <div class="kpi-card ink">
+      <div class="kpi-top">
+        <span>30 日会员复购率</span>
+        <span class="badge badge-teal">频次 2.8 次/月</span>
+      </div>
+      <div class="kpi-main">
+        <span class="kpi-val num">58.4<span class="kpi-unit">%</span></span>
+        <span style="color:var(--muted);font-size:16px">高于行业 12 pct</span>
+      </div>
+    </div>
+  </section>
+
+  <main class="merch-grid">
+    <div class="merch-col">
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">六大品类销售额与毛利率对比</h2>
+          <span class="card-sub num">总计 684.2 万元</span>
+        </div>
+        <div style="flex:1;display:flex;align-items:center;justify-content:center">
+          <svg width="960" height="304" viewBox="0 0 960 304" aria-label="六大品类销售额和毛利率对比图">
+            <line x1="66" y1="30" x2="928" y2="30" stroke="#EAE2D3" stroke-dasharray="4 4"/>
+            <line x1="66" y1="88" x2="928" y2="88" stroke="#EAE2D3" stroke-dasharray="4 4"/>
+            <line x1="66" y1="146" x2="928" y2="146" stroke="#EAE2D3" stroke-dasharray="4 4"/>
+            <line x1="66" y1="204" x2="928" y2="204" stroke="#EAE2D3" stroke-dasharray="4 4"/>
+            <line x1="66" y1="252" x2="928" y2="252" stroke="#CBBFA9" stroke-width="1.5"/>
+            <text x="56" y="35" text-anchor="end" fill="#5A626D" font-size="15">200万</text>
+            <text x="56" y="93" text-anchor="end" fill="#5A626D" font-size="15">150万</text>
+            <text x="56" y="151" text-anchor="end" fill="#5A626D" font-size="15">100万</text>
+            <text x="56" y="209" text-anchor="end" fill="#5A626D" font-size="15">50万</text>
+
+            <rect x="96" y="54" width="66" height="198" rx="4" fill="#C4452B"/>
+            <text x="129" y="44" text-anchor="middle" fill="#C4452B" font-size="16" font-weight="700">178.0万</text>
+            <text x="129" y="276" text-anchor="middle" fill="#1A1D21" font-size="16" font-weight="600">日用百货</text>
+            <text x="129" y="298" text-anchor="middle" fill="#1B6B63" font-size="14">毛利 36.2%</text>
+
+            <rect x="236" y="89" width="66" height="163" rx="4" fill="#1B6B63"/>
+            <text x="269" y="79" text-anchor="middle" fill="#1B6B63" font-size="16" font-weight="700">146.5万</text>
+            <text x="269" y="276" text-anchor="middle" fill="#1A1D21" font-size="16" font-weight="600">生鲜轻食</text>
+            <text x="269" y="298" text-anchor="middle" fill="#8F5A0D" font-size="14">毛利 26.8%</text>
+
+            <rect x="376" y="120" width="66" height="132" rx="4" fill="#C4452B"/>
+            <text x="409" y="110" text-anchor="middle" fill="#C4452B" font-size="16" font-weight="700">118.4万</text>
+            <text x="409" y="276" text-anchor="middle" fill="#1A1D21" font-size="16" font-weight="600">家居织品</text>
+            <text x="409" y="298" text-anchor="middle" fill="#1B6B63" font-size="14">毛利 41.5%</text>
+
+            <rect x="516" y="138" width="66" height="114" rx="4" fill="#C98620"/>
+            <text x="549" y="128" text-anchor="middle" fill="#8F5A0D" font-size="16" font-weight="700">102.6万</text>
+            <text x="549" y="276" text-anchor="middle" fill="#1A1D21" font-size="16" font-weight="600">零食饮品</text>
+            <text x="549" y="298" text-anchor="middle" fill="#5A626D" font-size="14">毛利 31.4%</text>
+
+            <rect x="656" y="158" width="66" height="94" rx="4" fill="#1B6B63"/>
+            <text x="689" y="148" text-anchor="middle" fill="#1B6B63" font-size="16" font-weight="700">84.2万</text>
+            <text x="689" y="276" text-anchor="middle" fill="#1A1D21" font-size="16" font-weight="600">个护香氛</text>
+            <text x="689" y="298" text-anchor="middle" fill="#1B6B63" font-size="14">毛利 39.8%</text>
+
+            <rect x="796" y="191" width="66" height="61" rx="4" fill="#3B495E"/>
+            <text x="829" y="181" text-anchor="middle" fill="#3B495E" font-size="16" font-weight="700">54.5万</text>
+            <text x="829" y="276" text-anchor="middle" fill="#1A1D21" font-size="16" font-weight="600">文创礼品</text>
+            <text x="829" y="298" text-anchor="middle" fill="#C4452B" font-size="14">毛利 44.0%</text>
+          </svg>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title teal">档期营销转化漏斗（冬季暖居节）</h2>
+          <span class="card-sub">全链路转化率监控</span>
+        </div>
+        <div style="flex:1;display:flex;align-items:center;justify-content:center">
+          <svg width="940" height="290" viewBox="0 0 940 290" aria-label="营销转化漏斗图">
+            <polygon points="80,14 640,14 596,74 124,74" fill="#1D2126"/>
+            <text x="360" y="51" text-anchor="middle" fill="#FFFFFF" font-size="18" font-weight="700">活动曝光触达 · 412,000 人次</text>
+            <text x="676" y="51" fill="#1A1D21" font-size="17" font-weight="700">100.0%</text>
+
+            <polygon points="124,84 596,84 552,144 168,144" fill="#1B6B63"/>
+            <text x="360" y="121" text-anchor="middle" fill="#FFFFFF" font-size="18" font-weight="700">领取暖居专享券 · 128,400 人</text>
+            <text x="676" y="121" fill="#1B6B63" font-size="17" font-weight="700">领券率 31.2%</text>
+
+            <polygon points="160,154 560,154 522,214 198,214" fill="#B5371E"/>
+            <text x="360" y="191" text-anchor="middle" fill="#FFFFFF" font-size="18" font-weight="700">到店 / 小程序核销 · 54,698 笔</text>
+            <text x="676" y="191" fill="#B5371E" font-size="17" font-weight="700">核销率 42.6%</text>
+
+            <polygon points="198,224 522,224 492,282 228,282" fill="#C98620"/>
+            <text x="360" y="260" text-anchor="middle" fill="#FFFFFF" font-size="18" font-weight="700">14 日复购 · 22,860 人</text>
+            <text x="676" y="260" fill="#8F5A0D" font-size="17" font-weight="700">复购率 41.8%</text>
+          </svg>
+        </div>
+      </section>
+    </div>
+
+    <div class="merch-col">
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">会员等级分布与贡献</h2>
+          <span class="card-sub num">合计 182.4 万人</span>
+        </div>
+        <div class="donut-grid" style="grid-template-columns:224px 1fr">
+          <svg width="218" height="218" viewBox="0 0 218 218" aria-label="会员等级分布环图">
+            <circle cx="109" cy="109" r="78" fill="none" stroke="#EDE6DA" stroke-width="26"/>
+            <circle cx="109" cy="109" r="78" fill="none" stroke="#3B495E" stroke-width="26" stroke-dasharray="258.5 231.6" stroke-dashoffset="122.5"/>
+            <circle cx="109" cy="109" r="78" fill="none" stroke="#C98620" stroke-width="26" stroke-dasharray="147.2 342.9" stroke-dashoffset="-136.0"/>
+            <circle cx="109" cy="109" r="78" fill="none" stroke="#C4452B" stroke-width="26" stroke-dasharray="44.1 446.0" stroke-dashoffset="-283.2"/>
+            <circle cx="109" cy="109" r="78" fill="none" stroke="#1B6B63" stroke-width="26" stroke-dasharray="40.3 449.8" stroke-dashoffset="-327.3"/>
+            <text x="109" y="102" text-anchor="middle" fill="#1A1D21" font-size="30" font-weight="800" font-family="SF Mono, Menlo, monospace">182.4</text>
+            <text x="109" y="128" text-anchor="middle" fill="#5A626D" font-size="16">万活跃会员</text>
+          </svg>
+          <div class="legend-stack">
+            <div class="legend-item slate">
+              <span>银卡会员</span>
+              <strong class="num">96.2万 · 52.7%</strong>
+            </div>
+            <div class="legend-item ochre">
+              <span>金卡会员</span>
+              <strong class="num" style="color:var(--ochre)">54.8万 · 30.0%</strong>
+            </div>
+            <div class="legend-item">
+              <span>黑卡尊享</span>
+              <strong class="num" style="color:var(--primary)">16.4万 · 9.0%</strong>
+            </div>
+            <div class="legend-item teal">
+              <span>新注册会员</span>
+              <strong class="num" style="color:var(--teal)">15.0万 · 8.3%</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title teal">分等级客单价与复购力</h2>
+          <span class="card-sub">近 30 日均值</span>
+        </div>
+        <div class="rank-list">
+          <div class="rank-item">
+            <div class="rank-row">
+              <span>黑卡尊享（客单 ¥168）</span>
+              <span class="num"><strong style="color:var(--primary)">月购 4.6 次</strong> · 留存 91%</span>
+            </div>
+            <div class="bar-bg"><div class="bar-val" style="width:91%"></div></div>
+          </div>
+          <div class="rank-item">
+            <div class="rank-row">
+              <span>金卡会员（客单 ¥114）</span>
+              <span class="num"><strong style="color:var(--ochre)">月购 3.1 次</strong> · 留存 79%</span>
+            </div>
+            <div class="bar-bg"><div class="bar-val ochre" style="width:79%"></div></div>
+          </div>
+          <div class="rank-item">
+            <div class="rank-row">
+              <span>银卡会员（客单 ¥78）</span>
+              <span class="num"><strong style="color:var(--teal)">月购 2.2 次</strong> · 留存 62%</span>
+            </div>
+            <div class="bar-bg"><div class="bar-val teal" style="width:62%"></div></div>
+          </div>
+          <div class="rank-item">
+            <div class="rank-row">
+              <span>新注册会员（客单 ¥64）</span>
+              <span class="num"><strong>首月 1.4 次</strong> · 转化 38%</span>
+            </div>
+            <div class="bar-bg"><div class="bar-val slate" style="width:38%"></div></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</body>
+</html>
