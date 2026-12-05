@@ -1,12 +1,29 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.5.0`（2026-12-05）的全部 **59** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.6.0`（2026-12-06）的全部 **60** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**59** releases from `v0.3.0` to `v2.5.0`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**60** releases from `v0.3.0` to `v2.6.0`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（9 版）：跳至 [v2.5.0](#v250)
+- **v2.x 系列**（10 版）：跳至 [v2.6.0](#v260)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
+
+---
+
+<a id="v260"></a>
+## [v2.6.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.6.0) (2026-12-06)
+
+**一条常驻顶栏平级导航、模板三步试用流与存放位置可控、排版级样式面板、微交互组件增至 157 / Unified Top Bar, 3-Step Template Trial Flow, Typography-Grade StylePanel & 157 Components**
+
+- **一条常驻顶栏平级切换 + 卡片视觉统一**：
+  - 去掉盖在画布上的全屏首页弹层与双顶栏跳动；`[当前项目]` 与 `[首页 / 素材库 / 我的]` 留在同一条 52px 顶栏平级切换（画布上毛玻璃浮顶、浏览页实底，点项目页签直接回画布），360 / 560 / 640 / 1000 宽窄屏全适配且图标清晰可见。
+  - 首页、素材库与「我的 › 设计」统一圆角卡片外框，类型、页数、时间/行业拆为小圆角标签框，扫一眼更利落；多屏封面截图失败时服务端直接回退市场封面 Buffer，彻底杜绝裂图。
+- **模板三步开始 + 试用态 + 存放位置可控**：
+  - 浏览（去「精选」角标与卡片直接安装）→ 快速预览 / 详情 → 点「用这个开始」落地；支持动态两级筛选菜单（浅/深色、行业、风格）和窄侧栏自适应两行搜索栏。
+  - 新建与模板预览均明确展示「存到：当前项目（xxx）/ 默认（DSH 设计）」，支持每套模板独立自定义目录（含桌面文件夹选择器、相对路径与 `~` 展开，路径非法留在预览不丢状态）。
+  - 用模板开始后默认进入「试用」态：首屏即带沙盒、不污染首页「最近设计」、不往聊天输入框塞提示词；在「我的 › 设计 › 试过的模板」或顶栏/通知条一键「保留」，真正改文件或让 AI 修改当前设计时自动转正。
+- **排版级 StylePanel（Wave 2）**：扩展至 27 项样式属性、5 大分组（文字 / 颜色 / 间距 / 边框与阴影 / 布局与尺寸），支持本页 `<style>` 规则改写、单行还原与选中操作条直接进入。
+- **组件库扩充至 157 个（Wave 3）**：新增 25 个 MIT 旗舰微交互与动效背景组件（132 → 157），新增 `bg`（背景）分类并补齐深浅双主题预览。
 
 ---
 
