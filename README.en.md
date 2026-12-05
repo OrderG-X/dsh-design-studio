@@ -30,7 +30,7 @@ Describe what you want and watch **web pages, mobile apps, WeChat mini programs,
 
 | Templates | Style Wall | Components | Icon Library |
 | :---: | :---: | :---: | :---: |
-| **108** (incl. embedded & HA) | **50** (incl. HMI) | **132** (incl. HMI) | **1,506** (110 offline built-in) |
+| **112** (incl. embedded & 6 HA) | **50** (incl. HMI) | **132** (incl. HMI) | **1,506** (110 offline built-in) |
 
 ---
 
@@ -78,7 +78,7 @@ Describe what you want and watch **web pages, mobile apps, WeChat mini programs,
 - **End-to-End Token Diet (instant on upgrade, no config change needed)**: All 13 registered tool schemas slimmed by **49.0%** (11,816 → 6,029 chars, cutting per-turn overhead in both Standard and Design modes); `SKILL.md` split into a two-layer progressive loader (**-65.1%**, 19,170 → 6,697 chars, with modular `references/craft.md`, `workflow-extra.md`, `homeassistant.md`); `look_design` now defaults to the selected/focused screen, caps screenshots at 1024px long edge & max 4 shots (2 issue crops); `read_design_changes` summarizes >4KB text and sends metadata only for binaries.
 - **Sidebar Drag Auto-Zoom Fixes**: Resolved 3 real bugs when resizing the DSH sidebar divider — `ResizeObserver` detachment across stage render branches, wheel/drag panning permanently locking width-follow, and small viewports capped at 100% in wide sidebars (embedded screens now scale up to 180%, phone/mini-program/email up to 135%, desktop/web & >4 screens stay at 100% with zero flicker).
 - **Open Existing Project + React 19 Source Locator**: Added **Open existing project** in both `+` and `More` menus (desktop picker & web path input) with automatic routing for web dev servers, native WeChat Mini Programs (screenshot-rebuild & write-back), Flutter, and embedded HMI projects; `picker.js` now resolves React 19 business source files via `_debugStack` / `_debugOwner` while filtering bundled chunks and preserving React 18 `_debugSource`.
-- **Flutter Code Handoff + Home Assistant Dashboards**: `handoff_design` and the Handoff panel now natively support **Flutter (Dart)** (`pubspec.yaml` detection, `ThemeData`/`ColorScheme`/`TextTheme` mapping, offline `--no-web-resources-cdn` Flutter Web & simulator screenshot checks); published **2 Home Assistant dashboard templates** (Wall Control Panel 3 screens + Energy & Battery Dashboard 2 screens, 106 → 108 templates) plus `references/homeassistant.md`.
+- **Flutter Code Handoff + Home Assistant Dashboards**: `handoff_design` and the Handoff panel now natively support **Flutter (Dart)** (`pubspec.yaml` detection, `ThemeData`/`ColorScheme`/`TextTheme` mapping, offline `--no-web-resources-cdn` Flutter Web & simulator screenshot checks); published **6 Home Assistant dashboard templates** (Wall Hub, Energy & Battery, Mobile Companion, 86-Box Panel, Floorplan, Homelab & NAS Monitor; 106 → 112 templates) plus `references/homeassistant.md`.
 
 ---
 
@@ -87,7 +87,7 @@ Describe what you want and watch **web pages, mobile apps, WeChat mini programs,
 | Area | Highlights |
 | :--- | :--- |
 | **Canvas & Multi-Direction** | Three-page studio (Home / Library / Mine); live multi-cursor generation; 3-direction comparison & per-screen variants; open or drag-and-drop existing HTML files, existing projects, or live local dev servers with HMR |
-| **Library & Assets** | **108** templates (incl. 6 embedded HMI + 2 Home Assistant dashboards), **50** try-on styles, **132** interactive components (App, mini program, web, charts, embedded HMI), **1,506** monochrome icons (110 offline built-in + Tabler/Phosphor pack), **5** design guidelines, **64** AI placeholder images, **18** free commercial fonts; visual zero-token guidelines editor & one-click community submissions |
+| **Library & Assets** | **112** templates (incl. 6 embedded HMI + 6 Home Assistant dashboards), **50** try-on styles, **132** interactive components (App, mini program, web, charts, embedded HMI), **1,506** monochrome icons (110 offline built-in + Tabler/Phosphor pack), **5** design guidelines, **64** AI placeholder images, **18** free commercial fonts; visual zero-token guidelines editor & one-click community submissions |
 | **Editing, Prototyping & Check** | Click/region pick & freehand markup inserted as clean chips (React 18/19, Vue, Svelte source detection); live text/style/page-setting edits with undo/redo; clickable prototypes, per-screen states, `mock.json` reactive mock data & reusable `<c-*>` components; automated checks (overflow, contrast, tap size, notch & WeChat capsule safe areas) |
 | **Export, Share & Code Handoff** | Export PNG showcases, PDF, clickable PPTX (up to 1,000 screens), self-contained interactive HTML demos, temporary online links, and mobile QR live preview; convert designs to **React, Vue, Next.js, Flutter, plain HTML, uni-app, native WeChat Mini Program, LVGL (C), or Qt Quick / QML** with pixel-by-pixel visual comparison |
 
