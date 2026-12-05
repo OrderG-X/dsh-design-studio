@@ -479,7 +479,7 @@ check('初始选中网页、1280×800 和让 AI 挑，可加入对话', !!findEl
   !!findEl(initial, el => el.type === 'button' && el.props['aria-pressed'] && el.props['aria-label'] === '默认 1280×800') && text(initial).includes('让 AI 挑') &&
   !!findEl(initial, el => el.type === 'button' && !el.props.disabled && text(el) === '加入对话'))
 const plusNames = findComp(bar, 'HomeMore').props.items.map(x => x[1])
-check('首页顶栏含独立文件夹入口，新建面板有自己的参考图入口', plusNames.join(' ') === '新建设计 打开 HTML… 打开设计文件夹 从设计包开始… 参考图… 设计规范… 怎么用' && text(initial).includes(plusNames[4]) && [plusNames[3], plusNames[5]].every(name => !text(initial).includes(name)))
+check('首页顶栏含独立文件夹与现有项目入口，新建面板有自己的参考图入口', plusNames.join(' ') === '新建设计 打开 HTML… 打开设计文件夹 打开现有项目 从设计包开始… 参考图… 设计规范… 怎么用' && text(initial).includes(plusNames[5]) && [plusNames[4], plusNames[6]].every(name => !text(initial).includes(name)))
 for (const lang of ['zh', 'en']) {
   const t = mod._test.makeT(lang === 'zh' ? {} : { locale: { bind: () => key => mod._test.EN[key] } })
   const style = mod._test.STYLES.find(x => x.id === 'warm')
@@ -630,6 +630,167 @@ check('两行之间留够标题的位置（不压到上一行）', rowGap >= 34,
 }
 const cam = fitCam(L, 450, 570)
 check('摆好后整块在舞台里', cam.x >= 0 && cam.y >= 0 && cam.x + L.bw * cam.z <= 450 + 0.5 && cam.y + L.bh * cam.z <= 570 + 0.5, JSON.stringify(cam))
+
+// ── 拖侧栏分隔条：预览跟着缩放（舞台监听跟着真节点、平移不永久关跟随、小画幅能放大过 100%）──
+{
+  const { autoMax, frameZoom, sizeRef, Canvas } = mod._test
+  const inStage = (L, c, sw, sh) => c.x >= -0.5 && c.y >= -0.5 && c.x + L.bw * c.z <= sw + 0.5 && c.y + L.bh * c.z <= sh + 0.5
+  // Bug 3：放大上限按画幅分档
+  check('放大上限：电脑 / 网页 / 平板 100%，手机、小程序、邮件 135%，嵌入式小屏 180%',
+    autoMax(1440, 900) === 1 && autoMax(1280, 834) === 1 && autoMax(848, 1180) === 1 && autoMax(412, 866) === 1.35 && autoMax(397, 812) === 1.35 &&
+    autoMax(640, 960) === 1.35 && autoMax(504, 296) === 1.8 && autoMax(344, 264) === 1.8 && autoMax(824, 504) === 1)
+  check('放大上限：超过 4 屏照旧 100%（不让整片画布按大倍率画吃显存，issue #18）', autoMax(412, 866, 4) === 1.35 && autoMax(412, 866, 5) === 1 && autoMax(504, 296, 6) === 1)
+  {
+    // 嵌入式 480×272（带外框 504×296）一屏、两屏在宽侧栏里：能放大过 100%，但不超过 180%、不出舞台
+    const one = layoutGrid(1, 504, 296, 1100, 800), c1 = fitCam(one, 1100, 800)
+    const two = layoutGrid(2, 504, 296, 1000, 900), c2 = fitCam(two, 1000, 900)
+    check('画布：嵌入式小屏屏少时放大过 100%，最多 180%，整块还在舞台里', one.cap === 1.8 && c1.z > 1 && c1.z <= 1.8 + 1e-9 && inStage(one, c1, 1100, 800) && c2.z > 1 && inStage(two, c2, 1000, 900), JSON.stringify({ c1, c2 }))
+    const huge = layoutGrid(1, 504, 296, 4000, 3000)
+    check('画布：舞台再大，嵌入式小屏也封顶 180%', Math.abs(fitCam(huge, 4000, 3000).z - 1.8) < 1e-9)
+    const phone = layoutGrid(1, 412, 866, 1400, 1400), cp = fitCam(phone, 1400, 1400)
+    check('画布：一屏手机在又宽又高的舞台里到 135%，不超', Math.abs(cp.z - 1.35) < 1e-9 && inStage(phone, cp, 1400, 1400), JSON.stringify(cp))
+    const web = layoutGrid(1, 1280, 834, 4000, 3000)
+    check('画布：网页、电脑大画幅照旧封顶 100%（不发虚）', fitCam(web, 4000, 3000).z === 1 && web.cap === 1)
+    const many = layoutGrid(6, 412, 866, 6000, 3000)
+    check('画布：六屏手机照旧封顶 100%', many.cap === 1 && fitCam(many, 6000, 3000).z === 1)
+    // 右边开着面板：只用左边看得见的那块，放大了也不压到面板底下
+    const cIn = fitCam(one, 1100 - 340, 800)
+    check('画布：右边开着面板时放大的那块缩进左边，不被挡', inStage(one, cIn, 760, 800) && cIn.z < c1.z + 1e-9)
+    // 标题、间距按放大后的倍率留：两行之间仍留够标题（屏幕像素 ≥ 34）
+    const tall = layoutGrid(2, 504, 296, 700, 1400), ct = fitCam(tall, 700, 1400)
+    check('画布：放大过 100% 时两行之间照样留够标题的地方', tall.rows === 2 && (tall.pos[1].y - 296) * ct.z >= 34 - 1e-6, JSON.stringify({ z: ct.z, y: tall.pos[1].y }))
+    const multi = mod._test.layoutRow([[397, 689], [412, 866], [452, 954]], 2400, 1400)
+    check('多尺寸并排：三台手机能到 135%，网页 + 电脑那组照旧 100%', multi.cap === 1.35 && mod._test.layoutRow([[412, 866], [848, 1208], [1440, 934]], 4000, 2000).cap === 1)
+  }
+  {
+    // 单屏（framedZoom）：不到 100% 时和原来的公式一模一样；放大时 ‹ › 按钮还摆得下
+    const old = (sw, sh, dw, dh) => Math.max(0.05, Math.min(1, (sw - 32) / dw, (sh - 16) / dh))
+    const same = [[600, 700, 412, 866], [380, 900, 412, 866], [1000, 600, 1280, 834], [300, 200, 504, 296], [0, 0, 412, 866], [1200, 1100, 1440, 934]]
+    check('单屏：地方不够时缩放和原来一样（零回归）', same.every(([a, b, c, d]) => frameZoom(a, b, c, d) === old(a, b, c, d)), same.map(([a, b, c, d]) => frameZoom(a, b, c, d) + '/' + old(a, b, c, d)).join(' '))
+    const zE = frameZoom(900, 800, 504, 296)
+    check('单屏：嵌入式 480×272 在宽侧栏里放大过 100%，两边各留出 ‹ › 的 60', zE > 1 && zE <= 1.8 && 504 * zE + 120 <= 900 + 1e-6, String(zE))
+    check('单屏：嵌入式封顶 180%，手机封顶 135%，网页 / 电脑封顶 100%', frameZoom(3000, 3000, 504, 296) === 1.8 && frameZoom(3000, 3000, 412, 866) === 1.35 && frameZoom(5000, 5000, 1440, 934) === 1)
+    const zP = frameZoom(1600, 1400, 412, 866)
+    check('单屏：手机高度先到顶就按高度来，不压住上下栏', zP > 1 && 866 * zP <= 1400 - 16 + 1e-6, String(zP))
+    check('单屏：放不下 ‹ › 时宁可停在 100%，不往小缩', frameZoom(620, 900, 504, 296) === 1)
+  }
+  {
+    // Bug 1：舞台换了节点（加载骨架 / 空目录 / 生成中 → 正常预览）也跟着换监听，量的是现在挂着的那个
+    const RO = globalThis.ResizeObserver
+    const ros = []
+    globalThis.ResizeObserver = class { constructor(cb) { this.cb = cb; this.els = []; this.off = false; ros.push(this) } observe(el) { this.els.push(el) } disconnect() { this.off = true } }
+    try {
+      const ref = { current: null }
+      let box = { w: 0, h: 0 }, sets = 0
+      const cb = sizeRef(ref, (f) => { sets++; box = typeof f === 'function' ? f(box) : f })
+      const a = { clientWidth: 400, clientHeight: 700 }, b = { clientWidth: 520, clientHeight: 700 }
+      cb(a)
+      check('舞台监听：挂上就量一次、开始监听，ref 指向它', ref.current === a && box.w === 400 && ros.length === 1 && ros[0].els[0] === a)
+      cb(a)
+      check('舞台监听：同一个节点再挂不重复监听', ros.length === 1 && !ros[0].off)
+      cb(null); cb(b)
+      check('舞台监听：换了节点 → 旧的断开、新的马上量并监听', ros[0].off && ros.length === 2 && ros[1].els[0] === b && ref.current === b && box.w === 520)
+      b.clientWidth = 880
+      ros[1].cb()
+      check('舞台监听：拖宽侧栏，新节点报上来的大小进 box', box.w === 880 && box.h === 700)
+      const before = box, n = sets
+      ros[1].cb()
+      check('舞台监听：大小没变不换 box（不多渲染一次）', box === before && sets === n + 1)
+      cb(null)
+      check('舞台监听：卸掉就断开，ref 清空', ros[1].off && ref.current === null)
+    } finally {
+      if (RO === undefined) delete globalThis.ResizeObserver
+      else globalThis.ResizeObserver = RO
+    }
+    check('舞台的几个分支都挂同一个回调 ref，不再按 url 有没有重挂监听',
+      !/ref:\s*stageRef\b/.test(src) && (src.match(/ref:\s*stageCb\b/g) || []).length === 4 && /const \[stageCb\] = useState\(\(\) => sizeRef\(stageRef, setBox\)\)/.test(src) && !/\}, \[!!url\]\)/.test(src))
+  }
+  {
+    // Bug 2：画布只是平移过，拖宽度照样跟着适合画布；自己改过倍率才不跟，菜单里看得出、点「适合画布」恢复
+    const saved = { RO: globalThis.ResizeObserver, gcs: globalThis.getComputedStyle, st: globalThis.setTimeout, ct: globalThis.clearTimeout, wa: window.addEventListener, wr: window.removeEventListener }
+    const ros = [], timers = []
+    globalThis.ResizeObserver = class { constructor(cb) { this.cb = cb; ros.push(this) } observe() {} disconnect() {} }
+    globalThis.getComputedStyle = () => ({ backgroundSize: 'auto', backgroundPosition: '0 0', transform: 'none' })
+    window.addEventListener = () => {}
+    window.removeEventListener = () => {}
+    try {
+      const box = { states: [], at: 0 }, refs = [], fx = { deps: [], at: 0, queue: [] }
+      let wheel = null
+      const stage = { clientWidth: 1000, clientHeight: 900, addEventListener: (k, fn) => { if (k === 'wheel') wheel = fn }, removeEventListener: () => {}, getBoundingClientRect: () => ({ left: 0, top: 0 }), querySelector: () => ({}), closest: () => null }
+      const world = { style: {}, children: [] }
+      const props = { t: mod._test.makeT('zh'), screens: [{ key: 'a.html', url: 'http://x/a.html' }, { key: 'b.html', url: 'http://x/b.html' }], kind: 'embedded', size: [480, 272], render: () => null, labelOf: (x) => x.key, sel: '' }
+      const draw = () => {
+        const prev = [keptRefs, keptAt]
+        box.at = 0; hookRun = box; keptRefs = refs; keptAt = 0; fx.at = 0; fxRun = fx
+        let out
+        try { out = Canvas(props) } finally { hookRun = null; fxRun = null; [keptRefs, keptAt] = prev }
+        out.props.ref.current = stage
+        const w = findEl(out, (el) => typeof el.props?.className === 'string' && el.props.className.startsWith('ddp-world'))
+        if (w) w.props.ref.current = world
+        for (const fn of fx.queue.splice(0)) fn()
+        return out
+      }
+      const camOf = (out) => {
+        const w = findEl(out, (el) => typeof el.props?.className === 'string' && el.props.className.startsWith('ddp-world'))
+        const m = w && /translate\(([-\d.e]+)px, ([-\d.e]+)px\) scale\(([-\d.e]+)\)/.exec(w.props.style.transform)
+        return m ? { x: +m[1], y: +m[2], z: +m[3] } : null
+      }
+      const menuOf = (out) => { let dm = null; const walk = (el) => { if (!el || typeof el !== 'object') return; if (Array.isArray(el)) return el.forEach(walk); if (typeof el.type === 'function' && el.type.name === 'DropMenu') { dm = el; return } walk(el.props?.children); walk(el.children) }; walk(out); return dm }
+      const fitRow = (out) => menuOf(out).props.items.find((x) => Array.isArray(x) && x[2] === '适合画布')
+      // 拖宽度：ResizeObserver 报上来，过 160 毫秒松手定下
+      const resize = (w) => {
+        stage.clientWidth = w
+        globalThis.setTimeout = (fn) => { timers.push(fn); return timers.length }
+        globalThis.clearTimeout = () => {}
+        try { for (const ro of ros) ro.cb() } finally { globalThis.setTimeout = saved.st; globalThis.clearTimeout = saved.ct }
+        draw()
+        const done = timers.splice(0)
+        globalThis.setTimeout = (fn) => { timers.push(fn); return timers.length }
+        try { done.at(-1)?.() } finally { globalThis.setTimeout = saved.st }
+        timers.length = 0
+        return draw()
+      }
+      const fitFor = (w) => { const g = layoutGrid(2, 504, 296, w, 900); return fitCam(g, w, 900) }
+      draw(); draw(); let out = draw()
+      const c0 = camOf(out)
+      check('画布跟随：一开始适合画布（嵌入式两屏能放大过 100%），菜单里「适合画布」亮着、写着跟随宽度',
+        !!c0 && Math.abs(c0.z - fitFor(1000).z) < 1e-9 && c0.z > 1 && fitRow(out)[3] === true && fitRow(out)[6] === '跟随宽度', JSON.stringify(c0))
+      wheel({ preventDefault() {}, deltaX: 40, deltaY: 25, ctrlKey: false, metaKey: false })
+      out = draw()
+      const c1 = camOf(out)
+      check('画布跟随：滚轮平移只挪镜头，倍率不变、跟随宽度还开着', Math.abs(c1.x - (c0.x - 40)) < 1e-9 && c1.z === c0.z && fitRow(out)[3] === true)
+      out = resize(1300)
+      const c2 = camOf(out), f2 = fitFor(1300)
+      check('画布跟随：平移过再拖宽侧栏 → 回到跟着新宽度适合画布（不再永久锁死）', !!c2 && Math.abs(c2.z - f2.z) < 1e-9 && Math.abs(c2.x - f2.x) < 1e-9 && c2.z >= c0.z - 1e-9, JSON.stringify({ c2, f2 }))
+      // 自己改倍率（⌘ 滚轮 / 捏合）：拖宽度不再跟着缩放，菜单里「适合画布」不亮、写着快捷键
+      wheel({ preventDefault() {}, deltaX: 0, deltaY: -20, deltaMode: 0, ctrlKey: true, metaKey: false, clientX: 300, clientY: 300 })
+      out = draw()
+      const zMine = camOf(out).z
+      check('画布跟随：⌘ 滚轮改了倍率 → 跟随关掉，菜单里看得出来、给出 ⌘1', zMine > c2.z && fitRow(out)[3] === false && /1$/.test(fitRow(out)[6]))
+      out = resize(1500)
+      check('画布跟随：自己定过倍率，拖宽侧栏倍率不变', Math.abs(camOf(out).z - zMine) < 1e-9)
+      // 菜单「适合画布」一键恢复：回到跟随，再拖宽度又跟着走
+      fitRow(out)[5]()
+      out = draw()
+      const f3 = fitFor(1500)
+      check('画布跟随：点「适合画布」恢复，菜单重新亮着', Math.abs(camOf(out).z - f3.z) < 1e-9 && fitRow(out)[3] === true && fitRow(out)[6] === '跟随宽度')
+      out = resize(1100)
+      check('画布跟随：恢复后拖窄侧栏，跟着缩回去', Math.abs(camOf(out).z - fitFor(1100).z) < 1e-9 && Math.abs(camOf(out).x - fitFor(1100).x) < 1e-9)
+    } finally {
+      if (saved.RO === undefined) delete globalThis.ResizeObserver
+      else globalThis.ResizeObserver = saved.RO
+      if (saved.gcs === undefined) delete globalThis.getComputedStyle
+      else globalThis.getComputedStyle = saved.gcs
+      globalThis.setTimeout = saved.st; globalThis.clearTimeout = saved.ct
+      if (saved.wa === undefined) delete window.addEventListener; else window.addEventListener = saved.wa
+      if (saved.wr === undefined) delete window.removeEventListener; else window.removeEventListener = saved.wr
+    }
+    // 只有改倍率的地方关跟随：平移（滚轮、拖、空格拖）、体检里点一条定位都不关
+    check('画布跟随：只有 zoomAt（捏合、⌘ 滚轮、放大缩小、实际大小）才关跟随', (src.match(/zoomed\.current = true/g) || []).length === 1 &&
+      /const z = clampZ\(c\.z \* factor\)\n\s*auto\.current = false\n\s*zoomed\.current = true/.test(src) && /if \(type === 'pan'\) \{ auto\.current = false; setCam/.test(src))
+    check('画布跟随：中英文「跟随宽度」都有', mod._test.ZH.zoomAuto === '跟随宽度' && mod._test.EN.zoomAuto === 'Follows width')
+  }
+}
 
 // ── 设计变量 ──
 const { tokenKind, formatToken } = mod._test
@@ -1198,7 +1359,13 @@ for (const [tt, lang] of [[tZ, '中文'], [tE, '英文']]) {
     ['layers', 'chipDir', tt('pickText', { name: '首页 B', where: W, others: 'home.html、home-c.html', base: 'home' })],
     ['layers', 'chipDir', tt('pickKeep', { name: '首页', where: W, others: 'home-b.html' })],
     ['check', 'chipCheck', formatCheck(tt, [{ label: '首页', url: 'http://127.0.0.1:9/home.html', issues: [issue, { ...issue, sel: 'h1' }] }, { label: '菜单', url: 'http://127.0.0.1:9/menu.html', issues: [issue] }], fileSt)],
-    ['code', 'chipCode', tt('hoText', { fw: 'React + Vite', dest: '/d/app', scope: tt('lang') === 'en' ? 'All screens' : '全部屏', key: 'react', only: '' })],
+    ['code', 'chipCode', tt('hoText', { fw: 'React + Vite', dest: '/d/app', scope: tt('lang') === 'en' ? 'All screens' : '全部屏', key: 'react', only: '', check: tt('hoCheck') })],
+    ['code', 'chipCode', tt('hoText', { fw: tt('hoFlutter'), dest: '/d/fl', scope: tt('lang') === 'en' ? 'All screens' : '全部屏', key: 'flutter', only: '', check: tt('hoCheckFlutter') })],
+    ['folder', 'chipEditProj', tt('projEditText', { dir: '/d/my-react-app', fw: 'React + Vite' })],
+    ['folder', 'chipEditProj', tt('projWeappText', { dir: '/d/my-weapp', fw: tt('hoWeapp') })],
+    ['folder', 'chipEditProj', tt('projEmbedText', { dir: '/d/my-lvgl', fw: tt('hoLvgl') })],
+    ['folder', 'chipEditProj', tt('projFlutterText', { dir: '/d/my-flutter', fw: tt('hoFlutter') })],
+    ['folder', 'chipEditProj', tt('projNativeText', { dir: '/d/my-rn', fw: 'React Native' })],
     ['image', 'chipRef', formatRef(tt, { path: '/d/refs/a.png', w: 1280, h: 800, palette: { light: true, colors: [{ hex: '#F4EDE4', share: 0.7 }, { hex: '#E8572A', share: 0.004, accent: true }] }, hasDesign: true })],
     ['image', 'chipRef', formatRef(tt, { path: '/d/refs/a.png', w: 1280, h: 800, palette: { light: false, colors: [] }, hasDesign: false })],
     ['image', 'chipRef', formatRef(tt, { path: '/d/refs/a.png', w: 1279, h: 1554, palette: { light: true, colors: [{ hex: '#7C5CC4', share: 0.3 }] }, hasDesign: false, kind: 'diagram' })],

@@ -17,9 +17,9 @@
 3. Click "Enable now", create a session, and select the bundled "Design Mode" preset.
 4. Supports macOS and Windows (DSH Desktop and Web).
 
-## Key Numbers (v2.4.0)
+## Key Numbers (v2.5.0)
 
-- 106 templates across 13 categories (App, WeChat Mini Program, Web, Poster, Slides, Tablet, Desktop, Email, Resume, Forms & Certificates, Dashboard, Diagrams, Embedded HMI)
+- 108 templates across 13 categories (App, WeChat Mini Program, Web, Poster, Slides, Tablet, Desktop, Email, Resume, Forms & Certificates, Dashboard, Diagrams, Embedded HMI, plus Home Assistant panels)
 - 50 style cards across 5 mood groups (Minimal, Tactile, Trendy, Business, Eastern) with live try-on, plus 5 LVGL-safe embedded HMI styles
 - 132 live interactive UI components (App screens, mini programs/e-commerce, web blocks, charts, embedded HMI widgets, micro-interactions)
 - 1,506 curated monochrome SVG icons (Tabler & Phosphor, MIT; 110 offline built-in + `dsh-design-icons` on-demand pack)
@@ -29,11 +29,11 @@
 ## Core Capabilities
 
 - Multi-direction canvas: generates 3 visual directions side by side from a single prompt, then expands the chosen direction into a full multi-screen design with live multi-cursor drawing.
-- Visual & direct editing: click any element or draw freehand markup (pen, arrow, box, text) to insert compact context chips into the chat; live inline text, style, and page-setting editors with full undo/redo.
+- Visual & direct editing: click any element or draw freehand markup (pen, arrow, box, text) to insert compact context chips into the chat (with React 18/19, Vue, and Svelte source file detection); open existing projects directly from the sidebar; live inline text, style, and page-setting editors with full undo/redo.
 - Interactive prototyping: clickable links, per-screen UI states, `mock.json` reactive mock data, reusable `<c-*>` HTML components, and live mobile QR preview.
 - Automated design checks (`check_design` / `look_design`): headless Chrome/Edge inspection for text overflow, contrast ratio (WCAG), tap target size, clipping, notch/Dynamic Island, and WeChat capsule overlap.
 - Export & sharing: PNG showcase (up to 1,000 screens), PDF with clickable links, clickable PPTX, standalone offline HTML demo, temporary 2-hour share URL, and mobile QR view.
-- Code handoff (`handoff_design` / `compare_design`): converts approved designs to React, Vue, Next.js, plain HTML, uni-app, native WeChat Mini Program, LVGL (C), or Qt Quick / QML, with automated screenshot diffing.
+- Code handoff (`handoff_design` / `compare_design`): converts approved designs to React, Vue, Next.js, Flutter (Dart), plain HTML, uni-app, native WeChat Mini Program, LVGL (C), or Qt Quick / QML, with automated screenshot diffing.
 
 ## Agent Tools Registered
 
