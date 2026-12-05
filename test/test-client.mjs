@@ -2329,9 +2329,10 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
   check('没有搜索词时每行都在、分数为 0、原顺序不变', rows('').map((r) => r.item.id).join() === designs.map((e) => e.id).join() && rows('').every((r) => r.score === 0))
   {
     const motion = [{ id: 'm1', zh: '光晕按钮', en: 'Glow', cat: 'button', desc: '', prompt: '按住时边缘一圈流光', source: { name: 'Magic UI', repo: 'magicuidesign/magicui' } },
-      { id: 'm2', zh: '步骤条', en: 'Steps', cat: 'nav', desc: '', prompt_en: 'segmented progress', source: { name: 'TDesign', repo: 'Tencent/tdesign' } }]
+      { id: 'm2', zh: '步骤条', en: 'Steps', cat: 'nav', desc: '', prompt_en: 'segmented progress', source: { name: 'TDesign', repo: 'Tencent/tdesign' } },
+      { id: 'm3', zh: '流星雨', en: 'Meteors', cat: 'bg', desc: '', prompt: '斜向流星划过夜空', source: { name: 'Magic UI Meteors', author: 'Julien Thibeaut', url: 'https://github.com/shadcn-ui/ui/blob/main/a.tsx' } }]
     const cr = (q) => T.assetRows(t, 'components', null, [], [], motion, q).map((r) => r.item.id).join()
-    check('组件搜索覆盖配方和来源：搜 Magic UI / TDesign / 流光 / tencent 都能命中', cr('Magic UI') === 'm1' && cr('tdesign') === 'm2' && cr('流光') === 'm1' && cr('tencent') === 'm2' && cr('segmented') === 'm2')
+    check('组件搜索覆盖配方和来源：搜 Magic UI / TDesign / 流光 / tencent / url / author / 背景分类都能命中', cr('Magic UI') === 'm1,m3' && cr('tdesign') === 'm2' && cr('流光') === 'm1' && cr('tencent') === 'm2' && cr('segmented') === 'm2' && cr('shadcn') === 'm3' && cr('julien') === 'm3' && cr('背景') === 'm3' && T.MT_CAT.bg === 'mtCatBg')
   }
   check('文案：主按钮「用这个开始 / Use this」、次按钮「当参考 / Reference」、搜索框带例子、排序没有「最近更新」',
     T.ZH.copyTpl === '用这个开始' && T.EN.copyTpl === 'Use this' && T.ZH.refTpl === '当参考' && T.EN.refTpl === 'Reference' &&

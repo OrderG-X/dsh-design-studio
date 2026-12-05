@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>叠卡滑走</title>
+<script type="application/json" id="meta">{"id":"card-stack-swipe","zh":"叠卡滑走","en":"Card Stack Swipe","cat":"gesture","desc":"三张错落叠卡，拖动顶卡倾斜飞出并循环补到底部，后排弹性前移","desc_en":"Three stacked cards: fling the top one away with a tilt, it recycles to the back while the rest spring forward","needs":"js","play":"drag","hint":"拖走顶卡","hint_en":"Swipe the top card","source":{"name":"SmoothUI Scrollable Card Stack","url":"https://github.com/educlopez/smoothui/blob/main/packages/smoothui/components/scrollable-card-stack/index.tsx","license":"MIT","author":"Eduardo Calvo"},"prompt":"叠卡滑走：三张渐变旅行卡错落叠放，后排每层下移 10px、缩小 6%、亮度降 10%。拖动顶卡跟手平移并按位移 ×0.08° 倾斜，向右露出「收藏」章、向左露出「跳过」章；松手位移超 70px 或速度超 0.6px/ms 就斜向飞出淡出，随后回到最底层淡入，其余卡以 0.55s cubic-bezier(.34,1.4,.5,1) 弹性前移放大；否则弹回原位。两侧圆按钮与左右方向键也能切换。读 --color-surface / --color-text / --color-danger，减少动效时不飞出直接换序。","prompt_en":"Card stack swipe: three gradient travel cards stacked; each layer behind drops 10px, scales down 6% and dims 10%. Dragging the top card follows the pointer and tilts by x * 0.08deg, revealing a Save stamp to the right or Skip to the left. Releasing past 70px or faster than 0.6px/ms flings it out and recycles it to the back while the others spring forward (0.55s cubic-bezier(.34,1.4,.5,1)); otherwise it springs back. Side buttons and arrow keys work too."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#30b35a;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1);--color-success:#32c75a}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+[hidden]{display:none!important}
+#ghost{position:fixed;left:0;top:0;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:rgba(20,20,19,.22);box-shadow:0 0 0 2px rgba(255,255,255,.9),0 3px 10px rgba(0,0,0,.3);opacity:0;transition:opacity .3s;pointer-events:none;z-index:9}
+</style>
+<style data-comp>
+/* 叠卡滑走 · 改写自 SmoothUI 的 Scrollable Card Stack（MIT，© Eduardo Calvo，https://github.com/educlopez/smoothui/blob/main/packages/smoothui/components/scrollable-card-stack/index.tsx）
+   原版 motion/react 叠卡 + 拖动切换；这里原生 JS：pointer 拖动倾斜，超阈值或快甩就飞出并循环回底部，后排弹性前移 */
+.c-card-stack-swipe{display:flex;align-items:center;gap:20px;font-family:var(--font-sans,system-ui);color:var(--color-text,#141413)}
+.c-card-stack-swipe .ss-deck{position:relative;z-index:1;width:172px;height:176px;outline:none;touch-action:none}
+.c-card-stack-swipe .ss-deck:focus-visible{border-radius:22px;box-shadow:0 0 0 2px var(--color-primary,#0a84ff)}
+.c-card-stack-swipe .ss-card{--x:0;--y:0;--p:0;position:absolute;left:0;top:0;width:172px;height:154px;border-radius:20px;overflow:hidden;color:#fff;background:linear-gradient(150deg,var(--g1),var(--g2));box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 14px 28px -12px rgba(0,0,0,.45);transform:translate(calc(var(--x) * 1px),calc(var(--y) * 1px + var(--p) * 10px)) rotate(calc(var(--x) * .08deg)) scale(calc(1 - var(--p) * .06));transform-origin:50% 100%;filter:brightness(calc(1 - var(--p) * .1));cursor:grab;transition:transform .55s cubic-bezier(.34,1.4,.5,1),opacity .35s,filter .35s}
+.c-card-stack-swipe .ss-card.drag{transition:none;cursor:grabbing}
+.c-card-stack-swipe .ss-card.fly{transition:transform .45s cubic-bezier(.25,.8,.35,1),opacity .4s ease-in}
+.c-card-stack-swipe .ss-card.snap{transition:none}
+.c-card-stack-swipe .ss-card.gone{opacity:0}
+.c-card-stack-swipe .ss-art{position:absolute;left:0;top:0;width:100%;height:100px}
+.c-card-stack-swipe .ss-info{position:absolute;left:12px;right:10px;bottom:11px;display:flex;align-items:flex-end;justify-content:space-between;gap:6px}
+.c-card-stack-swipe .ss-info b{display:block;font-size:14.5px;font-weight:700;letter-spacing:-.01em;text-shadow:0 1px 6px rgba(0,0,0,.2)}
+.c-card-stack-swipe .ss-info div{min-width:0}
+.c-card-stack-swipe .ss-info small{display:block;margin-top:3px;font-size:10.5px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-card-stack-swipe .ss-info em{flex:none;padding:4px 7px;border-radius:99px;font:700 10.5px/1 var(--font-sans,system-ui);font-style:normal;font-variant-numeric:tabular-nums;background:rgba(255,255,255,.22);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.4)}
+.c-card-stack-swipe .ss-stamp{position:absolute;top:14px;padding:4px 9px;border:2px solid #fff;border-radius:8px;font:800 12px/1 var(--font-sans,system-ui);letter-spacing:.1em;pointer-events:none}
+.c-card-stack-swipe .ss-stamp.yes{left:12px;background:rgba(255,55,95,.92);transform:rotate(-12deg);opacity:clamp(0,calc(var(--x) / 80),1)}
+.c-card-stack-swipe .ss-stamp.no{right:12px;background:rgba(30,30,34,.72);transform:rotate(12deg);opacity:clamp(0,calc(var(--x) / -80),1)}
+.c-card-stack-swipe .ss-btn{position:relative;z-index:2;flex:none;width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 6px 16px -6px rgba(0,0,0,.3);cursor:pointer;transition:transform .2s cubic-bezier(.34,1.6,.5,1);-webkit-tap-highlight-color:transparent}
+.c-card-stack-swipe .ss-btn:hover{transform:scale(1.08)}
+.c-card-stack-swipe .ss-btn:active,.c-card-stack-swipe .ss-btn.act{transform:scale(.88)}
+.c-card-stack-swipe .ss-btn:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:3px}
+.c-card-stack-swipe .ss-btn svg{width:20px;height:20px;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.c-card-stack-swipe .ss-no svg{stroke:var(--color-muted,#76756f)}
+.c-card-stack-swipe .ss-yes svg{stroke:var(--color-danger,#ff375f);fill:color-mix(in srgb,var(--color-danger,#ff375f) 22%,transparent)}
+@media (prefers-reduced-motion:reduce){.c-card-stack-swipe *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-card-stack-swipe" data-comp="card-stack-swipe">
+  <button type="button" class="ss-btn ss-no" aria-label="跳过"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+  <div class="ss-deck" tabindex="0" aria-label="目的地卡片，左右方向键切换">
+    <article class="ss-card" style="--g1:#ffa36c;--g2:#ff4f7b">
+      <svg class="ss-art" viewBox="0 0 172 100" aria-hidden="true"><circle cx="124" cy="36" r="16" fill="#fff" opacity=".85"/><path d="M0 100 38 54l26 22 34-38 42 44 32-22v40z" fill="#fff" opacity=".2"/><path d="M0 100l28-24 30 14 32-22 40 26 42-14v20z" fill="#fff" opacity=".32"/></svg>
+      <span class="ss-stamp yes">收藏</span><span class="ss-stamp no">跳过</span>
+      <div class="ss-info"><div><b>京都 · 岚山</b><small>4 天 · 红叶季</small></div><em>¥3,980</em></div>
+    </article>
+    <article class="ss-card" style="--g1:#4a4fc4;--g2:#0f9b8e">
+      <svg class="ss-art" viewBox="0 0 172 100" aria-hidden="true"><g fill="#fff"><circle cx="22" cy="18" r="1.2"/><circle cx="60" cy="10" r="1"/><circle cx="140" cy="16" r="1.3"/><circle cx="104" cy="28" r=".9"/></g><path d="M-4 56C30 20 60 66 96 34s58-10 80-24" stroke="#7fffd4" stroke-width="12" fill="none" opacity=".45" stroke-linecap="round"/><path d="M-4 70C34 42 66 80 104 52s50-6 72-20" stroke="#b7a8ff" stroke-width="7" fill="none" opacity=".4" stroke-linecap="round"/><path d="M0 100l34-30 22 14 30-24 36 26 22-12 28 18v8z" fill="#08132b" opacity=".45"/></svg>
+      <span class="ss-stamp yes">收藏</span><span class="ss-stamp no">跳过</span>
+      <div class="ss-info"><div><b>冰岛 · 极光</b><small>7 天 · 极光季</small></div><em>¥12,800</em></div>
+    </article>
+    <article class="ss-card" style="--g1:#45c6e8;--g2:#3768f0">
+      <svg class="ss-art" viewBox="0 0 172 100" aria-hidden="true"><circle cx="40" cy="34" r="13" fill="#fff" opacity=".85"/><path d="M0 64l30-22 26 14 34-26 38 28 44-18v30H0z" fill="#fff" opacity=".22"/><path d="M98 76h30l-8 8h-16zM112 52v22l12-4z" fill="#fff" opacity=".8"/><path d="M0 92c14-5 22 5 36 0s22 5 36 0 22 5 36 0 22 5 36 0 22 5 28 2" stroke="#fff" stroke-width="2" fill="none" opacity=".45"/></svg>
+      <span class="ss-stamp yes">收藏</span><span class="ss-stamp no">跳过</span>
+      <div class="ss-info"><div><b>大理 · 洱海</b><small>5 天 · 环湖骑行</small></div><em>¥2,460</em></div>
+    </article>
+  </div>
+  <button type="button" class="ss-btn ss-yes" aria-label="收藏"><svg viewBox="0 0 24 24"><path d="M12 19.5s-7.5-4.4-7.5-9.8A4 4 0 0 1 12 7.4a4 4 0 0 1 7.5 2.3c0 5.4-7.5 9.8-7.5 9.8z"/></svg></button>
+</div>
+</div>
+<div id="ghost"></div>
+<script data-comp>
+/* 叠卡滑走：order[0] 是顶卡；拖动只改 --x / --y，松手按距离或速度决定飞出还是弹回；飞出后挪到队尾，后排靠 --p 弹性前移 */
+(() => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.querySelectorAll('.c-card-stack-swipe').forEach((el) => {
+    const deck = el.querySelector('.ss-deck'), cards = [...el.querySelectorAll('.ss-card')], yes = el.querySelector('.ss-yes'), no = el.querySelector('.ss-no')
+    const order = cards.slice(); let busy = false, drag = null
+    const pos = (c, x, y) => { c.style.setProperty('--x', x.toFixed(1)); c.style.setProperty('--y', y.toFixed(1)) }
+    const place = (c, p) => { c.style.setProperty('--p', p); c.style.zIndex = String(order.length - p); c.setAttribute('aria-hidden', String(p > 0)) }
+    const layout = () => order.forEach((c, p) => place(c, p))
+    const fly = (dir, y = 0) => {
+      if (busy) return; busy = true
+      const top = order[0]
+      order.push(order.shift())
+      top.style.zIndex = '9'; top.classList.remove('drag')
+      order.forEach((c, p) => { if (c !== top) place(c, p) })
+      if (!reduced) { top.classList.add('fly', 'gone'); pos(top, dir * 300, y + 30) }
+      setTimeout(() => { // 飞远了：瞬移到最底层再淡入
+        top.classList.remove('fly'); top.classList.add('snap'); pos(top, 0, 0); place(top, order.length - 1); void top.offsetWidth
+        top.classList.remove('snap', 'gone'); busy = false
+      }, reduced ? 0 : 420)
+    }
+    deck.addEventListener('pointerdown', (e) => {
+      const top = order[0]
+      if (busy || e.button !== 0 || !top.contains(e.target)) return
+      drag = { x0: e.clientX, y0: e.clientY, x: 0, y: 0, t: performance.now(), vx: 0, k: deck.offsetWidth / (deck.getBoundingClientRect().width || 1) }
+      top.classList.add('drag'); deck.setPointerCapture(e.pointerId)
+    })
+    deck.addEventListener('pointermove', (e) => {
+      if (!drag) return
+      const x = (e.clientX - drag.x0) * drag.k, y = (e.clientY - drag.y0) * drag.k, now = performance.now()
+      drag.vx = (x - drag.x) / Math.max(1, now - drag.t); drag.x = x; drag.y = y; drag.t = now
+      pos(order[0], x, y * 0.4)
+    })
+    const release = (x, vx, y) => {
+      const top = order[0]; top.classList.remove('drag')
+      if (Math.abs(x) > 70 || Math.abs(vx) > 0.6) fly(Math.sign(x || vx) || 1, y); else pos(top, 0, 0)
+    }
+    const end = () => { if (!drag) return; const d = drag; drag = null; release(d.x, d.vx, d.y * 0.4) }
+    deck.addEventListener('pointerup', end); deck.addEventListener('pointercancel', end)
+    deck.addEventListener('keydown', (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); fly(d) } })
+    const btn = (d) => { const b = d > 0 ? yes : no; b.classList.add('act'); setTimeout(() => b.classList.remove('act'), 180); fly(d) }
+    yes.addEventListener('click', () => fly(1)); no.addEventListener('click', () => fly(-1))
+    layout()
+    el.ssBtn = btn; el.ssTop = () => order[0]
+    el.ssDrag = (x) => { if (busy) return; order[0].classList.add('drag'); pos(order[0], x, 0) }
+    el.ssRelease = (x) => { if (!busy) release(x, 0, 0) }
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const ghost = document.getElementById('ghost'); let raf = 0
+  const swipe = (to, ms) => { // 看不见的手指按住顶卡往一侧拖，松手
+    cancelAnimationFrame(raf); let t0 = 0
+    const f = (t) => {
+      t0 = t0 || t; const p = Math.min(1, (t - t0) / ms), x = to * (1 - Math.pow(1 - p, 2))
+      el.ssDrag(x)
+      const r = el.ssTop().getBoundingClientRect(); ghost.style.transform = `translate(${r.left + r.width / 2}px,${r.top + r.height * 0.55}px)`; ghost.style.opacity = '1'
+      if (p < 1) raf = requestAnimationFrame(f); else { raf = 0; ghost.style.opacity = '0'; el.ssRelease(x) }
+    }
+    raf = requestAnimationFrame(f)
+  }
+  const DEMO = {
+    settle () { el.ssDrag(42) }, // 落定：顶卡微微右倾，露出半个「收藏」章
+    loop (later) {
+      later(() => swipe(120, 560), 600)
+      later(() => el.ssBtn(-1), 2100)
+      later(() => swipe(-46, 420), 3400)
+      later(() => el.ssBtn(1), 4800)
+      later(() => DEMO.loop(later), 6100)
+    },
+    stop () { cancelAnimationFrame(raf); raf = 0; ghost.style.opacity = '0'; el.ssRelease(0) },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

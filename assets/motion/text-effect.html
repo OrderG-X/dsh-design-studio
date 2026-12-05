@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>逐词浮现</title>
+<script type="application/json" id="meta">{"id":"text-effect","zh":"逐词浮现","en":"Text Effect","cat":"text","desc":"一句话按词错峰模糊浮现，三种预设随点随播","desc_en":"A sentence reveals word by word with staggered blur; three presets replay on click","needs":"js","play":"press","hint":"点标签重播","hint_en":"Pick a preset","source":{"name":"Motion Primitives Text Effect","url":"https://github.com/ibelick/motion-primitives/blob/main/components/core/text-effect.tsx","license":"MIT","author":"Julien Thibeaut"},"prompt":"逐词浮现：两行大标题按词拆成 span 错峰浮现。三种预设：柔和模糊（blur 12px→0、上移 5px，0.9s，间隔 95ms）、弹性上浮（从下方 24px 弹起，cubic-bezier(.34,1.56,.64,1)，间隔 80ms）、逐字显现（按字 scale .6→1 带轻模糊，间隔 48ms）。下方胶囊分段标签，--color-primary 滑块弹性跟随，点标签或点句子立即重播。读 --color-text / --color-muted / --color-primary，减少动效时直接显示全文。","prompt_en":"Text effect: a two-line headline split into spans that reveal with stagger. Presets: soft blur (12px to 0, rise 5px, 0.9s, 95ms apart), spring lift (from 24px below, cubic-bezier(.34,1.56,.64,1), 80ms apart) and per character (scale .6 to 1 with light blur, 48ms apart). A pill tab bar below with a springy --color-primary thumb; clicking a tab or the text replays. Reduced motion shows the text at once."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#30b35a;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1);--color-success:#32c75a}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+[hidden]{display:none!important}
+</style>
+<style data-comp>
+/* 逐词浮现 · 改写自 Motion Primitives 的 TextEffect（MIT，© Julien Thibeaut，https://github.com/ibelick/motion-primitives/blob/main/components/core/text-effect.tsx）
+   原版 framer-motion 按 word / char 拆分 + staggerChildren，预设 blur / fade-in-blur / slide；这里原生 JS 拆 span + CSS 动画错峰 */
+.c-text-effect{width:300px;display:flex;flex-direction:column;align-items:center;text-align:center;font-family:var(--font-sans,system-ui);color:var(--color-text,#141413)}
+.c-text-effect .te-eye{margin:0;display:flex;align-items:center;gap:8px;font-size:10px;font-weight:700;letter-spacing:.18em;color:var(--color-muted,#76756f)}
+.c-text-effect .te-eye::before,.c-text-effect .te-eye::after{content:"";width:18px;height:1px;background:var(--color-line,rgba(0,0,0,.1))}
+.c-text-effect .te-line{margin:10px 0 16px;min-height:2.5em;font-size:28px;line-height:1.25;font-weight:760;letter-spacing:-.02em;cursor:pointer}
+.c-text-effect .te-w,.c-text-effect .te-c{display:inline-block;white-space:pre}
+.c-text-effect .te-acc{background:linear-gradient(110deg,var(--color-primary,#0a84ff),#bf5af2);-webkit-background-clip:text;background-clip:text;color:transparent}
+.c-text-effect.run[data-preset=blur] .te-w{animation:text-effect-blur .9s cubic-bezier(.2,.8,.2,1) calc(var(--i) * 95ms) both}
+.c-text-effect.run[data-preset=lift] .te-w{animation:text-effect-lift .75s cubic-bezier(.34,1.56,.64,1) calc(var(--i) * 80ms) both}
+.c-text-effect.run[data-preset=char] .te-c{animation:text-effect-char .5s cubic-bezier(.2,.8,.2,1) calc(var(--i) * 48ms) both}
+@keyframes text-effect-blur{from{opacity:0;filter:blur(12px);transform:translateY(5px)}to{opacity:1;filter:blur(0);transform:none}}
+@keyframes text-effect-lift{from{opacity:0;transform:translateY(24px) scale(.94)}35%{opacity:1}to{opacity:1;transform:none}}
+@keyframes text-effect-char{from{opacity:0;transform:translateY(.3em) scale(.6);filter:blur(4px)}to{opacity:1;transform:none;filter:blur(0)}}
+.c-text-effect .te-tabs{position:relative;display:flex;padding:3px;border-radius:99px;background:color-mix(in srgb,var(--color-text,#141413) 6%,transparent);box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.1))}
+.c-text-effect .te-pill{position:absolute;top:3px;left:0;width:0;height:26px;border-radius:99px;background:var(--color-primary,#0a84ff);box-shadow:0 3px 10px -3px color-mix(in srgb,var(--color-primary,#0a84ff) 70%,transparent);transition:transform .5s cubic-bezier(.34,1.3,.5,1),width .5s cubic-bezier(.34,1.3,.5,1)}
+.c-text-effect .te-pill.snap{transition:none}
+.c-text-effect .te-tab{position:relative;height:26px;padding:0 12px;border:0;border-radius:99px;background:none;font:600 11.5px/1 var(--font-sans,system-ui);color:var(--color-muted,#76756f);cursor:pointer;transition:color .3s;-webkit-tap-highlight-color:transparent}
+.c-text-effect .te-tab:hover{color:var(--color-text,#141413)}
+.c-text-effect .te-tab.on{color:#fff}
+.c-text-effect .te-tab:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.c-text-effect *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<section class="c-text-effect" data-comp="text-effect" data-preset="blur">
+  <p class="te-eye">TEXT EFFECT</p>
+  <h2 class="te-line" aria-label="好的动效，让界面像呼吸一样自然"></h2>
+  <div class="te-tabs" role="tablist" aria-label="动效预设">
+    <span class="te-pill" aria-hidden="true"></span>
+    <button type="button" role="tab" class="te-tab on" data-p="blur" aria-selected="true">柔和模糊</button>
+    <button type="button" role="tab" class="te-tab" data-p="lift" aria-selected="false">弹性上浮</button>
+    <button type="button" role="tab" class="te-tab" data-p="char" aria-selected="false">逐字显现</button>
+  </div>
+</section>
+</div>
+<script data-comp>
+/* 逐词浮现：按预设把句子拆成词（或字）span，写好错峰序号 --i，加 .run 播放；点标签 / 点句子重播 */
+(() => {
+  const TEXT = '好的 动效，|让界面 像呼吸 一样 *自然' // 空格分词，| 换行，* 标主色
+  document.querySelectorAll('.c-text-effect').forEach((el) => {
+    const line = el.querySelector('.te-line'), tabs = [...el.querySelectorAll('.te-tab')], pill = el.querySelector('.te-pill')
+    const build = () => {
+      const char = el.dataset.preset === 'char'; let n = 0
+      line.replaceChildren()
+      TEXT.split('|').forEach((row, r) => {
+        if (r) line.append(document.createElement('br'))
+        row.split(' ').forEach((raw) => {
+          const acc = raw[0] === '*', w = acc ? raw.slice(1) : raw, s = document.createElement('span')
+          s.className = 'te-w'; s.setAttribute('aria-hidden', 'true')
+          if (char) {
+            for (const ch of w) { const c = document.createElement('span'); c.className = acc ? 'te-c te-acc' : 'te-c'; c.textContent = ch; c.style.setProperty('--i', n++); s.append(c) }
+          } else { if (acc) s.classList.add('te-acc'); s.textContent = w; s.style.setProperty('--i', n++) }
+          line.append(s)
+        })
+      })
+    }
+    const play = (p, still) => {
+      if (p) el.dataset.preset = p
+      const cur = tabs.find((t) => t.dataset.p === el.dataset.preset) || tabs[0]
+      tabs.forEach((t) => { t.classList.toggle('on', t === cur); t.setAttribute('aria-selected', String(t === cur)) })
+      pill.style.width = cur.offsetWidth + 'px'; pill.style.transform = `translateX(${cur.offsetLeft}px)`
+      el.classList.remove('run'); build()
+      if (!still) { void line.offsetWidth; el.classList.add('run') }
+    }
+    tabs.forEach((t) => t.addEventListener('click', () => play(t.dataset.p)))
+    line.addEventListener('click', () => play())
+    pill.classList.add('snap'); play(null, true); void pill.offsetWidth; pill.classList.remove('snap')
+    el.tePlay = play
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const P = ['blur', 'lift', 'char']; let k = -1
+  const DEMO = {
+    settle () { el.tePlay('blur', true) },
+    loop (later) { k = (k + 1) % P.length; el.tePlay(P[k]); later(() => DEMO.loop(later), 2900) },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

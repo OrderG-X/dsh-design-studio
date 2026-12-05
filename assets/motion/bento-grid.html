@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>便当网格</title>
+<script type="application/json" id="meta">{"id":"bento-grid","zh":"便当网格","en":"Bento Grid","cat":"web","desc":"非对称便当网格展示产品特性，悬停时标题上浮、底部链接滑出","desc_en":"Asymmetric bento feature grid; on hover the title lifts and a call-to-action slides up","needs":"css","play":"hover","hint":"悬停卡片","hint_en":"Hover a tile","source":{"name":"Magic UI Bento Grid","url":"https://github.com/magicuidesign/magicui/blob/main/apps/www/registry/magicui/bento-grid.tsx","license":"MIT","author":"Magic UI"},"prompt":"便当网格：318×190 三列两行非对称网格，左上横跨两列、右侧竖跨两行，另两个小格；每格带独立微图形（搜索框闪烁光标、协作头像与浮动光标、栅格方块、柱状图）和主色图标。悬停或聚焦时图标+标题整体上浮 15px、图标缩到 .85，底部「了解更多 →」从下方 10px 滑出淡入，卡片叠一层 3% 文字色，插画放大 1.05、柱子长高。纯 CSS，0.4s cubic-bezier(.2,.8,.2,1)。读 --color-surface / --color-text / --color-muted / --color-primary。","prompt_en":"Bento grid: a 318x190 asymmetric 3x2 grid with a wide top-left tile, a tall right tile and two small ones, each with its own micro-graphic (blinking search caret, live collaborators with floating cursors, layout tiles, bars). On hover or focus the icon and title lift 15px, the icon shrinks to .85, a Learn more link slides up 10px and fades in, a 3% tint overlays and the art scales 1.05. Pure CSS, 0.4s cubic-bezier(.2,.8,.2,1)."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#30b35a;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1);--color-success:#32c75a}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+[hidden]{display:none!important}
+</style>
+<style data-comp>
+/* 便当网格 · 改写自 Magic UI 的 Bento Grid（MIT，© Magic UI，https://github.com/magicuidesign/magicui/blob/main/apps/www/registry/magicui/bento-grid.tsx）
+   原版 Tailwind group-hover：内容 -translate-y-10、图标 scale-75、CTA 从 translate-y-10 滑出、背景叠 black/[.03]；这里纯 CSS 照搬并缩到小卡片尺寸 */
+.c-bento-grid{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:7px;width:318px;height:190px;font-family:var(--font-sans,system-ui);color:var(--color-text,#141413)}
+.c-bento-grid .bg-card{position:relative;overflow:hidden;border-radius:16px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 1px 2px rgba(0,0,0,.04),0 10px 24px -16px rgba(0,0,0,.35);outline:none;cursor:pointer;transition:box-shadow .3s}
+.c-bento-grid .bg-a{grid-column:1/3}
+.c-bento-grid .bg-b{grid-column:3;grid-row:1/3}
+.c-bento-grid .bg-card::after{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--color-text,#141413) 3%,transparent);opacity:0;transition:opacity .3s;pointer-events:none}
+.c-bento-grid .bg-card:focus-visible{box-shadow:0 0 0 2px var(--color-primary,#0a84ff)}
+.c-bento-grid .bg-art{position:absolute;left:0;right:0;top:0;height:54%;transition:transform .5s cubic-bezier(.2,.8,.2,1);-webkit-mask-image:linear-gradient(#000 62%,transparent);mask-image:linear-gradient(#000 62%,transparent)}
+.c-bento-grid .bg-a .bg-art{background:radial-gradient(90% 120% at 85% 0%,color-mix(in srgb,var(--color-primary,#0a84ff) 20%,transparent),transparent 70%)}
+.c-bento-grid .bg-b .bg-art{height:62%;background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,#bf5af2 20%,transparent),transparent 70%)}
+.c-bento-grid .bg-c .bg-art{background:radial-gradient(120% 120% at 0% 0%,color-mix(in srgb,#ff9f0a 20%,transparent),transparent 70%)}
+.c-bento-grid .bg-d .bg-art{background:radial-gradient(120% 120% at 100% 0%,color-mix(in srgb,#34c759 20%,transparent),transparent 70%)}
+.c-bento-grid .bg-body{position:absolute;left:0;right:0;bottom:0;padding:0 10px 9px;transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+.c-bento-grid .bg-t{display:flex;align-items:center;gap:6px}
+.c-bento-grid .bg-ic{flex:none;width:18px;height:18px;display:grid;place-items:center;border-radius:6px;color:var(--color-primary,#0a84ff);background:color-mix(in srgb,var(--color-primary,#0a84ff) 14%,transparent);transform-origin:0 50%;transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+.c-bento-grid .bg-ic svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+.c-bento-grid h3{margin:0;font-size:12px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+.c-bento-grid p{margin:3px 0 0;font-size:9.5px;line-height:1.35;color:var(--color-muted,#76756f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-bento-grid .bg-cta{position:absolute;left:10px;bottom:8px;font-size:10px;font-weight:650;color:var(--color-primary,#0a84ff);opacity:0;transform:translateY(10px);transition:opacity .3s,transform .4s cubic-bezier(.2,.8,.2,1)}
+.c-bento-grid .bg-card:hover::after,.c-bento-grid .bg-card.is-hot::after,.c-bento-grid .bg-card:focus-visible::after{opacity:1}
+.c-bento-grid .bg-card:hover .bg-body,.c-bento-grid .bg-card.is-hot .bg-body,.c-bento-grid .bg-card:focus-visible .bg-body{transform:translateY(-15px)}
+.c-bento-grid .bg-card:hover .bg-ic,.c-bento-grid .bg-card.is-hot .bg-ic,.c-bento-grid .bg-card:focus-visible .bg-ic{transform:scale(.85)}
+.c-bento-grid .bg-card:hover .bg-cta,.c-bento-grid .bg-card.is-hot .bg-cta,.c-bento-grid .bg-card:focus-visible .bg-cta{opacity:1;transform:none}
+.c-bento-grid .bg-card:hover .bg-art,.c-bento-grid .bg-card.is-hot .bg-art,.c-bento-grid .bg-card:focus-visible .bg-art{transform:scale(1.05)}
+.c-bento-grid .bg-search{position:absolute;left:16px;right:16px;top:13px;height:22px;display:flex;align-items:center;gap:5px;padding:0 6px 0 7px;border-radius:7px;font-size:9.5px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 6px 14px -8px rgba(0,0,0,.35)}
+.c-bento-grid .bg-search svg{flex:none;width:10px;height:10px;fill:none;stroke:var(--color-muted,#76756f);stroke-width:2.4;stroke-linecap:round}
+.c-bento-grid .bg-caret{width:1px;height:10px;background:var(--color-primary,#0a84ff);animation:bento-grid-caret 1s steps(1) infinite}
+.c-bento-grid .bg-search kbd{margin-left:auto;padding:2px 4px;border-radius:3px;font:600 8px/1 var(--font-sans,system-ui);color:var(--color-muted,#76756f);background:color-mix(in srgb,var(--color-text,#141413) 7%,transparent)}
+.c-bento-grid .bg-frame{position:absolute;left:16px;right:16px;top:44px;height:36px;border-radius:6px;border:1.5px dashed color-mix(in srgb,#bf5af2 60%,transparent);background:color-mix(in srgb,#bf5af2 7%,transparent)}
+.c-bento-grid .bg-avs{position:absolute;left:0;right:0;top:12px;display:flex;justify-content:center}
+.c-bento-grid .bg-avs i{width:22px;height:22px;margin-left:-6px;border-radius:50%;display:grid;place-items:center;font:700 9px/1 var(--font-sans,system-ui);font-style:normal;color:#fff;background:var(--c);box-shadow:0 0 0 2px var(--color-surface,#fff)}
+.c-bento-grid .bg-avs i:first-child{margin-left:0}
+.c-bento-grid .bg-cur{position:absolute;display:flex;align-items:flex-start;animation:bento-grid-float 3.2s ease-in-out infinite}
+.c-bento-grid .bg-cur svg{width:11px;height:11px;fill:var(--c);stroke:#fff;stroke-width:1.5}
+.c-bento-grid .bg-cur em{margin:8px 0 0 -2px;padding:2px 4px;border-radius:4px;font:700 7.5px/1 var(--font-sans,system-ui);font-style:normal;color:#fff;background:var(--c)}
+.c-bento-grid .bg-cur1{left:20px;top:62px}
+.c-bento-grid .bg-cur2{left:52px;top:80px;animation-delay:-1.6s}
+@keyframes bento-grid-float{0%,100%{transform:translate(0,0)}50%{transform:translate(6px,-5px)}}
+@keyframes bento-grid-caret{50%{opacity:0}}
+.c-bento-grid .bg-tiles{position:absolute;left:12px;top:10px;display:grid;grid-template-columns:repeat(3,18px);grid-auto-rows:13px;gap:3px;transform:rotate(-6deg)}
+.c-bento-grid .bg-tiles i{border-radius:3px;background:color-mix(in srgb,var(--color-text,#141413) 11%,transparent);transition:transform .45s cubic-bezier(.34,1.5,.5,1)}
+.c-bento-grid .bg-tiles i:nth-child(1){grid-column:span 2;background:#ff9f0a}
+.c-bento-grid .bg-tiles i:nth-child(4){background:color-mix(in srgb,#ff9f0a 45%,transparent)}
+.c-bento-grid .bg-card:hover .bg-tiles i:nth-child(2n),.c-bento-grid .bg-card.is-hot .bg-tiles i:nth-child(2n){transform:translateY(-3px)}
+.c-bento-grid .bg-bars{position:absolute;left:12px;right:12px;top:12px;height:30px;display:flex;align-items:flex-end;gap:4px}
+.c-bento-grid .bg-bars i{flex:1;height:var(--h);border-radius:3px 3px 1px 1px;background:linear-gradient(to top,color-mix(in srgb,#34c759 35%,transparent),#34c759);transform-origin:50% 100%;transition:transform .45s cubic-bezier(.34,1.5,.5,1) calc(var(--i) * 40ms)}
+.c-bento-grid .bg-card:hover .bg-bars i,.c-bento-grid .bg-card.is-hot .bg-bars i{transform:scaleY(1.18)}
+@media (prefers-reduced-motion:reduce){.c-bento-grid *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-bento-grid" data-comp="bento-grid">
+  <article class="bg-card bg-a" tabindex="0">
+    <div class="bg-art" aria-hidden="true">
+      <div class="bg-search"><svg viewBox="0 0 12 12"><circle cx="5" cy="5" r="3.4"/><path d="m7.6 7.6 2.6 2.6"/></svg><span>按钮动效</span><i class="bg-caret"></i><kbd>⌘K</kbd></div>
+    </div>
+    <div class="bg-body"><div class="bg-t"><span class="bg-ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg></span><h3>智能搜索</h3></div><p>一句话找到组件、页面与素材</p></div>
+    <span class="bg-cta">了解更多 →</span>
+  </article>
+  <article class="bg-card bg-b" tabindex="0">
+    <div class="bg-art" aria-hidden="true">
+      <div class="bg-avs"><i style="--c:#ff9f0a">林</i><i style="--c:#34c759">周</i><i style="--c:#5e5ce6">陈</i></div>
+      <div class="bg-frame"></div>
+      <span class="bg-cur bg-cur1" style="--c:#ff375f"><svg viewBox="0 0 12 12"><path d="M1 1l9 4-4 1.2L4.6 10.5z"/></svg><em>林夏</em></span>
+      <span class="bg-cur bg-cur2" style="--c:#0a84ff"><svg viewBox="0 0 12 12"><path d="M1 1l9 4-4 1.2L4.6 10.5z"/></svg><em>周默</em></span>
+    </div>
+    <div class="bg-body"><div class="bg-t"><span class="bg-ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><path d="M3.5 19c.7-3 2.8-4.5 5.5-4.5s4.8 1.5 5.5 4.5M15.5 6.2a3 3 0 0 1 0 5.6M17.5 14.8c1.5.6 2.5 1.9 3 4.2"/></svg></span><h3>实时协作</h3></div><p>多人同屏编辑</p></div>
+    <span class="bg-cta">了解更多 →</span>
+  </article>
+  <article class="bg-card bg-c" tabindex="0">
+    <div class="bg-art" aria-hidden="true"><div class="bg-tiles"><i></i><i></i><i></i><i></i><i></i></div></div>
+    <div class="bg-body"><div class="bg-t"><span class="bg-ic"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M4 10h16M10 10v10"/></svg></span><h3>自动排版</h3></div><p>栅格自动对齐</p></div>
+    <span class="bg-cta">了解更多 →</span>
+  </article>
+  <article class="bg-card bg-d" tabindex="0">
+    <div class="bg-art" aria-hidden="true"><div class="bg-bars"><i style="--h:40%;--i:0"></i><i style="--h:62%;--i:1"></i><i style="--h:48%;--i:2"></i><i style="--h:78%;--i:3"></i><i style="--h:66%;--i:4"></i><i style="--h:92%;--i:5"></i></div></div>
+    <div class="bg-body"><div class="bg-t"><span class="bg-ic"><svg viewBox="0 0 24 24"><path d="M4 18l5-6 4 3 7-8"/><path d="M15 7h5v5"/></svg></span><h3>数据洞察</h3></div><p>实时看懂转化</p></div>
+    <span class="bg-cta">了解更多 →</span>
+  </article>
+</div>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const cards = [...el.querySelectorAll('.bg-card')]; let k = -1
+  const hot = (i) => cards.forEach((c, j) => c.classList.toggle('is-hot', j === i)) // 演示用 .is-hot 代替真实悬停
+  const DEMO = {
+    settle () { hot(0) },
+    loop (later) { k = (k + 1) % cards.length; hot(k); later(() => DEMO.loop(later), 1600) },
+    stop () { hot(-1) },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

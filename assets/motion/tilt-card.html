@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D倾斜卡</title>
+<script type="application/json" id="meta">{"id":"tilt-card","zh":"3D倾斜卡","en":"3D Tilt Card","cat":"card","desc":"旅行卡片随鼠标做 3D 倾斜，高光随角度流动，极光、远山、文字层层错开出景深","desc_en":"A travel card tilts in 3D with the pointer; gloss shifts with the angle and layers part in depth","needs":"js","play":"hover","hint":"移动倾斜","hint_en":"Move to tilt","source":{"name":"Motion Primitives Tilt","url":"https://github.com/ibelick/motion-primitives/blob/main/components/core/tilt.tsx","license":"MIT","author":"Julien Thibeaut"},"prompt":"3D 倾斜卡：外层 232×148 不动、只收指针（perspective 640px），卡片 preserve-3d 按指针 rotateX ±12°、rotateY ±15°，用小步积分弹簧（k 170、c 17）跟随，离开弹回平放，按下缩到 .97。卡面是夜空插画：极光、月亮、远山、近山按 3/6/5/10px 不同倍数反向平移做视差；文字层 translateZ(30px)、价签 translateZ(46px)、评分 translateZ(22px) 真正浮起来。斜向高光带随倾斜方向平移、径向光斑跟着指针，强度随角度变大；地面阴影朝反方向挪。方向键也能倾斜。脚本只写 --tc-rx/ry/px/py/m/s。减少动效时不用弹簧、直接到位。","prompt_en":"Tilt card: a fixed 232×148 outer with perspective 640px; the preserve-3d card tilts rotateX ±12° / rotateY ±15° on a substepped spring (k 170, c 17), flat on leave, .97 on press. Night-sky art: aurora, moon, far and near hills shift by different amounts for parallax; text at translateZ(30px), a price tag at 46px. A gloss band and glare follow the tilt; the shadow moves opposite. Arrow keys tilt. Reduced motion: no spring."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.12);--color-primary:#3898ff}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 3D倾斜卡 · 改写自 Motion Primitives 的 Tilt（MIT，© Julien Thibeaut / ibelick，https://github.com/ibelick/motion-primitives/blob/main/components/core/tilt.tsx）
+   原版是 React + framer-motion 的 useSpring，这里改成原生小步积分弹簧；在原版倾斜之外加了表面高光和分层视差。脚本只写卡上的 --tc-rx/ry（角度）、--tc-px/py（指针 -1..1）、--tc-m（倾斜强度 0–1）、--tc-s（按压缩放） */
+.c-tilt-card{--tc-rx:0;--tc-ry:0;--tc-px:0;--tc-py:0;--tc-m:0;--tc-s:1;position:relative;width:232px;height:148px;perspective:640px;outline:none;touch-action:none;cursor:pointer;font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent}
+.c-tilt-card .tc-shadow{position:absolute;left:8%;right:8%;bottom:-14px;height:30px;border-radius:50%;background:radial-gradient(closest-side,rgba(10,8,40,.45),transparent);filter:blur(8px);transform:translate(calc(var(--tc-ry)*-.8px),calc(var(--tc-rx)*.5px)) scale(calc(1 - var(--tc-m)*.08))}
+.c-tilt-card .tc-card{position:absolute;inset:0;border-radius:16px;transform-style:preserve-3d;transform:rotateX(calc(var(--tc-rx)*1deg)) rotateY(calc(var(--tc-ry)*1deg)) scale(var(--tc-s));will-change:transform}
+.c-tilt-card:focus-visible .tc-card{outline:2px solid var(--color-primary,#0a84ff);outline-offset:3px}
+.c-tilt-card .tc-art{position:absolute;inset:0;border-radius:inherit;overflow:hidden;background:radial-gradient(circle at 22px 18px,rgba(255,255,255,.8) 0 .7px,transparent 1.2px) 0 0/58px 44px,linear-gradient(180deg,#121a45 0%,#2c2b72 42%,#6a4a9e 72%,#e88b78 100%);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.22),0 2px 6px rgba(0,0,0,.18)}
+.c-tilt-card .tc-aur{position:absolute;left:-20%;right:-20%;top:2%;height:64%;background:radial-gradient(50% 45% at 38% 60%,rgba(90,255,190,.6),transparent 70%),radial-gradient(40% 40% at 72% 40%,rgba(120,180,255,.5),transparent 70%);filter:blur(9px);mix-blend-mode:screen;transform:translate(calc(var(--tc-px)*-3px),calc(var(--tc-py)*-2px)) skewY(-8deg);animation:tilt-card-aur 7s ease-in-out infinite alternate}
+.c-tilt-card .tc-moon{position:absolute;right:34px;top:18px;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 36% 34%,#fffbea,#f2dfa8);box-shadow:0 0 16px 4px rgba(255,236,190,.45);transform:translate(calc(var(--tc-px)*-3px),calc(var(--tc-py)*-2px))}
+.c-tilt-card .tc-far,.c-tilt-card .tc-near{position:absolute;left:-6%;width:112%}
+.c-tilt-card .tc-far{bottom:22px;height:58px;fill:#3e3270;transform:translate(calc(var(--tc-px)*-5px),calc(var(--tc-py)*-2px))}
+.c-tilt-card .tc-near{bottom:-2px;height:50px;fill:#15102e;transform:translate(calc(var(--tc-px)*-10px),calc(var(--tc-py)*-3px))}
+.c-tilt-card .tc-gloss{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,calc(.08 + var(--tc-m)*.2)) 47%,transparent 64%) calc(50% - var(--tc-px)*38%) calc(50% - var(--tc-py)*38%)/220% 220% no-repeat}
+.c-tilt-card .tc-gloss::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at calc(50% + var(--tc-px)*48%) calc(50% + var(--tc-py)*48%),rgba(255,255,255,calc(var(--tc-m)*.3)),transparent 55%)}
+.c-tilt-card .tc-txt{position:absolute;left:16px;bottom:14px;display:grid;gap:3px;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.45);transform:translateZ(30px)}
+.c-tilt-card .tc-txt span{font-size:10.5px;letter-spacing:.06em;opacity:.85}
+.c-tilt-card .tc-txt b{font-size:17px;font-weight:700;letter-spacing:.01em}
+.c-tilt-card .tc-badge{position:absolute;right:12px;bottom:16px;padding:5px 10px;border-radius:99px;font-size:11px;font-weight:700;color:#1a1440;background:linear-gradient(135deg,#fff,#ffe6c7);box-shadow:0 8px 16px -6px rgba(0,0,0,.5);transform:translateZ(46px)}
+.c-tilt-card .tc-star{position:absolute;left:14px;top:12px;padding:3px 8px;border-radius:99px;font-size:10px;font-weight:700;color:#fff;background:rgba(18,14,52,.42);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.3);transform:translateZ(22px)}
+@keyframes tilt-card-aur{to{opacity:.7;filter:blur(11px) hue-rotate(-25deg)}}
+@media (prefers-reduced-motion:reduce){.c-tilt-card .tc-aur{animation:none}.c-tilt-card *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-tilt-card" data-comp="tilt-card" tabindex="0" role="img" aria-label="冰岛 7 日深度游：追光极夜之旅，12,800 元起">
+  <div class="tc-shadow"></div>
+  <div class="tc-card">
+    <div class="tc-art">
+      <i class="tc-aur"></i><i class="tc-moon"></i>
+      <svg class="tc-far" viewBox="0 0 240 58" preserveAspectRatio="none" aria-hidden="true"><path d="M0 58V34l22-12 18 8 26-20 20 13 18-7 30 18 22-11 26 13 22-9 36 10v31z"/></svg>
+      <svg class="tc-near" viewBox="0 0 240 50" preserveAspectRatio="none" aria-hidden="true"><path d="M0 50V30l30-9 26 10 34-21 28 17 20-5 36 15 30-12 36 10v15z"/></svg>
+      <i class="tc-gloss"></i>
+    </div>
+    <span class="tc-star">★ 4.9 · 极光季</span>
+    <div class="tc-txt"><span>冰岛 · 7 日深度游</span><b>追光极夜之旅</b></div>
+    <span class="tc-badge">¥12,800 起</span>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 3D倾斜卡逻辑：指针 → 目标 x/y（-1..1）→ 小步积分弹簧跟随（帧卡了也不炸）；离开弹回平放，按下缩到 .97，方向键也能倾斜。一页可放多个。 */
+(() => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.querySelectorAll('.c-tilt-card').forEach((el) => {
+    const S = { x: 0, y: 0, s: 1 }, V = { x: 0, y: 0, s: 0 }, T = { x: 0, y: 0, s: 1 }; let raf = 0, last = 0
+    const paint = () => {
+      const st = el.style
+      st.setProperty('--tc-rx', (-S.y * 12).toFixed(2)); st.setProperty('--tc-ry', (S.x * 15).toFixed(2))
+      st.setProperty('--tc-px', S.x.toFixed(3)); st.setProperty('--tc-py', S.y.toFixed(3))
+      st.setProperty('--tc-m', Math.min(1, Math.hypot(S.x, S.y)).toFixed(3)); st.setProperty('--tc-s', S.s.toFixed(4))
+    }
+    const tick = (t) => {
+      const dt = Math.min(0.032, (t - (last || t)) / 1000) || 0.016; last = t; let moving = false
+      for (const k of ['x', 'y', 's']) {
+        const K = k === 's' ? 420 : 170, C = k === 's' ? 22 : 17
+        for (let i = 0, m = Math.ceil(dt / 0.002), h = dt / m; i !== m; i++) { V[k] += (-K * (S[k] - T[k]) - C * V[k]) * h; S[k] += V[k] * h }
+        if (Math.abs(S[k] - T[k]) > 0.0008 || Math.abs(V[k]) > 0.004) moving = true; else { S[k] = T[k]; V[k] = 0 }
+      }
+      paint(); raf = moving ? requestAnimationFrame(tick) : 0; if (!raf) last = 0
+    }
+    const kick = () => { if (reduced) { Object.assign(S, T); paint() } else if (!raf) raf = requestAnimationFrame(tick) }
+    const aim = (x, y) => { T.x = Math.max(-1, Math.min(1, x)); T.y = Math.max(-1, Math.min(1, y)); kick() }
+    const fromEvent = (e) => { const r = el.getBoundingClientRect(); aim((e.clientX - r.left) / r.width * 2 - 1, (e.clientY - r.top) / r.height * 2 - 1) }
+    el.addEventListener('pointermove', fromEvent)
+    el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); T.s = 0.97; fromEvent(e) })
+    const up = () => { T.s = 1; kick() }
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { up(); aim(0, 0) })
+    el.addEventListener('pointerleave', (e) => { if (!el.hasPointerCapture(e.pointerId)) { T.s = 1; aim(0, 0) } })
+    el.addEventListener('lostpointercapture', (e) => { const r = el.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) aim(0, 0) })
+    el.addEventListener('keydown', (e) => { const d = { ArrowLeft: [-0.4, 0], ArrowRight: [0.4, 0], ArrowUp: [0, -0.4], ArrowDown: [0, 0.4] }[e.key]; if (d) { e.preventDefault(); aim(T.x + d[0], T.y + d[1]) } else if (e.key === 'Escape') aim(0, 0) })
+    el.addEventListener('blur', () => aim(0, 0))
+    el.tcAim = aim // 给演示舞台用
+    el.tcPose = (x, y) => { T.x = S.x = x; T.y = S.y = y; V.x = V.y = 0; paint() }
+    paint()
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  let raf = 0
+  const DEMO = {
+    settle () { el.tcPose(0.6, -0.46) }, // 落定：右上抬起，高光亮在右上，价签和文字明显浮起
+    loop (later) { // 假手指沿「∞」字划过卡面 3.8 秒，然后放平歇一会
+      const t0 = performance.now()
+      const f = (t) => { const k = (t - t0) / 3800; if (k >= 1) { raf = 0; el.tcAim(0, 0); return } const a = k * Math.PI * 2; const e = Math.sin(k * Math.PI); el.tcAim(Math.sin(a + 0.6) * 0.85 * e + 0.15 * e, Math.sin(a * 2) * 0.6 * e - 0.25 * e); raf = requestAnimationFrame(f) }
+      raf = requestAnimationFrame(f)
+      later(() => DEMO.loop(later), 5200)
+    },
+    stop () { cancelAnimationFrame(raf); raf = 0; el.tcAim(0, 0) },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>
+

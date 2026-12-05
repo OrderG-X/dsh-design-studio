@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>流光边框</title>
+<script type="application/json" id="meta">{"id":"shine-border","zh":"流光边框","en":"Shine Border","cat":"card","desc":"会员卡片边缘一圈多色流光丝滑旋转，悬停加速，点右上色点换一套光色","desc_en":"A multicolor shine glides around the card edge; hover to speed it up, tap a dot to recolor","needs":"js","play":"hover","hint":"悬停加速","hint_en":"Hover to speed up","source":{"name":"Magic UI Shine Border","url":"https://github.com/magicuidesign/magicui/blob/main/apps/www/registry/magicui/shine-border.tsx","license":"MIT","author":"Magic UI"},"prompt":"流光边框：264×156 会员定价卡。边框层 padding 1.5px，用 mask（linear-gradient content-box 与整块 xor / exclude）只露出一圈细边，里面放 320px 方块的 conic-gradient 双段多色光弧（--sb-1/2/3），7s 匀速旋转；卡片外再套一层同步旋转、padding 4px、blur 10px 的光晕。光弧里还嵌一层 1.4s 的旋转，平时暂停、悬停时运行 = 平滑加速不跳帧。右上三个色点切换三套配色，按钮点击变绿「已升级」1.8s。读 --color-surface / --color-text / --color-muted / --color-line。减少动效时光弧静止在 25°。","prompt_en":"Shine border: a 264×156 pricing card. A ring layer with 1.5px padding and a content-box xor/exclude mask shows only a hairline edge; inside, a 320px conic-gradient square with two multicolor arcs (--sb-1/2/3) spins every 7s, plus a synced 10px-blurred halo outside. A nested 1.4s spin stays paused and runs on hover for a smooth speed-up. Three dots swap palettes; the CTA turns green for 1.8s. Reduced motion: arcs fixed at 25deg."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.12);--color-primary:#3898ff}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 流光边框 · 改写自 Magic UI 的 Shine Border（MIT，© Magic UI，https://github.com/magicuidesign/magicui/blob/main/apps/www/registry/magicui/shine-border.tsx）
+   原版用 radial-gradient 移动背景位置，这里改成原生：mask 镂空出 1.5px 边框，里面转一张多色 conic-gradient；外圈套一层同步的模糊光晕。悬停时内层第二个旋转解冻 = 平滑加速不跳帧。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-success */
+.c-shine-border{--sb-1:var(--color-primary,#0a84ff);--sb-2:#bf5af2;--sb-3:#ff6482;position:relative;width:264px;height:156px;border-radius:18px;font-family:var(--font-sans,system-ui);color:var(--color-text,#141413);background:var(--color-surface,#fff);box-shadow:0 16px 34px -18px rgba(0,0,0,.4)}
+.c-shine-border[data-pal="1"]{--sb-1:#ff9f0a;--sb-2:#ff375f;--sb-3:#ffd60a}
+.c-shine-border[data-pal="2"]{--sb-1:#30d158;--sb-2:#64d2ff;--sb-3:#5e5ce6}
+.c-shine-border .sb-ring{position:absolute;inset:0;z-index:2;border-radius:inherit;padding:1.5px;overflow:hidden;pointer-events:none;background:var(--color-line,rgba(0,0,0,.1));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.c-shine-border .sb-glow{position:absolute;inset:-3px;z-index:0;border-radius:21px;filter:blur(10px);opacity:.55;pointer-events:none}
+.c-shine-border .sb-glow .sb-ring{padding:5px;background:none}
+.c-shine-border .sb-ring i{position:absolute;left:50%;top:50%;width:320px;height:320px;margin:-160px;animation:shine-border-spin 7s linear infinite}
+.c-shine-border .sb-ring b{position:absolute;inset:0;background:conic-gradient(from 0deg,transparent 0 6%,var(--sb-1) 15%,var(--sb-2) 23%,var(--sb-3) 30%,transparent 38% 54%,var(--sb-3) 63%,var(--sb-1) 71%,transparent 80%);animation:shine-border-spin 1.4s linear infinite paused}
+.c-shine-border:hover .sb-ring b,.c-shine-border.is-fast .sb-ring b{animation-play-state:running}
+.c-shine-border .sb-body{position:relative;z-index:1;height:100%;box-sizing:border-box;padding:15px 16px 14px;border-radius:inherit;display:flex;flex-direction:column;background:radial-gradient(120% 80% at 100% 0%,color-mix(in srgb,var(--sb-1) 10%,transparent),transparent 60%),var(--color-surface,#fff)}
+.c-shine-border .sb-head{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.c-shine-border .sb-logo{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--sb-1),var(--sb-2));box-shadow:0 3px 8px -2px color-mix(in srgb,var(--sb-2) 60%,transparent);transition:background .4s}
+.c-shine-border .sb-logo svg{width:14px;height:14px;fill:currentColor}
+.c-shine-border .sb-sw{margin-left:auto;display:flex;gap:6px}
+.c-shine-border .sb-sw button{width:13px;height:13px;padding:0;border:0;border-radius:50%;cursor:pointer;background:conic-gradient(var(--a),var(--b),var(--c),var(--a));box-shadow:0 0 0 1.5px var(--color-surface,#fff),0 0 0 2px var(--color-line,rgba(0,0,0,.1));transition:transform .3s cubic-bezier(.3,1.6,.5,1),box-shadow .2s}
+.c-shine-border .sb-sw button:hover{transform:scale(1.18)}
+.c-shine-border .sb-sw [aria-pressed="true"]{box-shadow:0 0 0 1.5px var(--color-surface,#fff),0 0 0 3px var(--color-text,#141413)}
+.c-shine-border .sb-price{display:flex;align-items:baseline;gap:4px;margin-top:10px}
+.c-shine-border .sb-price b{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1}
+.c-shine-border .sb-price span{font-size:12px;color:var(--color-muted,#76756f)}
+.c-shine-border .sb-price em{margin-left:auto;font-style:normal;font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:99px;color:var(--sb-2);background:color-mix(in srgb,var(--sb-2) 13%,transparent)}
+.c-shine-border .sb-feat{display:flex;gap:11px;margin-top:9px;font-size:11px;color:var(--color-muted,#76756f)}
+.c-shine-border .sb-feat span::before{content:"";display:inline-block;width:5px;height:5px;margin-right:5px;border-radius:50%;vertical-align:1px;background:var(--sb-1)}
+.c-shine-border .sb-cta{display:grid;margin-top:auto;height:32px;padding:0;border:0;border-radius:10px;cursor:pointer;font:600 12.5px/1 var(--font-sans,system-ui);color:var(--color-surface,#fff);background:var(--color-text,#141413);transition:transform .35s cubic-bezier(.3,1.6,.5,1),background-color .3s,color .3s}
+.c-shine-border .sb-cta span{grid-area:1/1;place-self:center;transition:opacity .25s,transform .35s cubic-bezier(.3,1.5,.5,1)}
+.c-shine-border .sb-c1{opacity:0;transform:translateY(8px)}
+.c-shine-border .sb-cta.is-ok{color:#fff;background:var(--color-success,#2eb85c)}
+.c-shine-border .sb-cta.is-ok .sb-c0{opacity:0;transform:translateY(-8px)}
+.c-shine-border .sb-cta.is-ok .sb-c1{opacity:1;transform:none}
+.c-shine-border .sb-cta:active{transform:scale(.97)}
+.c-shine-border button:focus-visible{outline:2px solid var(--sb-1);outline-offset:2px}
+@keyframes shine-border-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.c-shine-border .sb-ring i,.c-shine-border .sb-ring b{animation:none}.c-shine-border .sb-ring i{transform:rotate(25deg)}.c-shine-border *{transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-shine-border" data-comp="shine-border" data-pal="0">
+  <span class="sb-glow" aria-hidden="true"><span class="sb-ring"><i><b></b></i></span></span>
+  <span class="sb-ring" aria-hidden="true"><i><b></b></i></span>
+  <div class="sb-body">
+    <div class="sb-head">
+      <span class="sb-logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 5.9.6-4.4 4 1.2 5.9L12 16.1 6.7 19.1l1.2-5.9-4.4-4 5.9-.6z"/></svg></span>
+      <b>Pro 专业版</b>
+      <span class="sb-sw" role="group" aria-label="切换光色"><button type="button" aria-label="极光" style="--a:#0a84ff;--b:#bf5af2;--c:#ff6482"></button><button type="button" aria-label="日落" style="--a:#ff9f0a;--b:#ff375f;--c:#ffd60a"></button><button type="button" aria-label="薄荷" style="--a:#30d158;--b:#64d2ff;--c:#5e5ce6"></button></span>
+    </div>
+    <div class="sb-price"><b>¥199</b><span>/ 年</span><em>立省 40%</em></div>
+    <div class="sb-feat"><span>无限项目</span><span>优先支持</span><span>团队协作</span></div>
+    <button class="sb-cta" type="button"><span class="sb-c0">立即升级</span><span class="sb-c1">✓ 已升级到 Pro</span></button>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 流光边框逻辑：点色点切换三套光色；点按钮切到「已升级」1.8 秒；旋转和悬停加速都是纯 CSS */
+(() => {
+  document.querySelectorAll('.c-shine-border').forEach((el) => {
+    const sw = [...el.querySelectorAll('.sb-sw button')]; const cta = el.querySelector('.sb-cta'); let t = 0
+    const pal = (i) => { el.dataset.pal = String(i); sw.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i))) }
+    sw.forEach((b, k) => b.addEventListener('click', () => pal(k)))
+    cta.addEventListener('click', () => { clearTimeout(t); cta.classList.add('is-ok'); t = setTimeout(() => cta.classList.remove('is-ok'), 1800) })
+    pal(0)
+    el.sbPal = pal // 给演示舞台用
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const cta = el.querySelector('.sb-cta'); let n = 0
+  const DEMO = {
+    settle () { el.sbPal(0) }, // 落定：主色紫粉两段光弧停在右上、左下
+    loop (later) { // 像指针停在卡上：加速 1.6 秒 → 换一套光色；每第三轮点一下按钮
+      later(() => {
+        el.classList.add('is-fast')
+        later(() => { el.classList.remove('is-fast'); el.sbPal((+el.dataset.pal + 1) % 3); if (++n % 3 === 0) cta.click(); later(() => DEMO.loop(later), 2400) }, 1600)
+      }, 1600)
+    },
+    stop () { el.classList.remove('is-fast') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>
+

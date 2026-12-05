@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数字步进器</title>
+<script type="application/json" id="meta">{"id":"number-stepper","zh":"数字步进器","en":"Number Stepper","cat":"input","desc":"加减按钮带上下翻滚数字，长按越按越快，到边界轻轻一抖","desc_en":"Plus/minus stepper with rolling digits, accelerating hold-to-repeat and a gentle shake at the limits","needs":"js","play":"press","hint":"点或长按","hint_en":"Tap or hold","source":{"name":"Origin UI comp-29","url":"https://github.com/origin-space/originui/blob/main/apps/origin/registry/default/components/comp-29.tsx","license":"MIT","author":"Origin UI"},"prompt":"数字步进器：商品行下方的胶囊步进条，左侧淡色减号、右侧 --color-primary 加号，范围 1–10。数字变化时新数字从下方（减少时从上方）翻入、旧数字反向翻出，0.32s cubic-bezier(.2,.9,.3,1.25) 带轻微过冲；长按 420ms 后开始连发，间隔从 160ms 每次 ×0.8 加速到 40ms；越界时整条左右轻抖并把限购提示标红，小计实时更新。按钮都是 type=button，方向键也能加减。读 --color-surface / --color-text / --color-primary / --color-danger。","prompt_en":"Number stepper: a pill stepper under a product row, muted minus and --color-primary plus, range 1-10. New digits roll in from below when increasing (from above when decreasing) while the old one rolls out, 0.32s cubic-bezier(.2,.9,.3,1.25). Holding repeats after 420ms, accelerating from 160ms by x0.8 down to 40ms. Hitting a limit shakes the pill and flags the limit note in --color-danger; the subtotal updates live. Arrow keys step too."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#30b35a;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1);--color-success:#32c75a}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+[hidden]{display:none!important}
+</style>
+<style data-comp>
+/* 数字步进器 · 改写自 Origin UI comp-29 带加减按钮的数字输入（MIT，© Origin UI，https://github.com/origin-space/originui/blob/main/apps/origin/registry/default/components/comp-29.tsx）
+   原版是 react-aria NumberField 的 − / + 按钮；这里原生 JS 加上数字上下翻滚、长按连发加速、到边界轻抖 */
+.c-number-stepper{width:290px;padding:14px;box-sizing:border-box;border-radius:18px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 16px 34px -16px rgba(0,0,0,.4);font-family:var(--font-sans,system-ui);color:var(--color-text,#141413)}
+.c-number-stepper .ns-item{display:flex;align-items:center;gap:10px}
+.c-number-stepper .ns-pic{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:#fff;background:linear-gradient(145deg,#c58a57,#6b3f22);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.c-number-stepper .ns-pic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
+.c-number-stepper .ns-info{flex:1;min-width:0}
+.c-number-stepper .ns-info b{display:block;font-size:13px;font-weight:650}
+.c-number-stepper .ns-info small{display:block;margin-top:3px;font-size:10.5px;color:var(--color-muted,#76756f)}
+.c-number-stepper .ns-price{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.c-number-stepper .ns-row{display:flex;align-items:center;justify-content:space-between;margin-top:13px;padding-top:13px;border-top:1px dashed var(--color-line,rgba(0,0,0,.1))}
+.c-number-stepper .ns-box{display:flex;align-items:center;gap:2px;height:40px;padding:3px;box-sizing:border-box;border-radius:99px;box-shadow:inset 0 0 0 1px var(--color-line,rgba(0,0,0,.1))}
+.c-number-stepper .ns-box.shake{animation:number-stepper-shake .42s cubic-bezier(.36,.07,.19,.97)}
+.c-number-stepper .ns-btn{flex:none;width:34px;height:34px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:color-mix(in srgb,var(--color-text,#141413) 8%,transparent);color:var(--color-text,#141413);cursor:pointer;touch-action:none;transition:transform .18s cubic-bezier(.34,1.6,.5,1),opacity .2s,background-color .15s;-webkit-tap-highlight-color:transparent}
+.c-number-stepper .ns-btn.plus{color:#fff;background:var(--color-primary,#0a84ff);box-shadow:0 4px 10px -4px color-mix(in srgb,var(--color-primary,#0a84ff) 80%,transparent)}
+.c-number-stepper .ns-btn:active,.c-number-stepper .ns-btn.act{transform:scale(.86)}
+.c-number-stepper .ns-btn.off{opacity:.35;cursor:not-allowed;box-shadow:none}
+.c-number-stepper .ns-btn:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+.c-number-stepper .ns-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.c-number-stepper .ns-num{position:relative;width:46px;height:34px;overflow:hidden;font-size:18px;font-weight:750;font-variant-numeric:tabular-nums}
+.c-number-stepper .ns-d{position:absolute;inset:0;display:grid;place-items:center}
+.c-number-stepper .ns-d.in{animation:number-stepper-in .32s cubic-bezier(.2,.9,.3,1.25) both}
+.c-number-stepper .ns-d.out{animation:number-stepper-out .26s cubic-bezier(.4,0,.7,.5) both}
+@keyframes number-stepper-in{from{opacity:0;transform:translateY(calc(var(--s) * 75%)) scale(.85);filter:blur(2px)}to{opacity:1;transform:none;filter:blur(0)}}
+@keyframes number-stepper-out{to{opacity:0;transform:translateY(calc(var(--s) * -75%)) scale(.85);filter:blur(2px)}}
+@keyframes number-stepper-shake{20%{transform:translateX(-5px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+.c-number-stepper .ns-sum{text-align:right}
+.c-number-stepper .ns-sum small{display:block;font-size:10px;color:var(--color-muted,#76756f)}
+.c-number-stepper .ns-total{display:block;margin-top:2px;font-size:17px;font-weight:750;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.c-number-stepper .ns-tip{display:flex;justify-content:space-between;margin:10px 0 0;font-size:10px;color:var(--color-muted,#76756f)}
+.c-number-stepper .ns-lim{transition:color .2s}
+.c-number-stepper .ns-lim.warn{color:var(--color-danger,#ff375f);font-weight:650}
+@media (prefers-reduced-motion:reduce){.c-number-stepper *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-number-stepper" data-comp="number-stepper">
+  <div class="ns-item">
+    <span class="ns-pic" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="6" ry="8.6" transform="rotate(35 12 12)"/><path d="M8.6 6.6c3.2 2.4 3.4 8.4 6.8 10.8"/></svg></span>
+    <div class="ns-info"><b>手冲咖啡豆</b><small>耶加雪菲 · 浅烘 · 250g</small></div>
+    <span class="ns-price">¥99</span>
+  </div>
+  <div class="ns-row">
+    <div class="ns-box" role="group" aria-label="购买数量">
+      <button type="button" class="ns-btn" data-d="-1" aria-label="减少"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+      <span class="ns-num" aria-live="polite"><span class="ns-d">2</span></span>
+      <button type="button" class="ns-btn plus" data-d="1" aria-label="增加"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></svg></button>
+    </div>
+    <div class="ns-sum"><small>小计</small><b class="ns-total">¥198.00</b></div>
+  </div>
+  <p class="ns-tip"><span class="ns-lim">每单限购 1–10 件</span><span>长按 ± 连续调整</span></p>
+</div>
+</div>
+<script data-comp>
+/* 数字步进器：step(±1) 改数并翻滚数字；按住 420ms 后连发、越来越快；越界轻抖 + 限购提示变红 */
+(() => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.querySelectorAll('.c-number-stepper').forEach((el) => {
+    const MIN = 1, MAX = 10, PRICE = 99
+    const box = el.querySelector('.ns-box'), numEl = el.querySelector('.ns-num'), total = el.querySelector('.ns-total'), lim = el.querySelector('.ns-lim')
+    const [minus, plus] = el.querySelectorAll('.ns-btn')
+    let n = 2, t1 = 0, t2 = 0, warn = 0
+    const roll = (s) => { // s = 1 往上翻（变大），-1 往下翻，0 直接换
+      const old = numEl.lastElementChild, d = document.createElement('span')
+      d.className = 'ns-d'; d.textContent = n
+      if (!s || reduced || !old) { numEl.replaceChildren(d); return }
+      numEl.querySelectorAll('.out').forEach((x) => x.remove())
+      old.className = 'ns-d out'; old.style.setProperty('--s', s)
+      d.classList.add('in'); d.style.setProperty('--s', s); numEl.append(d)
+    }
+    numEl.addEventListener('animationend', (e) => { if (e.target.classList.contains('out')) e.target.remove(); else e.target.classList.remove('in') })
+    const paint = () => {
+      total.textContent = '¥' + (n * PRICE).toFixed(2)
+      minus.classList.toggle('off', n <= MIN); plus.classList.toggle('off', n >= MAX)
+      minus.setAttribute('aria-disabled', String(n <= MIN)); plus.setAttribute('aria-disabled', String(n >= MAX))
+    }
+    const shake = () => {
+      box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake')
+      lim.classList.add('warn'); clearTimeout(warn); warn = setTimeout(() => lim.classList.remove('warn'), 1000)
+    }
+    box.addEventListener('animationend', (e) => { if (e.target === box) box.classList.remove('shake') })
+    const step = (d) => { const m = n + d; if (m < MIN || m > MAX) { shake(); return false } n = m; roll(d); paint(); return true }
+    const release = () => { clearTimeout(t1); clearTimeout(t2); minus.classList.remove('act'); plus.classList.remove('act') }
+    const press = (d) => {
+      release(); (d > 0 ? plus : minus).classList.add('act')
+      if (!step(d)) return release()
+      let gap = 160
+      const rep = () => { if (!step(d)) return release(); gap = Math.max(40, gap * 0.8); t2 = setTimeout(rep, gap) }
+      t1 = setTimeout(rep, 420)
+    }
+    ;[minus, plus].forEach((b) => {
+      const d = +b.dataset.d
+      b.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; e.preventDefault(); b.setPointerCapture(e.pointerId); press(d) })
+      b.addEventListener('pointerup', release); b.addEventListener('pointercancel', release); b.addEventListener('lostpointercapture', release)
+      b.addEventListener('click', (e) => { if (e.detail === 0) step(d) }) // 键盘回车 / 空格
+    })
+    el.addEventListener('keydown', (e) => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); step(d) } })
+    el.nsHold = press; el.nsRelease = release
+    el.nsSet = (m) => { release(); n = Math.max(MIN, Math.min(MAX, m)); roll(0); paint() }
+    paint()
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.nsSet(3) },
+    loop (later) {
+      const tap = (d, at) => { later(() => el.nsHold(d), at); later(() => el.nsRelease(), at + 140) }
+      tap(1, 500); tap(1, 1000)
+      later(() => el.nsHold(1), 1700); later(() => el.nsRelease(), 3600) // 长按连发到 10，撞到上限抖一下
+      later(() => el.nsHold(-1), 4400); later(() => el.nsRelease(), 6000) // 再长按减到 1
+      later(() => DEMO.loop(later), 6900)
+    },
+    stop () { el.nsRelease() },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

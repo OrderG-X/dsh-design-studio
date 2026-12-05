@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>轨道环绕</title>
+<script type="application/json" id="meta">{"id":"orbiting-circles","zh":"轨道环绕","en":"Orbiting Circles","cat":"bg","desc":"中心徽标外两圈虚线轨道，生态图标反向公转并始终保持正立，悬停就慢下来","desc_en":"Ecosystem icons orbit a center logo on two dashed rings in opposite directions, staying upright; hover slows them","needs":"js","play":"hover","hint":"悬停减速","hint_en":"Hover to slow","source":{"name":"Magic UI Orbiting Circles","url":"https://github.com/magicuidesign/magicui/blob/main/apps/www/registry/magicui/orbiting-circles.tsx","license":"MIT","author":"Magic UI"},"prompt":"轨道环绕：左侧文案（INTEGRATIONS / 一处连接全部工具），右侧 200×200 轨道区。中心 48px 圆角渐变徽标（--color-primary 到 #5e5ce6）带向外扩散的呼吸光圈；外圈半径 84px 放 4 个 30px 图标顺时针 24s 一圈，内圈半径 50px 放 3 个 24px 图标逆时针 15s 一圈，虚线轨道用 SVG。每个图标 transform: rotate(角度) translateY(-半径) rotate(-角度)，公转时始终正立。悬停轨道区用 Web Animations 把 playbackRate 平滑降到 0.25（不跳位），轨道变主色、徽标发光；悬停图标放大 1.22 并弹出名签。减少动效时停在初始角度。","prompt_en":"Orbiting circles: copy on the left, a 200×200 orbit system on the right. A 48px gradient center logo with a breathing ring; 4 icons (30px) orbit at r=84 clockwise in 24s, 3 icons (24px) at r=50 counter-clockwise in 15s on dashed SVG rings, each via rotate(a) translateY(-r) rotate(-a) to stay upright. Hover eases playbackRate to 0.25 via Web Animations and tints the rings; a hovered icon scales 1.22 with a label. Reduced motion: static."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.12);--color-primary:#3898ff}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 轨道环绕 · 改写自 Magic UI 的 Orbiting Circles（MIT，© Magic UI，https://github.com/magicuidesign/magicui/blob/main/apps/www/registry/magicui/orbiting-circles.tsx）
+   原版是 React + Tailwind，这里改成原生：rotate(角度) translateY(-半径) rotate(-角度) 让图标公转但始终正立；悬停用 Web Animations 平滑降速。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary */
+.c-orbiting-circles{position:relative;display:grid;grid-template-columns:104px 200px;align-items:center;gap:14px;width:318px;height:200px;font-family:var(--font-sans,system-ui);color:var(--color-text,#141413)}
+.c-orbiting-circles .oc-copy{display:grid;gap:7px}
+.c-orbiting-circles .oc-eye{font-size:9.5px;font-weight:700;letter-spacing:.16em;color:var(--color-primary,#0a84ff)}
+.c-orbiting-circles .oc-title{font-size:18px;font-weight:700;line-height:1.25;letter-spacing:-.01em}
+.c-orbiting-circles .oc-sub{font-size:11px;line-height:1.55;color:var(--color-muted,#76756f)}
+.c-orbiting-circles .oc-sys{position:relative;width:200px;height:200px}
+.c-orbiting-circles .oc-sys::before{content:"";position:absolute;inset:14px;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--color-primary,#0a84ff) 15%,transparent),transparent)}
+.c-orbiting-circles .oc-rings{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:color-mix(in srgb,var(--color-text,#141413) 22%,transparent);stroke-width:1;stroke-dasharray:3 5;transition:stroke .4s}
+.c-orbiting-circles.is-slow .oc-rings{stroke:color-mix(in srgb,var(--color-primary,#0a84ff) 60%,transparent)}
+.c-orbiting-circles .oc-core{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:15px;display:grid;place-items:center;color:#fff;background:linear-gradient(145deg,color-mix(in srgb,var(--color-primary,#0a84ff) 70%,#fff),var(--color-primary,#0a84ff) 45%,#5e5ce6);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 8px 22px -6px color-mix(in srgb,var(--color-primary,#0a84ff) 70%,transparent);transition:transform .45s cubic-bezier(.3,1.5,.5,1),box-shadow .4s}
+.c-orbiting-circles .oc-core::after{content:"";position:absolute;inset:-6px;border-radius:19px;border:1.5px solid color-mix(in srgb,var(--color-primary,#0a84ff) 45%,transparent);animation:orbiting-circles-pulse 2.6s ease-out infinite}
+.c-orbiting-circles .oc-core svg{width:24px;height:24px;fill:currentColor}
+.c-orbiting-circles.is-slow .oc-core{transform:scale(1.07);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 0 0 6px color-mix(in srgb,var(--color-primary,#0a84ff) 14%,transparent),0 10px 28px -6px color-mix(in srgb,var(--color-primary,#0a84ff) 85%,transparent)}
+.c-orbiting-circles .oc-o{--s:30px;position:absolute;left:50%;top:50%;width:var(--s);height:var(--s);margin:calc(var(--s)/-2);transform:rotate(calc(var(--a)*1deg)) translateY(calc(var(--r)*-1px)) rotate(calc(var(--a)*-1deg));animation:orbiting-circles-spin 24s linear infinite}
+.c-orbiting-circles .oc-o.is-in{--s:24px;animation-duration:15s;animation-direction:reverse}
+.c-orbiting-circles .oc-o:hover{z-index:3}
+.c-orbiting-circles .oc-o:has(.is-hot){z-index:3}
+.c-orbiting-circles.is-still .oc-o{animation-play-state:paused}
+.c-orbiting-circles .oc-i{position:relative;width:100%;height:100%;padding:0;border:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:var(--c);background:var(--color-surface,#fff);box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 3px 10px -3px rgba(0,0,0,.25);transition:transform .35s cubic-bezier(.3,1.6,.5,1),box-shadow .3s;-webkit-tap-highlight-color:transparent}
+.c-orbiting-circles .oc-i svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.c-orbiting-circles .oc-i::after{content:attr(data-n);position:absolute;left:50%;top:calc(100% + 5px);padding:2px 6px;border-radius:6px;font:600 9px/1.3 var(--font-sans,system-ui);white-space:nowrap;color:var(--color-text,#141413);background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 3px 8px -2px rgba(0,0,0,.2);opacity:0;transform:translate(-50%,-3px);transition:opacity .2s,transform .25s;pointer-events:none}
+.c-orbiting-circles .oc-i:hover,.c-orbiting-circles .oc-i.is-hot,.c-orbiting-circles .oc-i:focus-visible{outline:none;transform:scale(1.22);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 55%,transparent),0 0 0 4px color-mix(in srgb,var(--c) 18%,transparent),0 6px 16px -4px color-mix(in srgb,var(--c) 60%,transparent)}
+.c-orbiting-circles .oc-i:hover::after,.c-orbiting-circles .oc-i.is-hot::after,.c-orbiting-circles .oc-i:focus-visible::after{opacity:1;transform:translate(-50%,0)}
+@keyframes orbiting-circles-spin{from{transform:rotate(calc(var(--a)*1deg)) translateY(calc(var(--r)*-1px)) rotate(calc(var(--a)*-1deg))}to{transform:rotate(calc(var(--a)*1deg + 360deg)) translateY(calc(var(--r)*-1px)) rotate(calc(var(--a)*-1deg - 360deg))}}
+@keyframes orbiting-circles-pulse{0%{transform:scale(.92);opacity:.9}100%{transform:scale(1.35);opacity:0}}
+@media (prefers-reduced-motion:reduce){.c-orbiting-circles .oc-o,.c-orbiting-circles .oc-core::after{animation:none}.c-orbiting-circles *{transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-orbiting-circles" data-comp="orbiting-circles">
+  <div class="oc-copy">
+    <span class="oc-eye">INTEGRATIONS</span>
+    <b class="oc-title">一处连接<br>全部工具</b>
+    <span class="oc-sub">7 款常用应用接入<br>数据双向实时同步</span>
+  </div>
+  <div class="oc-sys">
+    <svg class="oc-rings" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="84"/><circle cx="100" cy="100" r="50"/></svg>
+    <span class="oc-core" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z"/><circle cx="18.5" cy="18.5" r="1.6"/><circle cx="5.5" cy="5" r="1.2"/></svg></span>
+    <span class="oc-o" style="--a:0;--r:84"><button class="oc-i" type="button" data-n="消息" aria-label="消息" style="--c:#34c759"><svg viewBox="0 0 24 24"><path d="M4 5.5h16v10.5H10l-4.5 3.5V16H4z"/></svg></button></span>
+    <span class="oc-o" style="--a:90;--r:84"><button class="oc-i" type="button" data-n="日历" aria-label="日历" style="--c:#ff6b4a"><svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg></button></span>
+    <span class="oc-o" style="--a:180;--r:84"><button class="oc-i" type="button" data-n="云盘" aria-label="云盘" style="--c:var(--color-primary,#0a84ff)"><svg viewBox="0 0 24 24"><path d="M7.5 18.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18.4 9.2a4.3 4.3 0 0 1-.9 9.3z"/></svg></button></span>
+    <span class="oc-o" style="--a:270;--r:84"><button class="oc-i" type="button" data-n="代码仓库" aria-label="代码仓库" style="--c:#8e5cf7"><svg viewBox="0 0 24 24"><path d="M8.5 7.5 4 12l4.5 4.5M15.5 7.5 20 12l-4.5 4.5M13.5 5l-3 14"/></svg></button></span>
+    <span class="oc-o is-in" style="--a:45;--r:50"><button class="oc-i" type="button" data-n="邮件" aria-label="邮件" style="--c:#f5a524"><svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m4.5 7 7.5 6 7.5-6"/></svg></button></span>
+    <span class="oc-o is-in" style="--a:165;--r:50"><button class="oc-i" type="button" data-n="表格" aria-label="表格" style="--c:#14b8a6"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M4 9.5h16M4 14.5h16M10 9.5V20"/></svg></button></span>
+    <span class="oc-o is-in" style="--a:285;--r:50"><button class="oc-i" type="button" data-n="支付" aria-label="支付" style="--c:#ff375f"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12.5" rx="2.5"/><path d="M3 10.5h18M7 15h3"/></svg></button></span>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 轨道环绕逻辑：公转是纯 CSS；悬停轨道区时用 Web Animations 把播放速率平滑降到 0.25（只改速率，位置不跳），离开再升回 1 */
+(() => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.querySelectorAll('.c-orbiting-circles').forEach((el) => {
+    const sys = el.querySelector('.oc-sys'); let rate = 1, goal = 1, raf = 0
+    const spins = () => el.getAnimations ? el.getAnimations({ subtree: true }).filter((a) => a.animationName === 'orbiting-circles-spin') : []
+    const tick = () => {
+      rate += (goal - rate) * 0.07; if (Math.abs(goal - rate) * 1000 <= 4) rate = goal
+      spins().forEach((a) => { a.playbackRate = rate })
+      raf = rate === goal ? 0 : requestAnimationFrame(tick)
+    }
+    const slow = (on) => { el.classList.toggle('is-slow', on); goal = on ? 0.25 : 1; if (!raf && !reduced) raf = requestAnimationFrame(tick) }
+    sys.addEventListener('pointerenter', () => slow(true))
+    sys.addEventListener('pointerleave', () => slow(false))
+    el.ocSlow = slow // 给演示舞台用
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const icons = [...el.querySelectorAll('.oc-i')]; let n = 0
+  const DEMO = {
+    settle () { el.classList.add('is-still', 'is-slow'); icons[0].classList.add('is-hot') }, // 落定：轨道停住、发光，顶上的「消息」放大带名签
+    loop (later) { // 像有人把指针停到轨道上：慢下来、点亮一枚图标 → 放开恢复匀速；每轮换一枚
+      const ic = icons[n++ % icons.length]
+      later(() => { el.ocSlow(true); ic.classList.add('is-hot'); later(() => { ic.classList.remove('is-hot'); el.ocSlow(false); later(() => DEMO.loop(later), 1400) }, 2200) }, 1200)
+    },
+    stop () { el.classList.remove('is-still'); icons.forEach((i) => i.classList.remove('is-hot')); el.ocSlow(false) },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>
+
