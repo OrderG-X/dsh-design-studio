@@ -511,7 +511,7 @@ async function checks(ctx) {
   const order = kinds.map((k) => k.kind)
   check('① 三个新类型排在邮件后面', order.indexOf('email') >= 0 && order.indexOf('resume') === order.indexOf('email') + 1 && order.indexOf('document') === order.indexOf('resume') + 1 && order.indexOf('bigscreen') === order.indexOf('document') + 1, JSON.stringify(order))
   await shot('1-新建-更多类型', 'pane')
-  const presets = await evaluate(`(async () => { ${W8} const out = {}; for (const k of ['resume', 'bigscreen', 'document']) { document.querySelector('.new-kinds [data-kind=' + k + ']').click(); await w(500); out[k] = [...document.querySelectorAll('.ddp-newsheet .new-sizes button')].map((b) => b.innerText.replace(/\\s+/g, ' ').trim()) } return out })()`)
+  const presets = await evaluate(`(async () => { ${W8} const out = {}; for (const k of ['resume', 'bigscreen', 'document']) { document.querySelector('.new-kinds [data-kind=' + k + ']').click(); await w(300); document.querySelector('.ddp-newsheet .new-sizeline button[aria-expanded=false]')?.click(); await w(300); out[k] = [...document.querySelectorAll('.ddp-newsheet .new-sizes button')].map((b) => b.innerText.replace(/\\s+/g, ' ').trim()) } return out })()`)
   const has = (k, s) => (presets[k] || []).some((x) => x.replace(/\s/g, '').includes(s))
   check('① 尺寸预设：简历 794×1123；单据证书 794×1123、1123×794、1080×1350；数据大屏 1920×1080、2560×1440、3840×2160',
     has('resume', '794×1123') && has('document', '794×1123') && has('document', '1123×794') && has('document', '1080×1350') && has('bigscreen', '1920×1080') && has('bigscreen', '2560×1440') && has('bigscreen', '3840×2160'), JSON.stringify(presets))

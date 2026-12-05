@@ -77,7 +77,7 @@ export function onboardingChecks({ page, until, check, shot, pane, sleep, pressK
   const canvas = async () => {
     try {
       await setOnboarding(false,{})
-      const pickTool='.ddp-dock button[data-tip="编辑元素"]'
+      const pickTool='.ddp-dock button[data-tip="选择"]'
       await wait(pickTool)
       await sleep(300)
       check('K5 升级落在画布时暂缓引导并保留未读',await gone('.dd-tour') && !(await read()).welcome)

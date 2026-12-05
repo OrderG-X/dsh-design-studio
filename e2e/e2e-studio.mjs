@@ -502,6 +502,14 @@ try {
     const rows = [...document.querySelectorAll('.dd-pal .dd-pr > span')].map((x) => x.textContent)
     inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); await w(300)
     return rows })()`
+  // 文字、元素样式并进了底栏的「选择」：没有单独的按钮了，从命令面板执行同名那条（同一个开关，再执行一次就关）
+  const palTool = (label) => `(async () => { ${W8} const c = [...document.querySelectorAll('.ddp-dock .dd-cmd')].find((x) => x.getClientRects().length); if (!c) return false; c.click()
+    for (let i = 0; i < 20 && !document.querySelector('.dd-pal input'); i++) await w(60)
+    const inp = document.querySelector('.dd-pal input'); if (!inp) return false
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(inp, ${JSON.stringify(label)}); inp.dispatchEvent(new Event('input', { bubbles: true })); await w(120)
+    const row = [...document.querySelectorAll('.dd-pal .dd-pr')].find((r) => r.querySelector(':scope>span')?.textContent === ${JSON.stringify(label)})
+    if (!row) { inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); return false }
+    row.click(); await w(150); return true })()`
   const page = async (expression) => {
     const r = await chrome.cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId)
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text)
@@ -749,6 +757,9 @@ try {
   }
   const closeNew = () => page(`document.querySelector('.ddp-newsheet .dd-sh .dd-x').click()`)
   const startNew = () => page(`document.querySelector('.ddp-newsheet .start').click()`)
+  // 新建面板瘦身后：尺寸收成一行「默认尺寸 …｜改尺寸」，存放位置和参考图收进「更多选项」（填过的自动展开）
+  const openSizes = async () => { await page(`document.querySelector('.ddp-newsheet .new-sizeline .lk[aria-expanded=false]')?.click(), 1`); return until(`!!document.querySelector('.ddp-newsheet .new-sizes')`, 2000) }
+  const openMore = async () => { await page(`document.querySelector('.ddp-newsheet .new-more[aria-expanded=false]')?.click(), 1`); return until(`!!document.querySelector('.ddp-newsheet .new-pickref')`, 2000) }
   const pressKey = async (key, keyCode, modifiers = 0) => {
     for (const type of ['keyDown', 'keyUp']) await chrome.cdp('Input.dispatchKeyEvent', { type, key, code: /^[a-z]$/i.test(key) ? 'Key'+key.toUpperCase() : key, windowsVirtualKeyCode: keyCode, modifiers, ...(type === 'keyDown' && key.toLowerCase() === 'v' && modifiers ? {commands:['Paste']} : {}) }, sessionId)
   }
@@ -987,6 +998,7 @@ try {
     const backToCard = await until("!document.querySelector('.new-styles .ddp-samview') && document.activeElement.matches('.new-styles .ddp-sc')",2000)
     await pressKey('Escape',27)
     check('新建里的 Esc 先退样板，再收起风格区并把焦点交回入口',backToCard && await until("!!document.querySelector('.ddp-newsheet') && !document.querySelector('.new-styles') && document.activeElement.matches('.new-style[aria-expanded=false]')",2000))
+    await openSizes()
     await page(`document.querySelector('.new-sizes [aria-expanded]').click()`)
     const inSize = await until(`document.activeElement.matches('.ddp-newsheet .ddp-szrow input')`, 2000)
     await pressKey('Escape', 27)
@@ -1002,6 +1014,7 @@ try {
     await openNew()
     await page("document.querySelector('.new-more-types[aria-expanded=false]')?.click()")
     await page(`document.querySelector('[data-kind="embedded"]').click()`)
+    await openSizes()
     const embedded = await page(`(() => { const g = document.querySelector('.new-sizes'); return { values: [...g.querySelectorAll('button small')].map(s => s.textContent), selected: g.querySelector('[aria-pressed=true] small').textContent } })()`)
     check('新建嵌入式屏幕默认 800×480，列出含 160×80 在内的常用屏幕', embedded.selected === '800×480' && embedded.values.includes('160×80') && embedded.values.includes('480×272') && embedded.values.includes('1024×600') && embedded.values.includes('1920×1080'), JSON.stringify(embedded))
     if (ONLY_POLISH) {
@@ -1012,6 +1025,7 @@ try {
       await shot('boundary-embedded', await page(pane))
       await page(`${root}.style.maxWidth=${JSON.stringify(original)}`)
     }
+    check('新建面板默认收起存放位置和参考图，点「更多选项」展开', !(await page(`!!document.querySelector('.ddp-newsheet .new-pickref')`)) && await openMore())
     const pngHint = await dropAt('.ddp-newsheet .new-pickref', refPng)
     const staged = await until("document.querySelector('.new-reference img')?.naturalWidth > 0",4000)
     check('新建面板拖 PNG 显示可移除缩略图，草稿尚未改变', pngHint === '松手加为参考图' && staged && !(await page(composerText)).trim())
@@ -1037,6 +1051,7 @@ try {
       check('无效 ZIP 在新建面板报错并保留参考图', await until("!!document.querySelector('.new-reference') && !!document.querySelector('.ddp-newsheet [role=alert]')", 4000))
       await shot('batch1-invalid-zip', await page(pane))
     }
+    await openSizes()
     await page(`document.querySelector('.new-sizes [aria-expanded]').click()`)
     await page(`(() => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; document.querySelectorAll('.ddp-szrow input').forEach((el,i) => {set.call(el,i?'80':'160'); el.dispatchEvent(new Event('input',{bubbles:true}))}) })()`)
     await closeNew()
@@ -1140,7 +1155,7 @@ try {
     await page(V(`(V('.ddp-homeback') || { click() {} }).click(), 1`))
     await until(V(`!V('.ddp-home')`), 5000)
     await sleep(1500)
-    await page(V(`V('.ddp-dock button[data-tip="元素样式"]').click()`))
+    await page(palTool('元素样式'))
     await until(V(`!!V('.ddp-style')`), 5000)
     await sleep(500)
     await clickIn('a.html', 'a.pill')
@@ -1169,7 +1184,7 @@ try {
     await sleep(2500) // 文件变了，两屏在后台换一帧
     const bBg = await inPage(`document.querySelector('iframe.ddp-frame[src*="b.html"]')`, `getComputedStyle(document.querySelector('a.pill')).backgroundColor`)
     check(`调样式（${tag}）：没点的那一屏也跟着变了`, bBg === rgb, String(bBg))
-    await page(V(`V('.ddp-dock button[data-tip="元素样式"]').click()`))
+    await page(palTool('元素样式'))
     await sleep(300)
     await say(`${word} 把设计做进项目里`)
     const req = await waitFor(() => got(), 20000)
@@ -1792,7 +1807,7 @@ try {
         if (!await until('!!'+input,4000)) throw Error('找不到输入框 '+selector)
         await page("(()=>{const x="+input+";Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(x,"+JSON.stringify(value)+");x.dispatchEvent(new Event("+JSON.stringify(event)+",{bubbles:true}));})()")
       }
-      await click('.ddp-dock button[data-tip="元素样式"]')
+      await page(palTool('元素样式'))
       const font = '.ddp-style input[type=range][aria-label=字号]'
       await until("!!document.querySelector('.ddp-style')",3000)
       for (let attempt = 0; attempt < 3; attempt++) {
@@ -2449,7 +2464,7 @@ try {
   const wallCheck = async () => {
     const want = JSON.parse(fs.readFileSync(path.join(ROOT, 'lib', 'showcase.json'), 'utf8'))
     await until(`!!document.querySelector('.ddp-newcard')`, 10000)
-    // 首页顶上：没有大标题、没有「从模板开始」，「＋」里四项
+    // 首页顶上：没有大标题；「＋」里分「打开」「其他」两组，不再重复「新建设计」
     await sleep(1200)
     await shot('17-home')
     const opened = await openNew()
@@ -2458,11 +2473,20 @@ try {
     await shot('17-home-calm')
     const again = await openNew()
     check('首页可反复打开新建面板，取消后焦点回到新建设计', opened && calm && again)
+    // 瘦身后的新建面板：类型下面是同类型的模板（最多 4 套），再是风格、一行尺寸、「更多选项」
+    await page(`document.querySelector('.ddp-newsheet .new-kinds [data-kind=app]')?.click(), 1`)
+    const tpls = await until(`document.querySelectorAll('.ddp-newsheet .new-tpl').length`, 20000)
+    const order = await page(`[...document.querySelector('.ddp-newsheet .new-kinds').parentElement.parentElement.children].map((x) => x.matches('.new-tpls') ? 'tpl' : x.matches('.new-size') ? 'size' : x.matches('.new-more') ? 'more' : x.querySelector('.new-style[aria-expanded]') ? 'style' : x.querySelector('.new-kinds') ? 'kind' : '').filter(Boolean).join(',')`)
+    check('新建面板：类型 → 同类型模板（≤4 套）→ 风格 → 尺寸一行 → 更多选项', tpls > 0 && tpls <= 4 && order === 'kind,tpl,style,size,more' && /^默认尺寸 390×844/.test(await page(`document.querySelector('.ddp-newsheet .new-sizeline')?.innerText.trim() || ''`)), JSON.stringify({ tpls, order }))
+    await shot('17-new-slim')
     await closeNew()
+    const feat = await until(`document.querySelectorAll('.ddp-homefeat .ddp-assetcard').length`, 20000)
+    check('首页最近设计下面常驻「精选模板」一行（最多 6 套），右上「全部 N 套」', feat > 0 && feat <= 6 && await page(`/^全部 \\d+ 套$/.test(document.querySelector('.ddp-homefeat .ddp-sectionhead button')?.innerText.trim() || '') && document.querySelector('.ddp-recent').compareDocumentPosition(document.querySelector('.ddp-homefeat')) === 4`), String(feat))
     await page(`document.querySelector('.home-more>button').click()`)
     const plus = await page(`[...document.querySelectorAll('.home-more [role=menuitem]')].map(b => b.innerText.trim()).join('|')`)
+    const plusGroups = await page(`[...document.querySelectorAll('.home-more [role=group]')].map(g => g.getAttribute('aria-label')).join('|')`)
     await shot('17-home-more')
-    check('顶栏加号保留六个入口并在末尾提供怎么用', plus === '新建设计|打开 HTML…|打开设计文件夹|从设计包开始…|参考图…|设计规范…|怎么用', plus)
+    check('顶栏加号分「打开」「其他」两组，不再重复新建设计，末尾提供怎么用', plusGroups === '打开|其他' && plus === '打开 HTML…|打开设计文件夹|打开现有项目|导入设计包（zip）|参考图…|设计规范…|怎么用', plusGroups + ' / ' + plus)
     await pressKey('Escape', 27)
     const img = await page(`fetch('/dsh-design-studio/api/showcase?f=alley-noodles-1.webp').then((r) => ({ s: r.status, type: r.headers.get('content-type') }))`)
     const bad = await page(`Promise.all(['../showcase.json', 'nope.webp'].map((f) => fetch('/dsh-design-studio/api/showcase?f=' + encodeURIComponent(f)).then((r) => r.status)))`)
@@ -2619,9 +2643,9 @@ try {
       return !!head && head.querySelector('.asset-back')?.textContent === '返回' && !!head.querySelector('h2')?.textContent
         && !!head.querySelector('.fav[aria-pressed]') && head.querySelector('.asset-actions .pri')?.textContent === ${JSON.stringify(primary)}
     })()`)
-    const headers = [await detailHeader('复制模板使用')]
+    const headers = [await detailHeader('用这个开始')]
     await clearComposer()
-    await page(`[...document.querySelectorAll('.ddp-mkd .asset-actions button')].find(b => b.textContent === '加入对话作参考').click()`)
+    await page(`[...document.querySelectorAll('.ddp-mkd .asset-actions button')].find(b => b.textContent === '当参考').click()`)
     const tplChip = await until(`/〔模板参考〕/.test(${composerText})`, 3000)
     await page(`document.querySelector('.ddp-page.current .ddp-library-page .asset-back').click(), 1`)
     const back = await until(`!document.querySelector('.ddp-page.current .ddp-library-page .ddp-mkd') && document.querySelectorAll('.ddp-page.current .ddp-library-page .ddp-assetcard').length > 0`, 5000)
@@ -3195,6 +3219,7 @@ try {
       return cards.length === 15 && new Set(cards.map(b => b.offsetTop)).size > 1 &&
         [d, ...d.querySelectorAll('.new-body,.new-kinds,.new-options,.new-chip,.new-kinds button')].every(el => el.scrollWidth <= el.clientWidth + 1)
     })()`))
+    await openSizes()
     check('嵌入式尺寸和自定义共用等宽等高网格', await equalSizeCells('.new-sizes'))
     await setFullPane(true)
     for (const w of [360,560,900]) {
@@ -4001,7 +4026,7 @@ try {
     const pickOn = await until(`document.querySelector('.ddp-dock button.ddp-tool.pick')?.getAttribute('aria-pressed') === 'true'`, 4000)
     await press('v')
     const pickOff = await until(`document.querySelector('.ddp-dock button.ddp-tool.pick')?.getAttribute('aria-pressed') === 'false'`, 4000)
-    check('1.0.1：同上，单键 V 从编辑元素回到选屏', !!pickOn && !!pickOff, `on=${pickOn} off=${pickOff}`)
+    check('1.0.1：同上，单键 V 从选择回到选屏', !!pickOn && !!pickOff, `on=${pickOn} off=${pickOff}`)
     await page(`document.getElementById('e2e-ghost')?.remove()`)
     await sleep(500)
   }
@@ -4076,7 +4101,7 @@ try {
   await page("document.querySelector('.ddp').style.removeProperty('max-width')")
   await setFullPane(false)
   await sleep(500)
-  await page(`document.querySelector('.ddp-dock button[data-tip="元素样式"]').click()`)
+  await page(palTool('元素样式'))
   const panelTip = await until(`((x) => /尚未选中元素/.test(x) && x)(document.querySelector('.ddp-style')?.innerText || '')`, 5000)
   await sleep(800) // 抽屉升起来、画布让出位置
   const aside = await page(`(() => { const d = document.querySelector('.dd-sheet'), f = document.querySelector('iframe.ddp-frame.cur'); if (!d || !f) return 'none'; const a = d.getBoundingClientRect(), b = f.getBoundingClientRect(); return a.left >= b.right - 1 || b.bottom <= a.top + 1 })()`)
@@ -4104,19 +4129,19 @@ try {
     return i >= 0 ? attributes[i + 1] : ''
   }
   async function pickChecks() {
-    const PICKBAR = `document.querySelector('.dd-edbar:has(>.dd-bt.ghost)')`
+    // 选择工具：点中元素旁边浮出操作条（改字 ｜ 样式 ｜ 问 AI），「问 AI」直接放进对话；页面改过、重载过，操作条收起，过期的不带（#34）
+    const SELBAR = `document.querySelector('.dd-selbar')`
     const chips = () => page(`document.querySelectorAll('[data-composer-chip="dsh-design-studio"]').length`)
     const sent = () => page(`String((${composerText}) || '')`)
     const count = (text, part) => text.split(part).length - 1
-    const bar = () => page(`${PICKBAR}?.querySelector('.dd-bt:not(.ghost)')?.textContent || ''`)
+    const barOn = () => page(`!!${SELBAR}`)
     const toast = () => page(`document.querySelector('.ddp-toast.dd-msg')?.innerText.trim() || ''`)
     const pickMode = async () => { await page(`document.querySelector('.ddp-dock button.pick').click()`); await sleep(800) }
-    const add = async () => { await page(`${PICKBAR}?.querySelector('.dd-bt:not(.ghost)').click()`); await sleep(1500) }
-    const pickIn = async (key, selector) => { // 画布上点另一屏的第一下可能只是选中那一屏：没记上就再点一下
-      const before = await bar()
+    const add = async () => { await page(`${SELBAR}?.querySelector('.sb.ai')?.click()`); await sleep(1500) }
+    const pickIn = async (key, selector) => { // 画布上点另一屏的第一下可能只是选中那一屏：没出操作条就再点一下
       for (let i = 0; i < 3; i++) {
         await clickIn(key, selector)
-        if (await until(`(${PICKBAR}?.querySelector('.dd-bt:not(.ghost)')?.textContent || '') !== ${JSON.stringify(before)}`, 2500)) return true
+        if (await until(`!!${SELBAR}`, 2500)) return true
       }
       return false
     }
@@ -4138,28 +4163,24 @@ try {
       await sleep(1500)
     }
 
-    // ① 之前选的那页改过了：不能挡住后面新选的
+    // ① 选中以后那页改过了：操作条跟着收，接着选别的照样能问 AI
     await pickMode()
-    await pickIn('home.html', 'h1')
+    const first = await pickIn('home.html', 'h1')
     await touch('home.html')
+    check('#34 选中以后那页改过、重载了：操作条收起', first && !(await barOn()), JSON.stringify({ first, bar: await barOn() }))
     await pickIn('menu.html', 'a.go')
-    check('#34 改过页面以后接着选，两处都记在点选条上', /2/.test(await bar()), await bar())
-    const gap = await page(`(() => { const bar = ${PICKBAR}; const d = document.createElement('div'); d.className = 'ddp-toast dd-msg err'; d.innerHTML = '<span>页面已更新，请重新选择</span>'; bar.parentElement.appendChild(d); return new Promise((done) => setTimeout(() => { const a = d.getBoundingClientRect(), b = bar.getBoundingClientRect(); d.remove(); done(Math.round(b.top - a.bottom)) }, 700)) })()`)
-    check('#34 点选条在的时候，消息条在它上面、不盖住按钮', gap >= 0, String(gap))
     let n = await chips()
     await add()
     let text = await sent()
-    check('#34 旧的那处过期了：新选的照样加进对话，旧的不带', await chips() === n + 1 && text.includes('〔选中元素〕a.go') && !text.includes('〔选中元素〕h1'), `${await chips()}/${n} ${await toast()}`)
-    check('#34 …黄色提醒说清楚少带了几处，点选条收起', /因页面更新没带上/.test(await toast()) && await page(`!!document.querySelector('.ddp-toast.dd-msg.warn')`) && !(await bar()), `${await toast()} | ${await bar()}`)
+    check('#34 改过页面以后接着选，「问 AI」把新选的放进对话，旧的不带', await chips() === n + 1 && text.includes('〔选中元素〕a.go') && !text.includes('〔选中元素〕h1') && !(await barOn()), `${await chips()}/${n} ${await toast()}`)
 
-    // ② 全都过期：清掉，重新选一次就行
+    // ② 选完那页改了：不能把改之前的元素交给 AI；重新选一次就行
     await pickIn('menu.html', 'h1')
     await touch('menu.html')
     n = await chips()
-    await add()
-    check('#34 全都过期：叫重新选，清单清掉', await chips() === n && /请重新选择/.test(await toast()) && !(await bar()), `${await toast()} | ${await bar()}`)
+    if (await barOn()) await add()
+    check('#34 选完页面改过：不带进对话（操作条收起，或者叫重新选）', await chips() === n && !(await barOn()), `${await toast()} | ${await barOn()}`)
     await pickIn('menu.html', 'h1')
-    check('#34 照提示重新选了，红条跟着收掉', await until(`!/请重新选择/.test(document.querySelector('.ddp-toast.dd-msg')?.innerText || '')`, 3000), await toast())
     await add()
     check('#34 重新选一次就加得进去', await chips() === n + 1, `${await chips()}/${n} ${await toast()}`)
     await pickMode()
@@ -4186,13 +4207,12 @@ try {
       const to = path.join(DESIGN, 'menu-renamed.html')
       n = await chips()
       const picked = await pickIn('home.html', 'h1')
-      const before = await bar()
       fs.renameSync(from, to)
       try {
         await sleep(5000)
-        const still = await bar()
-        await add()
-        check('#34 选完那页改了名：不带进对话，叫重新选', picked && /1/.test(before) && /1/.test(still) && await chips() === n && await toast() === '页面已更新，请重新选择' && !(await bar()), JSON.stringify({ picked, before, still, chips: await chips(), n, toast: await toast(), bar: await bar() }))
+        const still = await barOn()
+        if (still) await add()
+        check('#34 选完那页改了名：不带进对话（操作条收起，或者叫重新选）', picked && await chips() === n && (!still || await toast() === '页面已更新，请重新选择') && !(await barOn()), JSON.stringify({ picked, still, chips: await chips(), n, toast: await toast(), bar: await barOn() }))
       } finally { fs.renameSync(to, from); await sleep(4000) }
     }
     await pickMode()
@@ -4279,7 +4299,7 @@ try {
   const styChip = await asChip('style', '元素样式', /〔调样式〕/)
   check('调样式在输入框里是一个标签「元素样式」', styChip.ok, styChip.why)
   await shot('7-style')
-  await page(`document.querySelector('.ddp-dock button[data-tip="元素样式"]').click()`)
+  await page(palTool('元素样式'))
   await sleep(600)
   const after = await styleAttr('menu.html', 'a.go')
   check('调样式：退出 → 没写回的字号撤掉，写回的圆角还在', after !== null && /border-radius:\s*24px/.test(after) && !/font-size/.test(after) && !(await page(`!!document.querySelector('.ddp-style')`)), after)
@@ -4288,7 +4308,7 @@ try {
   // 回车写回文件，改字开着时不弹「已改好」，胶囊里多「这次改了 1 处 · 撤销」；点撤销 → 文件换回原样
   const menuFile = () => fs.readFileSync(path.join(DESIGN, 'menu.html'), 'utf8')
   const menu0 = menuFile()
-  await page(`document.querySelector('.ddp-dock button[data-tip="文字"]').click()`)
+  await page(palTool('文字'))
   await until(`!!document.querySelector('.ddp-stage>.dd-pres>.dd-edbar')`, 4000)
   await clickIn('menu.html', 'h1')
   const edOn = await until(`((b) => b && b.classList.contains('on') && b.innerText)(document.querySelector('.ddp-stage>.dd-pres>.dd-edbar'))`, 4000)
@@ -4370,7 +4390,7 @@ try {
     await page("[...document.querySelectorAll('.ddp-stage>.dd-pres>.ddp-hint button')].find(b => b.textContent.includes('放弃草稿'))?.click()")
   } finally { fs.writeFileSync(menuPath, menu0) }
   await sleep(2000) // 文件变了，预览在后台换一帧
-  await page(`document.querySelector('.ddp-dock button[data-tip="文字"]').click()`)
+  await page(palTool('文字'))
   await until(`!document.querySelector('.ddp-stage>.dd-pres>.dd-edbar')`, 4000)
 
   // ⑦b 点选元素 → 输入框：DSH 0.2.1 起是一个短标签（悬停看详情，发出去是整段），更早的版本插成一段字
@@ -4378,12 +4398,14 @@ try {
   await sleep(300)
   const requestsBeforePick = llmLog.length
   await clickIn('menu.html', 'a.go')
-  await until("!!document.querySelector('.dd-edbar button')",3000)
-  check('编辑元素只收集草稿，链接没有跳转', await page("document.querySelector('.ddp-stage').dataset.mode==='element-edit' && !!document.querySelector('iframe.cur[src*=\"menu.html\"]')") && requestsBeforePick===llmLog.length)
-  const pickBar = await page("(()=>{const b=document.querySelector('.dd-edbar .dd-bt:not(.ghost)');return {text:b.textContent,over:b.scrollWidth-b.clientWidth}})()")
-  check('选了元素：按钮写「加入对话（1）」，字没被挤出按钮', /^加入对话（1）$/.test(pickBar.text) && pickBar.over <= 1, JSON.stringify(pickBar))
-  await page("document.querySelector('.dd-edbar button').click()")
+  await until("!!document.querySelector('.dd-selbar')",3000)
+  check('选择：点中元素旁边浮出操作条，链接没有跳转，也没找模型', await page("document.querySelector('.ddp-stage').dataset.mode==='element-edit' && !!document.querySelector('iframe.cur[src*=\"menu.html\"]')") && requestsBeforePick===llmLog.length)
+  const pickBar = await page("(()=>{const b=document.querySelector('.dd-selbar');return {labels:[...b.querySelectorAll('.sb>span')].map(x=>x.textContent).join('|'),fee:b.querySelector('.fee')?.textContent||'',off:[...b.querySelectorAll('.sb')].filter(x=>x.disabled).length,over:Math.max(...[...b.querySelectorAll('.sb')].map(x=>x.scrollWidth-x.clientWidth))}})()")
+  check('操作条：改字、样式标「0 扣费」，问 AI 在最右，三个都能点，字没被挤出按钮', pickBar.labels === '改字|样式|问 AI' && pickBar.fee === '0 扣费' && pickBar.off === 0 && pickBar.over <= 1, JSON.stringify(pickBar))
+  await shot('7b-selbar')
+  await page("document.querySelector('.dd-selbar .sb.ai').click()")
   await sleep(800)
+  check('问 AI：放进对话后操作条收起', await page("!document.querySelector('.dd-selbar')"))
   const pq = await page(`(() => { const c = [...document.querySelectorAll('[data-composer-chip="dsh-design-studio"]')]; const last = c[c.length - 1]; const r = last && last.getBoundingClientRect(); return { n: c.length, h: r ? Math.round(r.height) : 0, x: r ? r.x + r.width / 2 : 0, y: r ? r.y + r.height / 2 : 0, text: last ? (last.querySelector('[aria-hidden]') ? last.innerText.replace(last.querySelector('[aria-hidden]').textContent, '') : last.innerText).trim() : '', mark: last && last.querySelector('[aria-hidden]') ? getComputedStyle(last.querySelector('[aria-hidden]')).fontSize : '', quotes: document.querySelectorAll('[data-composer-quote]').length, all: ${composerText}, vis: ${composerVisible} } })()`)
   check('点选元素 → 输入框里' + (chipDsh ? '是一个短标签「1 个元素」' : '是〔选中元素〕a.go（旧版 DSH 插成字）'),
     chipDsh ? pq.n === 1 && pq.text === '1 个元素' && pq.mark !== '' && pq.mark === '0px' && pq.h > 0 && pq.h < 32 && pq.quotes === 0 && /〔选中元素〕a\.go/.test(pq.all) && !/〔选中元素〕/.test(pq.vis) : pq.n === 0 && /〔选中元素〕a\.go/.test(pq.all) && /HTML：/.test(pq.all), JSON.stringify({ ...pq, all: pq.all.slice(-200), dshVersion }))
