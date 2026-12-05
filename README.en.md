@@ -80,6 +80,8 @@ Describe what you want and watch **web pages, mobile apps, WeChat mini programs,
 - **Open Existing Project + React 19 Source Locator**: Added **Open existing project** in both `+` and `More` menus (desktop picker & web path input) with automatic routing for web dev servers, native WeChat Mini Programs (screenshot-rebuild & write-back), Flutter, and embedded HMI projects; `picker.js` now resolves React 19 business source files via `_debugStack` / `_debugOwner` while filtering bundled chunks and preserving React 18 `_debugSource`.
 - **Flutter Code Handoff + Home Assistant Dashboards**: `handoff_design` and the Handoff panel now natively support **Flutter (Dart)** (`pubspec.yaml` detection, `ThemeData`/`ColorScheme`/`TextTheme` mapping, offline `--no-web-resources-cdn` Flutter Web & simulator screenshot checks); published **6 Home Assistant dashboard templates** (Wall Hub, Energy & Battery, Mobile Companion, 86-Box Panel, Floorplan, Homelab & NAS Monitor; 6 new templates, 112 in all) plus `references/homeassistant.md`.
 
+> Full 59-release history: [CHANGELOG.md](CHANGELOG.md) or [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+
 ---
 
 ## 🧩 Core Capabilities

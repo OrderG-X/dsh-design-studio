@@ -1,0 +1,1009 @@
+# 更新日志 / Changelog
+
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.5.0`（2026-12-05）的全部 **59** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+
+Full release history for `dsh-design-studio` (**59** releases from `v0.3.0` to `v2.5.0`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+
+- **v2.x 系列**（9 版）：跳至 [v2.5.0](#v250)
+- **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
+- **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
+
+---
+
+<a id="v250"></a>
+## [v2.5.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.5.0) (2026-12-05)
+
+**全链路 Token 大瘦身、拖侧栏自动缩放修复、打开现有项目（含 React 19 定位）、Flutter 交接与 Home Assistant 模板 / End-to-End Token Diet, Sidebar Auto-Zoom, Open Existing Project (React 19), Flutter & Home Assistant**
+
+- **全链路 Token 大瘦身（升级即生效，不改默认开关）**：
+  - 13 个内置工具定义压缩 **49.0%**（11,816 → 6,029 字符），标准模式与设计模式每轮对话均直降开销。
+  - `SKILL.md` 拆为两层按需加载，主文件压缩 **65.1%**（19,170 → 6,697 字符），细则迁入 `references/craft.md`、`workflow-extra.md`、`homeassistant.md`（0 断链、0 规则丢失）。
+  - `look_design` 默认仅截当前选中/聚焦屏（多屏按需传 `screens`），长边降至 1024px、单次最多 4 张、问题局部图最多 2 张。
+  - `read_design_changes` 超过 4KB 文本返回路径摘要，二进制文件仅返回元数据（不再内联 base64）。
+- **拖侧栏分隔条自动缩放修复**：彻底修复舞台切换分支导致 `ResizeObserver` 失联、滚轮/拖动平移误锁死「跟随宽度」状态，以及小屏设备在宽侧栏被压死 100% 三处问题（嵌入式小屏自动放大至 180%，手机/小程序/邮件至 135%，大画幅与 4 屏以上维持 100% 零闪屏）。
+- **打开现有项目改 UI + React 19 源码定位**：侧栏「+」与「更多」菜单新增 **「打开现有项目」**（桌面选目录与网页手输路径均自动识别），按能力分流前端热重载、微信原生小程序、Flutter、React Native 与嵌入式工程；`picker.js` 补齐 React 19 `_debugStack` / `_debugOwner` 业务源码文件定位（自动过滤打包 chunk，兼容 React 18 `_debugSource`）。
+- **Flutter 转代码交接 + Home Assistant 仪表盘模板**：`handoff_design` 与转代码面板原生支持 **Flutter（Dart）**（`pubspec.yaml` 识别、`ThemeData` 映射、离网 `--no-web-resources-cdn` Flutter Web 与模拟器截图验收）；公共画廊同步上架 **2 套 Home Assistant 标杆模板**（全屋中控屏 3 屏 + 能源与储能面板 2 屏，模板库 106 → 108）并配套 `references/homeassistant.md`。
+
+- **End-to-End Token Diet**: Slimmed all 13 tool schemas by **49.0%** (11,816 → 6,029 chars); split `SKILL.md` into a two-layer loader (**-65.1%**, 19,170 → 6,697 chars); `look_design` now defaults to the selected/focused screen (1024px cap, max 4 shots / 2 crops); `read_design_changes` summarizes >4KB text and returns metadata only for binaries.
+- **Sidebar Auto-Zoom Fixes**: Fixed `ResizeObserver` detachment across stage branches, pan gestures locking width-follow, and small viewports capped at 100% in wide sidebars (embedded up to 180%, phone/mini-program/email up to 135%, desktop/web & >4 screens capped at 100%).
+- **Open Existing Project + React 19 Source Locator**: Added **Open existing project** (desktop picker & web path input) with capability-aware routing across web dev servers, native WeChat Mini Programs, Flutter, React Native, and embedded HMI projects; `picker.js` resolves React 19 business source files via `_debugStack`/`_debugOwner` while filtering bundled chunks.
+- **Flutter Code Handoff + Home Assistant Dashboards**: Native **Flutter (Dart)** support in `handoff_design` (including offline `--no-web-resources-cdn` Flutter Web & simulator screenshot workflows) plus 2 Home Assistant dashboard templates in `dsh-design-gallery` (106 → 108 templates) and `references/homeassistant.md`.
+
+---
+
+<a id="v240"></a>
+## [v2.4.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.4.0) (2026-12-04)
+
+**内置单色图标库与嵌入式 HMI 全套体系 / Built-in Monochrome Icon Library & Embedded HMI Suite**
+
+- **内置单色图标库（`find_icons` / `use_icons`，0 界面侵入）**：新增 **1,506 个** Tabler & Phosphor 单色矢量图标（刻意避开常见 AI 模板风），随包内置 **110 个** 统一线宽离线核心图标（47KB，断网即用），扩展库按需从 `dsh-design-icons` 下载并逐件 SHA-256 校验；自动无损合并写入 `icons.svg`，全品类通用且原生支持导出 LVGL 单色 A8 与 QML PNG。
+- **嵌入式 HMI 风格与 Skill 全面升级**：保持 2.0 壳子与 20 张内置风格卡不变，新增 **5 套** LVGL 原生可画工控风格（工控暗钢、智控哑光夜、临床监护、深灰家电、高对比 OLED），替换原本的白底网页后台默认风格；重写 `embedded.md` 补齐 5 大硬件屏版式范式，禁掉网页圆角浅底图标套路。
+- **组件库新增「嵌入式 / HMI」分类（122 → 132）**：新增圆弧仪表、设备状态栏、分级报警条、旋钮焦点框、工控数字键、温控调节环、参数步进器、液位刻度柱、实时波形窗、工业拨动键 10 个 LVGL 友好可交互组件。
+- **公共画廊同步上新**：画廊新增 **4 张**工控风格卡与 **6 套**嵌入式 HMI 标杆模板（数控 800×480、温控方屏 480×480、医疗监护 1024×600、充电桩 800×480、咖啡机 480×272、便携 OLED 表 240×240），且单屏打包自动保留 `ATTRIBUTION.md` 图标署名。
+
+---
+
+- **Built-in Monochrome Icon Library (`find_icons` / `use_icons`, zero UI bloat)**: Ships **1,506** curated Tabler & Phosphor monochrome SVG icons (110 uniform-stroke Tabler icons baked in at 47 KB for instant offline use; 1,396 extended icons fetched on demand from `dsh-design-icons` with per-file SHA-256 verification). Losslessly merges `<symbol>` entries into `icons.svg` and exports natively to LVGL A8 C arrays and QML PNGs.
+- **Authentic Embedded HMI Styles & Craft**: Preserves the 2.0 workbench shell and 20 built-in style wall cards while adding **5** LVGL-safe embedded HMI styles (Industrial Steel, Smart Panel Matte, Clinical Monitor, Appliance Graphite, High-Contrast OLED), replacing the mismatched light web SaaS default and upgrading `references/embedded.md` with 5 hardware screen layout archetypes.
+- **10 Live Embedded HMI Components (122 → 132)**: Added the **Embedded / HMI** filter to **Library → Components** with 10 LVGL-faithful interactive widgets (Arc Gauge, Status Bar, Alarm Banner, Rotary Focus, Industrial Numpad, Thermostat Ring, Stepper Param, Tank Level, Waveform Scope, Rocker Switch).
+- **First Embedded Gallery Pack & Attribution Preservation**: Published **4** HMI style cards and **6** multi-screen embedded templates to the shared gallery, and ensured single-screen packs retain `ATTRIBUTION.md` when present.
+
+---
+
+<a id="v230"></a>
+## [v2.3.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.3.0) (2026-12-02)
+
+**设计规范统一更名与 0 Token 可视化编辑器 / Unified Design Guidelines & Zero-Token Visual Editor**
+
+- **统一更名为「设计规范」**：全界面与文档将原「设计系统 / 品牌」统一更名为「设计规范」（英文统一为 Design guidelines / Guidelines），「整套主题」内的「规范与组件」更名为「规矩与组件」，与「设计规范」区分更清楚；底层命令与旧目录完全兼容。
+- **0 Token 可视化新建与编辑**：在「整套主题 › 设计规范」与「我的 › 设计规范」均支持从零新建或直接修改已有规范，可视化调整 7 项核心色（支持 6 位实时预览 / 3 位失焦展开与非法色值拦截）、18 款内置商用字体真实 `@font-face` 渲染预览、5 档圆角预设（市场规范自动隐藏不支持的胶囊档）、文字说明（`DESIGN.md`）以及实时迷你样张，全程本地写入不耗 Token。
+- **完整管理动作与防丢保护**：支持直接打开规范样张（`components.html`）、复制一份（保留市场规范署名与隔离属性）、在目录打开、就地二次确认删除（告别浏览器原生弹窗）；未保存改动或保存中切换页签、点顶栏/底栏操作或按 Esc 均会先拦住提醒，并支持按字段保留草稿。
+
+---
+
+- **Unified "Design guidelines" naming**: Renamed "Design system / Brand" across the UI and docs to **Design guidelines** (**Guidelines** in tabs/menus), and renamed the theme drawer section to **Rules & components** for clarity, keeping full backwards compatibility with existing tool names, chat chips, and `~/.dsh/design-systems/`.
+- **Zero-Token Visual Guidelines Workbench**: Create custom guidelines from scratch or visually edit saved ones from both **Theme › Guidelines** and **Mine › Guidelines**—tweak 7 core colors (with live 6-digit / blur-expand 3-digit hex validation), preview bundled commercial fonts with real `@font-face` rendering via `GET /api/fonts?id=`, pick radius presets (market-safe 4-preset cap), edit `DESIGN.md` notes, and inspect a live mini specimen with zero AI token cost.
+- **Full management & unsaved-edit guards**: Open full specimen (`components.html`), duplicate (preserving market attribution and sandbox), reveal in folder, and delete with inline confirmation; dirty-edit and in-flight-save guards protect drafts across tab switches, drawer/panel closes, and Esc presses, with per-field draft merging on concurrent cache refreshes.
+
+---
+
+<a id="v221"></a>
+## [v2.2.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.2.1) (2026-12-01)
+
+**素材库吸顶导航、回到顶部与统一刷新 / Sticky library bar, back-to-top and unified refresh**
+
+- **二级导航栏吸顶冻结**：浏览素材库（模板、风格、组件、设计系统）和「我的」列表时，顶行页签、搜索和排序选项吸顶固定（滚动后浮现毛玻璃底线，宽栏筛选芯片随列表滚走不占视口，窄矮屏菜单按剩余可视高度自适应滚动）。
+- **点当前导航回顶 + 回到顶部按钮**：再次点击当前激活的一级或二级页签即可平滑回顶（素材详情页点一级「素材库」先退回列表）；向下滚动超过 320px 后右下角浮现圆形「回到顶部」按钮，适配深浅色、浮动对话条与减弱动效。
+- **统一刷新入口**：模板、风格、设计系统三个市场页签统一从右上角选项菜单内刷新并显示更新时间，移除了模板和设计系统列表上方多余重复的独立刷新按钮；风格墙首次加载失败时也保留菜单重试入口。
+
+---
+
+- **Sticky secondary navigation**: In Library (Templates, Styles, Components, Design systems) and Mine, the tabs/search/options row stays sticky with a frosted divider on scroll while wide filter chips scroll with the list; compact menus dynamically cap height to the visible viewport.
+- **Tap active tab to scroll to top + floating Back-to-top button**: Tapping an active primary or secondary tab smoothly scrolls to top (tapping Library from a detail page returns to the list first). A circular Back-to-top button fades in past 320px, respects reduced motion, and clears the floating chat bar.
+- **Unified refresh**: Templates, Styles, and Design systems now all refresh consistently from the top-right options menu (with last-updated status and retry on initial failure), removing the redundant standalone Refresh button above lists.
+
+---
+
+<a id="v220"></a>
+## [v2.2.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.2.0) (2026-12-01)
+
+**Resumes, forms and certificates, dashboards; open-source templates keep their license**
+
+- **Three new design types.** **Resume** and **Forms & certificates** (invoices, quotes, receipts, certificates) are A4 pages: portrait A4 by default, and certificates can be landscape (`<meta name="dsh-design" content="document 1123x794">`). On the canvas they look like sheets of paper, and PDF export gives real A4 pages. **Dashboard** is a 1920×1080 data wall that also comes in 2K and 4K. All three are under **More** in **New**.
+- **Open-source adaptations in the gallery.** Templates adapted from projects under MIT, Apache-2.0, BSD-2/3-Clause, ISC or CC BY 3.0 can be installed and shared. They keep the original license, a link to the source (`derivedFrom`) and an `ATTRIBUTION.md` file. Repackaging or sharing them can't switch the license to CC0, and this also holds for a single exported screen or an older version. Gallery entries that need these features only appear in 2.2.0 or later.
+- **Safer attribution files and source links.** `ATTRIBUTION.md` in an adapted template must be plain Markdown: no HTML, images or script links. Source links can't carry an email address or phone number.
+
+---
+
+<a id="v211"></a>
+## [v2.1.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.1.1) (2026-11-30)
+
+**Picked elements reach the chat again; no blank Alt+Tab cards on Windows**
+
+- **Picked elements reach the chat again (#34, thanks @Xiaolong145682).** After following a link in the preview, or after the file changed while showing all states side by side, **Add to chat** could keep saying the page had changed even right after picking. Picks are now checked against the page they came from. If some picks really are out of date, the fresh ones still go in and a note says how many were left out. The error message no longer covers the pick bar's button.
+- **No blank Alt+Tab cards on Windows (#35, thanks @781316853).** Edge listed the plugin's hidden screenshot pages in Alt+Tab, and once a page closed its card stayed blank and could not be opened. The plugin now starts Edge with that listing turned off (checked on Windows 11 with Edge 145), and closes the browser gently instead of force-killing it.
+
+---
+
+<a id="v210"></a>
+## [v2.1.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.1.0) (2026-11-29)
+
+**122 components, blank cards fixed, and clearer tabs**
+
+- **Blank component cards, fixed.** In the DSH desktop app many cards in Library › Components could stay empty. They now draw reliably.
+- **83 more components (122 in total).** New: app screens, mini program and shop pieces, web sections and charts, plus more small interactions. Try one right in its card, then **Add to chat** and the model builds it into your design.
+- **New categories:** App UI, Mini programs & shop, Web, Charts.
+- **Easier to tell tabs apart.** The Home / Library / Mine tabs, the Library tabs and the filter chips now have icons or color, stronger contrast and a visible keyboard focus.
+- **Lighter to scroll.** Only components near the screen are loaded.
+- **Credits.** Many new components are adapted from MIT-licensed projects, including WeUI, TDesign Miniprogram, Vant, Framework7, Konsta UI, HyperUI, daisyUI, Charts.css, cmdk and UI Moments. Full notices are in THIRD_PARTY_NOTICES.md.
+
+---
+
+<a id="v201"></a>
+## [v2.0.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.0.1) (2026-11-29)
+
+**2.0 screenshots and a roomier pick bar**
+
+- The README images, the demo GIF and the showcase sample now show the 2.0 interface. The DSH plugin page shows them after you update.
+- After you pick elements, the bar's button was squeezed and its text ran into the dot in front of it. It now reads "Add to chat (1)" and fits.
+
+---
+
+<a id="v200"></a>
+## [v2.0.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.0.0) (2026-11-29)
+
+**2.0: a new home, a library you can try on, and a calmer canvas**
+
+The studio is rebuilt around three pages and one consistent way of working: pick something, add it to the chat, say what you want.
+
+- **Three pages.** **Home** shows your recent designs and a **New** card: pick a type (web, app, mini program, poster, slides, roadmaps & diagrams, embedded screen…) and **Add to chat**. **Library** has templates, styles, 39 motion components and design systems. **Mine** keeps your designs, favorites and brands. The ＋ in the top bar opens HTML files, design folders, design packages, reference images and brands.
+- **Try a style on.** In Library, **Try on** restyles your current design right away so you can see it before asking the model; **Rules & components** shows a design system's rules and parts.
+- **Add to chat, everywhere.** Every button that hands something to the model now says **Add to chat** and puts a chip in the input. Nothing is sent until you send.
+- **Embedded screens.** A new type for microcontroller and embedded Linux screens, with common screen sizes. Turn a design into LVGL (C) or Qt Quick / QML; the plugin compiles it, renders it and compares it with the design screen by screen, and exports icons in the format the code needs.
+- **A calmer canvas.** One top bar; the toolbar under the canvas is the same height as the chat input, lines up with it and stays on one row at any width (on a narrow sidebar, Versions and zoom move into the ⋯ menu). Page setup with several devices side by side; drop files onto any page.
+- **Undo everywhere.** ⌘Z / ⇧⌘Z undo and redo text edits, style changes and page setup. Changed values get a dot; **Restore to …** puts back one value, **Restore all** puts back everything.
+- **Easier to start.** A two-step tour the first time, soft transitions between pages and popovers, and new illustrations for empty states.
+- **Cleaner wording.** Plain labels in Chinese and English, no more decorative middle dots, and proper English plurals.
+- **Where things moved.** Submit to gallery is in a Mine › Designs card's ⋯ menu. HTML demo and design ZIP are under Export. Refresh, Open in browser and Open HTML are under Page setup › More. "Two more takes" is in a screen's ⋯ menu. Single-key shortcuts are now V (select screen), H (pan), T (text) and P (draw); every other tool is in the toolbar and in the command palette (⇧⌘K), which now only finds commands.
+- **Upgrading from 1.x.** Your designs, versions, settings and saved frames carry over, and messages you sent before still show as chips.
+- Motion components adapted from Magic UI, SpinKit, Vaul and Sonner (MIT); see THIRD_PARTY_NOTICES.md.
+
+---
+
+<a id="v150"></a>
+## [v1.5.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v1.5.0) (2026-11-25)
+
+**Clearer names everywhere, and roadmaps right on the home page**
+
+The interface now uses the plain words you'd expect from a design tool, and technical roadmaps for grant proposals are one click away.
+
+- **Roadmaps & diagrams on the home page.** The type row now shows **Roadmaps & diagrams** (路线图·导图) by default. Pick it and a second row appears: Technical roadmap (grant proposal), Research framework, Architecture, Mind map and Product roadmap. Each one swaps in its own example, and the choice is passed to the model with your request. Grant-proposal roadmaps and research frameworks keep the bold "proposal" style by default.
+- **Renamed controls (Chinese UI):** 体检 → 检查, 试用 → 演示, 改字 / 调样式 / 画笔 → 文字 / 样式 / 标注, 外观 → 主题 (全局样式 / 微调 / 风格 / 品牌), 业务标注 → 需求说明, 套外框 → 自定义外壳 (外框库 → 外壳库; the phone / browser ring is now 设备框), 画幅 → 尺寸, 单看 → 单页查看, 公网链接 → 在线链接（测试版）, 手机看 → 手机预览, 和做出来的比 → 还原度对比 (卷帘 / 叠加 / 并排 / 差异高亮 / 差异框), 打成 zip → 导出设计包, 每页取景 → 截取方式 (当前可见区域 / 完整长页 / 自定义高度), and the home tab 开始 → 首页.
+- **Renamed controls (English UI):** Play → Present, Draw → Annotate, Look → Theme (Global styles / Tweaks / Restyle / Brand), Canvas size → Size, On phone → Phone preview, Public link → Online link, Compare with build → Visual diff (Actual page, Difference, Diff boxes), Save as zip → Export design package, Start → Home.
+- **Old names still work.** Searching an old name in the command palette (体检, 外观, 画笔, Play…) still finds the command, and messages you sent before this update are still recognised as chips.
+- The model is told to use the new names when it talks to you. README and the feature guide use the new names too.
+
+---
+
+<a id="v141"></a>
+## [v1.4.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v1.4.1) (2026-11-25)
+
+**Design workbench works when DSH is opened from a LAN IP or a domain**
+
+- **Fix (#32, thanks @nohappiness):** on DSH 0.2.3 pre-releases, opening DSH through a LAN address, a reverse proxy or a domain made the whole design workbench show "can't reach the preview" — every plugin API call was refused because the plugin only trusted local connections. The plugin now accepts requests that DSH's own web server has already signed in and checked.
+- Only the owner is let in: any other identity DSH may add later is refused, even from this computer.
+- Older DSH versions and opening DSH at `127.0.0.1` / `localhost` behave exactly as before.
+
+---
+
+<a id="v140"></a>
+## [v1.4.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v1.4.0) (2026-11-25)
+
+**Real components: write a shared part once, every screen follows**
+
+Parts that repeat across screens — tab bars, top bars, cards — can now be real components (#30, step 1).
+
+- **Plain-HTML components.** Put a component in `components/<name>.html` and use it on any screen as `<c-name>`. Parameters with defaults (`{{title | Untitled}}`), `data-if`, one `<slot>`, and `:param="mock.path"` bindings to mock data are supported. The plugin expands components on the server before the page reaches the browser or any export, so what you export is still plain HTML that opens offline.
+- **Change one, all follow.** Editing a component file refreshes every screen that uses it — on the canvas, in thumbnails, remote view, exports and version history.
+- **The model uses them on its own.** When it builds a multi-screen design it pulls repeated parts into components; you can also ask it to convert an existing design. `preview_page` and `check_design` list the available components and their parameters.
+- **Clear errors.** A broken component shows as a red box in the preview with the reason; `check_design` reports the file and line; formal exports (images, PDF, PPT, HTML demo, public link) refuse to ship a broken component, and an HTML demo refuses images bound to a component that are missing from the design folder.
+- **Editing on component screens.** Text edits and style tweaks on a screen that uses components are handed to the model, so the change lands in the right file (component or page).
+- **Build as code** lists each component with its parameters and the mock fields it reads.
+- Sharing to the design market, frames and named slots come in a later step; designs without `components/` work exactly as in 1.3.0.
+
+---
+
+<a id="v130"></a>
+## [v1.3.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v1.3.0) (2026-11-24)
+
+**Built-in font library: 18 free, commercially usable web fonts**
+
+Pick real typography in the Look panel or ask the model to use one — no external CDN links needed (#31).
+
+- **18 SIL OFL 1.1 web fonts.** 9 Chinese fonts (Noto Sans SC, Noto Serif SC, Smiley Sans, ZCOOL KuaiLe / QingKe HuangYou / XiaoWei, Ma Shan Zheng, Zhi Mang Xing, Long Cang) and 9 Latin fonts (Inter, Space Grotesk, Outfit, Fraunces, Instrument Serif, DM Serif Display, Bebas Neue, JetBrains Mono, Caveat). Packaged separately as `dsh-design-fonts` (~19 MB) and downloaded on demand the first time a library font is used. Chinese fonts are subset to the 6,763 common GB2312 characters (Smiley Sans is shipped untouched from the official v2.0.1 WOFF2 due to Reserved Font Names).
+- **Look panel font picker.** Click any font row in the Look panel to browse the font library (with live previews) or fonts installed on your computer. Switching updates the canvas immediately; saving copies the `.woff2` file into the design's `dsh-fonts/` folder and manages the `@font-face` block automatically.
+- **`use_fonts` tool.** Ask the model for a specific look (e.g. brush calligraphy headlines, editorial serif, trendy poster) and it calls `use_fonts` to place the font file, write the managed `@font-face` block, and update the target CSS variable.
+- **Exports, remote view, history and sharing.** Single-screen HTML, full HTML demos (per-screen inline budget raised to 48 MB, with a clear list if any file is too big to fit) and remote view inline the library fonts. History snapshots skip `dsh-fonts/` and serve cached fonts when viewing older revisions. Sharing / gallery zips strip the managed font block and fall back cleanly to system fonts (since the gallery does not accept font binaries).
+- **Design check and handoff.** `check_design` warns if a design references a library font without its `@font-face` block or if a `dsh-fonts/` file is missing. Build as code lists every library font with its official upstream link so teams can swap in full fonts for production.
+- Designs that don't use the font library work identically to 1.2.0.
+
+---
+
+<a id="v120"></a>
+## [v1.2.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v1.2.0) (2026-11-24)
+
+**Mock data: prototypes whose clicks really change things**
+
+For big clickable prototypes where one global stage or role changes many pages (#30).
+
+- **Mock data.** Ask for a prototype whose clicks really change things, and the model writes `mock.json` in the design folder as the data source and binds the pages to it with `data-mock-*` attributes: show a value, show or hide a block, repeat a list, change data on click, two-way bind an input, reset. Changes stay across pages and reloads, and screens open side by side on the canvas update together.
+- **Global stage or role.** `<meta name="dsh-states" … data-mock="user.stage">` makes a page's state follow the data, so "Accept offer" switches every page to its on-site look at once. Picking a state from the state menu still shows that state; links without `?state=` go back to following the data.
+- **Data panel.** **Data** in the bottom bar shows the data as a tree: edit any value in place, add or remove list items, reset, or save the current data as the new initial data (written back to `mock.json`; if the file changed meanwhile, nothing is overwritten).
+- **Design check and handoff.** The design check reports fields a page uses but `mock.json` doesn't have (hidden areas, optional fields and empty checks are not reported) and mistyped bindings. Build as code describes the data as initial state plus a global store, with the fields each screen uses.
+- **Exports.** The HTML demo carries the data once for all screens, with a Reset data button; local images referenced in the data are packed in (an image or a `mock.json` too big to fit stops the export with a clear message). Remote view, zip, share and submit include `mock.json` too.
+- Designs without `mock.json` work as before.
+- The built-in skill tells the model when and how to use it. Tried with DeepSeek V4.1: asked for a five-screen app with two stages, it bound every page to `mock.json`, made the pages follow the stage, and didn't fall back to its own localStorage code.
+
+---
+
+<a id="v110"></a>
+## [v1.1.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v1.1.0) (2026-11-23)
+
+**Interactive prototypes: page states, back links, consistent parts**
+
+For big clickable prototypes with many pages (#30).
+
+- **Page states.** The different looks of one page (empty list, with data, paid, error) now live in one file instead of extra screens. Declare them with `<meta name="dsh-states" content="default:With data, empty:Empty list">`, write the differences as CSS on `[data-state="empty"]`, and link to a state with `orders.html?state=empty`. A state button appears next to the screen name on the canvas: switch states there, or lay all states side by side. In single view it sits in the title bar. Play, phone view and the HTML demo follow state links, the design check measures every state, Export can make one page per state, and Build as code describes the page as one component with states.
+- **Back links.** Write a back arrow as `<a href="home.html" data-back>`: in Play, phone view and the HTML demo it goes back to wherever you came from, and uses `href` only when there is no previous screen.
+- **Consistent parts.** When the same part (a card, a button) is styled differently in several screens' own `<style>`, the design check shows a separate heads-up, not counted as a problem. Click it to ask the model to move one version into the shared `app.css`. Older designs can show it too.
+- Frames: the design check no longer reports a saved frame as changed when a newer Chrome names `flex-end` as `flow-end` (it can switch between the two from one launch to the next).
+- The built-in skill now tells the model to use all three. Tried with DeepSeek V4.1 Flash: asked for a four-screen food delivery prototype, it wrote the empty list and the paid order as states, linked them with `?state=`, marked its back arrows, and fixed the one part the check flagged.
+
+---
+
+<a id="v102"></a>
+## [v1.0.2](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v1.0.2) (2026-11-23)
+
+**Smoother single view, smarter Auto style, fewer false overlap warnings**
+
+- Auto style now listens to how you describe the feel: "cute", "minimal", "playful", "retro" (and 可爱 / 简约 / 清新 / 活泼 / 复古) pick the matching style card before the topic does, so "a cute habit-tracker app" no longer gets the neon sports card. Saying you don't want a feel ("not too cute", "不要太可爱、卡通") falls back to the topic as before. The random fallback no longer hands out the sports card.
+- Single view: flipping to another screen no longer flashes a blank placeholder. The current screen stays underneath until the next one is ready, then slides away.
+- After a refresh, the project name in single view shows the product name you saw before, instead of the lowercase folder name or the long page title.
+- Build as code: the "Build with" list no longer shows React + Vite twice when the target folder is already a React + Vite project. The step bar now moves forward: "Model builds" once the handoff package is written, "Compare" once that turn finishes and screens have been compared. If anything is unclear (stopped, error, DSH restarted) it stays on step 1 as before.
+- Design check: pinyin set tightly above big characters (as in some lesson slides) is no longer reported as overlapping text. Text that really overlaps is still reported.
+
+---
+
+<a id="v101"></a>
+## [v1.0.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v1.0.1) (2026-11-23)
+
+**Shortcuts keep working with the studio open in several sessions**
+
+- Fixed: with the studio open in two DSH sessions, if the other session's studio was left on Home, the library or the command palette, single keys (V T S P R L C), ← → in single view and Esc stopped working in the studio you are looking at. Each studio now only checks its own panel.
+- Esc pressed in another session, in the other half of a split sidebar, or while the right sidebar is collapsed no longer quits unsaved Style / Text edits, Select, Compare or Play in a studio you can't see.
+
+---
+
+<a id="v100"></a>
+## [v1.0.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v1.0.0) (2026-11-22)
+
+**A new look: aurora UI, one bottom dock, command palette**
+
+- New title bar: logo = home · project name ▾ (type, size, sizes) · screen switcher · Share / Export / Build as code
+- One bottom dock: Ask · Select · Text · Style · Draw · Play · Look · Check; while the model works it turns into a status capsule with a timer and Stop
+- Every panel (Look, Check, Style, Versions, Export, Share, Build as code) is one drawer that slides up; only one is open at a time
+- Command palette: ⇧⌘K (Ctrl+Shift+K on Windows), registered in DSH Settings → Shortcuts when DSH supports it; single keys V T S P R L C and ← → on the canvas
+- Home has four tabs: Start, Gallery, My work (+ frames), Inspiration; a big prompt box, "pick up where you left off" and templates
+- Help text moved into a small "?" next to each title (hover to read, click to pin); truncated text shows in full on hover
+- Motion: new screens fade in, an aurora ring while the model works, a flash when done, zoom into a single screen and back, page flips, ripples on select; "reduce motion" keeps only fades
+- Clear empty states and error cards (this screen won't open → retry / ask the model)
+- Frames: Delete moves a frame to the library's trash (cleared after 30 days); rename; show in folder
+- Many fixes found while reviewing 1.0: Esc order in menus and the library, IME input, undoing text edits, "Use this take", phone preview state, versions across projects
+
+---
+
+<a id="v0290"></a>
+## [v0.29.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.29.0) (2026-11-21)
+
+**Hand edits reach the model (#28); export every screen (#29)**
+
+- #28: when you edit a design by hand in the sidebar (adjust style, edit text, sliders, restoring a version), the model gets a note before its next step (DSH agent/pre-step): what changed, re-read the files, don't undo it; the step shows "The user hand-edited the design (N edits)"
+- Adjust style → "Apply to all screens": when the style comes from a shared .css rule, the change goes into that rule so every screen updates (on by default when every screen uses that class on the same kind of element); inline values that would still win are cleared on the selected element, `!important` rules are kept important
+- HANDOFF.md lists the versions you tuned by hand and says the inline styles are yours; the design skill and design-mode persona say to re-read files before editing or building into the project
+- #29: PDF, PowerPoint, the HTML demo and the public link include screens hidden from the sidebar (over 60), in the order they were made, up to 1000 per export, with "Capturing 120/400…" progress; the sidebar canvas and showcase still use the shown screens
+- Large PDF/PPT exports are sent in batches; a lost or mismatched batch now fails cleanly instead of producing a short file
+
+---
+
+<a id="v0280"></a>
+## [v0.28.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.28.0) (2026-11-20)
+
+**Public link for the HTML demo (#27, experimental)**
+
+- Export → "Public link (beta)": puts the clickable HTML demo on a temporary public URL through a Cloudflare quick tunnel (trycloudflare.com), with a QR code; opens in WeChat or any browser, no same Wi-Fi needed
+- Only that one demo is served (random 24-character path; everything else returns the same 404); it shares the screens listed when the link is created, edits to them show up on refresh, screens added later are not shared
+- Closes after 2 hours, on Stop, when the session switches to another design or is archived, and when DSH quits or is killed; shows "Reconnecting" while cloudflared reconnects and closes if it is not back within 90 seconds
+- Needs cloudflared: uses one already installed (or the Mobile plugin's), or downloads the official release on click (cancellable; gives up after 30 seconds without progress)
+- Tests: test/test-tunnel.mjs (fake tunnel), e2e with a real tunnel (E2E_REAL_TUNNEL=1) including archiving the session
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+---
+
+<a id="v0270"></a>
+## [v0.27.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.27.0) (2026-11-20)
+
+**0.27.0: export the whole design as one HTML demo (#26)**
+
+- Export → "Clickable HTML demo": every screen packed into one .html (styles, images, icon sprites inlined), saved in the design's exports/ without overwriting; opens with a double-click, works offline, no AI
+- Player: phone / tablet / browser frame (toggle), screen picker, ← → keys, full screen; phone designs opened on a phone fill the screen with a small top handle
+- Links, data-href / data-to, onclick and script navigation switch screens; the page's own click handlers run first (preventDefault respected); in-page anchors and hash-based tabs keep working; outside links open a new tab
+- Library (strict) screens keep their CSP and stay cross-origin; light/dark, canvas size, history version and unsaved Adjust values are fixed as shown in the sidebar
+- Compare with build: retry once when the preview auto-refresh reloads the page mid-capture
+- Tests: test/test-htmlpack.mjs (pack + real browser from file://), e2e export
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+---
+
+<a id="v0260"></a>
+## [v0.26.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.26.0) (2026-11-18)
+
+**0.26.0: compare the design with the built page in the sidebar (#25)**
+
+- "View comparison" (after compare_design, or Export → "Compare with build"): design and the real page together as Split (drag line), Overlay (opacity, Invert) or Side by side, scrolling in sync
+- The real page goes through the studio's preview server (dev-server proxy with HMR; local HTML via the file server, root lifted for ../ assets within the session folder)
+- Framed designs: the real page covers only the main slot (same measurement as compare_design, lib/slot.js)
+- Score and red boxes from the last comparison (kept per design folder, lib/impl.js); click the score for the image; "Compare again" at the current size and theme; boxes hide when either side scrolls away from the top
+- Clicking through to another page in the real app offers "Compare this page"; outside links, scripts and forms are not followed inside the comparison
+- New endpoints /api/impl, /api/implcmp, /api/implshot; addresses limited to this computer, not the design itself or studio/DSH ports, no https
+- Tests: test/test-impl.mjs (records + picker sync in a real browser), implLayout / implAwayUrl, implServe, e2e ⑨y2
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+---
+
+<a id="v0253"></a>
+## [v0.25.3](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.25.3) (2026-11-18)
+
+**调样式能复制颜色，套了外框的设计能和真插件比**
+
+- **调样式能复制颜色**（#24）：「文字」「背景」那行右边多了「复制」，点一下把色值复制走（`#RRGGBB`，半透明的是 `rgba(…)`）；用的是设计变量也复制它的实际颜色。
+- **套了外框的设计，转成代码后比得准了**（#25）：用「DSH 插件」或外框库的外框出的设计，`compare_design` 现在只比外框里的主体那块，做出来的页面按那块的尺寸打开，外框不再算成差异；交接说明也写清外框是宿主画的、不用做。真插件自己也套了同一个外框时，可以让它整屏比。
+
+Copy colors in Adjust style; framed designs compare properly
+
+- **Copy colors in Adjust style** (#24): the Text and Background rows have a Copy button that copies the color (`#RRGGBB`, or `rgba(…)` when translucent); a design token copies its actual color.
+- **Framed designs compare properly after turning them into code** (#25): for designs made with the DSH plugin type or a frame from the frame library, `compare_design` now compares only the main slot inside the frame and opens your page at that size, so the frame no longer counts as a difference. The handoff notes also say the frame is drawn by the host and does not need to be built. If your plugin page includes the same frame, it can still compare the whole screen.
+
+更新：DSH 0.2.2 起在「插件」页直接点更新；更早的 DSH 卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后才装得到）。
+Update: on DSH 0.2.2 or later, click Update on the Plugins page; on older versions remove the plugin and add `dsh-design-studio` again (a new version can be installed about a day after release).
+
+---
+
+<a id="v0252"></a>
+## [v0.25.2](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.25.2) (2026-11-17)
+
+**申报书图默认就是炫酷样式**
+
+- **申报书、结题报告那种图默认用炫酷样式**：以前首页选「图表」、风格「自动」时，题目里带「阅读」这类题材词，会被按题材挑成杂志风等风格卡，盖过了申报书默认的炫酷样式。现在申报书、课题、开题、结题这类图不再自动挑风格卡，直接出申报书炫酷样式；办事流程图、统计图照常挑风格卡；你自己选了风格卡、或说了要素净 / 黑白印刷，照你的来。
+
+Proposal diagrams use the proposal style by default
+
+- **Proposal and project-report diagrams default to the proposal style**: with Diagram picked and Style set to Auto, a topic word like "reading" used to pick a topic style card (e.g. editorial) that overrode the default proposal style. Now grant / research proposal diagrams skip the automatic style card and use the proposal style right away, while how-to-apply flowcharts and data charts still get a style card. If you pick a style card yourself, or ask for a plain or black-and-white look, that wins.
+
+更新：DSH 0.2.2 起在「插件」页直接点更新；更早的 DSH 卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后才装得到）。
+Update: on DSH 0.2.2 or later, click Update on the Plugins page; on older versions remove the plugin and add `dsh-design-studio` again (a new version can be installed about a day after release).
+
+---
+
+<a id="v0251"></a>
+## [v0.25.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.25.1) (2026-11-17)
+
+**分享表单能选分类和标签；品牌提醒更全**
+
+- **分享 / 一键投稿能选分类和标签**：分享表单在名字、介绍下面多了「分类（选 1–2 个）」「标签（可选，最多 8 个）」和「设计里的文字」（中文 / 英文 / 中英都有）。选的会写进作品包，投稿时市场不用再补；下次分享会记得上次选的。没选分类时「检查并投稿」点不了。
+- **真实品牌提醒更全**：多认了一批常见的零售、餐饮、手机、汽车名字（比如胖东来、盒马鲜生、喜茶、宜家），作品里写了会提醒换成虚构名字；同时排除了「适宜家庭」「快手菜」「夏天猫咪」这类日常写法，不再误报。品牌只是提醒，不拦投稿。
+
+Share form: pick categories and tags; better brand reminders
+
+- **Pick categories and tags when sharing**: below name and description, the share form now has "Category (pick 1–2)", "Tags (optional, up to 8)" and "Text in the design" (Chinese / English / Both). Your picks go into the package, so the market no longer has to fill them in, and they're remembered next time. "Check and submit" stays disabled until you pick a category.
+- **Better real-brand reminders**: more common retail, food, phone and car brands are recognised (you'll be reminded to use a made-up name), while everyday phrases that only look like brand names no longer trigger it. Brand hits are reminders only; they never block a submission.
+
+更新：DSH 0.2.2 起在「插件」页直接点更新；更早的 DSH 卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后才装得到）。
+Update: on DSH 0.2.2 or later, click Update on the Plugins page; on older versions remove the plugin and add `dsh-design-studio` again (a new version can be installed about a day after release).
+
+---
+
+<a id="v0250"></a>
+## [v0.25.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.25.0) (2026-11-17)
+
+**自定义画幅：宽×高自己填**
+
+- **自定义画幅**（#23）：左上角屏名菜单（选类型的地方）多了一行「画幅」，显示现在的尺寸。点「自定义…」填宽、高（100–8000），这套设计的单看、画布、导出都按这个尺寸；点「恢复默认」改回原来的。
+- **多尺寸多一档**：自定义过画幅，多尺寸并排看时手机 / 平板 / 电脑后面会多出「自定义」一档。
+
+Custom canvas size: enter your own width × height
+
+- **Custom canvas size** (#23): the screen-name menu (top left, where you pick the type) has a new "Canvas" row showing the current size. Click "Custom…" and enter a width and height (100–8000); single view, canvas and export all use that size. "Reset" goes back to the default.
+- **One more column in Sizes**: with a custom size set, the Sizes view adds a "Custom" column next to phone / tablet / desktop.
+
+更新：DSH 0.2.2 起在「插件」页直接点更新；更早的 DSH 卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后才装得到）。
+Update: on DSH 0.2.2 or later, click Update on the Plugins page; on older versions remove the plugin and add `dsh-design-studio` again (a new version can be installed about a day after release).
+
+---
+
+<a id="v0240"></a>
+## [v0.24.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.24.0) (2026-11-17)
+
+**自己做外框：浏览器插件弹窗、软件侧栏都能套**
+
+- **外框库 + 新类型「套外框」**（#19）：照截图或说明让 AI 做一个外框（比如 Chrome 插件弹窗连着一截浏览器工具栏），调 `save_frame` 存进你的外框库（`~/.dsh/design-frames/`），存的时候会截浅色 / 深色图给 AI 核对。以后在首页类型里选「套外框」，下面列出库里的外框，点一个就让 AI 原样复制外框、只在槽位里设计。
+- **外框锁住**：体检「外框被改动」对所有外框都管用了——外框页面自己带着指纹，换台电脑打开也能查；改了外框的结构、文字或样式会报出来，只改槽位里面不报。0.22.0 以来做的 DSH 插件设计照样能查。
+- **外框只放固定的样子**：外框里不收脚本（`<script>`、`onclick`），`data-frame` 写在 `<body>` 里的一个 `<div>` 上；引用了找不到的文件也不存，会说清是哪个。
+
+Make your own frames: browser-extension popups, app sidebars and more
+
+- **Frame library + new kind "Framed"** (#19): have the AI build a frame from a screenshot or description (for example a Chrome extension popup with a slice of the browser toolbar), then save it to your frame library (`~/.dsh/design-frames/`) with `save_frame`, which returns light and dark shots for checking. Pick "Framed" on the home screen to list your frames; choose one and the AI copies it as-is and designs only inside its slots.
+- **Frames stay locked**: the "frame changed" check now works for every frame. Each frame page carries its own fingerprint, so the check works on any computer; changes to the frame's structure, text or styles are reported, while edits inside the slots are not. DSH plugin designs made since 0.22.0 are still checked.
+- **Frames are static**: frames can't contain scripts (`<script>`, `onclick`), and `data-frame` goes on a `<div>` inside `<body>`. A frame that references a missing file isn't saved, and the message names the file.
+
+更新：DSH 0.2.2 起在「插件」页直接点更新；更早的 DSH 卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后才装得到）。
+Update: on DSH 0.2.2 or later, click Update on the Plugins page; on older versions remove the plugin and add `dsh-design-studio` again (a new version can be installed about a day after release).
+
+---
+
+<a id="v0231"></a>
+## [v0.23.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.23.1) (2026-11-16)
+
+**网页不再被右边的面板挡住**
+
+- **右边开面板时网页让开**（#22）：网页单看（铺满右侧栏）时，开业务标注、体检、调样式、外观、版本这些右边的面板，页面按原来的大小定住、整体缩到面板左边，贴右边的内容也看得到；不重新排版，滚动位置也还在。对比两版时一样。侧栏太窄时照旧。
+- 代码整理：预览面板里的导出、画笔标注、体检、调样式、演示跳屏各自拆开，用起来没有变化。
+
+Web pages no longer hide under the right-side panels
+
+- **Web pages make room for the right-side panels** (#22): when a web page fills the sidebar and you open annotations, check, styles, look or versions, the page keeps its size and scales down to the left of the panel, so content near the right edge stays visible. No re-layout, and the scroll position is kept. Same when comparing versions. Very narrow sidebars behave as before.
+- Code cleanup: export, pen markup, design check, style editing and demo navigation in the preview panel are now separate pieces. Nothing changes in use.
+
+更新：DSH 0.2.2 起在「插件」页直接点更新；更早的 DSH 卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后才装得到）。
+Update: on DSH 0.2.2 or later, click Update on the Plugins page; on older versions remove the plugin and add `dsh-design-studio` again (a new version can be installed about a day after release).
+
+---
+
+<a id="v0230"></a>
+## [v0.23.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.23.0) (2026-11-15)
+
+**网页按画幅看、更省电**
+
+- **网页可以按画幅看**（#20）：写了画幅的网页设计，单看、演示、对比都按画幅整屏缩放，和 App、海报一样，侧栏多宽都不变形；屏名菜单里「按画幅显示」可以随时切回铺满。没写画幅的照旧铺满。
+- **更省电**（#21）：没用过设计台的会话、窗口在后台时少问后台；体检和截图用的后台浏览器用完 30 秒就关（缩略图 10 秒）；「转成代码」大图比对的热力图缩小来画、1 像素的差别照样查得出；体检一次最多同时查 4 页。
+- 代码整理：类型表只留一份、删掉没人用的文案和样式，加了测试看住。
+
+Web designs at their real size, lighter on battery
+
+- **Web designs can show at their set size** (#20): a web design with a set size now scales as a whole screen in single view, demo and compare, like App and poster designs, so it keeps its layout at any sidebar width. "Fit to canvas size" in the screen menu switches back to filling the sidebar. Designs without a set size still fill it.
+- **Lighter on battery** (#21): sessions that never opened the studio and background windows poll less; the headless browser used for checks and screenshots closes 30 seconds after use (10 for thumbnails); "Turn into code" compares large images faster while still catching 1-pixel differences; a design check runs at most 4 pages at a time.
+- Code cleanup: one shared table of design types, unused strings and styles removed, with tests to keep it that way.
+
+更新：DSH 0.2.2 起在「插件」页直接点更新；更早的 DSH 卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后才装得到）。
+Update: on DSH 0.2.2 or later, click Update on the Plugins page; on older versions remove the plugin and add `dsh-design-studio` again (a new version can be installed about a day after release).
+
+---
+
+<a id="v0220"></a>
+## [v0.22.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.22.0) (2026-11-15)
+
+**新类型「DSH 插件」：套着 DSH 外框设计插件界面**
+
+- **四个位置的 DSH 外框**：类型选「DSH 插件」，每屏四周就是 DSH 桌面端的样子——左侧栏入口（点开主区整页）、设置里的分区、会话顶上的标签页、会话顶栏按钮点开的右侧栏面板。照 DSH 0.2.2 量的，浅色、深色都有。
+- **只设计插件那一块**：模型只写插件区域，默认用 DSH 自己的配色和圆角，装进 DSH 是什么样一眼就看出来；一个插件可以几个位置都做。
+- **外框锁住**：外框的结构、文字、样式被改了，体检报「外框被改动」；插件里的小字、对比度、按钮太小照常查。
+
+New type "DSH plugin": design plugin UIs inside the DSH frame
+
+- **DSH frames for four positions**: pick the "DSH plugin" type and every screen sits inside the DSH desktop app: a left sidebar entry that opens a full page, a section in Settings, a tab in a session, or a session header button that opens a right sidebar panel. Measured from DSH 0.2.2, in light and dark.
+- **Design only the plugin area**: the model writes only inside the plugin area and uses DSH's own colors and corners by default, so you see exactly how it looks once installed. One plugin can use several positions.
+- **Locked frame**: the design check reports "Frame was changed" if the frame's structure, text or styles are touched; text size, contrast and tap targets inside the plugin are still checked.
+
+更新：DSH 0.2.2 起在「插件」页直接点更新；更早的 DSH 卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后才装得到）。
+Update: on DSH 0.2.2 or later, click Update on the Plugins page; on older versions remove the plugin and add `dsh-design-studio` again (a new version can be installed about a day after release).
+
+---
+
+<a id="v0210"></a>
+## [v0.21.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.21.0) (2026-11-14)
+
+**申报书图表：先理逻辑、版块之间画关系、照参考图画、「炫酷样式」**
+
+- **先理逻辑，确认了再画**：申报书、结题报告里的框架图、模式图、技术路线图，第一次画之前先列「逻辑骨架」——核心是什么、分几块、哪个问题对应哪项内容和目标（推出来的标「推测」），请你确认后再画。说「直接做」就列完接着画；改已有的图不问。
+- **版块之间有关系**：新加带关系词的箭头（支撑、破解、对应、反馈……），上下层之间的箭头自动对准模块；同一层里的递进也能串起来。不再是几块各管各的卡片。
+- **申报书炫酷样式**：立体渐变的层名竖条、色带标题、红色立体标签、粗箭头、回环箭头、发光面板，配色跟着设计风格走，深色和导出都正常。申报书这类图默认就用它；要素净的说一声就行。
+- **照参考图画**：附一张参考图，照它的版式和画法画（几层几栏、标签和箭头的样子），不只是取颜色。
+- **字够大，贴进 Word 看得清**：图表文字整体放大；体检新增「字偏小」（告诉你贴进 Word 大约几磅、该放到多大）和「箭头没对着模块」。
+
+Proposal diagrams: logic first, relations between blocks, follow a reference image, and a bold "proposal" style
+
+- **Logic first, then draw**: for framework, model and technical-route diagrams in grant proposals and final reports, the model first lists a logic skeleton (the core idea, the blocks, which problem maps to which task and goal, with inferred links marked) and asks you to confirm before drawing. Say "just do it" and it lists the skeleton and keeps going; edits to an existing diagram never ask.
+- **Blocks are connected**: new arrows with a relation word on them (supports, solves, maps to, feeds back…); arrows between layers line up with the modules automatically, and steps within a layer can be chained too. No more stacks of unrelated cards.
+- **Bold proposal style**: 3D-gradient layer rails, gradient title bands, raised red tags, thick arrows, return loops and glowing panels, colored from your design style, in light or dark and in export. Proposal-type diagrams use it by default; ask for something plainer if you prefer.
+- **Follow a reference image**: attach one and the model copies its layout and drawing style (layers and columns, tags, arrows), not just its colors.
+- **Text big enough for Word**: diagram text is larger overall; the design check adds "text too small" (with the point size it would print at in Word and the size to use) and "arrow not pointing at a module".
+
+更新：DSH 0.2.2 起在「插件」页直接点更新；更早的 DSH 卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后才装得到）。
+Update: on DSH 0.2.2 or later, click Update on the Plugins page; on older versions remove the plugin and add `dsh-design-studio` again (a new version can be installed about a day after release).
+
+---
+
+<a id="v0200"></a>
+## [v0.20.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.20.0) (2026-11-14)
+
+**新类型「图表」：思维导图、技术路线图、产品路线图、架构图**
+
+- **新类型「图表」**：说一句「做个……的思维导图 / 技术路线图 / 产品路线图 / 架构图」，或者在首页选「图表」。技术路线图就是申报书、开题报告里那种（阶段、研究内容、关键方法、阶段成果，箭头和分叉汇合一目了然）。连线、分叉、箭头自动排好，改字、加节点自己重排；配色跟着设计风格走，深浅色都行。
+- **导出贴进 Word / PPT**：图表是固定画幅，导出高清 PNG 或 PDF 直接用。
+- **设计体检认识图表**：图比画幅大、一层放太多、节点字太多、路线图横条超出时间轴、导图节点写法不对，都会提醒怎么改。
+- **导出图片更准**（所有类型）：`border:0 solid` 的页面（比如用 Tailwind 的）不再多出粗边；粗体里写回正常字重的字不再变粗；SVG 里用 CSS 改回默认的颜色、字号照样生效。
+
+New kind "Diagram": mind maps, technical route charts, product roadmaps, architecture diagrams
+
+- **New kind "Diagram"**: ask for "a mind map / technical route chart / product roadmap / architecture diagram of …", or pick "Diagram" on the home screen. The technical route chart is the kind found in grant proposals and theses (phases, research tasks, key methods and phase outputs, with arrows, branches and merges). Lines, branches and arrows are laid out for you and re-flow when you change text or add nodes; colors follow the design style, in light or dark.
+- **Drop it into Word or PowerPoint**: diagrams have a fixed size; export a high-resolution PNG or PDF and use it directly.
+- **Design check understands diagrams**: it flags a diagram bigger than its canvas, too many items in one level, node text that's too long, roadmap bars running past the timeline, and mind-map nodes written in a way the lines can't reach, and says how to fix each.
+- **More accurate image export** (all kinds): pages with `border:0 solid` (Tailwind, for example) no longer get thick extra borders; text set back to normal weight inside bold text no longer turns bold; CSS that resets SVG colors and font sizes is kept.
+
+更新：DSH 0.2.2 起在「插件」页直接点更新；更早的 DSH 卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后才装得到）。
+
+---
+
+<a id="v0191"></a>
+## [v0.19.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.19.1) (2026-11-13)
+
+**设计模式跟上 DSH 0.2.2 新版的标准模式**
+
+- **设计模式里也能处理 Office 文件了**：DSH 0.2.2-rc.2 起，标准模式加了 Office 工具（渲染、转换 Word / Excel / PPT，重算表格）和 DSH 自带的文档技能，设计模式之前没跟上，在设计模式里让模型处理 Office 文件时会缺工具。现在和标准模式一样都有；旧版 DSH 上设计模式照常能用。
+- 另外几处小设置也和标准模式对齐了（比如不再多出一个 apply_patch 工具）。
+
+Design mode catches up with DSH 0.2.2's standard mode
+
+- **Office files work in design mode too**: since DSH 0.2.2-rc.2 the standard mode has Office tools (render and convert Word / Excel / PowerPoint, recalculate spreadsheets) and DSH's built-in document skill, but design mode didn't pick them up, so asking the model to work on Office files in design mode left it without the tools. Design mode now has them just like standard mode; on older DSH versions design mode keeps working as before.
+- A few small settings now match standard mode too (for example, no extra apply_patch tool).
+
+更新：DSH 0.2.2 起在「插件」页直接点更新；更早的 DSH 卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后才装得到）。
+
+---
+
+<a id="v0190"></a>
+## [v0.19.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.19.0) (2026-11-12)
+
+**画布：屏多也全看得见，Windows 不再透底**
+
+- **屏多也全看得见**（#17）：画布上屏很多、右侧栏拉得很宽时，离镜头远的屏以前只显示「挪近就加载」。现在先显示一张插件在后台截的缩略图（页面改了会自动换新、标题也对），挪近了再换成真页面，显存照旧省着。
+- **Windows 上画布不再透底、重叠**（#18）：放大再全屏后，画布没画出来、底下的对话透上来、屏变灰的问题修好了（去掉了让显卡内存撑爆的写法）。拖宽度、加删屏时的动画也更顺。
+- **远程看画布更省流量**（#16，感谢 nohappiness）：在别的设备上看画布时，每屏的打包结果按内容缓存，没改的屏不再重新传。
+
+Canvas: every screen visible, no more see-through canvas on Windows
+
+- **Every screen visible on a big canvas** (#17): with many screens and a wide sidebar, screens far from the view used to show only "Move closer to load". They now show a thumbnail the plugin takes in the background (refreshed when the page changes, with the right title) and turn into the live page when you move closer, still saving graphics memory.
+- **No more see-through or overlapping canvas on Windows** (#18): after zooming in and going fullscreen, the canvas could stay unpainted, the chat showed through and screens turned gray. Fixed by dropping the styling that exhausted graphics memory. Dragging the width and adding or removing screens also animates more smoothly.
+- **Remote canvas uses less data** (#16, thanks to nohappiness): when you view the canvas from another device, each screen's bundle is cached by content, so unchanged screens aren't sent again.
+
+更新：DSH 0.2.2 起在「插件」页直接点更新；更早的 DSH 卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后才装得到）。
+
+---
+
+<a id="v0180"></a>
+## [v0.18.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.18.0) (2026-11-11)
+
+**一键投稿到设计市场**
+
+- **一键投稿**：「分享到设计市场」查过之后，连一次 GitHub（在 GitHub 上输个码、点授权），以后点「一键投稿」就交上去了：插件替你把 zip 放进你自己的 GitHub 仓库、开好投稿 issue，不用再自己上传、填表。只申请公开仓库权限，随时可以「断开」。不想连 GitHub，照旧用网页表单交。
+- **投稿说明更清楚**：投稿被挂起时，机器人的回复写清每 6 小时自动重查、不用重新提交。
+
+One-click submit to the Design Market
+
+- **One-click submit:** after "Share to Design Market" checks your design, connect GitHub once (enter a code on GitHub and authorize). From then on, "Submit" sends it in one click: the plugin puts the zip in your own GitHub repository and opens the submission issue for you, so there is nothing to upload or fill in. It only asks for public-repository access, and you can disconnect at any time. If you would rather not connect GitHub, the web form still works.
+- **Clearer submission replies:** when a submission is held, the bot now says it rechecks every 6 hours and you do not need to submit again.
+
+更新：DSH 0.2.2 起在「插件」页直接点更新；更早的 DSH 卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后才装得到）。
+
+---
+
+<a id="v0170"></a>
+## [v0.17.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.17.0) (2026-11-10)
+
+**按题材挑风格，加业务标注（试验）**
+
+- **按题材挑风格**：没定风格时，模型先挑一张适合题材的风格卡（配色、字体、圆角）再动手，民宿、奶茶店、复盘幻灯片不再都是一个米色调。你自己说了风格或配色，就照你说的做。
+- **业务标注（试验，默认关）**：在「插件」页的设计工作台里打开「业务标注」后，模型做设计时会同时写一份 `annotations.json`，记界面上看不出来的规则、状态和边界。页面上标编号，右侧栏列卡片，点哪一边都能定位到另一边。选择器失效时按文字找，再找不到就标「定位不到」。转成代码时这些规则一起交给开发。开着时出图会稍慢一点（#15）。
+- **其他**：照片库里比例合适的照片不够时，会照实告诉模型。体检碰上页面还没排好版时，不再误报「没发现问题」，会提示过一会儿再查。
+
+A style that fits the subject, plus business annotations (experimental)
+
+- **A style that fits the subject:** when you have not chosen a style, the model first picks a style card that suits the subject (colors, fonts, corner radius) and then builds, so a homestay app, a bubble-tea shop and a review deck no longer all come out beige. If you name a style or colors, it follows yours.
+- **Business annotations (experimental, off by default):** turn on "Business annotations" under Design Studio on the Plugins page, and the model also writes `annotations.json` with the rules, states and edge cases the UI does not show. Numbered markers appear on the page and cards in the sidebar, and clicking either one finds the other. If a selector breaks, the marker falls back to the text; if that fails too, the card says it cannot be located. Code handoff passes the rules on to developers. Designs take a little longer while it is on (#15).
+- **Also:** when the photo library has too few photos in the right shape, the model is told so plainly. A check that runs before the page is laid out no longer says nothing was found; it asks you to check again in a moment.
+
+更新：DSH 0.2.2 起在「插件」页直接点更新；更早的 DSH 卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后才装得到）。
+
+---
+
+<a id="v0161"></a>
+## [v0.16.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.16.1) (2026-11-10)
+
+**导航里加「画布」，再修一批真机问题**
+
+- **一键回画布**：顶部「首页」旁边多了「画布」，在任何视图都能直接回去，版本对比也会退出（#14）。
+- **第一屏更早看到**：模型一开始写第一个文件，右侧栏就打开，不用等写完。
+- **看得到屏幕外的改动**：改的地方不在视野里，会滚过去闪一下，闪完回原位。你自己滚动或去做别的操作，它就不再滚回去。
+- **整页导出的底栏**：贴底的标签栏、悬浮按钮画在整张图的底部，里面的跳转链接也跟着走。
+- **版本面板不挡按钮**：看旧版本时「回到这一版」点得到，窄侧栏也一样。
+- **体检复查更准**：问题只是换了个尺寸出现、这次没量成，或者同一个原因只修了一处，都不再算修好。
+- **其他**：窄侧栏顶部按钮收起文字，不再互相压住；屏数超过上限时，正在看的屏留在原位；交接说明写本地时间并带时区；「纯画面」导出的文件名带 `-plain`，不覆盖带框版本；检查用的无头 Chrome 退出时不留临时文件。
+
+Canvas in the top bar, plus a batch of real-device fixes
+
+- **One click back to the canvas:** "Canvas" now sits next to "Home" and works from any view, including version compare (#14).
+- **See the first screen sooner:** the sidebar opens as soon as the model starts writing the first file, not after it finishes.
+- **Off-screen changes are visible:** if a change is out of view, the preview scrolls to it, flashes it and returns. If you scroll or start something else, it stays where you are.
+- **Bottom bars in full-page exports:** tab bars and floating buttons are drawn at the bottom of the full image, and their links move with them.
+- **Version panel no longer covers buttons:** "Restore this" stays clickable, including in a narrow sidebar.
+- **More accurate re-checks:** an issue that only moved to another size, could not be measured this time, or was only partly fixed no longer counts as fixed.
+- **Also:** top-bar labels collapse in a narrow sidebar instead of overlapping; the screen you are viewing keeps its place when screens exceed the limit; handoff notes use local time with the time zone; "plain" exports get a `-plain` file name so they do not overwrite framed ones; the headless Chrome used for checks no longer leaves temp files behind.
+
+更新：DSH 0.2.2 起在「插件」页直接点更新；更早的 DSH 卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后才装得到）。
+
+---
+
+<a id="v0160"></a>
+## [v0.16.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.16.0) (2026-11-09)
+
+**自带照片库：靠照片的设计不再只有插画**
+
+- **自带照片库**：64 张照片，8 类题材（民宿酒店、餐饮、奶茶咖啡、健身、美妆、服饰、教育、旅行风景）。做这类设计时，模型会按需要找图，放进设计文件夹，离线预览、导出、分享都带得走。第一次用到时下载约 8 MB，「设计库不联网」开着就不下载。
+- **都是 AI 生成的示意图**：由 OpenAI 图像生成，经人工挑选，不是真实的店铺、产品或人物。文件名带 `ai-photo-`，导出和转代码时会提醒你上线前换成真实照片。你给了自己的照片，模型会优先用你的。
+- **分享时只带用到的图**：找图时多拿的、页面没用上的不进分享包。
+
+Built-in photo library: photo-led designs no longer stop at illustrations
+
+- **Built-in photo library:** 64 photos across 8 themes (hotels, food, cafes and milk tea, fitness, beauty, fashion, education, travel). For these designs the model picks what it needs and copies it into the design folder, so offline preview, export and sharing all keep working. About 8 MB is downloaded the first time it is needed, and nothing is downloaded while "Gallery offline" is on.
+- **All AI-generated placeholders:** made with OpenAI image generation and screened by a person. They are not real places, products or people. File names start with `ai-photo-`, and export and handoff remind you to replace them with real photos before launch. If you provide your own photos, the model uses those first.
+- **Sharing only includes what is used:** extra photos that no page uses stay out of the shared package.
+
+更新：DSH 0.2.2 起在「插件」页直接点更新；更早的 DSH 卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后才装得到）。
+
+---
+
+<a id="v0150"></a>
+## [v0.15.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.15.0) (2026-11-09)
+
+**屏多的设计不再被悄悄截掉**
+
+- **最多显示 60 屏**：之前一个目录只显示最早的 24 屏，后面生成的会被悄悄藏起来。现在最多 60 屏；超过时留最新的，正打开的那屏一定在，还会提示有几屏没显示（感谢 @Alpha351-spec，#12）。
+- **屏多也不卡**：超过 24 屏时，画布只加载镜头附近的 24 屏，其余的挪近就加载。
+- **拖宽度不再闪**：屏多时拖右侧栏宽度，画布跟手缩放，换行时每屏平滑滑到新位置。
+- **生成时能看已做好的页面**：生成途中双击或从菜单点开做好的页面，看到的就是这一页，不再被生成动画盖住，写完也不会把你带走（感谢 @znyang，#13）。
+- **导出和打包跟着放宽**：PDF、PPT 能导出全部屏；自己打 zip 和导入最多 60 屏。分享到设计市场仍是最多 24 屏。
+
+Designs with many screens are no longer cut off silently
+
+- **Up to 60 screens:** a folder used to show only its first 24 screens, hiding anything generated later. It now shows up to 60. Past that it keeps the newest, always keeps the screen you have open, and tells you how many are hidden (thanks @Alpha351-spec, #12).
+- **Still smooth with many screens:** past 24 screens the canvas loads only the 24 nearest the view. The rest load as you move closer.
+- **No more flicker when resizing:** with many screens, the canvas follows the pane as you drag it, and screens slide smoothly when the column count changes.
+- **View finished screens while generating:** double-clicking or picking a finished screen during generation now shows that screen instead of the generating animation, and you stay on it when the new screen lands (thanks @znyang, #13).
+- **Export and packaging follow:** PDF and PowerPoint include every screen, and your own zip files and imports can hold up to 60 screens. Sharing to the design market is still limited to 24.
+
+更新：DSH 0.2.2 起在「插件」页直接点更新；更早的 DSH 卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后才装得到）。
+
+---
+
+<a id="v0140"></a>
+## [v0.14.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.14.0) (2026-11-09)
+
+**导出选项和导出前预检**
+
+- **导出选项**：导出菜单里多了「导出选项」，可以选版面（16:9、4:3、A3 横向、自定义）、每页取景（一屏、整页、指定高度）、每页拼 2 屏。不动这里，导出的文件和原来一样（感谢 @FenrirCait，#10）。
+- **导出前预检**：有内容会被裁时先给一张清单，可以一键按内容改画幅；点了没反应的链接也会提醒（#10）。
+- **单看时也能导出所有屏**：之前单看时，PDF、PPT、整套展示图只出正在看的那一屏。
+- **画幅探测更准**：按页面真正生效的 CSS 判断，用视口单位写的页面、一个文件里竖排几页、页面改小，都不再判错。
+- **整页截图**：页面根元素写了 `height:100%` 时，下面的内容不再被裁掉。
+
+Export options and a pre-export check
+
+- **Export options:** the export menu now has "Export options" for page size (16:9, 4:3, A3 landscape, custom), what each page shows (one screen, full page, a set height) and two screens per page. Leave them alone and the file is the same as before (thanks @FenrirCait, #10).
+- **Pre-export check:** if anything would be cut off, you get a checklist first, with a one-click fix that fits the canvas to the content. Links that do nothing are flagged too (#10).
+- **Single view exports every screen:** PDF, PowerPoint and the showcase used to contain only the screen you were looking at.
+- **Better canvas detection:** it now reads the CSS that actually applies, so viewport-unit pages, several pages stacked in one file and pages that got smaller are judged correctly.
+- **Full-page capture:** content below the first screen is no longer cut off when the page sets `height:100%` on its root element.
+
+更新：DSH 0.2.2 起在「插件」页直接点更新；更早的 DSH 卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后才装得到）。
+
+---
+
+<a id="v0131"></a>
+## [v0.13.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.13.1) (2026-11-09)
+
+**幻灯片、海报的画幅跟着页面走**
+
+- **画幅自动探测**：幻灯片、海报比默认画幅大、又没在 meta 里写尺寸时，画幅和导出都按页面的实际大小，不再裁掉右边和底部（感谢 @FenrirCait，#10）。写了 `宽x高` 的仍以你写的为准，比如 `<meta name="dsh-design" content="slides 1440x810">`。
+- **首页风格面板不再被盖住**：选风格的面板不会被下面的「接着做」挡住（感谢 @FenrirCait，#9）。
+- **单看时换设计目录后能正常导出**：之前会等到超时，然后提示导出失败。
+
+Slides and posters now follow the page's size: when a page is larger than the default canvas and its meta has no size, the canvas and exports use the page's real size instead of cropping the right and bottom edges (#10, thanks @FenrirCait). A `WIDTHxHEIGHT` you write still wins. Home's style popover is no longer covered by the section below it (#9, thanks @FenrirCait). Exporting after switching to another design folder in single-screen view no longer times out.
+
+更新：DSH 0.2.2 起在「插件」页直接点更新；更早的 DSH 卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后才装得到）。
+
+---
+
+<a id="v0130"></a>
+## [v0.13.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.13.0) (2026-11-08)
+
+**出图更快、风格不再千篇一律**
+
+- **风格按题材挑**：首页风格选「自动」时，插件按你说的题材替模型挑一张风格卡（跑步→运动能量、SaaS→专业科技、民宿→清新自然、奶茶→活泼年轻……），连配色、字体一起交给模型。以前模型自己定，十套里大半是米色底配砖红。你在话里说了风格、手选了风格卡、放了参考图，或者有默认的品牌设计系统，就照你的来。
+- **先交，不再没完没了地抠**：量出来、看出来的问题改完就交，想再精修会在最后问你。实测同一组题，原来 25 分钟还没做完的，现在大多 10–20 分钟交。
+- **写清楚就直接做**：说了做什么、要哪几屏（幻灯片说了页数），就不再停下来提问。
+- **每套设计一个文件夹**：不会再把 index.html 直接写在项目最外层，覆盖你原来的文件。
+
+Style picked for the subject: when Home's style is "Auto", the plugin now picks a style card that fits what you asked for (runners → Sport, SaaS → Tech, stays → Fresh, bubble tea → Playful…) and hands its colors and fonts to the model, instead of the model drifting to beige and terracotta every time. Your own words, a chosen style card, a reference image or a default brand design system still win. Delivers instead of polishing forever: it fixes what the checks find, then hands over and asks before further polish; the same test prompts now mostly finish in 10–20 minutes. Specific briefs (what and which screens, or how many slides) start right away without questions. Each design gets its own folder, so it never overwrites files in your project root.
+
+更新：DSH 0.2.2 起在「插件」页直接点更新；更早的 DSH 卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后才装得到）。
+
+---
+
+<a id="v0120"></a>
+## [v0.12.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.12.0) (2026-11-08)
+
+**画布改版：工具挪进画布四角、首页像独立应用、边写边看**
+
+- **画布改版**：顶上的长工具栏拆成画布四角的浮块和底部工具坞，按钮都带字，悬停有说明卡。视图和类型并进左上角屏名菜单，缩放变成「37% ▾」。「演示」改叫「试用」，「交付」改叫「导出」。
+- **首页**：一个大输入框，写完直接发；下面是「接着做」（最近的设计）和模板大图。开着设计时也能回首页开新的一套。
+- **边写边看**：模型写页面时，右侧栏跟着它一段段长出来，几只鼠标在写到的地方拖框、刷色、打字，顶上状态条带计时。模型服务把整页一次给完时，约 3 秒快速回放一遍。
+- **界面打磨**：空白页、外观面板（颜色和调节滑块合在一起）、设计库、提示文案。窄侧栏的「试用」收进「更多」。
+
+Canvas redesign: the long top toolbar is now floating groups in the canvas corners plus a bottom dock, with text labels and hover cards. View and design type live in the top-left screen menu, zoom is a "37% ▾" menu, "Demo" is now "Try it" and "Deliver" is now "Export". Home works like a standalone app: one big prompt box that sends right away, "Continue" with your recent designs, and large template cards; you can go back to Home while a design is open. Watch it being written: while the model writes a page, the side panel grows with it and a few cursors draw boxes, fill colors and type where it is writing, with a timer in the status bar; if the model service delivers the whole page at once, it replays in about 3 seconds. Also: polished blank page, Look panel (colors and tweak sliders together), design library and copy; "Try it" moves into "More" on narrow sidebars.
+
+更新：DSH 0.2.2 起在「插件」页直接点更新；更早的 DSH 卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后才装得到）。
+
+---
+
+<a id="v0110"></a>
+## [v0.11.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.11.0) (2026-11-07)
+
+**设计库和设计市场 + 小程序直接转成 uni-app / 原生代码**
+
+- **设计库**（issue #4、#5）：「更多」→「设计库」，三页：
+  - **市场**：大家分享的模板、设计系统和风格卡，能搜、按类型和风格筛，看每屏大图、「实时看」，「用这个开始」把整套复制进当前会话接着改。首批 16 套模板、3 套设计系统、20 张风格卡；插件自带一份离线目录，断网第一次打开也能用。
+  - **我的作品**：以前在各个会话里做的设计都在这，能打开、打包、分享。
+  - **灵感**：收的参考图、网址、风格卡和收藏的市场设计。
+- **分享到设计市场**：填名字和授权（CC0 / CC BY），插件先查真实个人信息、再断网体检，过了生成投稿包，拖进投稿页提交，机器人审过就上架。
+- **小程序直接转成代码**（issue #4）：「转成代码」认得出 uni-app 项目（包括 HBuilderX 建的、没有 package.json 的）、Taro 和微信原生小程序，「跟现有项目一样」直接往里加页面。小程序的设计多两个选项：uni-app、微信原生小程序（默认 uni-app）。交接说明按小程序写：页面登记进 pages.json / app.json、view / text / image、rpx、主包 2MB；uni-app 跑网页版照样逐像素比。
+- 空白页多一排「从模板开始」。海报按自己的尺寸截图；字体名不再被当成品牌。
+
+Design library (issues #4, #5): "More" → "Design library" with three tabs. Market: shared templates, design systems and style cards with search, filters, full-size screens and live view; "Start from this" copies a set into the current session. The first batch is 16 templates, 3 design systems and 20 style cards, and the plugin ships an offline copy so it works even before the first fetch. My work: every design you made in any session. Inspiration: saved references, URLs, style cards and starred market designs. Share to the market: pick a license (CC0 / CC BY); the plugin checks for real personal data and runs an offline design check before building the submission zip. Mini programs straight to code (issue #4): "Build as code" now recognizes uni-app projects (including HBuilderX ones without package.json), Taro and native WeChat mini programs, so "same as the project" adds pages right into them. Mini program designs get two more choices, uni-app (default) and native WeChat; the handoff note follows mini program rules (pages.json / app.json, view / text / image, rpx, 2MB main package), and uni-app's H5 build is still pixel-compared. The blank page gets a "Start from a template" row; posters are captured at their own size, and font names are no longer flagged as brands.
+
+更新：DSH 0.2.2 起在「插件」页直接点更新；更早的 DSH 卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后才装得到）。
+
+---
+
+<a id="v0100"></a>
+## [v0.10.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.10.0) (2026-11-06)
+
+**画笔标注 + 小标签 + 打开已有 HTML**
+
+- **画笔标注**（#6）：工具栏画笔，直接在预览上画：画笔、荧光笔、箭头、方框、圆圈、文字、橡皮，能撤销重做。点「交给模型」，看得到的几屏截下来叠上标注交给模型；点「复制」（⌘C），标注图进剪贴板，贴到别处用。单页和画布都能画。
+- **输入框里变成小标签**（#7）：点选的元素、标注、调样式、风格、体检清单放进输入框都是一个小标签（悬停看详情），不再是一大段字，发出去也是标签；模型照样拿到完整内容。旧版 DSH 照旧插字。
+- **打开已有的 HTML**（#8）：空白页点「浏览…」选一个 HTML，或把 HTML 文件 / 文件夹拖进右侧栏，直接预览、点选、标注（桌面版）。
+- **转成代码选文件夹更聪明**：选到现有项目的子目录、纯 HTML 站点、后端或 monorepo 根目录都放对地方，别的有东西的文件夹里新建一个子目录，不往设计目录里塞。
+- **截图更准**：滚过的页面、吸顶栏、滚动框、贴底栏、内嵌页、SVG 渐变、固定背景都在原位。
+
+Brush markup (#6): draw on the preview with pen, highlighter, arrow, box, circle, text and eraser, then send the marked-up screenshot to the model or copy it (⌘C) to paste elsewhere. Picked elements, markup, style tweaks, styles and design-check lists now go into the composer as small chips (hover for details) instead of long text (#7); older DSH still gets text. Open existing HTML (#8): browse for a file or drag an HTML file or folder into the sidebar (desktop). Turn-to-code picks the right place when you choose a project subfolder, a plain HTML site, a backend or a monorepo root. Screenshots keep scrolled, sticky, fixed and embedded content in place.
+
+更新：DSH 0.2.2 起在「插件」页直接点更新；更早的 DSH 卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后才装得到）。
+
+---
+
+<a id="v090"></a>
+## [v0.9.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.9.0) (2026-11-05)
+
+**小程序按规矩画 + 桌面软件 + 风格卡 20 张样板**
+
+- **修：DSH 0.2.2 里没有「设计模式」**（新版 DSH 去掉了一个它引用的官方插件，整组起不来）。现在新旧 DSH 都能用。
+- **小程序 / App 按规矩画**：状态栏 + 导航栏（右边给胶囊留位，二级页有返回）、底部标签栏（2–5 项）或底部操作栏，并让出底部横条。体检新查：字或按钮伸进灵动岛 / 底部横条、标签栏超过 5 项、小程序页面没画导航栏。
+- **新类型「桌面软件」**（1280×800 的软件窗口）：默认画 Mac 左上角红绿灯；说「Windows 软件」就画右上角三个按钮，顶栏深色时按钮变白。体检会查字或按钮有没有压在窗口按钮上，导出的图也带窗口按钮。
+- **风格卡 15 → 20 张，每张都是样板**：新增日系原木、瑞士网格、粗野主义、奶油风、运动能量。卡片上是用这套风格画好的一小屏界面，点开看原大样板，左右键翻着比，满意了点「用这个风格」。
+
+Fixes the missing Design mode on DSH 0.2.2. Mini programs and apps now follow platform layout (status bar, nav bar with room for the capsule, 2–5 tab bar or action bar, home-indicator safe area), and the design check flags text under the Dynamic Island or home indicator, tab bars with more than 5 items and mini programs without a nav bar. New "desktop app" type (1280×800 window with macOS traffic lights, or Windows caption buttons). Style cards 15 → 20, each now a live sample screen you can open full size and flip through.
+
+更新：DSH 0.2.2 起在「插件」页直接点更新；更早的 DSH 卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后才装得到）。
+
+---
+
+<a id="v080"></a>
+## [v0.8.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.8.0) (2026-11-04)
+
+**做微信小程序 + 风格卡 15 张**
+
+- **微信小程序**：新类型「小程序」（375×812），画布和导出的图都画上微信右上角的胶囊；顶栏是深色时胶囊自动变白（也可以在页面里指定）。体检会查出被胶囊挡住的字和按钮。说「做个小程序」模型就按小程序的规矩来：给胶囊留位置、底部 tabBar、安全区。
+- **风格卡 9 → 15 张**：新增国潮、中式雅致、赛博朋克、可爱卡通、复古、电商促销。点缀色不够清楚时，会告诉模型只拿来做色块和图形，不拿来写字。
+- **体检对比度更准**：按字下面实际画着的东西算——不可点的装饰底、半透明层、隐藏层、叠放顺序、第二屏和滚动区里还没滚到的字、吸顶 / 固定的底都算对了；Tailwind 4 的 oklch 颜色也认得。体检不滚页面、不改页面，长列表也不变慢。
+
+New "mini program" type for WeChat (375×812): the canvas and exports draw the WeChat capsule, which turns white over a dark top bar, and the design check flags text and buttons hidden under it. Six new style cards (15 in all). Contrast checks now use what is really painted behind the text: decorative layers, translucent groups, stacking order, off-screen and scrolled-away text, sticky and fixed backgrounds, and oklch colours.
+
+更新：在 DSH「插件」页卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后按包名才装得到）。
+
+---
+
+<a id="v071"></a>
+## [v0.7.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.7.1) (2026-11-03)
+
+**英文提问做英文界面**
+
+- **界面语言跟着你走**：用英文提需求就做英文界面，用中文就做中文界面；说了「给日本用户」「做英文版」就照说的来。货币、日期、人名地名也跟着那个市场。
+- **说明页改版**：首页换成实拍效果图和新演示动图，完整功能和开发说明挪到 docs/。
+
+UI copy now follows the language you write in: an English prompt gets an English UI, a Chinese prompt a Chinese one, and a named language or market wins (currency, dates and names follow it). The README has a new hero image and demo; full feature docs moved to docs/.
+
+更新：在 DSH「插件」页卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后按包名才装得到）。
+
+---
+
+<a id="v070"></a>
+## [v0.7.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.7.0) (2026-11-02)
+
+**新手更顺手、原型连线重画**
+
+- **原型连线重画**：选中一屏只画它能跳去哪；线从按钮出发，沿屏和屏之间的空当横平竖直走，转角圆角，几条线各走各的道、不交叉、不穿过别的屏；底栏、返回这种每屏都有的导航只描虚线框。
+- **画布到 6 屏后预览不再刷新（修复）**：右侧栏统一转告改动，不再每屏各开一条连接把浏览器占满。
+- **「✓ 就要这个」**：几个方向并排时每屏标题旁都有，不用先选中再找。
+- **空白页给三句示例**：点一下放进输入框，回车就发。
+- **点选后接着打字另起一行**：光标直接停在新的一行上。
+- 其他：右侧栏拉宽后画布自动变成更多列；右侧栏预览不再带电脑滚动条（体检数字和模型的对得上）；导出的图里外部图标不再是空的；整套展示图的大标题用产品名。
+
+Prototype flow lines redrawn: only where the selected screen leads, routed through the gaps with rounded corners and no crossings; tab bars and back buttons get a dashed outline. Fixed previews stopping to refresh once a design has 6 screens. "Use this" sits next to every option, the empty state offers three example prompts, picking an element leaves the caret on a new line, and the canvas reflows into more columns when the sidebar is widened.
+
+更新：在 DSH「插件」页卸载后按包名 `dsh-design-studio` 再添加一次（新版发布约一天后按包名才装得到）。
+
+---
+
+<a id="v062"></a>
+## [v0.6.2](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.6.2) (2026-10-31)
+
+**简介补上新功能**
+
+- DSH 插件页和 npm 上的简介写上 0.6 加的三样：从网站提取品牌设计系统、滑块调设计变量、设计转代码并逐像素对比。
+- README 写上怎么更新：插件页卸载后再添加。新版发布约一天后，按包名才装得到。
+- 代码没有改动，已经装好的不用更新。
+
+The plugin description in DSH and on npm now lists the 0.6 features (design systems, tweak sliders, design-to-code). No code changes.
+
+---
+
+<a id="v061"></a>
+## [v0.6.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.6.1) (2026-10-31)
+
+**安装说明更新**
+
+- 安装改成：DSH「插件」页 →「添加插件」，填 `dsh-design-studio`。新版 DSH 的 `dsh plugin add` 要带 `--profile`，桌面版的 profile 又不让命令行装，以前 README 里的写法照着做会报错。
+- 按包名装时，DSH 连不上 npm 官方源会自动改用国内镜像（npmmirror），不用连 GitHub。
+- 代码没有改动，已经装好的不用更新。
+
+Install instructions now say: DSH Plugins page → Add plugin → enter `dsh-design-studio`. The old `dsh plugin add` line fails on current DSH (it needs `--profile`, and the desktop profile is app-managed). By package name, DSH falls back to the npmmirror mirror when npm is unreachable. No code changes.
+
+---
+
+<a id="v060"></a>
+## [v0.6.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.6.0) (2026-10-30)
+
+**提取品牌设计系统、调节滑块、一键转成真代码**
+
+- **提取品牌设计系统**：新工具 `extract_design_system`，给官网地址、项目文件夹或 HTML 文件，提出配色角色、字体、字号阶梯、圆角、阴影和按钮 / 输入框 / 卡片的样子，存进 `~/.dsh/design-systems/`，附样张。设为默认后，以后做新设计都照它来；右侧栏能看、能换默认。
+- **调节滑块**：模型给设计配一份 `tweaks.json`（圆角、主色、间距、几选一的版式……），右侧栏拖动实时看效果，满意了一键写回样式文件，自动存一版。
+- **一键转成真代码**：`handoff_design` 把设计整理成交接包（每屏截图、路由、跳转、设计变量、该抽的组件、做法和验收），模型照着用 React / Vue / Next / 纯 HTML 做出来；`compare_design` 把做出来的本机页面和设计稿逐像素对比，标出差在哪、是哪个元素，差异降到 3% 以下再做下一屏。右侧栏「转成代码」选框架和放哪。
+- 其他：会话目录重启后还记得；写回只改真正的声明（注释、字符串里的不碰），软链接指到外面的文件一律不碰；比对只开本机地址，跳转到外网的也拦下。
+
+Extract a brand design system from a website or project (`extract_design_system`) and make it the default for new designs. Tweak sliders let you adjust radius, colors and layout variants live and write them back to the source. `handoff_design` turns the design into a handoff pack for React / Vue / Next / HTML, and `compare_design` diffs the built page against the design pixel by pixel until it is within 3%.
+
+更新：`dsh plugin add https://github.com/OrderG-X/dsh-design-studio/releases/latest/download/dsh-design-studio.tgz`
+
+---
+
+<a id="v050"></a>
+## [v0.5.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.5.0) (2026-10-27)
+
+**导出 PDF / PPT、设计体检 2.0、模型自己看图、调样式、风格卡、远程也能看**
+
+- **导出 PDF / PPT**：所有屏导成 PDF（每屏一页、带书签）或 PPT（每屏一张），屏和屏之间的跳转照样能点，导出的文件就是能点的原型。
+- **设计体检 2.0**：模型调 `check_design` 时，插件在电脑上另开一个看不见的 Chrome / Edge，按真实尺寸（可以一次量几种，也能量深色）量每一屏。新查底栏 / 顶栏压住内容、脚本报错、资源没载到、死链；对比度、字太小写明是哪条样式规则、在哪个文件第几行。
+- **体检附截图**：严重问题自动附上那一块的局部截图（最多 4 张），红框标出差多少；文字叠在一起时给出可能的原因和规则位置。复查时写「修好几个、新出几个」。
+- **模型自己看图**：新工具 `look_design`，按指定尺寸截顶上 / 滚到底 / 整页 / 某个元素，图直接交给模型。
+- **调样式**：点元素拖滑块改字号、颜色、圆角、内边距，可以写回文件，或连同「由哪条规则决定、第几行」交给模型。
+- **风格卡**：九套现成风格，空白时点一张开局，已有设计时一键换风格。
+- **远程也能看**：从手机或别的电脑打开 DSH 网页，本地 HTML 设计打包传过去显示，选择、改字、体检、导出照样能用。
+- 其他：从零做设计时先问两三个问题再出三个方向；模型等你回答时底部提示变橙；体检新查按钮断行；面板关着时按钮上标出还剩几个问题。
+
+PDF / PPT export with clickable links between screens. Design check 2.0: `check_design` measures every screen at real sizes in a hidden Chrome / Edge, finds bars covering content, script errors, missing assets and dead links, points contrast and font-size issues to the CSS rule and line, and attaches cropped screenshots of serious problems. New `look_design` tool hands the model real screenshots. Also: a style panel, nine style cards, and remote viewing of local designs from a phone or another computer.
+
+更新：`dsh plugin add https://github.com/OrderG-X/dsh-design-studio/releases/latest/download/dsh-design-studio.tgz`
+
+---
+
+<a id="v041"></a>
+## [v0.4.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.4.1) (2026-10-26)
+
+**本地装法下设计模式也能起来；远程打开时说明为什么看不到预览**
+
+- **设计模式**：插件用 `link:` 指向本地文件夹装时（插件开发者常这么装），模式列表里没有「设计模式」，现在修好了。npm / 商店装的不受影响。
+- **远程打开**：从手机或别的电脑打开 DSH 时，画布上的预览不再一片空白，而是说明原因：预览跑在电脑本机上；想在手机上看，就在电脑上点「在手机上看」扫码。
+
+Design mode now loads when the plugin is installed via `link:` from a local folder. When DSH is opened from a phone or another computer, the canvas explains why previews can't load there instead of showing blank frames.
+
+更新：`dsh plugin add https://github.com/OrderG-X/dsh-design-studio/releases/latest/download/dsh-design-studio.tgz`
+
+---
+
+<a id="v040"></a>
+## [v0.4.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.4.0) (2026-10-26)
+
+**设计模式，各部分单独开关**
+
+- 新会话的模式菜单里多了「设计模式」：标准模式的全部工具，加上设计技能和右侧工作台预览，人设换成做设计的（#1）。
+- DSH「插件」→「设计工作台」里，每个部分都能单独开关，马上生效：工作台、自动打开预览、其他模式的预览工具、其他模式的设计技能、设计模式。
+- 只想在设计模式里做设计：关掉两个「（其他模式）」，标准、创造等模式就不带设计的工具和技能了。
+- 关掉「自动打开预览」后，模型写的设计稿只在右侧栏给一个「预览刚写的 …」按钮，点了才开。
+
+Design mode and per-part switches: new sessions can pick a Design mode (Standard's tools plus the design skill and sidebar previews, with a design persona). Under Plugins → Design Studio, the studio, automatic previews, the tool and skill in other modes, and the Design mode each have their own switch.
+
+更新：`dsh plugin add https://github.com/OrderG-X/dsh-design-studio/releases/latest/download/dsh-design-studio.tgz`
+
+---
+
+<a id="v033"></a>
+## [v0.3.3](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.3.3) (2026-10-25)
+
+**Windows 上的修正**
+
+- Windows 上历史、参考图、设置放进用户目录，文件路径按 Windows 的写法。
+- macOS 上用法不变。
+
+Windows fixes: history, reference images and settings live in the user folder; file paths use Windows conventions.
+
+更新：`dsh plugin add https://github.com/OrderG-X/dsh-design-studio/releases/latest/download/dsh-design-studio.tgz`
+
+---
+
+<a id="v032"></a>
+## [v0.3.2](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.3.2) (2026-10-21)
+
+**安全修复**
+
+安全修复，建议升级。
+
+- **预览服务**：项目里的软链接读不到项目外的文件；预览页只和 DSH 通信，页面自己的脚本伪造不了点选、改字。
+- **回退版本**：存档失败就不回退；历史存满了也不会丢掉要回退的那一版；不会顺着软链接写到项目外。
+- **更稳**：预览服务器被回收后自动重开；断开时收掉连接；大页面原样透传；某些文件名不会再让 DSH 退出。
+- **手机上看**：二维码跟着电脑上当前那一屏；手机连上时补发一次错过的换屏。
+- 模型干活时改字按钮变灰，免得你的改动被模型覆盖。
+
+Security fixes — please update. Symlinks can no longer read files outside the project, and the preview only talks to DSH. Restoring a version never writes outside the project and refuses to run if the backup fails. The phone QR code follows the screen you are on.
+
+安装 / 升级：`dsh plugin add https://github.com/OrderG-X/dsh-design-studio/releases/latest/download/dsh-design-studio.tgz`，装完重启 DSH。
+
+---
+
+<a id="v031"></a>
+## [v0.3.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.3.1) (2026-10-19)
+
+Windows 修复：在 Windows 上选中元素时，告诉模型的文件路径改成反斜杠，模型能直接找到文件。
+
+Windows fix: picked elements now report file paths with backslashes on Windows.
+
+---
+
+<a id="v030"></a>
+## [v0.3.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v0.3.0) (2026-10-19)
+
+**DSH 设计工作台首发**
+
+第一个公开版本。DSH 右侧栏的设计工作台：模型做网页、App、海报、幻灯片时，一屏屏生成在画布上，套好设备外框，看到哪里不对点一下就能让模型改。
+
+![演示](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/demo.gif)
+
+### 能做什么
+- **画布**：同一目录的几屏并排摆好，生成时一屏屏长出来；手机 / 平板 / 浏览器外框
+- **点选改**：点元素或框一块区域，整理成一段文字进输入框，补一句话发出去
+- **设计规范**：页面里的设计变量分组列出，点一个就能让模型改它，全部屏幕一起变
+- **版本**：每轮对话前后自动存一版，名字就是你那句话；看旧版、左右拖动对比、一键回去
+- **导出**：单屏带外框、整套展示图，存进设计目录并复制到剪贴板
+- **在手机上看**：扫码在手机上打开，电脑上选哪屏手机跟着跳
+- **可点原型**：屏和屏之间画跳转箭头，演示模式里点按钮就切屏
+- **还有**：多尺寸并排、在预览里直接改字、拖入参考图取色、开发服务器代理（热更新照常）
+- 自带 `ui-design` 技能，模型做设计时自己加载
+
+### 安装
+```sh
+dsh plugin add https://github.com/OrderG-X/dsh-design-studio/releases/latest/download/dsh-design-studio.tgz
+```
+装完重启 DSH。DSH「插件」页里显示为「设计工作台」。
+
+---

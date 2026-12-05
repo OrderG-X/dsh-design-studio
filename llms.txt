@@ -62,3 +62,4 @@ All 13 tools are registered together (at the top level for every mode, and once 
 - Full Features (EN): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/features.md
 - Development Guide (ZH): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/开发.md
 - Development Guide (EN): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/development.md
+- Full Changelog (59 releases): https://github.com/OrderG-X/dsh-design-studio/blob/main/CHANGELOG.md

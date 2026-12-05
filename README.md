@@ -80,6 +80,8 @@
 - **打开现有项目改 UI + React 19 源码定位**：侧栏「+」与「更多」菜单新增 **「打开现有项目」**（桌面选目录与网页手输路径均自动识别），自动区分前端热重载、微信原生小程序（截图重建再写回）、Flutter 与嵌入式工程；`picker.js` 补齐 React 19 `_debugStack` / `_debugOwner` 业务源码文件定位（自动过滤编译行号与打包 chunk，兼容 React 18 `_debugSource`）。
 - **Flutter 转代码交接 + Home Assistant 仪表盘模板**：转代码面板与 `handoff_design` 原生支持 **Flutter（Dart）**（识别 `pubspec.yaml`、`ThemeData`/`ColorScheme` 映射、离网 `--no-web-resources-cdn` Flutter Web 与模拟器截图验收）；公共设计市场同步上架 **6 套 Home Assistant 标杆模板**（全屋中控屏、能源储能、手机随身控、86 盒方屏、户型图总控、NAS 与软路由监控，模板库新增 6 套、增至 112）并配套 `references/homeassistant.md`。
 
+> 完整 59 个历史版本记录见 [CHANGELOG.md](CHANGELOG.md) 或 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+
 ---
 
 ## 🧩 核心能力一览
