@@ -30,7 +30,7 @@
 
 | 模板库 | 风格墙 | 交互组件 | 单色图标库 |
 | :---: | :---: | :---: | :---: |
-| **112 套**（含嵌入式与 6 套 HA） | **50 套**（含工控屏） | **132 个**（含 HMI） | **1,506 个**（110 离线内置） |
+| **112 套**（含嵌入式与 6 套 HA） | **50 套**（含工控屏） | **157 个**（含 HMI 与背景） | **1,506 个**（110 离线内置） |
 
 ---
 
@@ -42,9 +42,9 @@
 | :---: | :---: |
 | ![全品类模板库（现已 112 套）](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/templates-100.jpg) | ![v2.2 新增三大类型：数据大屏、简历、单据证书](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/new-kinds.jpg) |
 
-| 风格墙（深浅双全 · 一键试穿，现已 50 套） | 真实可交互组件库（现已 132 个） |
+| 风格墙（深浅双全 · 一键试穿，现已 50 套） | 真实可交互组件库（现已 157 个） |
 | :---: | :---: |
-| ![风格墙（现已 50 套）](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/styles-46.jpg) | ![可交互组件库（现已 132 个）](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/components-122.jpg) |
+| ![风格墙（现已 50 套）](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/styles-46.jpg) | ![可交互组件库（现已 157 个）](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/components-122.jpg) |
 
 | 一键试穿整套主题 + 多屏连线 | 一键导出 6 屏全套作品展示图 |
 | :---: | :---: |
@@ -89,7 +89,7 @@
 | 模块 | 主要能力 |
 | :--- | :--- |
 | **画布与多方向设计** | 三页工作台（首页 / 素材库 / 我的）；实时多光标边写边看；三方向对比挑版与单屏「再出两版」；支持拖入或打开已有本地 HTML / 现有项目 / 开发服务器热重载预览 |
-| **素材与视觉资产** | **112 套**模板（含 6 套嵌入式 HMI + 6 套 Home Assistant 面板）、**50 套**可试穿风格墙、**132 个**真实交互组件（App/小程序/网页/图表/嵌入式 HMI）、**1,506 个**单色图标（110 离线内置 + Tabler/Phosphor 扩展）、**5 套**设计规范、**64 张** AI 占位示意图（上线前提醒替换）、**18 款**免费可商用中英字体；设计规范支持 0 Token 可视化新建编辑与社区一键投稿 |
+| **素材与视觉资产** | **112 套**模板（含 6 套嵌入式 HMI + 6 套 Home Assistant 面板）、**50 套**可试穿风格墙、**157 个**真实交互组件（App/小程序/网页/图表/背景/微交互/嵌入式 HMI）、**1,506 个**单色图标（110 离线内置 + Tabler/Phosphor 扩展）、**5 套**设计规范、**64 张** AI 占位示意图（上线前提醒替换）、**18 款**免费可商用中英字体；设计规范支持 0 Token 可视化新建编辑与社区一键投稿 |
 | **精修、原型与体检** | 点选元素 / 框选 / 手绘标注（以小标签插入输入框，支持 React 18/19、Vue、Svelte 源码定位）；改字、改样式、页面设置全支持撤销重做与单项恢复；可点击跳转原型、多状态切换、`mock.json` 模拟数据与真组件复用；自动设计检查（溢出、对比度、按钮尺寸、刘海与微信胶囊安全区） |
 | **导出、分享与代码交付** | 导出高清展示图、PDF、可点击 PPT（最多 1000 屏）、离线可交互 HTML 演示、2 小时临时在线链接、手机扫码真机预览；一键转 **React / Vue / Next.js / Flutter / HTML / uni-app / 原生微信小程序 / 嵌入式 LVGL & QML** 代码，并自动编译截图逐屏比对 |
 

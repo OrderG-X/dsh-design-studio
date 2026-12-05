@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>模糊淡入</title>
+<script type="application/json" id="meta">{"id":"blur-fade","zh":"模糊淡入","en":"Blur Fade","cat":"text","desc":"标签、标题、副标题和标签组依次从模糊中锐化浮现，点任意处立刻重演","desc_en":"Tag, headline, subtitle and chips sharpen into view one after another; tap anywhere to replay","needs":"css","play":"press","hint":"点一下重播","hint_en":"Tap to replay","source":{"name":"Magic UI Blur Fade","url":"https://github.com/magicuidesign/magicui/blob/main/apps/www/registry/magicui/blur-fade.tsx","license":"MIT","author":"Magic UI"},"prompt":"模糊淡入：300×180 浅渐变卡片（--color-surface 叠主色与紫色角落辉光），内容依次是主色小标签、两段式大标题（后半段 --color-primary → 紫 → 粉渐变字）、灰色副标题、三个标签片。每块用 --i 错峰 90ms（起步 80ms），0.75s cubic-bezier(.2,.65,.3,1) 从 opacity 0 + blur(8px) + translateY(10px) 锐化到位。纯 CSS 重播：整张卡是 label 包着隐藏复选框，勾选状态一变就换成内容相同、名字不同的 @keyframes，动画立刻从头再来；右下重播键同时转一圈。减少动效时直接显示、不模糊不位移。","prompt_en":"Blur fade: a 300×180 card with a primary tag, a two-part headline (second half in a primary to violet to pink gradient), a muted subtitle and three chips. Each block staggers by --i × 90ms (+80ms), animating 0.75s cubic-bezier(.2,.65,.3,1) from opacity 0, blur(8px) and translateY(10px). Pure-CSS replay: the card is a label around a hidden checkbox; toggling swaps to an identical keyframes name so it restarts. Reduced motion: shown at once."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.12);--color-primary:#3898ff}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 模糊淡入 · 改写自 Magic UI 的 Blur Fade（MIT，© Magic UI，https://github.com/magicuidesign/magicui/blob/main/apps/www/registry/magicui/blur-fade.tsx）
+   原版是 React + framer-motion，这里改成纯 CSS：每块按 --i 错峰 90ms，从 blur(8px) + 下移 10px + 透明锐化浮现；点任意处切换复选框，换一个内容相同的动画名 = 立刻重演。读 --color-surface / --color-text / --color-muted / --color-line / --color-primary */
+.c-blur-fade{position:relative;display:block;width:300px;height:180px;box-sizing:border-box;padding:22px 22px 18px;border-radius:18px;cursor:pointer;font-family:var(--font-sans,system-ui);color:var(--color-text,#141413);background:radial-gradient(90% 70% at 100% 0%,color-mix(in srgb,var(--color-primary,#0a84ff) 13%,transparent),transparent 60%),radial-gradient(70% 60% at 0% 100%,color-mix(in srgb,#bf5af2 11%,transparent),transparent 60%),var(--color-surface,#fff);box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 14px 32px -16px rgba(0,0,0,.3);-webkit-tap-highlight-color:transparent}
+.c-blur-fade input{position:absolute;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
+.c-blur-fade .bf-body{display:flex;flex-direction:column;align-items:flex-start;gap:9px}
+.c-blur-fade .bf-i{display:inline-block;animation:blur-fade-a .75s cubic-bezier(.2,.65,.3,1) calc(var(--i,0)*90ms + 80ms) both}
+.c-blur-fade input:checked+.bf-body .bf-i{animation-name:blur-fade-b}
+.c-blur-fade .bf-tag{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:99px;font-size:10.5px;font-weight:600;color:var(--color-primary,#0a84ff);background:color-mix(in srgb,var(--color-primary,#0a84ff) 11%,transparent);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--color-primary,#0a84ff) 26%,transparent)}
+.c-blur-fade .bf-tag i{width:5px;height:5px;border-radius:50%;background:currentColor}
+.c-blur-fade .bf-title{font-size:25px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+.c-blur-fade .bf-grad{background:linear-gradient(95deg,var(--color-primary,#0a84ff),#bf5af2 60%,#ff6482);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.c-blur-fade .bf-sub{font-size:12px;line-height:1.5;color:var(--color-muted,#76756f)}
+.c-blur-fade .bf-chips{display:flex;gap:6px;margin-top:2px}
+.c-blur-fade .bf-chips .bf-i{padding:4px 9px;border-radius:8px;font-size:10.5px;font-weight:600;background:color-mix(in srgb,var(--color-text,#141413) 6%,transparent);box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.1))}
+.c-blur-fade .bf-replay{position:absolute;right:14px;bottom:14px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--color-muted,#76756f);background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 3px 8px -3px rgba(0,0,0,.25);transition:color .2s,transform .3s cubic-bezier(.3,1.6,.5,1)}
+.c-blur-fade:hover .bf-replay{color:var(--color-text,#141413);transform:scale(1.08)}
+.c-blur-fade:active .bf-replay{transform:scale(.92)}
+.c-blur-fade input:focus-visible~.bf-replay{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+.c-blur-fade .bf-replay svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;animation:blur-fade-ra .7s cubic-bezier(.3,1.2,.5,1)}
+.c-blur-fade input:checked~.bf-replay svg{animation-name:blur-fade-rb}
+.c-blur-fade.is-still .bf-i,.c-blur-fade.is-still .bf-replay svg{animation:none}
+@keyframes blur-fade-a{from{opacity:0;filter:blur(8px);transform:translateY(10px)}to{opacity:1;filter:blur(0);transform:none}}
+@keyframes blur-fade-b{from{opacity:0;filter:blur(8px);transform:translateY(10px)}to{opacity:1;filter:blur(0);transform:none}}
+@keyframes blur-fade-ra{from{transform:rotate(-360deg)}}
+@keyframes blur-fade-rb{from{transform:rotate(-360deg)}}
+@media (prefers-reduced-motion:reduce){.c-blur-fade .bf-i,.c-blur-fade .bf-replay svg{animation:none!important}.c-blur-fade *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<label class="c-blur-fade" data-comp="blur-fade">
+  <input type="checkbox" aria-label="重播入场动画">
+  <span class="bf-body">
+    <span class="bf-i bf-tag" style="--i:0"><i></i>新品 · 2026 秋季发布</span>
+    <span class="bf-title"><span class="bf-i" style="--i:1">让灵感，</span><span class="bf-i bf-grad" style="--i:2">清晰浮现</span></span>
+    <span class="bf-i bf-sub" style="--i:3">一句话讲清产品价值，剩下的交给动效。</span>
+    <span class="bf-chips"><span class="bf-i" style="--i:4">极简</span><span class="bf-i" style="--i:5">高效</span><span class="bf-i" style="--i:6">开源免费</span></span>
+  </span>
+  <span class="bf-replay" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/></svg></span>
+</label>
+</div>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const box = el.querySelector('input')
+  const DEMO = {
+    settle () { el.classList.add('is-still') }, // 落定：所有文字已清晰到位
+    loop (later) { later(() => { box.checked = !box.checked; DEMO.loop(later) }, 3600) }, // 每 3.6 秒重演一次入场
+    stop () { el.classList.remove('is-still') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>
+

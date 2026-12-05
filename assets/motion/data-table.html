@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数据表格</title>
+<script type="application/json" id="meta">{"id":"data-table","zh":"数据表格","en":"Data Table","cat":"web","desc":"后台数据表格：点表头升降序，状态胶囊筛选，勾选行实时汇总","desc_en":"Admin data table with sortable headers, status filter chips and row selection with a live summary","needs":"js","play":"press","hint":"点表头排序","hint_en":"Sort and filter","source":{"name":"shadcn/ui Table","url":"https://github.com/shadcn-ui/ui/blob/main/apps/v4/registry/new-york-v4/ui/table.tsx","license":"MIT","author":"shadcn"},"prompt":"数据表格：318px 后台表格卡，顶部状态胶囊（全部/进行中/已完成，带数量）筛选，右侧汇总「共 N 项 / 已选 N 项 · 金额合计」。点「项目」「金额」表头切换升降序，行重排用 FLIP 0.45s cubic-bezier(.2,.8,.2,1) 平移到新位置，新出现的行淡入下滑；行首自绘复选框，表头全选支持半选态，选中行铺 10% 主色。进行中胶囊带呼吸小点。文字一律 textContent 写入。读 --color-surface / --color-text / --color-muted / --color-primary / --color-success。","prompt_en":"Data table: a 318px admin table card. Status chips (All, In progress, Done, with counts) filter rows; a summary shows the total or selected count and amount. Clicking the Project or Amount header toggles ascending/descending and rows glide to their new places with a 0.45s FLIP; newly shown rows fade in. Custom row checkboxes plus select-all with a mixed state; selected rows get a 10% primary tint. Reads --color-surface / --color-text / --color-primary / --color-success."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#30b35a;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1);--color-success:#32c75a}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+[hidden]{display:none!important}
+</style>
+<style data-comp>
+/* 数据表格 · 改写自 shadcn/ui 的 Table（MIT，© shadcn，https://github.com/shadcn-ui/ui/blob/main/apps/v4/registry/new-york-v4/ui/table.tsx）
+   原版是表格样式原件，排序 / 筛选 / 勾选照它 Data Table 示例的交互；这里原生 JS，行重排用 FLIP 做位移动画 */
+.c-data-table{width:318px;padding:10px 10px 8px;box-sizing:border-box;border-radius:16px;background:var(--color-surface);box-shadow:0 0 0 .5px var(--color-line),0 16px 34px -16px rgba(0,0,0,.4);font-family:var(--font-sans);font-size:11.5px;color:var(--color-text)}
+.c-data-table .tb-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;height:26px;margin-bottom:6px}
+.c-data-table .tb-chips{flex:none;display:flex;gap:4px}
+.c-data-table .tb-chip{flex:none;white-space:nowrap;height:24px;padding:0 7px;display:flex;align-items:center;gap:4px;border:0;border-radius:99px;font:600 11px/1 var(--font-sans);color:var(--color-muted);background:none;box-shadow:inset 0 0 0 1px var(--color-line);cursor:pointer;transition:background-color .2s,color .2s,box-shadow .2s;-webkit-tap-highlight-color:transparent}
+.c-data-table .tb-chip em{min-width:14px;height:14px;padding:0 3px;box-sizing:border-box;display:grid;place-items:center;border-radius:99px;font-style:normal;font-size:9.5px;font-weight:700;background:color-mix(in srgb,var(--color-text) 8%,transparent)}
+.c-data-table .tb-chip:hover{color:var(--color-text)}
+.c-data-table .tb-chip.on{color:var(--color-surface);background:var(--color-text);box-shadow:none}
+.c-data-table .tb-chip.on em{background:color-mix(in srgb,var(--color-surface) 24%,transparent)}
+.c-data-table .tb-chip:focus-visible{outline:2px solid var(--color-primary);outline-offset:2px}
+.c-data-table .tb-sum{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:10.5px;color:var(--color-muted);font-variant-numeric:tabular-nums;white-space:nowrap;transition:color .2s}
+.c-data-table .tb-sum.sel{color:var(--color-primary);font-weight:650}
+.c-data-table .tb-tr{position:relative;display:grid;grid-template-columns:24px 1fr 64px 76px;align-items:center;height:24px;padding:0 6px 0 4px;border-radius:7px;transition:transform .45s cubic-bezier(.2,.8,.2,1),background-color .2s}
+.c-data-table .tb-th{margin-bottom:2px;border-radius:0;font-size:10.5px;font-weight:600;color:var(--color-muted);box-shadow:inset 0 -.5px 0 var(--color-line)}
+.c-data-table .tb-body{height:120px}
+.c-data-table .tb-body .tb-tr{cursor:pointer}
+.c-data-table .tb-body .tb-tr:hover{background:color-mix(in srgb,var(--color-text) 4%,transparent)}
+.c-data-table .tb-body .tb-tr.sel{background:color-mix(in srgb,var(--color-primary) 10%,transparent)}
+.c-data-table .tb-tr.new{animation:data-table-in .4s cubic-bezier(.2,.8,.2,1) both}
+@keyframes data-table-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.c-data-table .tb-r{justify-self:end;text-align:right;font-variant-numeric:tabular-nums}
+.c-data-table .tb-amt{font-weight:600}
+.c-data-table .tb-name{display:flex;align-items:center;gap:7px;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden}
+.c-data-table .tb-name i{flex:none;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font:700 9px/1 var(--font-sans);font-style:normal;color:#fff;background:var(--c)}
+.c-data-table .tb-pill{display:inline-flex;align-items:center;gap:4px;height:18px;padding:0 7px;border-radius:99px;font-size:10px;font-weight:650;white-space:nowrap}
+.c-data-table .tb-pill::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}
+.c-data-table .tb-pill.doing{color:color-mix(in srgb,var(--color-primary) 82%,var(--color-text));background:color-mix(in srgb,var(--color-primary) 13%,transparent)}
+.c-data-table .tb-pill.doing::before{animation:data-table-blink 1.4s ease-in-out infinite}
+.c-data-table .tb-pill.done{color:color-mix(in srgb,var(--color-success) 78%,var(--color-text));background:color-mix(in srgb,var(--color-success) 14%,transparent)}
+@keyframes data-table-blink{50%{opacity:.25}}
+.c-data-table .tb-cb{position:relative;width:14px;height:14px;padding:0;border:0;border-radius:4px;background:none;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--color-text) 30%,transparent);cursor:pointer;transition:background-color .15s,box-shadow .15s}
+.c-data-table .tb-cb::after{content:"";position:absolute;left:4.6px;top:2px;width:3.4px;height:7px;border:solid #fff;border-width:0 1.8px 1.8px 0;transform:rotate(45deg) scale(0);transition:transform .2s cubic-bezier(.34,1.6,.5,1)}
+.c-data-table .tb-cb[aria-checked=true],.c-data-table .tb-cb[aria-checked=mixed]{background:var(--color-primary);box-shadow:none}
+.c-data-table .tb-cb[aria-checked=true]::after{transform:rotate(45deg) scale(1)}
+.c-data-table .tb-cb[aria-checked=mixed]::after{left:3.5px;top:6px;width:7px;height:0;border-width:0 0 1.8px;transform:none}
+.c-data-table .tb-cb:focus-visible{outline:2px solid var(--color-primary);outline-offset:2px}
+.c-data-table .tb-sort{display:inline-flex;align-items:center;gap:3px;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer}
+.c-data-table .tb-sort:hover,.c-data-table .tb-sort[data-dir]{color:var(--color-text)}
+.c-data-table .tb-sort:focus-visible{outline:2px solid var(--color-primary);outline-offset:2px;border-radius:3px}
+.c-data-table .tb-sort svg{width:8px;height:11px}
+.c-data-table .tb-sort path{fill:currentColor;opacity:.3;transition:opacity .2s}
+.c-data-table .tb-sort[data-dir=asc] .up,.c-data-table .tb-sort[data-dir=desc] .dn{opacity:1}
+@media (prefers-reduced-motion:reduce){.c-data-table *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-data-table" data-comp="data-table">
+  <div class="tb-bar">
+    <div class="tb-chips" role="tablist" aria-label="按状态筛选">
+      <button type="button" role="tab" class="tb-chip on" data-f="all" aria-selected="true">全部<em>5</em></button>
+      <button type="button" role="tab" class="tb-chip" data-f="doing" aria-selected="false">进行中<em>3</em></button>
+      <button type="button" role="tab" class="tb-chip" data-f="done" aria-selected="false">已完成<em>2</em></button>
+    </div>
+    <span class="tb-sum" aria-live="polite">共 5 项 · ¥312,900</span>
+  </div>
+  <div role="table" aria-label="项目列表">
+    <div class="tb-tr tb-th" role="row">
+      <span role="columnheader"><button type="button" class="tb-cb tb-all" role="checkbox" aria-checked="false" aria-label="全选"></button></span>
+      <span role="columnheader" aria-sort="none"><button type="button" class="tb-sort" data-k="name">项目<svg viewBox="0 0 8 11"><path class="up" d="M4 0 7.5 4h-7z"/><path class="dn" d="M4 11 .5 7h7z"/></svg></button></span>
+      <span role="columnheader">状态</span>
+      <span role="columnheader" class="tb-r" aria-sort="none"><button type="button" class="tb-sort" data-k="amt">金额<svg viewBox="0 0 8 11"><path class="up" d="M4 0 7.5 4h-7z"/><path class="dn" d="M4 11 .5 7h7z"/></svg></button></span>
+    </div>
+    <div class="tb-body" role="rowgroup"></div>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 数据表格：排序 / 筛选都包在 flip() 里——先记每行位置，改完 DOM 再从旧位置平移回来；勾选与汇总实时联动 */
+(() => {
+  const DATA = [['官网改版', '林', '#ff9f0a', 'doing', 48000], ['小程序商城', '周', '#34c759', 'done', 126500], ['数据看板', '陈', '#5e5ce6', 'doing', 32800], ['品牌手册', '苏', '#ff375f', 'done', 18600], ['设计系统', '许', '#0a84ff', 'doing', 87000]]
+  const ST = { doing: '进行中', done: '已完成' }
+  document.querySelectorAll('.c-data-table').forEach((el) => {
+    const body = el.querySelector('.tb-body'), all = el.querySelector('.tb-all'), sum = el.querySelector('.tb-sum')
+    const chips = [...el.querySelectorAll('.tb-chip')], sorts = [...el.querySelectorAll('.tb-sort')]
+    let key = '', dir = ''
+    const yen = (n) => '¥' + n.toLocaleString('en-US')
+    const mk = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt) n.textContent = txt; return n }
+    DATA.forEach(([name, who, c, st, amt]) => { // 行用 createElement + textContent 拼，不碰 innerHTML
+      const r = mk('div', 'tb-tr'), cb = mk('button', 'tb-cb'), av = mk('i', '', who)
+      r.setAttribute('role', 'row'); Object.assign(r.dataset, { name, st, amt })
+      cb.type = 'button'; cb.setAttribute('role', 'checkbox'); cb.setAttribute('aria-checked', 'false'); cb.setAttribute('aria-label', '选择 ' + name)
+      av.style.setProperty('--c', c)
+      const cells = [[cb], [av, name], [mk('b', 'tb-pill ' + st, ST[st])], [yen(amt)]]
+      ;['', 'tb-name', '', 'tb-r tb-amt'].forEach((cls, i) => { const cell = mk('span', cls); cell.setAttribute('role', 'cell'); cell.append(...cells[i]); r.append(cell) })
+      body.append(r)
+    })
+    const rows = [...body.children]
+    const shown = () => [...body.children].filter((r) => !r.hidden)
+    const flip = (change) => {
+      const before = new Map(shown().map((r) => [r, r.getBoundingClientRect().top]))
+      change()
+      const k = body.offsetHeight / (body.getBoundingClientRect().height || 1), vis = shown()
+      vis.forEach((r) => { r.style.transition = 'none'; r.style.transform = 'none'; r.classList.remove('new') })
+      const moves = vis.map((r) => [r, before.has(r) ? (before.get(r) - r.getBoundingClientRect().top) * k : null])
+      moves.forEach(([r, dy]) => { if (dy) r.style.transform = `translateY(${dy}px)` })
+      void body.offsetWidth
+      moves.forEach(([r, dy]) => { r.style.transition = ''; r.style.transform = ''; if (dy === null) r.classList.add('new') })
+    }
+    const mark = (r, on) => { r.classList.toggle('sel', on); r.querySelector('.tb-cb').setAttribute('aria-checked', String(on)) }
+    const paint = () => {
+      const vis = shown(), sel = vis.filter((r) => r.classList.contains('sel'))
+      all.setAttribute('aria-checked', !sel.length ? 'false' : sel.length === vis.length ? 'true' : 'mixed')
+      const tot = (sel.length ? sel : vis).reduce((s, r) => s + +r.dataset.amt, 0)
+      sum.textContent = (sel.length ? `已选 ${sel.length}` : `共 ${vis.length} 项`) + ' · ' + yen(tot)
+      sum.classList.toggle('sel', sel.length > 0)
+    }
+    const setFilter = (f) => flip(() => {
+      chips.forEach((c) => { const on = c.dataset.f === f; c.classList.toggle('on', on); c.setAttribute('aria-selected', String(on)) })
+      rows.forEach((r) => { r.hidden = f !== 'all' && r.dataset.st !== f; if (r.hidden) mark(r, false) })
+      paint()
+    })
+    const setSort = (k2, d2) => flip(() => {
+      key = k2; dir = key ? d2 : ''
+      sorts.forEach((s) => {
+        const on = s.dataset.k === key; if (on) s.dataset.dir = dir; else delete s.dataset.dir
+        s.parentElement.setAttribute('aria-sort', on ? (dir === 'asc' ? 'ascending' : 'descending') : 'none')
+      })
+      const list = rows.slice()
+      if (key) list.sort((a, b) => { const d = key === 'amt' ? a.dataset.amt - b.dataset.amt : a.dataset.name.localeCompare(b.dataset.name, 'zh-CN'); return dir === 'asc' ? d : -d })
+      list.forEach((r) => body.append(r))
+    })
+    sorts.forEach((s) => s.addEventListener('click', () => { const k2 = s.dataset.k; setSort(k2, key !== k2 ? (k2 === 'amt' ? 'desc' : 'asc') : dir === 'asc' ? 'desc' : 'asc') }))
+    chips.forEach((c) => c.addEventListener('click', () => setFilter(c.dataset.f)))
+    body.addEventListener('click', (e) => { const r = e.target.closest('.tb-tr'); if (r) { mark(r, !r.classList.contains('sel')); paint() } })
+    all.addEventListener('click', () => { const on = all.getAttribute('aria-checked') !== 'true'; shown().forEach((r) => mark(r, on)); paint() })
+    el.tbSort = setSort; el.tbFilter = setFilter
+    el.tbMark = (i, on) => { const r = shown()[i]; if (r) { mark(r, on); paint() } }
+    el.tbClear = () => { rows.forEach((r) => mark(r, false)); paint() }
+    paint()
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.tbFilter('all'); el.tbSort('amt', 'desc'); el.tbClear(); el.tbMark(0, true); el.tbMark(1, true) },
+    loop (later) {
+      later(() => el.tbSort('amt', 'desc'), 700)
+      later(() => el.tbSort('amt', 'asc'), 2000)
+      later(() => el.tbFilter('doing'), 3300)
+      later(() => el.tbMark(0, true), 4300)
+      later(() => el.tbMark(2, true), 4800)
+      later(() => el.tbFilter('all'), 6000)
+      later(() => el.tbSort('name', 'asc'), 7300)
+      later(() => { el.tbClear(); el.tbSort('', '') }, 8800)
+      later(() => DEMO.loop(later), 9800)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>聚光卡片</title>
+<script type="application/json" id="meta">{"id":"magic-card","zh":"聚光卡片","en":"Magic Card","cat":"card","desc":"光标移到哪，聚光灯就平滑追到哪，同时点亮边框高光和卡面柔光","desc_en":"A spotlight smoothly follows the pointer, lighting up both the border and the card surface","needs":"js","play":"hover","hint":"移动光标","hint_en":"Move the pointer","source":{"name":"Magic UI Magic Card","url":"https://github.com/magicuidesign/magicui/blob/main/apps/www/registry/magicui/magic-card.tsx","license":"MIT","author":"Magic UI"},"prompt":"聚光卡片：272×160 内容卡（AI 洞察周报），外层 padding 1px、底色 --color-line 当边框。边框光层铺满外层：radial-gradient(200px circle at 指针, #9e7aff, #fe8bbb, transparent)，被里层 --color-surface 卡面盖住只从 1px 缝里露出来；卡面里再叠同位置的柔光斑（紫 16% → --color-text 4% → 透明）。脚本只写 --mc-x / --mc-y（px）和 --mc-o（0–1），按 dt 指数逼近（约 70ms 跟上），亮度单独慢一点淡入淡出；指针刚进来时光斑直接出现在指针处，离开只把亮度降到 0、位置不动。减少动效时直接到位。","prompt_en":"Magic card: a 272×160 content card; the outer 1px padding uses --color-line as the border. A full-size layer draws radial-gradient(200px circle at the pointer, #9e7aff, #fe8bbb, transparent) peeking through the 1px gap; the --color-surface face adds a matching soft spot. Script only writes --mc-x/--mc-y (px) and --mc-o (0-1), easing exponentially (~70ms); the spot appears right under the pointer on enter and only fades on leave. Reduced motion: instant."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.12);--color-primary:#3898ff}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 聚光卡片 · 改写自 Magic UI 的 Magic Card（MIT，© Magic UI，https://github.com/magicuidesign/magicui/blob/main/apps/www/registry/magicui/magic-card.tsx）
+   原版是 React + framer-motion，这里改成原生：脚本只写 --mc-x/--mc-y（指针，px）和 --mc-o（亮度 0–1），缓动平滑追随。边框光 = 外层 1px 缝里露出的径向渐变；表面光 = 卡面里的柔光斑。读 --color-surface / --color-text / --color-muted / --color-line / --color-success */
+.c-magic-card{--mc-x:-300px;--mc-y:-300px;--mc-o:0;--mc-r:200px;--mc-from:#9e7aff;--mc-to:#fe8bbb;position:relative;width:272px;height:160px;padding:1px;box-sizing:border-box;border-radius:18px;font-family:var(--font-sans,system-ui);color:var(--color-text,#141413);background:var(--color-line,rgba(0,0,0,.1));box-shadow:0 14px 34px -16px rgba(0,0,0,.32)}
+.c-magic-card .mc-edge{position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:var(--mc-o);background:radial-gradient(var(--mc-r) circle at var(--mc-x) var(--mc-y),var(--mc-from),var(--mc-to),transparent 100%)}
+.c-magic-card .mc-in{position:relative;height:100%;box-sizing:border-box;padding:16px 18px 14px;border-radius:17px;overflow:hidden;display:flex;flex-direction:column;background:var(--color-surface,#fff)}
+.c-magic-card .mc-spot{position:absolute;inset:0;pointer-events:none;opacity:calc(var(--mc-o)*.95);background:radial-gradient(var(--mc-r) circle at calc(var(--mc-x) - 1px) calc(var(--mc-y) - 1px),color-mix(in srgb,var(--mc-from) 16%,transparent),color-mix(in srgb,var(--color-text,#141413) 4%,transparent) 45%,transparent 100%)}
+.c-magic-card .mc-head{position:relative;display:flex;align-items:center;justify-content:space-between}
+.c-magic-card .mc-ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:var(--mc-from);background:color-mix(in srgb,var(--mc-from) 14%,transparent);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--mc-from) 32%,transparent)}
+.c-magic-card .mc-ic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.c-magic-card .mc-tag{font-size:10px;font-weight:600;padding:3px 8px;border-radius:99px;color:var(--color-muted,#76756f);box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.1))}
+.c-magic-card .mc-title{position:relative;margin-top:12px;font-size:16px;font-weight:700;letter-spacing:-.01em}
+.c-magic-card .mc-desc{position:relative;margin:5px 0 0;font-size:11.5px;line-height:1.55;color:var(--color-muted,#76756f)}
+.c-magic-card .mc-foot{position:relative;margin-top:auto;display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--color-muted,#76756f)}
+.c-magic-card .mc-kpi b{margin-right:5px;font-size:13px;color:var(--color-success,#2eb85c)}
+.c-magic-card .mc-more{display:inline-flex;align-items:center;gap:3px;font-weight:600;color:var(--color-text,#141413)}
+.c-magic-card .mc-more svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
+.c-magic-card:hover .mc-more svg{transform:translateX(3px)}
+@media (prefers-reduced-motion:reduce){.c-magic-card *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-magic-card" data-comp="magic-card">
+  <i class="mc-edge" aria-hidden="true"></i>
+  <div class="mc-in">
+    <i class="mc-spot" aria-hidden="true"></i>
+    <div class="mc-head"><span class="mc-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19.5h16M6.5 16V11M11 16V7M15.5 16v-6M20 4.5l-5 4-4-2.5-6.5 4"/></svg></span><span class="mc-tag">每周一 09:00 推送</span></div>
+    <b class="mc-title">AI 洞察周报</b>
+    <p class="mc-desc">自动汇总关键指标，异常波动第一时间提醒你，不用再翻十张报表。</p>
+    <div class="mc-foot"><span class="mc-kpi"><b>+12.4%</b>本周转化率</span><span class="mc-more">查看详情<svg viewBox="0 0 24 24"><path d="M5 12h13M13 6.5 18.5 12 13 17.5"/></svg></span></div>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 聚光卡片逻辑：指针位置 → 目标；每帧按 dt 指数逼近（约 70ms 跟上），亮度同理但慢一点；离开只把亮度降到 0，光斑停在原地慢慢熄灭 */
+(() => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.querySelectorAll('.c-magic-card').forEach((el) => {
+    const S = { x: -300, y: -300, o: 0 }, T = { x: -300, y: -300, o: 0 }; let raf = 0, last = 0
+    const paint = () => { const s = el.style; s.setProperty('--mc-x', S.x.toFixed(1) + 'px'); s.setProperty('--mc-y', S.y.toFixed(1) + 'px'); s.setProperty('--mc-o', S.o.toFixed(3)) }
+    const tick = (t) => {
+      const dt = Math.min(0.05, (t - (last || t)) / 1000) || 0.016; last = t; let moving = false
+      for (const p of ['x', 'y', 'o']) {
+        S[p] += (T[p] - S[p]) * (1 - Math.exp(-dt * (p === 'o' ? 7 : 14)))
+        if (Math.abs(T[p] - S[p]) > (p === 'o' ? 0.002 : 0.2)) moving = true; else S[p] = T[p]
+      }
+      paint(); raf = moving ? requestAnimationFrame(tick) : 0; if (!raf) last = 0
+    }
+    const kick = () => { if (reduced) { Object.assign(S, T); paint() } else if (!raf) raf = requestAnimationFrame(tick) }
+    const aim = (x, y) => { if (!S.o) { S.x = x; S.y = y } T.x = x; T.y = y; T.o = 1; kick() } // 刚进来：光斑直接出现在指针处，不从远处飞过来
+    const off = () => { T.o = 0; kick() }
+    el.addEventListener('pointermove', (e) => { const r = el.getBoundingClientRect(); aim((e.clientX - r.left) / r.width * el.offsetWidth, (e.clientY - r.top) / r.height * el.offsetHeight) })
+    el.addEventListener('pointerleave', off)
+    el.mcAim = aim; el.mcOff = off // 给演示舞台用（组件内坐标，px）
+    el.mcPose = (x, y) => { cancelAnimationFrame(raf); raf = 0; Object.assign(S, { x, y, o: 1 }); Object.assign(T, S); paint() }
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  let raf = 0
+  const DEMO = {
+    settle () { el.mcPose(68, 30) }, // 落定：左上角被照亮，边框从紫到粉亮起一段
+    loop (later) { // 一只看不见的手：光斑沿 8 字在卡面柔和游走 5.4 秒，然后熄灭歇一会
+      const t0 = performance.now()
+      const f = (t) => {
+        const k = (t - t0) / 5400
+        if (k >= 1) { raf = 0; el.mcOff(); later(() => DEMO.loop(later), 1500); return }
+        const a = k * Math.PI * 2; el.mcAim(136 + 122 * Math.sin(a + 0.3), 80 + 64 * Math.sin(a * 2 + 0.6)); raf = requestAnimationFrame(f)
+      }
+      raf = requestAnimationFrame(f)
+    },
+    stop () { cancelAnimationFrame(raf); raf = 0; el.mcOff() },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>
+

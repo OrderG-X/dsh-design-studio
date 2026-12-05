@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>区间滑块</title>
+<script type="application/json" id="meta">{"id":"dual-range","zh":"区间滑块","en":"Dual Range","cat":"slider","desc":"双手柄价格区间，连接条、直方图与浮动气泡实时跟随，手柄不会交叉","desc_en":"Two-thumb price range with a live fill, linked histogram and floating value bubbles that never cross","needs":"js","play":"drag","hint":"拖两个手柄","hint_en":"Drag both thumbs","source":{"name":"Origin UI comp-262","url":"https://github.com/origin-space/originui/blob/main/apps/origin/registry/default/components/comp-262.tsx","license":"MIT","author":"Origin UI"},"prompt":"区间滑块：价格 0–2000、步长 10、最小间隔 100 的双手柄滑块。上方 28 根直方图柱，落在区间内的柱子染成 --color-primary；轨道连接条随两手柄实时伸缩，手柄下方气泡显示价格，两手柄靠近时气泡自动左右错开，拖动中手柄放大并带 7px 主色光环。拖动用 setPointerCapture，点轨道就近移动手柄，方向键 ±10、Shift/PageUp ±100、Home/End 到头。读 --color-surface / --color-text / --color-muted / --color-primary。","prompt_en":"Dual range: a two-thumb price slider (0-2000, step 10, minimum gap 100). 28 histogram bars above turn --color-primary inside the range; the fill spans both thumbs live, and value bubbles under each thumb push apart when close; the active thumb grows with a 7px halo. Dragging uses setPointerCapture, clicking the track moves the nearest thumb, arrows step 10, Shift or PageUp step 100, Home/End jump to ends. Reads --color-surface / --color-text / --color-primary."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#30b35a;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1);--color-success:#32c75a}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+[hidden]{display:none!important}
+#ghost{position:fixed;left:0;top:0;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:rgba(20,20,19,.22);box-shadow:0 0 0 2px rgba(255,255,255,.9),0 3px 10px rgba(0,0,0,.3);opacity:0;transition:opacity .3s;pointer-events:none;z-index:9}
+</style>
+<style data-comp>
+/* 区间滑块 · 改写自 Origin UI comp-262 带直方图的双手柄滑块（MIT，© Origin UI，https://github.com/origin-space/originui/blob/main/apps/origin/registry/default/components/comp-262.tsx）
+   原版基于 Radix Slider 的双 thumb + 直方图联动；这里原生 JS：pointer capture 拖动、点轨道就近跳、键盘微调、两手柄保持最小间隔 */
+.c-dual-range{width:292px;padding:14px 16px 8px;box-sizing:border-box;border-radius:18px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 16px 34px -16px rgba(0,0,0,.4);font-family:var(--font-sans,system-ui);color:var(--color-text,#141413)}
+.c-dual-range .dr-head{display:flex;justify-content:space-between;align-items:flex-end}
+.c-dual-range .dr-head b{display:block;font-size:13px;font-weight:650}
+.c-dual-range .dr-head small{display:block;margin-top:3px;font-size:10.5px;color:var(--color-muted,#76756f)}
+.c-dual-range .dr-head em{font-style:normal;font-weight:700;color:var(--color-text,#141413);font-variant-numeric:tabular-nums}
+.c-dual-range .dr-val{font-size:15px;font-weight:750;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.c-dual-range .dr-hist{display:flex;align-items:flex-end;gap:2px;height:42px;margin-top:12px}
+.c-dual-range .dr-hist i{flex:1;height:var(--h);min-height:2px;border-radius:2px 2px 0 0;background:color-mix(in srgb,var(--color-text,#141413) 12%,transparent);transition:background-color .2s}
+.c-dual-range .dr-hist i.in{background:color-mix(in srgb,var(--color-primary,#0a84ff) 72%,transparent)}
+.c-dual-range .dr-track{position:relative;height:20px;margin-bottom:28px;touch-action:none;cursor:pointer}
+.c-dual-range .dr-rail,.c-dual-range .dr-fill{position:absolute;top:8px;height:4px;border-radius:99px}
+.c-dual-range .dr-rail{left:0;right:0;background:color-mix(in srgb,var(--color-text,#141413) 12%,transparent)}
+.c-dual-range .dr-fill{left:calc(var(--lo) * 1%);right:calc(100% - var(--hi) * 1%);background:var(--color-primary,#0a84ff)}
+.c-dual-range .dr-th{position:absolute;top:0;left:calc(var(--p) * 1%);width:20px;height:20px;margin-left:-10px;box-sizing:border-box;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--color-primary,#0a84ff),0 2px 6px rgba(0,0,0,.25);cursor:grab;outline:none;transition:box-shadow .2s,transform .2s cubic-bezier(.34,1.6,.5,1)}
+.c-dual-range .dr-th:focus-visible,.c-dual-range .dr-th.act{box-shadow:0 0 0 2px var(--color-primary,#0a84ff),0 0 0 7px color-mix(in srgb,var(--color-primary,#0a84ff) 22%,transparent),0 2px 6px rgba(0,0,0,.25)}
+.c-dual-range .dr-th.act{transform:scale(1.12);cursor:grabbing}
+.c-dual-range .dr-bub{position:absolute;top:27px;left:50%;padding:4px 7px;border-radius:7px;white-space:nowrap;font:700 10.5px/1 var(--font-sans,system-ui);font-variant-numeric:tabular-nums;color:var(--color-text,#141413);background:color-mix(in srgb,var(--color-text,#141413) 8%,var(--color-surface,#fff));transform:translateX(calc(-50% + var(--sx,0px)));transition:background-color .2s,color .2s}
+.c-dual-range .dr-bub::before{content:"";position:absolute;top:-3px;left:calc(50% - 3px - var(--sx,0px));width:6px;height:6px;border-radius:1px;background:inherit;transform:rotate(45deg)}
+.c-dual-range .dr-th.act .dr-bub,.c-dual-range .dr-th:focus-visible .dr-bub{color:#fff;background:var(--color-primary,#0a84ff)}
+@media (prefers-reduced-motion:reduce){.c-dual-range *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-dual-range" data-comp="dual-range">
+  <div class="dr-head">
+    <div><b>价格区间</b><small>符合条件 <em class="dr-n">0</em> 件商品</small></div>
+    <span class="dr-val" aria-live="polite">¥320 – ¥1,280</span>
+  </div>
+  <div class="dr-hist" aria-hidden="true"></div>
+  <div class="dr-track">
+    <span class="dr-rail"></span><span class="dr-fill"></span>
+    <span class="dr-th" data-k="lo" role="slider" tabindex="0" aria-label="最低价" aria-valuemin="0" aria-valuemax="2000"><span class="dr-bub"></span></span>
+    <span class="dr-th" data-k="hi" role="slider" tabindex="0" aria-label="最高价" aria-valuemin="0" aria-valuemax="2000"><span class="dr-bub"></span></span>
+  </div>
+</div>
+</div>
+<div id="ghost"></div>
+<script data-comp>
+/* 区间滑块：值 → 百分比写进 CSS 变量；拖动 / 点轨道 / 键盘都走 set()，保证 lo ≤ hi − GAP */
+(() => {
+  const MIN = 0, MAX = 2000, STEP = 10, GAP = 100
+  const H = [3, 5, 8, 12, 17, 23, 29, 33, 35, 31, 27, 25, 22, 19, 17, 15, 13, 11, 9, 8, 7, 6, 5, 4, 3, 3, 2, 2] // 每根柱 = 这个价位段的商品数
+  document.querySelectorAll('.c-dual-range').forEach((el) => {
+    const track = el.querySelector('.dr-track'), [tl, th] = el.querySelectorAll('.dr-th'), hist = el.querySelector('.dr-hist'), val = el.querySelector('.dr-val'), num = el.querySelector('.dr-n')
+    const top = Math.max(...H)
+    const bars = H.map((h) => { const i = document.createElement('i'); i.style.setProperty('--h', (h / top * 100).toFixed(1) + '%'); hist.append(i); return i })
+    const v = { lo: 320, hi: 1280 }
+    const fmt = (n) => '¥' + n.toLocaleString('en-US')
+    const pc = (n) => (n - MIN) / (MAX - MIN) * 100
+    const paint = () => {
+      el.style.setProperty('--lo', pc(v.lo)); el.style.setProperty('--hi', pc(v.hi))
+      ;[[tl, v.lo], [th, v.hi]].forEach(([t, n]) => { t.style.setProperty('--p', pc(n)); t.firstChild.textContent = fmt(n) + (n >= MAX ? '+' : ''); t.setAttribute('aria-valuenow', n); t.setAttribute('aria-valuetext', fmt(n)) })
+      val.textContent = fmt(v.lo) + ' – ' + fmt(v.hi) + (v.hi >= MAX ? '+' : '')
+      const w = (MAX - MIN) / H.length; let n = 0
+      bars.forEach((b, i) => { const mid = MIN + (i + 0.5) * w, on = mid >= v.lo && mid <= v.hi; b.classList.toggle('in', on); if (on) n += H[i] })
+      num.textContent = n * 3
+      const W = track.offsetWidth || 260, xl = pc(v.lo) / 100 * W, xh = pc(v.hi) / 100 * W, sx = Math.max(0, (56 - (xh - xl)) / 2) // 两个气泡挨太近就各往外让，也不出卡片边
+      let cL = Math.max(16, Math.min(W - 16, xl - sx)), cH = Math.max(16, Math.min(W - 16, xh + sx))
+      if (cH - cL < 56) { if (cL <= 16) cH = cL + 56; else cL = cH - 56 }
+      tl.style.setProperty('--sx', (cL - xl).toFixed(1) + 'px'); th.style.setProperty('--sx', (cH - xh).toFixed(1) + 'px')
+    }
+    const set = (k, n) => {
+      n = Math.round(n / STEP) * STEP
+      if (k === 'lo') v.lo = Math.max(MIN, Math.min(n, v.hi - GAP)); else v.hi = Math.min(MAX, Math.max(n, v.lo + GAP))
+      paint()
+    }
+    const fromX = (x) => { const r = track.getBoundingClientRect(); return MIN + (x - r.left) / (r.width || 1) * (MAX - MIN) }
+    let drag = null, off = 0
+    track.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return
+      const n = fromX(e.clientX), hit = e.target.closest('.dr-th')
+      drag = hit ? hit.dataset.k : Math.abs(n - v.lo) < Math.abs(n - v.hi) ? 'lo' : 'hi'
+      off = hit ? v[drag] - n : 0
+      const t = drag === 'lo' ? tl : th
+      t.classList.add('act'); t.focus({ preventScroll: true })
+      track.setPointerCapture(e.pointerId); e.preventDefault()
+      if (!hit) set(drag, n)
+    })
+    track.addEventListener('pointermove', (e) => { if (drag) set(drag, fromX(e.clientX) + off) })
+    const end = () => { if (!drag) return; drag = null; tl.classList.remove('act'); th.classList.remove('act') }
+    track.addEventListener('pointerup', end); track.addEventListener('pointercancel', end); track.addEventListener('lostpointercapture', end)
+    ;[tl, th].forEach((t) => t.addEventListener('keydown', (e) => {
+      const k = t.dataset.k, big = e.shiftKey || e.key === 'PageUp' || e.key === 'PageDown' ? 100 : STEP
+      const d = { ArrowRight: 1, ArrowUp: 1, PageUp: 1, ArrowLeft: -1, ArrowDown: -1, PageDown: -1 }[e.key]
+      if (d) set(k, v[k] + d * big); else if (e.key === 'Home') set(k, MIN); else if (e.key === 'End') set(k, MAX); else return
+      e.preventDefault()
+    }))
+    paint()
+    el.drSet = set; el.drGet = (k) => v[k]; el.drThumb = (k) => (k === 'lo' ? tl : th)
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const ghost = document.getElementById('ghost'); let raf = 0
+  const slide = (k, to, ms) => { // 一个看不见的手指按住手柄拖过去
+    cancelAnimationFrame(raf); const from = el.drGet(k), t = el.drThumb(k); let t0 = 0
+    t.classList.add('act')
+    const f = (now) => {
+      t0 = t0 || now; const p = Math.min(1, (now - t0) / ms), e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2
+      el.drSet(k, from + (to - from) * e)
+      const r = t.getBoundingClientRect(); ghost.style.transform = `translate(${r.left + r.width / 2}px,${r.top + r.height / 2}px)`; ghost.style.opacity = '1'
+      if (p < 1) raf = requestAnimationFrame(f); else { raf = 0; t.classList.remove('act'); ghost.style.opacity = '0' }
+    }
+    raf = requestAnimationFrame(f)
+  }
+  const STEPS = [['lo', 640], ['hi', 920], ['lo', 180], ['hi', 1600], ['lo', 320], ['hi', 1280]]
+  const DEMO = {
+    settle () { el.drSet('hi', 2000); el.drSet('lo', 320); el.drSet('hi', 1280) },
+    loop (later) {
+      STEPS.forEach(([k, n], i) => later(() => slide(k, n, 950), 400 + i * 1500))
+      later(() => DEMO.loop(later), 400 + STEPS.length * 1500)
+    },
+    stop () { cancelAnimationFrame(raf); raf = 0; ghost.style.opacity = '0'; el.drThumb('lo').classList.remove('act'); el.drThumb('hi').classList.remove('act') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>彩纸庆祝</title>
+<script type="application/json" id="meta">{"id":"confetti-button","zh":"彩纸庆祝","en":"Confetti Button","cat":"button","desc":"点「领取奖励」，五彩纸屑从按钮中心喷射、翻转飘落，按钮同步变成已领取","desc_en":"Tap claim and confetti bursts from the button, tumbling down as the button turns to claimed","needs":"js","play":"press","hint":"点我庆祝","hint_en":"Tap to celebrate","source":{"name":"Magic UI Confetti","url":"https://github.com/magicuidesign/magicui/blob/main/apps/www/registry/magicui/confetti.tsx","license":"MIT","author":"Magic UI"},"prompt":"彩纸庆祝：目标达成区（奖杯徽章、标题、满格渐变进度条）下面一个主色胶囊按钮「领取奖励」。点击后按钮变绿「已领取 +200 积分」2.4s、奖杯弹跳；同时在整块区域的 Canvas 上，从按钮中心向上 ±58° 扇形喷出 90 片彩纸（矩形和圆点，8 种亮色）：初速 300–720px/s，重力 700px/s²，每帧空气阻力 ×0.93，自转 + 翻面（scaleY = cos）、左右轻飘，2–3s 后最后 0.5s 淡出；按 devicePixelRatio 绘制，全部落完就停止刷新。按下缩到 .94。减少动效时只画一帧静止彩纸，1.6s 后清掉。","prompt_en":"Confetti button: a goal block (trophy, title, full gradient progress bar) above a primary pill button. On click it turns green 'claimed' for 2.4s, the trophy pops, and a full-area canvas fires 90 pieces (rects and dots, 8 colors) from the button center in a 58deg upward fan: 300-720px/s, gravity 700px/s², drag 0.93 per frame, spin and flip (scaleY = cos), sway, fading after 2-3s; DPR aware, stops when done. Reduced motion: one still frame."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.12);--color-primary:#3898ff}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 彩纸庆祝 · 改写自 Magic UI 的 Confetti（MIT，© Magic UI，https://github.com/magicuidesign/magicui/blob/main/apps/www/registry/magicui/confetti.tsx）
+   原版调用 canvas-confetti 库，这里改成不依赖库的原生 Canvas 小物理：重力 + 空气阻力 + 自转 + 翻面（scaleY = cos），从按钮中心扇形喷出。读 --color-text / --color-muted / --color-primary / --color-success / --color-warning */
+.c-confetti-button{position:relative;width:320px;height:200px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;font-family:var(--font-sans,system-ui);color:var(--color-text,#141413)}
+.c-confetti-button .cf-cv{position:absolute;inset:0;z-index:3;width:100%;height:100%;pointer-events:none}
+.c-confetti-button .cf-goal{display:flex;align-items:center;gap:11px}
+.c-confetti-button .cf-medal{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;background:linear-gradient(145deg,#ffd60a,var(--color-warning,#ffb340) 55%,#ff9f0a);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 6px 16px -6px color-mix(in srgb,var(--color-warning,#ffb340) 90%,transparent)}
+.c-confetti-button .cf-medal svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.c-confetti-button .cf-txt{display:grid;gap:3px}
+.c-confetti-button .cf-txt b{font-size:15px;font-weight:700}
+.c-confetti-button .cf-txt span{font-size:11px;color:var(--color-muted,#76756f)}
+.c-confetti-button .cf-bar{width:196px;height:6px;border-radius:99px;overflow:hidden;background:color-mix(in srgb,var(--color-text,#141413) 9%,transparent)}
+.c-confetti-button .cf-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--color-warning,#ffb340),#ff6482,var(--color-primary,#0a84ff),var(--color-warning,#ffb340)) 0 0/200% 100%;animation:confetti-button-flow 3s linear infinite}
+.c-confetti-button .cf-btn{display:grid;height:42px;padding:0 22px;border:0;border-radius:99px;cursor:pointer;color:#fff;font:600 14px/1 var(--font-sans,system-ui);background-color:var(--color-primary,#0a84ff);background-image:linear-gradient(180deg,rgba(255,255,255,.2),transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 10px 22px -10px color-mix(in srgb,var(--color-primary,#0a84ff) 85%,transparent);transition:transform .45s cubic-bezier(.3,1.6,.45,1),background-color .35s,box-shadow .35s;-webkit-tap-highlight-color:transparent}
+.c-confetti-button .cf-btn>span{grid-area:1/1;place-self:center;display:inline-flex;align-items:center;gap:7px;transition:opacity .25s,transform .4s cubic-bezier(.3,1.5,.5,1)}
+.c-confetti-button .cf-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.c-confetti-button .cf-l1{opacity:0;transform:scale(.6)}
+.c-confetti-button .cf-btn.is-done{background-color:var(--color-success,#2eb85c);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 10px 22px -10px color-mix(in srgb,var(--color-success,#2eb85c) 85%,transparent)}
+.c-confetti-button .cf-btn.is-done .cf-l0{opacity:0;transform:scale(.6)}
+.c-confetti-button .cf-btn.is-done .cf-l1{opacity:1;transform:none}
+.c-confetti-button .cf-btn:active,.c-confetti-button .cf-btn.is-press{transform:scale(.94);transition-duration:.1s}
+.c-confetti-button .cf-btn:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:3px}
+.c-confetti-button.is-instant *{transition:none!important}
+.c-confetti-button.is-party .cf-medal{animation:confetti-button-pop .7s cubic-bezier(.3,1.6,.5,1)}
+@keyframes confetti-button-flow{to{background-position:-200% 0}}
+@keyframes confetti-button-pop{40%{transform:scale(1.18) rotate(-8deg)}70%{transform:scale(.96) rotate(4deg)}}
+@media (prefers-reduced-motion:reduce){.c-confetti-button *{animation:none!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-confetti-button" data-comp="confetti-button">
+  <div class="cf-goal">
+    <span class="cf-medal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4.5v1a3 3 0 0 0 3 3M17 6h2.5v1a3 3 0 0 1-3 3M12 14v3M8.5 20.5h7l-.8-3.5H9.3z"/></svg></span>
+    <span class="cf-txt"><b>本周目标达成</b><span>连续打卡 7 / 7 天，奖励已解锁</span></span>
+  </div>
+  <span class="cf-bar" aria-hidden="true"><i></i></span>
+  <button class="cf-btn" type="button"><span class="cf-l0"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="9" width="16" height="11" rx="2"/><path d="M3 9h18M12 9v11M12 9C10.5 6 7 5 6.6 7.4S9.5 9 12 9zM12 9c1.5-3 5-4 5.4-1.6S14.5 9 12 9z"/></svg>领取奖励</span><span class="cf-l1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>已领取 +200 积分</span></button>
+  <canvas class="cf-cv" aria-hidden="true"></canvas>
+</div>
+</div>
+<script data-comp>
+/* 彩纸庆祝逻辑：点按钮 → 按钮变「已领取」2.4 秒 + 从按钮中心向上 ±58° 扇形喷 90 片彩纸。每片：初速 300–720px/s、重力 700px/s²、每帧空气阻力 ×0.93、自转 + 翻面（scaleY = cos）、左右飘、最后 0.5 秒淡出；落完就停 */
+(() => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const COLORS = ['#ff375f', '#ffb340', '#ffd60a', '#2eb85c', '#0a84ff', '#5ac8fa', '#bf5af2', '#ff6482']
+  document.querySelectorAll('.c-confetti-button').forEach((el) => {
+    const cv = el.querySelector('.cf-cv'); const ctx = cv.getContext('2d'); const btn = el.querySelector('.cf-btn')
+    const W = el.offsetWidth, H = el.offsetHeight, dpr = Math.min(2, devicePixelRatio || 1)
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr)
+    let P = [], raf = 0, last = 0, t1 = 0, t2 = 0
+    const spawn = (n, r) => {
+      const ox = btn.offsetLeft + btn.offsetWidth / 2, oy = btn.offsetTop + btn.offsetHeight / 2
+      for (let i = 0; i !== n; i++) {
+        const a = (-90 + (r() * 2 - 1) * 58) * Math.PI / 180, v = 300 + r() * 420
+        P.push({ x: ox + (r() - 0.5) * btn.offsetWidth * 0.6, y: oy - 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v, rot: r() * 6.3, vr: (r() - 0.5) * 16, fl: r() * 6.3, vf: 5 + r() * 9, w: 5 + r() * 4, h: 3 + r() * 3, c: COLORS[Math.floor(r() * COLORS.length)], dot: r() > 0.72, age: 0, ttl: 2 + r() })
+      }
+    }
+    const step = (dt) => {
+      const drag = Math.pow(0.93, dt * 60)
+      for (const p of P) { p.vx *= drag; p.vy = p.vy * drag + 700 * dt; p.x += (p.vx + Math.sin(p.fl) * 22) * dt; p.y += p.vy * dt; p.rot += p.vr * dt; p.fl += p.vf * dt; p.age += dt }
+      P = P.filter((p) => p.age <= p.ttl && p.y <= H + 20)
+    }
+    const draw = () => {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H)
+      for (const p of P) {
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(1, Math.cos(p.fl))
+        ctx.globalAlpha = Math.min(1, (p.ttl - p.age) / 0.5); ctx.fillStyle = p.c
+        if (p.dot) { ctx.beginPath(); ctx.arc(0, 0, p.h * 0.8, 0, 6.3); ctx.fill() } else ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h)
+        ctx.restore()
+      }
+    }
+    const tick = (t) => { const dt = Math.min(0.033, (t - (last || t)) / 1000); last = t; step(dt); draw(); raf = P.length ? requestAnimationFrame(tick) : 0; if (!raf) last = 0 }
+    const still = () => { // 不动的那一帧：彩纸刚炸开 0.45 秒的样子（种子随机，缩略图每次一样）
+      let s = 11; P = []; spawn(64, () => (s = (s * 16807) % 2147483647) / 2147483647)
+      for (let i = 0; i !== 27; i++) step(1 / 60)
+      draw()
+    }
+    const party = () => {
+      clearTimeout(t2); btn.classList.add('is-done'); el.classList.remove('is-party'); void el.offsetWidth; el.classList.add('is-party')
+      t2 = setTimeout(() => btn.classList.remove('is-done'), 2400)
+      if (reduced) { cancelAnimationFrame(raf); raf = 0; still(); clearTimeout(t1); t1 = setTimeout(() => { P = []; draw() }, 1600); return }
+      spawn(90, Math.random); if (!raf) raf = requestAnimationFrame(tick)
+    }
+    btn.addEventListener('click', party)
+    el.addEventListener('animationend', () => el.classList.remove('is-party'))
+    el.cfParty = party; el.cfPress = (on) => btn.classList.toggle('is-press', on) // 给演示舞台用
+    el.cfStill = () => { el.classList.add('is-instant'); btn.classList.add('is-done'); still(); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('is-instant'))) }
+    el.cfCalm = () => { btn.classList.remove('is-press'); if (!raf && P.length) { P = []; draw(); btn.classList.remove('is-done') } } // 静止那一帧交还给用户；正在飞的让它飞完
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.cfStill() }, // 落定：按钮已领取，彩纸刚炸开、挂在半空
+    loop (later) { // 礼貌地庆祝一次：停 1.6 秒 → 按下 → 松手喷彩纸 → 等它落完
+      later(() => { el.cfPress(true); later(() => { el.cfPress(false); el.cfParty(); later(() => DEMO.loop(later), 3800) }, 140) }, 1600)
+    },
+    stop () { el.cfCalm() },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>
+

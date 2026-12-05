@@ -30,7 +30,7 @@ Describe what you want and watch **web pages, mobile apps, WeChat mini programs,
 
 | Templates | Style Wall | Components | Icon Library |
 | :---: | :---: | :---: | :---: |
-| **112** (incl. embedded & 6 HA) | **50** (incl. HMI) | **132** (incl. HMI) | **1,506** (110 offline built-in) |
+| **112** (incl. embedded & 6 HA) | **50** (incl. HMI) | **157** (incl. HMI & backgrounds) | **1,506** (110 offline built-in) |
 
 ---
 
@@ -42,9 +42,9 @@ Describe what you want and watch **web pages, mobile apps, WeChat mini programs,
 | :---: | :---: |
 | ![All-category template library (112 now)](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/templates-100.jpg) | ![Dashboard, Resume, Forms & Certificates](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/new-kinds.jpg) |
 
-| Style Wall (Light & Dark · Try-on, 50 now) | Live Interactive Component Library (132 now) |
+| Style Wall (Light & Dark · Try-on, 50 now) | Live Interactive Component Library (157 now) |
 | :---: | :---: |
-| ![Style wall (50 now)](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/styles-46.jpg) | ![Interactive component library (132 now)](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/components-122.jpg) |
+| ![Style wall (50 now)](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/styles-46.jpg) | ![Interactive component library (157 now)](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/components-122.jpg) |
 
 | One-Click Theme Try-on & Prototype Flows | Exported 6-Screen Presentation Showcase |
 | :---: | :---: |
@@ -89,7 +89,7 @@ Describe what you want and watch **web pages, mobile apps, WeChat mini programs,
 | Area | Highlights |
 | :--- | :--- |
 | **Canvas & Multi-Direction** | Three-page studio (Home / Library / Mine); live multi-cursor generation; 3-direction comparison & per-screen variants; open or drag-and-drop existing HTML files, existing projects, or live local dev servers with HMR |
-| **Library & Assets** | **112** templates (incl. 6 embedded HMI + 6 Home Assistant dashboards), **50** try-on styles, **132** interactive components (App, mini program, web, charts, embedded HMI), **1,506** monochrome icons (110 offline built-in + Tabler/Phosphor pack), **5** design guidelines, **64** AI placeholder images, **18** free commercial fonts; visual zero-token guidelines editor & one-click community submissions |
+| **Library & Assets** | **112** templates (incl. 6 embedded HMI + 6 Home Assistant dashboards), **50** try-on styles, **157** interactive components (App, mini program, web, charts, backgrounds, micro-interactions, embedded HMI), **1,506** monochrome icons (110 offline built-in + Tabler/Phosphor pack), **5** design guidelines, **64** AI placeholder images, **18** free commercial fonts; visual zero-token guidelines editor & one-click community submissions |
 | **Editing, Prototyping & Check** | Click/region pick & freehand markup inserted as clean chips (React 18/19, Vue, Svelte source detection); live text/style/page-setting edits with undo/redo; clickable prototypes, per-screen states, `mock.json` reactive mock data & reusable `<c-*>` components; automated checks (overflow, contrast, tap size, notch & WeChat capsule safe areas) |
 | **Export, Share & Code Handoff** | Export PNG showcases, PDF, clickable PPTX (up to 1,000 screens), self-contained interactive HTML demos, temporary online links, and mobile QR live preview; convert designs to **React, Vue, Next.js, Flutter, plain HTML, uni-app, native WeChat Mini Program, LVGL (C), or Qt Quick / QML** with pixel-by-pixel visual comparison |
 

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>折叠侧边栏</title>
+<script type="application/json" id="meta">{"id":"collapsible-sidebar","zh":"折叠侧边栏","en":"Collapsible Sidebar","cat":"nav","desc":"后台左侧导航一键在展开态和窄图标轨之间丝滑切换，主内容同步重排","desc_en":"Admin side nav toggles between full labels and a slim icon rail while the main area reflows","needs":"js","play":"press","hint":"点切换按钮","hint_en":"Toggle the sidebar","source":{"name":"shadcn/ui Sidebar","url":"https://github.com/shadcn-ui/ui/blob/main/apps/v4/registry/new-york-v4/ui/sidebar.tsx","license":"MIT","author":"shadcn"},"prompt":"折叠侧边栏：318×192 后台窗口，左侧导航在 118px 展开态（图标+文案+分组+角标）与 46px 图标轨之间以 0.36s cubic-bezier(.32,.72,0,1) 过渡宽度；图标位置不动、文案淡出，角标收成小红点，分组名变短线，窄态悬停图标弹出深色提示。主内容区统计卡与柱状图随宽度实时重排。点顶栏按钮或 ⌘/Ctrl+B 切换。读 --color-surface / --color-text / --color-muted / --color-primary / --color-danger，减少动效时直接切换。","prompt_en":"Collapsible sidebar: an admin window whose nav animates width between 118px (icon, label, group, badge) and a 46px icon rail with 0.36s cubic-bezier(.32,.72,0,1). Icons stay put, labels fade, badges shrink to dots, group titles become rules, and the rail shows dark tooltips on hover. Stat cards and bars in the main area reflow live. Toggle via the header button or Cmd/Ctrl+B. Reads --color-surface / --color-text / --color-primary; reduced motion snaps."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#30b35a;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1);--color-success:#32c75a}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+[hidden]{display:none!important}
+</style>
+<style data-comp>
+/* 折叠侧边栏 · 改写自 shadcn/ui 的 Sidebar（MIT，© shadcn，https://github.com/shadcn-ui/ui/blob/main/apps/v4/registry/new-york-v4/ui/sidebar.tsx）
+   原版 collapsible="icon"：展开 / 图标轨两态、SidebarTrigger、⌘B 快捷键、图标态悬停出 Tooltip；这里原生 JS + CSS 宽度过渡 */
+.c-collapsible-sidebar{display:flex;width:318px;height:192px;border-radius:14px;overflow:hidden;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 16px 34px -16px rgba(0,0,0,.4);font-family:var(--font-sans,system-ui);color:var(--color-text,#141413)}
+.c-collapsible-sidebar .sb-side{position:relative;z-index:2;flex:none;width:118px;display:flex;flex-direction:column;gap:2px;padding:7px;box-sizing:border-box;background:color-mix(in srgb,var(--color-text,#141413) 4%,var(--color-surface,#fff));box-shadow:inset -.5px 0 0 var(--color-line,rgba(0,0,0,.1));transition:width .36s cubic-bezier(.32,.72,0,1)}
+.c-collapsible-sidebar[data-collapsed=true] .sb-side{width:46px}
+.c-collapsible-sidebar .sb-lb{flex:1;min-width:0;display:flex;align-items:center;overflow:hidden;white-space:nowrap;text-align:left;transition:opacity .2s}
+.c-collapsible-sidebar[data-collapsed=true] .sb-lb{opacity:0}
+.c-collapsible-sidebar .sb-brand{display:flex;align-items:center;gap:8px;height:24px;padding-left:4px;margin-bottom:2px}
+.c-collapsible-sidebar .sb-logo{flex:none;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:12px;font-weight:800;color:#fff;background:linear-gradient(140deg,var(--color-primary,#0a84ff),#bf5af2);box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+.c-collapsible-sidebar .sb-brand .sb-lb{flex-direction:column;align-items:flex-start;line-height:1.15}
+.c-collapsible-sidebar .sb-brand b{font-size:11.5px;font-weight:700}
+.c-collapsible-sidebar .sb-brand small{font-size:9px;color:var(--color-muted,#76756f)}
+.c-collapsible-sidebar .sb-group{position:relative;height:12px;margin:0;padding-left:8px;display:flex;font-size:9.5px;font-weight:600;color:var(--color-muted,#76756f)}
+.c-collapsible-sidebar .sb-group::after{content:"";position:absolute;left:9px;right:9px;top:50%;height:1px;background:var(--color-line,rgba(0,0,0,.1));opacity:0;transition:opacity .2s}
+.c-collapsible-sidebar[data-collapsed=true] .sb-group::after{opacity:1}
+.c-collapsible-sidebar .sb-item{position:relative;flex:none;display:flex;align-items:center;gap:8px;height:24px;padding:0 0 0 8px;border:0;border-radius:7px;background:none;font:500 11.5px/1 var(--font-sans,system-ui);color:color-mix(in srgb,var(--color-text,#141413) 72%,transparent);cursor:pointer;transition:background-color .15s,color .15s;-webkit-tap-highlight-color:transparent}
+.c-collapsible-sidebar .sb-item svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.c-collapsible-sidebar .sb-item:hover{color:var(--color-text,#141413);background:color-mix(in srgb,var(--color-text,#141413) 6%,transparent)}
+.c-collapsible-sidebar .sb-item.on{color:var(--color-primary,#0a84ff);font-weight:650;background:color-mix(in srgb,var(--color-primary,#0a84ff) 13%,transparent)}
+.c-collapsible-sidebar .sb-item:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:-2px}
+.c-collapsible-sidebar .sb-set{margin-top:auto}
+.c-collapsible-sidebar .sb-badge{margin:0 6px 0 auto;min-width:16px;height:15px;padding:0 4px;box-sizing:border-box;border-radius:99px;font:700 9px/15px var(--font-sans,system-ui);font-style:normal;text-align:center;color:#fff;background:var(--color-danger,#ff375f)}
+.c-collapsible-sidebar .sb-dot{position:absolute;left:20px;top:3px;width:7px;height:7px;border-radius:50%;background:var(--color-danger,#ff375f);box-shadow:0 0 0 1.5px var(--color-surface,#fff);opacity:0;transform:scale(.3);transition:opacity .2s,transform .3s cubic-bezier(.34,1.6,.5,1)}
+.c-collapsible-sidebar[data-collapsed=true] .sb-dot{opacity:1;transform:none;transition-delay:.15s}
+.c-collapsible-sidebar .sb-tip{position:absolute;left:calc(100% + 10px);top:50%;padding:5px 8px;border-radius:7px;font:600 10.5px/1 var(--font-sans,system-ui);white-space:nowrap;color:var(--color-surface,#fff);background:var(--color-text,#141413);box-shadow:0 4px 12px -2px rgba(0,0,0,.3);opacity:0;visibility:hidden;transform:translate(-4px,-50%);transition:opacity .15s,transform .2s,visibility 0s .2s;pointer-events:none}
+.c-collapsible-sidebar .sb-tip::before{content:"";position:absolute;left:-3px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:1.5px;background:inherit;transform:rotate(45deg)}
+.c-collapsible-sidebar[data-collapsed=true] .sb-item:hover .sb-tip,.c-collapsible-sidebar[data-collapsed=true] .sb-item.tip .sb-tip{opacity:1;visibility:visible;transform:translate(0,-50%);transition-delay:0s}
+.c-collapsible-sidebar .sb-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;padding:0 10px 10px}
+.c-collapsible-sidebar .sb-head{flex:none;display:flex;align-items:center;gap:6px;height:38px;margin:0 -10px;padding:0 10px 0 6px;box-shadow:inset 0 -.5px 0 var(--color-line,rgba(0,0,0,.1))}
+.c-collapsible-sidebar .sb-trig{flex:none;width:26px;height:26px;display:grid;place-items:center;padding:0;border:0;border-radius:7px;background:none;color:var(--color-text,#141413);cursor:pointer;transition:background-color .15s}
+.c-collapsible-sidebar .sb-trig:hover{background:color-mix(in srgb,var(--color-text,#141413) 7%,transparent)}
+.c-collapsible-sidebar .sb-trig:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:-2px}
+.c-collapsible-sidebar .sb-trig svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.c-collapsible-sidebar .sb-trig rect+path{transition:transform .36s cubic-bezier(.32,.72,0,1)}
+.c-collapsible-sidebar[data-collapsed=true] .sb-trig rect+path{transform:translateX(-2.5px)}
+.c-collapsible-sidebar .sb-crumb{flex:1;min-width:0;padding-left:4px;font-size:11px;color:var(--color-muted,#76756f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:inset .5px 0 0 var(--color-line,rgba(0,0,0,.1))}
+.c-collapsible-sidebar .sb-crumb b{color:var(--color-text,#141413);font-weight:600}
+.c-collapsible-sidebar .sb-me{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:700;color:#fff;background:linear-gradient(140deg,#ff9f0a,#ff375f)}
+.c-collapsible-sidebar .sb-stats{flex:none;display:flex;gap:6px}
+.c-collapsible-sidebar .sb-stats>div,.c-collapsible-sidebar .sb-chart{min-width:0;border-radius:9px;background:color-mix(in srgb,var(--color-text,#141413) 4%,transparent);box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.1))}
+.c-collapsible-sidebar .sb-stats>div{flex:1;padding:6px 8px 7px}
+.c-collapsible-sidebar .sb-stats small{display:block;font-size:9px;color:var(--color-muted,#76756f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-collapsible-sidebar .sb-stats b{display:block;margin-top:3px;font-size:14px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.c-collapsible-sidebar .sb-chart{flex:1;display:flex;flex-direction:column;padding:7px 8px 8px}
+.c-collapsible-sidebar .sb-ct{display:flex;justify-content:space-between;gap:6px;font-size:9.5px;white-space:nowrap}
+.c-collapsible-sidebar .sb-ct b{font-weight:600}
+.c-collapsible-sidebar .sb-ct em{font-style:normal;font-weight:650;color:var(--color-success,#30b35a)}
+.c-collapsible-sidebar .sb-bars{flex:1;display:flex;align-items:flex-end;gap:4px;margin-top:6px}
+.c-collapsible-sidebar .sb-bars i{flex:1;height:var(--h);border-radius:3px 3px 1px 1px;background:linear-gradient(to top,color-mix(in srgb,var(--color-primary,#0a84ff) 30%,transparent),var(--color-primary,#0a84ff))}
+@media (prefers-reduced-motion:reduce){.c-collapsible-sidebar *{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-collapsible-sidebar" data-comp="collapsible-sidebar" data-collapsed="false">
+  <aside class="sb-side" aria-label="主导航">
+    <div class="sb-brand"><span class="sb-logo">D</span><span class="sb-lb"><b>Studio</b><small>团队版</small></span></div>
+    <p class="sb-group"><span class="sb-lb">工作台</span></p>
+    <button type="button" class="sb-item on" aria-current="page"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span class="sb-lb">概览</span><span class="sb-tip">概览</span></button>
+    <button type="button" class="sb-item"><svg viewBox="0 0 24 24"><path d="M4 7.5A1.5 1.5 0 0 1 5.5 6H10l2 2h6.5A1.5 1.5 0 0 1 20 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/></svg><span class="sb-lb">项目</span><span class="sb-tip">项目</span></button>
+    <button type="button" class="sb-item"><svg viewBox="0 0 24 24"><path d="M5 6h14v9.5H10L6 19v-3.5H5z"/></svg><span class="sb-lb">消息<em class="sb-badge">3</em></span><i class="sb-dot"></i><span class="sb-tip">消息 · 3 条未读</span></button>
+    <button type="button" class="sb-item"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><path d="M3.5 19c.7-3 2.8-4.5 5.5-4.5s4.8 1.5 5.5 4.5M15.5 6.2a3 3 0 0 1 0 5.6M17.5 14.8c1.5.6 2.5 1.9 3 4.2"/></svg><span class="sb-lb">成员</span><span class="sb-tip">成员</span></button>
+    <button type="button" class="sb-item sb-set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.8"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6"/></svg><span class="sb-lb">设置</span><span class="sb-tip">设置</span></button>
+  </aside>
+  <main class="sb-main">
+    <header class="sb-head"><button type="button" class="sb-trig" aria-label="收起侧边栏" aria-expanded="true" title="⌘/Ctrl + B"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/></svg></button><span class="sb-crumb">工作台 / <b>概览</b></span><span class="sb-me">林</span></header>
+    <div class="sb-stats"><div><small>访问量</small><b>12.8k</b></div><div><small>转化率</small><b>4.6%</b></div><div><small>新订单</small><b>326</b></div></div>
+    <div class="sb-chart"><div class="sb-ct"><b>近 12 周趋势</b><em>+18.2%</em></div><div class="sb-bars" aria-hidden="true"><i style="--h:34%"></i><i style="--h:46%"></i><i style="--h:40%"></i><i style="--h:58%"></i><i style="--h:52%"></i><i style="--h:66%"></i><i style="--h:60%"></i><i style="--h:74%"></i><i style="--h:70%"></i><i style="--h:84%"></i><i style="--h:78%"></i><i style="--h:96%"></i></div></div>
+  </main>
+</div>
+</div>
+<script data-comp>
+/* 折叠侧边栏：data-collapsed 切展开 / 图标轨，宽度交给 CSS 过渡；点导航项换高亮与面包屑；⌘/Ctrl+B 快捷切换 */
+(() => {
+  document.querySelectorAll('.c-collapsible-sidebar').forEach((el) => {
+    const trig = el.querySelector('.sb-trig'), items = [...el.querySelectorAll('.sb-item')], crumb = el.querySelector('.sb-crumb b')
+    const set = (c) => { el.dataset.collapsed = String(c); trig.setAttribute('aria-expanded', String(!c)); trig.setAttribute('aria-label', c ? '展开侧边栏' : '收起侧边栏') }
+    const pick = (i) => {
+      items.forEach((b, k) => { b.classList.toggle('on', k === i); if (k === i) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current') })
+      crumb.textContent = items[i].querySelector('.sb-lb').firstChild.textContent
+    }
+    const tip = (i) => items.forEach((b, k) => b.classList.toggle('tip', k === i))
+    trig.addEventListener('click', () => set(el.dataset.collapsed !== 'true'))
+    items.forEach((b, i) => b.addEventListener('click', () => pick(i)))
+    addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && String(e.key).toLowerCase() === 'b') { e.preventDefault(); set(el.dataset.collapsed !== 'true') } })
+    el.sbSet = set; el.sbPick = pick; el.sbTip = tip
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.sbSet(false); el.sbPick(0); el.sbTip(-1) },
+    loop (later) {
+      later(() => el.sbSet(true), 700)
+      later(() => el.sbTip(2), 1500)
+      later(() => el.sbTip(-1), 2700)
+      later(() => el.sbSet(false), 3300)
+      later(() => el.sbPick(1), 4300)
+      later(() => el.sbPick(0), 5200)
+      later(() => DEMO.loop(later), 6000)
+    },
+    stop () { el.sbTip(-1) },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

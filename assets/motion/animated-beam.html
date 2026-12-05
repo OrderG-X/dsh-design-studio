@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>光束连线</title>
+<script type="application/json" id="meta">{"id":"animated-beam","zh":"光束连线","en":"Animated Beam","cat":"bg","desc":"三路数据沿贝塞尔曲线汇入 AI 核心，再分流到两个输出，渐变光束一路流动","desc_en":"Three inputs flow along Bezier curves into an AI core and out to two outputs as gradient beams","needs":"js","play":"auto","hint":"点节点重放","hint_en":"Tap a node","source":{"name":"Magic UI Animated Beam","url":"https://github.com/magicuidesign/magicui/blob/main/apps/www/registry/magicui/animated-beam.tsx","license":"MIT","author":"Magic UI"},"prompt":"光束连线：320×196 点阵底面板，左 3 个输入节点（文档 / 表格 / 邮件）、中间 56px 渐变 AI 核心、右 2 个输出节点（报告 / 通知），用平滑三次贝塞尔 SVG 路径相连。每条路径叠三层：浅色底线、模糊光晕、渐变光束（pathLength=100，30 与 10 两段虚线头部对齐做出拖尾），用 stroke-dashoffset 动画 3.2s 一轮：前 46% 输入错峰 0.12s 汇入核心，核心放大发光，后半段流向输出、输出节点亮一圈。渐变按 x 走 --color-primary → #9c40ff → #ffaa40。点两侧节点从头重放（currentTime 归零），点核心切换流向。减少动效时光束停在半路。","prompt_en":"Animated beam: a dotted 320×196 panel; 3 input nodes, a 56px gradient AI core and 2 outputs joined by cubic Bezier SVG paths. Each path stacks a faint base, a blurred glow and a gradient beam (pathLength 100, 30 and 10 dashes head-aligned for a tail) driven by stroke-dashoffset: in a 3.2s cycle inputs reach the core, it pulses, then outputs light up. Gradient --color-primary, #9c40ff, #ffaa40. Tap a side node to replay, the core to reverse. Reduced motion: frozen mid-path."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.12);--color-primary:#3898ff}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 光束连线 · 改写自 Magic UI 的 Animated Beam（MIT，© Magic UI，https://github.com/magicuidesign/magicui/blob/main/apps/www/registry/magicui/animated-beam.tsx）
+   原版是 React + framer-motion 移动渐变坐标，这里改成原生 SVG：同一条贝塞尔路径叠三层（底线、模糊光晕、渐变光束），pathLength=100 + stroke-dashoffset 让光束沿路径流动。读 --color-surface / --color-line / --color-text / --color-muted / --color-primary / --color-success / --color-warning / --color-danger */
+.c-animated-beam{--ab-t:3.2s;position:relative;width:320px;height:196px;border-radius:18px;font-family:var(--font-sans,system-ui);color:var(--color-text,#141413);background:radial-gradient(circle at 1px 1px,color-mix(in srgb,var(--color-text,#141413) 14%,transparent) 1px,transparent 1.6px) 0 0/14px 14px,radial-gradient(60% 70% at 50% 50%,color-mix(in srgb,var(--color-primary,#0a84ff) 9%,transparent),transparent 70%),var(--color-surface,#fff);box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 14px 32px -16px rgba(0,0,0,.3)}
+.c-animated-beam .ab-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke-linecap:round}
+.c-animated-beam .ab-s1{stop-color:var(--color-primary,#0a84ff)}
+.c-animated-beam .ab-s2{stop-color:#9c40ff}
+.c-animated-beam .ab-s3{stop-color:#ffaa40}
+.c-animated-beam .ab-base use{stroke:color-mix(in srgb,var(--color-text,#141413) 13%,transparent);stroke-width:2}
+.c-animated-beam .ab-b{stroke:url(#ab-g);stroke-dasharray:30 300;stroke-dashoffset:30px;animation:animated-beam-in var(--ab-t) cubic-bezier(.4,0,.6,1) var(--d,0s) infinite}
+.c-animated-beam .ab-glow{stroke-width:6;opacity:.5;filter:url(#ab-f)}
+.c-animated-beam .ab-tail{stroke-width:2;opacity:.55}
+.c-animated-beam .ab-head{stroke-width:2.4;stroke-dasharray:10 300;animation-name:animated-beam-inh}
+.c-animated-beam .ab-out .ab-b{animation-name:animated-beam-out}
+.c-animated-beam .ab-out .ab-head{animation-name:animated-beam-outh}
+.c-animated-beam .ab-n{position:absolute;left:calc(var(--x)*1px);top:calc(var(--y)*1px);width:34px;height:34px;margin:-17px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:var(--c,var(--color-text));background:var(--color-surface,#fff);box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 0 0 0 transparent,0 4px 12px -4px rgba(0,0,0,.28);animation:animated-beam-src var(--ab-t) ease-out var(--d,0s) infinite;transition:transform .35s cubic-bezier(.3,1.6,.5,1);-webkit-tap-highlight-color:transparent}
+.c-animated-beam .ab-n svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.c-animated-beam .ab-n.is-out{animation-name:animated-beam-dst}
+.c-animated-beam .ab-n.is-core{width:56px;height:56px;margin:-28px;color:#fff;background:linear-gradient(145deg,color-mix(in srgb,var(--color-primary,#0a84ff) 70%,#fff),var(--color-primary,#0a84ff) 40%,#9c40ff);animation-name:animated-beam-core}
+.c-animated-beam .ab-n.is-core svg{width:26px;height:26px;fill:currentColor;stroke:none}
+.c-animated-beam .ab-n:hover{transform:scale(1.08)}
+.c-animated-beam .ab-n:active{transform:scale(.93)}
+.c-animated-beam .ab-n:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:3px}
+.c-animated-beam .ab-n::after{content:"";position:absolute;inset:0;border-radius:50%;border:1.5px solid var(--color-primary,#0a84ff);opacity:0;pointer-events:none}
+.c-animated-beam .ab-n.is-pick::after{animation:animated-beam-ping .8s ease-out}
+.c-animated-beam .ab-cap{position:absolute;left:160px;top:132px;transform:translateX(-50%);font-size:10.5px;font-weight:600;letter-spacing:.02em;white-space:nowrap;color:var(--color-muted,#76756f)}
+.c-animated-beam .ab-cap b{color:var(--color-primary,#0a84ff)}
+.c-animated-beam.is-rev .ab-b,.c-animated-beam.is-rev .ab-n{animation-direction:reverse}
+.c-animated-beam.is-still .ab-b,.c-animated-beam.is-still .ab-n{animation:none}
+.c-animated-beam.is-still .ab-b{stroke-dashoffset:-42px}
+.c-animated-beam.is-still .ab-head{stroke-dashoffset:-62px}
+.c-animated-beam.is-still .ab-out .ab-b{stroke-dashoffset:-12px}
+.c-animated-beam.is-still .ab-out .ab-head{stroke-dashoffset:-32px}
+@keyframes animated-beam-in{0%{stroke-dashoffset:30px}46%,100%{stroke-dashoffset:-100px}}
+@keyframes animated-beam-inh{0%{stroke-dashoffset:10px}46%,100%{stroke-dashoffset:-120px}}
+@keyframes animated-beam-out{0%,50%{stroke-dashoffset:30px}94%,100%{stroke-dashoffset:-100px}}
+@keyframes animated-beam-outh{0%,50%{stroke-dashoffset:10px}94%,100%{stroke-dashoffset:-120px}}
+@keyframes animated-beam-src{0%{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 55%,transparent),0 0 0 5px color-mix(in srgb,var(--c) 16%,transparent),0 4px 14px -4px color-mix(in srgb,var(--c) 55%,transparent)}16%,100%{box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 0 0 0 transparent,0 4px 12px -4px rgba(0,0,0,.28)}}
+@keyframes animated-beam-dst{0%,88%{box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 0 0 0 transparent,0 4px 12px -4px rgba(0,0,0,.28)}96%,100%{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 55%,transparent),0 0 0 5px color-mix(in srgb,var(--c) 16%,transparent),0 4px 14px -4px color-mix(in srgb,var(--c) 55%,transparent)}}
+@keyframes animated-beam-core{0%,36%,66%,100%{transform:scale(1);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 0 0 0 transparent,0 8px 22px -8px color-mix(in srgb,#9c40ff 60%,transparent)}48%{transform:scale(1.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 0 0 8px color-mix(in srgb,#9c40ff 16%,transparent),0 10px 30px -6px color-mix(in srgb,#9c40ff 85%,transparent)}}
+@keyframes animated-beam-ping{from{opacity:.8;transform:scale(1)}to{opacity:0;transform:scale(1.8)}}
+@media (prefers-reduced-motion:reduce){.c-animated-beam .ab-b,.c-animated-beam .ab-n,.c-animated-beam .ab-n::after{animation:none!important}.c-animated-beam .ab-b{stroke-dashoffset:-42px}.c-animated-beam .ab-head{stroke-dashoffset:-62px}.c-animated-beam .ab-out .ab-b{stroke-dashoffset:-12px}.c-animated-beam .ab-out .ab-head{stroke-dashoffset:-32px}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-animated-beam" data-comp="animated-beam">
+  <svg class="ab-svg" viewBox="0 0 320 196" aria-hidden="true">
+    <defs>
+      <linearGradient id="ab-g" gradientUnits="userSpaceOnUse" x1="44" y1="0" x2="276" y2="0"><stop class="ab-s1" offset="0"/><stop class="ab-s2" offset=".5"/><stop class="ab-s3" offset="1"/></linearGradient>
+      <filter id="ab-f" filterUnits="userSpaceOnUse" x="0" y="0" width="320" height="196"><feGaussianBlur stdDeviation="2.4"/></filter>
+      <path id="ab-p1" pathLength="100" d="M51 40C92 40 96 98 133 98"/>
+      <path id="ab-p2" pathLength="100" d="M51 98H133"/>
+      <path id="ab-p3" pathLength="100" d="M51 156C92 156 96 98 133 98"/>
+      <path id="ab-p4" pathLength="100" d="M187 98C226 98 228 62 269 62"/>
+      <path id="ab-p5" pathLength="100" d="M187 98C226 98 228 134 269 134"/>
+    </defs>
+    <g class="ab-base"><use href="#ab-p1"/><use href="#ab-p2"/><use href="#ab-p3"/><use href="#ab-p4"/><use href="#ab-p5"/></g>
+    <g class="ab-in">
+      <g><use class="ab-b ab-glow" href="#ab-p1"/><use class="ab-b ab-tail" href="#ab-p1"/><use class="ab-b ab-head" href="#ab-p1"/></g>
+      <g style="--d:.12s"><use class="ab-b ab-glow" href="#ab-p2"/><use class="ab-b ab-tail" href="#ab-p2"/><use class="ab-b ab-head" href="#ab-p2"/></g>
+      <g style="--d:.24s"><use class="ab-b ab-glow" href="#ab-p3"/><use class="ab-b ab-tail" href="#ab-p3"/><use class="ab-b ab-head" href="#ab-p3"/></g>
+    </g>
+    <g class="ab-out">
+      <g style="--d:.12s"><use class="ab-b ab-glow" href="#ab-p4"/><use class="ab-b ab-tail" href="#ab-p4"/><use class="ab-b ab-head" href="#ab-p4"/></g>
+      <g style="--d:.24s"><use class="ab-b ab-glow" href="#ab-p5"/><use class="ab-b ab-tail" href="#ab-p5"/><use class="ab-b ab-head" href="#ab-p5"/></g>
+    </g>
+  </svg>
+  <button class="ab-n" type="button" style="--x:34;--y:40;--c:var(--color-primary,#0a84ff)" aria-label="文档，点一下重放"><svg viewBox="0 0 24 24"><path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M9.5 12h5M9.5 15.5h5"/></svg></button>
+  <button class="ab-n" type="button" style="--x:34;--y:98;--c:var(--color-success,#2eb85c);--d:.12s" aria-label="表格，点一下重放"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M4 9.5h16M4 14.5h16M10 9.5V20"/></svg></button>
+  <button class="ab-n" type="button" style="--x:34;--y:156;--c:var(--color-warning,#ffb340);--d:.24s" aria-label="邮件，点一下重放"><svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m4.5 7 7.5 6 7.5-6"/></svg></button>
+  <button class="ab-n is-core" type="button" style="--x:160;--y:98;--c:#9c40ff;--d:.12s" aria-label="AI 核心，点一下切换流向"><svg viewBox="0 0 24 24"><path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z"/><circle cx="18.5" cy="18.5" r="1.6"/><circle cx="5.5" cy="5" r="1.2"/></svg></button>
+  <button class="ab-n is-out" type="button" style="--x:286;--y:62;--c:#9c40ff;--d:.12s" aria-label="报告，点一下重放"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 16.5V11M12 16.5V6.5M17 16.5v-4"/></svg></button>
+  <button class="ab-n is-out" type="button" style="--x:286;--y:134;--c:var(--color-danger,#ff375f);--d:.24s" aria-label="通知，点一下重放"><svg viewBox="0 0 24 24"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2h-14zM10 20.5h4"/></svg></button>
+  <span class="ab-cap"><b>AI</b> 智能汇总</span>
+</div>
+</div>
+<script data-comp>
+/* 光束连线逻辑：点两侧节点 = 从头重放一遍（光束、节点光晕都回到第 0 帧，只改 currentTime，不碰暂停状态）；点中间 AI 核心 = 切换流向再重放 */
+(() => {
+  document.querySelectorAll('.c-animated-beam').forEach((el) => {
+    const replay = () => { if (el.getAnimations) el.getAnimations({ subtree: true }).forEach((a) => { if (/^animated-beam-(in|out|src|dst|core)/.test(a.animationName || '')) a.currentTime = 0 }) }
+    const pick = (n) => { n.classList.remove('is-pick'); void n.offsetWidth; n.classList.add('is-pick') }
+    el.addEventListener('click', (e) => {
+      const n = e.target.closest('.ab-n'); if (!n) return
+      if (n.classList.contains('is-core')) el.classList.toggle('is-rev')
+      pick(n); replay()
+    })
+    el.addEventListener('animationend', (e) => { if (e.animationName === 'animated-beam-ping') e.target.classList.remove('is-pick') })
+    el.abTap = (i) => { const n = el.querySelectorAll('.ab-n')[i]; if (n) n.click() } // 给演示舞台用
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  let n = 0
+  const DEMO = {
+    settle () { el.classList.add('is-still') }, // 落定：光束停在半路，三路输入正汇向 AI 核心
+    loop (later) { // 轮流「点」节点：文档 → 邮件 → 核心（反向）→ 通知 → 表格 → 核心（回正）
+      later(() => { el.abTap([0, 2, 3, 5, 1, 3][n++ % 6]); later(() => DEMO.loop(later), 3600) }, 2600)
+    },
+    stop () { el.classList.remove('is-still') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>
+

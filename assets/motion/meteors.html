@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>流星雨</title>
+<script type="application/json" id="meta">{"id":"meteors","zh":"流星雨","en":"Meteors","cat":"bg","desc":"深空卡片里一束束带渐变尾迹的流星斜斜划过，悬停更密，点一下来一场流星爆发","desc_en":"Meteors with gradient tails streak across a deep-space card; hover for more, tap for a burst","needs":"js","play":"auto","hint":"点一下爆发","hint_en":"Tap for a burst","source":{"name":"Magic UI Meteors","url":"https://github.com/magicuidesign/magicui/blob/main/apps/www/registry/magicui/meteors.tsx","license":"MIT","author":"Magic UI"},"prompt":"流星雨氛围卡：300×176 圆角卡，夜空底色 = --color-bg 混 20% 深蓝 #1d2a6b，叠星点和 --color-primary / 紫色径向辉光。12 颗流星用种子随机摆位（缩略图稳定），沿 145° 斜向飞 420px：1px 线、尾迹 40–92px 从透明渐变到 --mt-ink（--color-primary 混 --color-text），头部白心小光点带光晕；每颗周期 3–7s，前 55% 飞行、其余隐身，负延迟让首帧就有流星。悬停再淡入 5 颗；点击或回车从右上喷出 8 颗 1s 左右的快流星并让 LIVE 徽章闪一下。中间放发布会徽章、标题、副标题，背后垫一层径向暗晕保证可读。减少动效时流星定格成静态斜线。","prompt_en":"Meteor card: 300×176 night sky (--color-bg mixed with 20% #1d2a6b, star dots, --color-primary and violet glows). 12 seeded meteors fly 420px at 145deg: 1px line, 40-92px tail fading into --mt-ink (primary mixed with text), glowing head; 3-7s cycles, flying in the first 55%, negative delays. Hover fades in 5 more; click or Enter fires 8 fast meteors and flashes the LIVE badge. Reduced motion: frozen static streaks."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.12);--color-primary:#3898ff}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 流星雨 · 改写自 Magic UI 的 Meteors（MIT，© Magic UI，https://github.com/magicuidesign/magicui/blob/main/apps/www/registry/magicui/meteors.tsx）
+   原版是 React + Tailwind，这里改成原生 JS：流星按种子随机摆位（缩略图每次一样），悬停多亮几颗，点一下喷一束。读 --color-bg / --color-surface / --color-primary / --color-text / --color-muted / --color-line / --color-danger */
+.c-meteors{--mt-ink:color-mix(in srgb,var(--color-primary,#0a84ff) 55%,var(--color-text,#141413));--mt-sky:color-mix(in srgb,var(--color-bg,#efede7) 80%,#1d2a6b);--mt-star:color-mix(in srgb,var(--color-text,#141413) 45%,transparent);position:relative;width:300px;height:176px;border-radius:18px;overflow:hidden;isolation:isolate;cursor:pointer;outline:none;font-family:var(--font-sans,system-ui);color:var(--color-text,#141413);background:radial-gradient(90% 70% at 90% -10%,color-mix(in srgb,var(--color-primary,#0a84ff) 28%,transparent),transparent 62%),radial-gradient(80% 70% at 0% 110%,color-mix(in srgb,#bf5af2 22%,transparent),transparent 60%),radial-gradient(60% 40% at 50% 120%,color-mix(in srgb,var(--color-primary,#0a84ff) 18%,transparent),transparent 70%),var(--mt-sky);box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),inset 0 1px 0 rgba(255,255,255,.16),0 16px 36px -16px rgba(12,16,48,.5);-webkit-tap-highlight-color:transparent}
+.c-meteors:focus-visible{box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 0 0 2px var(--color-primary,#0a84ff)}
+.c-meteors .mt-stars,.c-meteors .mt-sky,.c-meteors .mt-more{position:absolute;inset:0;pointer-events:none}
+.c-meteors .mt-stars{background-image:radial-gradient(circle at 18px 24px,var(--mt-star) 0 .7px,transparent 1.2px),radial-gradient(circle at 74px 66px,var(--mt-star) 0 .6px,transparent 1.1px),radial-gradient(circle at 121px 18px,var(--mt-star) 0 .9px,transparent 1.5px),radial-gradient(circle at 46px 98px,var(--mt-star) 0 .6px,transparent 1.1px),radial-gradient(circle at 138px 86px,var(--mt-star) 0 .7px,transparent 1.2px);background-size:150px 112px;animation:meteors-twinkle 3.6s ease-in-out infinite alternate}
+.c-meteors .mt-more{opacity:0;transition:opacity .6s ease}
+.c-meteors:hover .mt-more,.c-meteors.is-dense .mt-more{opacity:1}
+.c-meteors .mt-m{position:absolute;width:var(--mt-len,60px);height:1px;border-radius:1px;transform-origin:0 50%;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--mt-ink) 45%,transparent) 65%,var(--mt-ink));opacity:0;transform:rotate(145deg);animation:meteors-fall var(--mt-dur,4s) linear var(--mt-dl,0s) infinite;will-change:transform,opacity}
+.c-meteors .mt-m::after{content:"";position:absolute;right:-1.5px;top:50%;width:3px;height:3px;margin-top:-1.5px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,#fff 65%,var(--mt-ink)) 0 35%,var(--mt-ink) 80%);box-shadow:0 0 7px 1.5px color-mix(in srgb,var(--mt-ink) 55%,transparent)}
+.c-meteors .mt-m.is-burst{height:1.5px;animation:meteors-dash var(--mt-dur,1.2s) cubic-bezier(.3,.2,.6,1) var(--mt-dl,0s) 1 both}
+.c-meteors .mt-m.is-burst::after{width:4px;height:4px;margin-top:-2px;right:-2px}
+.c-meteors .mt-in{position:absolute;inset:0;z-index:2;display:grid;place-content:center;justify-items:center;gap:6px;text-align:center;pointer-events:none}
+.c-meteors .mt-in::before{content:"";position:absolute;left:50%;top:50%;width:250px;height:120px;transform:translate(-50%,-50%);z-index:-1;background:radial-gradient(closest-side,color-mix(in srgb,var(--mt-sky) 85%,transparent),transparent)}
+.c-meteors .mt-badge{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 10px;border-radius:99px;font-size:10.5px;font-weight:600;letter-spacing:.04em;background:color-mix(in srgb,var(--color-surface,#fff) 62%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 4px 12px -6px rgba(0,0,0,.3)}
+.c-meteors .mt-badge i{width:6px;height:6px;border-radius:50%;background:var(--color-danger,#ff375f);box-shadow:0 0 0 3px color-mix(in srgb,var(--color-danger,#ff375f) 22%,transparent);animation:meteors-live 1.6s ease-in-out infinite}
+.c-meteors .mt-title{font-size:20px;font-weight:700;letter-spacing:-.01em;line-height:1.2}
+.c-meteors .mt-sub{font-size:11.5px;color:var(--color-muted,#76756f)}
+.c-meteors.is-flash .mt-badge{animation:meteors-flash .9s cubic-bezier(.3,1.4,.5,1)}
+.c-meteors.is-still .mt-m{animation:none;opacity:var(--mt-o,1);transform:rotate(145deg) translateX(var(--mt-rest,120px))}
+@keyframes meteors-fall{0%{opacity:0;transform:rotate(145deg) translateX(0)}5%,42%{opacity:var(--mt-o,1)}55%,100%{opacity:0;transform:rotate(145deg) translateX(var(--mt-run,420px))}}
+@keyframes meteors-dash{0%{opacity:0;transform:rotate(145deg) translateX(0)}10%,70%{opacity:1}100%{opacity:0;transform:rotate(145deg) translateX(var(--mt-run,420px))}}
+@keyframes meteors-twinkle{from{opacity:.55}to{opacity:1}}
+@keyframes meteors-live{50%{box-shadow:0 0 0 5px transparent}}
+@keyframes meteors-flash{40%{transform:scale(1.08);box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 0 0 6px color-mix(in srgb,var(--color-primary,#0a84ff) 22%,transparent),0 6px 20px -4px color-mix(in srgb,var(--color-primary,#0a84ff) 60%,transparent)}}
+@media (prefers-reduced-motion:reduce){.c-meteors *,.c-meteors *::after{animation:none!important;transition:none!important}.c-meteors .mt-m{opacity:var(--mt-o,1);transform:rotate(145deg) translateX(var(--mt-rest,120px))}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-meteors" data-comp="meteors" tabindex="0" role="button" aria-label="Aurora 2.0 发布会，点一下来一场流星爆发">
+  <div class="mt-stars"></div>
+  <div class="mt-sky"></div>
+  <div class="mt-more"></div>
+  <div class="mt-in">
+    <span class="mt-badge"><i></i>LIVE · 今晚 20:00</span>
+    <b class="mt-title">Aurora 2.0 发布会</b>
+    <span class="mt-sub">新功能像流星一样，一次全部点亮</span>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 流星雨逻辑：开场按种子摆 12 颗常驻流星 + 5 颗悬停才亮的；点一下（或回车 / 空格）从右上喷 8 颗快流星，飞完自己删掉 */
+(() => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.querySelectorAll('.c-meteors').forEach((el) => {
+    const sky = el.querySelector('.mt-sky'); const more = el.querySelector('.mt-more')
+    let seed = 20261206
+    const seeded = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    const rnd = (a, b, r) => a + (r || Math.random)() * (b - a)
+    const add = (box, burst, r) => {
+      const m = document.createElement('i'); m.className = burst ? 'mt-m is-burst' : 'mt-m'
+      const dur = burst ? rnd(0.9, 1.4) : rnd(3, 7, r)
+      const v = { '--mt-len': rnd(burst ? 70 : 40, burst ? 110 : 92, r).toFixed(0) + 'px', '--mt-dur': dur.toFixed(2) + 's', '--mt-dl': (burst ? rnd(0, 0.45) : -rnd(0, dur, r)).toFixed(2) + 's', '--mt-o': rnd(0.5, 1, r).toFixed(2), '--mt-rest': rnd(50, 210, r).toFixed(0) + 'px' }
+      for (const k in v) m.style.setProperty(k, v[k])
+      m.style.left = rnd(burst ? 55 : 33, burst ? 118 : 125, r).toFixed(1) + '%'; m.style.top = rnd(burst ? -40 : -50, burst ? 20 : 70, r).toFixed(0) + 'px'
+      box.append(m); return m
+    }
+    for (let i = 0; i !== 12; i++) add(sky, false, seeded)
+    for (let i = 0; i !== 5; i++) add(more, false, seeded)
+    const burst = () => {
+      el.classList.remove('is-flash'); void el.offsetWidth; el.classList.add('is-flash')
+      if (reduced) return
+      for (let i = 0; i !== 8; i++) add(sky, true).addEventListener('animationend', (e) => e.currentTarget.remove())
+    }
+    el.addEventListener('click', burst)
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); burst() } })
+    el.addEventListener('animationend', (e) => { if (e.target.classList.contains('mt-badge')) el.classList.remove('is-flash') })
+    el.mtBurst = burst // 给演示舞台用
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.classList.add('is-still') }, // 落定：流星定格成斜线，像一张长曝光照片
+    loop (later) { // 先变密 → 喷一束 → 恢复常态 → 歇一会
+      el.classList.add('is-dense')
+      later(() => { el.mtBurst(); later(() => { el.classList.remove('is-dense'); later(() => DEMO.loop(later), 2400) }, 2200) }, 1200)
+    },
+    stop () { el.classList.remove('is-still', 'is-dense') },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>
+

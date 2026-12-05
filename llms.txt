@@ -21,7 +21,7 @@
 
 - 112 templates across 12 design kinds (web, app, WeChat mini program, tablet, desktop, poster, slides, email, resume, forms & certificates, dashboard, embedded HMI), including 6 embedded HMI benchmark sets and 6 Home Assistant dashboards (wall hub, energy & battery, mobile companion, 86-box panel, floorplan, homelab & NAS monitor)
 - 50 style cards across 5 mood groups (Minimal, Tactile, Trendy, Business, Eastern) with live try-on (all 50 ship in the offline seed; 20 core styles are built into `pick_style`), plus 5 LVGL-safe embedded HMI styles built into the plugin for `pick_style`
-- 132 live interactive UI components (App screens, mini programs/e-commerce, web blocks, charts, micro-interactions, and 10 embedded HMI widgets), all shipped offline with the plugin
+- 157 live interactive UI components (App screens, mini programs/e-commerce, web blocks, charts, backgrounds, micro-interactions, and 10 embedded HMI widgets), all shipped offline with the plugin
 - 1,506 curated monochrome SVG icons (Tabler & Phosphor, MIT; 110 offline built-in + the `dsh-design-icons` on-demand pack, every file SHA-256 verified; exported for LVGL as A8 alpha arrays and for QML as PNG)
 - 5 design guidelines (create, visually edit, duplicate & delete; extract from a site or project, or install from the library), 64 AI placeholder images (`dsh-design-photos`), 18 free commercial fonts (SIL OFL 1.1, `dsh-design-fonts`)
 - 14 core design formats (web, app, miniprogram, tablet, desktop, embedded, poster, slides, email, resume, document, bigscreen, diagram, dshplugin) plus custom `framed` shells saved in the frame library

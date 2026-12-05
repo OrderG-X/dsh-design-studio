@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>方向页签</title>
+<script type="application/json" id="meta">{"id":"direction-tabs","zh":"方向页签","en":"Direction Tabs","cat":"nav","desc":"胶囊气泡弹性跟随选中页签，面板按切换方向左右滑入并自适应高度","desc_en":"A springy bubble follows the active tab while panels slide in from the travel direction and the height adapts","needs":"js","play":"press","hint":"切换页签","hint_en":"Switch tabs","source":{"name":"Cult UI Direction Aware Tabs","url":"https://github.com/nolly-studio/cult-ui/blob/main/apps/www/registry/default/ui/direction-aware-tabs.tsx","license":"MIT","author":"Jordan Gilliam"},"prompt":"方向页签：卡片顶部三段胶囊页签（账户/通知/安全），--color-text 色气泡以 0.55s cubic-bezier(.3,1.4,.5,1) 弹性滑到选中项，选中文字反白。下方面板按切换方向进出：往右切新面板从右侧 64px 带 4px 模糊滑入、旧面板向左滑出，往左切则相反；容器高度 0.42s 平滑过渡到新面板高度。读 --color-surface / --color-text / --color-muted / --color-success，减少动效时直接切换。","prompt_en":"Direction-aware tabs: a three-segment pill bar where a --color-text bubble springs to the active tab (0.55s cubic-bezier(.3,1.4,.5,1)) and the label inverts. Panels slide by direction: moving right, the new panel enters from 64px right with a 4px blur while the old exits left; moving left mirrors it. The container height eases over 0.42s to fit the new panel. Reads --color-surface / --color-text / --color-muted; reduced motion switches instantly."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#30b35a;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1);--color-success:#32c75a}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+[hidden]{display:none!important}
+</style>
+<style data-comp>
+/* 方向页签 · 改写自 Cult UI 的 Direction Aware Tabs（MIT，© Jordan Gilliam，https://github.com/nolly-studio/cult-ui/blob/main/apps/www/registry/default/ui/direction-aware-tabs.tsx）
+   原版 framer-motion：layoutId 气泡弹性跟随 + 面板按方向 ±x 带模糊进出 + useMeasure 自适应高度；这里原生 JS 重写 */
+.c-direction-tabs{width:280px;padding:8px;box-sizing:border-box;border-radius:18px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 14px 32px -14px rgba(0,0,0,.35);font-family:var(--font-sans,system-ui);color:var(--color-text,#141413)}
+.c-direction-tabs .dt-bar{position:relative;display:flex;padding:3px;border-radius:99px;background:color-mix(in srgb,var(--color-text,#141413) 6%,transparent)}
+.c-direction-tabs .dt-bub{position:absolute;left:0;top:3px;bottom:3px;width:0;border-radius:99px;background:var(--color-text,#141413);box-shadow:0 4px 12px -4px rgba(0,0,0,.4);transition:transform .55s cubic-bezier(.3,1.4,.5,1),width .55s cubic-bezier(.3,1.4,.5,1)}
+.c-direction-tabs .dt-bub.snap{transition:none}
+.c-direction-tabs .dt-tab{position:relative;flex:1;height:28px;display:flex;align-items:center;justify-content:center;gap:5px;border:0;border-radius:99px;background:none;font:600 12px/1 var(--font-sans,system-ui);color:var(--color-muted,#76756f);cursor:pointer;transition:color .3s;-webkit-tap-highlight-color:transparent}
+.c-direction-tabs .dt-tab svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.c-direction-tabs .dt-tab:hover{color:var(--color-text,#141413)}
+.c-direction-tabs .dt-tab.on{color:var(--color-surface,#fff)}
+.c-direction-tabs .dt-tab:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+.c-direction-tabs .dt-view{position:relative;overflow:hidden;transition:height .42s cubic-bezier(.2,.8,.2,1)}
+.c-direction-tabs .dt-pane{padding:10px 6px 4px}
+.c-direction-tabs .dt-pane.in{animation:direction-tabs-in .45s cubic-bezier(.2,.85,.25,1.04) both}
+.c-direction-tabs .dt-pane.out{position:absolute;left:0;right:0;top:0;animation:direction-tabs-out .32s cubic-bezier(.4,0,.7,.5) both}
+@keyframes direction-tabs-in{from{opacity:0;transform:translateX(calc(var(--d,1) * 64px));filter:blur(4px)}to{opacity:1;transform:none;filter:blur(0)}}
+@keyframes direction-tabs-out{to{opacity:0;transform:translateX(calc(var(--d,1) * -64px));filter:blur(4px)}}
+.c-direction-tabs .dt-me{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.c-direction-tabs .dt-av{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:700;color:#fff;background:linear-gradient(140deg,#ff9f0a,#ff375f)}
+.c-direction-tabs .dt-me div{flex:1;min-width:0}
+.c-direction-tabs .dt-pane b{display:block;font-size:12.5px;font-weight:650}
+.c-direction-tabs .dt-pane small{display:block;margin-top:2px;font-size:10.5px;color:var(--color-muted,#76756f)}
+.c-direction-tabs .dt-pane em{font-style:normal;font-size:8.5px;font-weight:800;letter-spacing:.06em;padding:1px 5px;margin-left:4px;border-radius:4px;color:var(--color-primary,#0a84ff);background:color-mix(in srgb,var(--color-primary,#0a84ff) 14%,transparent);vertical-align:2px}
+.c-direction-tabs .dt-mini{height:24px;padding:0 10px;border:0;border-radius:99px;font:600 11px/1 var(--font-sans,system-ui);color:var(--color-text,#141413);background:color-mix(in srgb,var(--color-text,#141413) 7%,transparent);cursor:pointer}
+.c-direction-tabs .dt-kv{display:flex;justify-content:space-between;align-items:center;height:25px;border-top:.5px solid var(--color-line,rgba(0,0,0,.1));font-size:11px}
+.c-direction-tabs .dt-kv span{color:var(--color-muted,#76756f)}
+.c-direction-tabs .dt-pane .dt-kv b{font-size:11px;font-weight:600}
+.c-direction-tabs .dt-row{display:flex;align-items:center;justify-content:space-between;gap:10px;height:34px}
+.c-direction-tabs .dt-row+.dt-row{border-top:.5px solid var(--color-line,rgba(0,0,0,.1))}
+.c-direction-tabs .dt-pane .dt-row b{font-size:12px}
+.c-direction-tabs .dt-pane .dt-row small{margin-top:1px;font-size:10px}
+.c-direction-tabs .dt-sw{flex:none;position:relative;width:32px;height:19px;padding:0;border:0;border-radius:99px;background:color-mix(in srgb,var(--color-text,#141413) 16%,transparent);cursor:pointer;transition:background-color .25s}
+.c-direction-tabs .dt-sw::after{content:"";position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .3s cubic-bezier(.34,1.5,.5,1)}
+.c-direction-tabs .dt-sw.on{background:var(--color-success,#30b35a)}
+.c-direction-tabs .dt-sw.on::after{transform:translateX(13px)}
+.c-direction-tabs .dt-sw:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px}
+.c-direction-tabs .dt-safe{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,var(--color-success,#30b35a) 11%,transparent)}
+.c-direction-tabs .dt-shield{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--color-success,#30b35a);color:#fff}
+.c-direction-tabs .dt-shield svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){.c-direction-tabs *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-direction-tabs" data-comp="direction-tabs">
+  <div class="dt-bar" role="tablist" aria-label="账号设置">
+    <span class="dt-bub" aria-hidden="true"></span>
+    <button type="button" role="tab" class="dt-tab on" aria-selected="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c1-3.8 3.6-5.6 7-5.6s6 1.8 7 5.6"/></svg>账户</button>
+    <button type="button" role="tab" class="dt-tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4"/></svg>通知</button>
+    <button type="button" role="tab" class="dt-tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6z"/></svg>安全</button>
+  </div>
+  <div class="dt-view">
+    <section class="dt-pane" role="tabpanel" aria-label="账户">
+      <div class="dt-me"><span class="dt-av">林</span><div><b>林夏<em>PRO</em></b><small>linxia@studio.cn</small></div><button type="button" class="dt-mini">编辑</button></div>
+      <div class="dt-kv"><span>个人主页</span><b>studio.cn/linxia</b></div>
+      <div class="dt-kv"><span>所在时区</span><b>北京时间 UTC+8</b></div>
+    </section>
+    <section class="dt-pane" role="tabpanel" aria-label="通知" hidden>
+      <div class="dt-row"><span><b>评论与提及</b><small>有人 @ 你时立即提醒</small></span><button type="button" class="dt-sw on" role="switch" aria-checked="true" aria-label="评论与提及"></button></div>
+      <div class="dt-row"><span><b>每周摘要</b><small>周一早上发送到邮箱</small></span><button type="button" class="dt-sw" role="switch" aria-checked="false" aria-label="每周摘要"></button></div>
+      <div class="dt-row"><span><b>新品动态</b><small>功能上新第一时间知道</small></span><button type="button" class="dt-sw on" role="switch" aria-checked="true" aria-label="新品动态"></button></div>
+    </section>
+    <section class="dt-pane" role="tabpanel" aria-label="安全" hidden>
+      <div class="dt-safe"><span class="dt-shield"><svg viewBox="0 0 24 24"><path d="M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg></span><div><b>两步验证已开启</b><small>上次登录 · 今天 09:24 · 上海</small></div></div>
+    </section>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 方向页签：go(n) 气泡弹到新页签；新面板按方向（--d = ±1）滑入、旧面板反向滑出；容器高度从旧面板过渡到新面板 */
+(() => {
+  document.querySelectorAll('.c-direction-tabs').forEach((el) => {
+    const tabs = [...el.querySelectorAll('.dt-tab')], panes = [...el.querySelectorAll('.dt-pane')], bub = el.querySelector('.dt-bub'), view = el.querySelector('.dt-view')
+    let cur = 0
+    const bubTo = (t) => { bub.style.width = t.offsetWidth + 'px'; bub.style.transform = `translateX(${t.offsetLeft}px)` }
+    const go = (n, instant) => {
+      n = Math.max(0, Math.min(tabs.length - 1, n))
+      if (n === cur && !instant) return
+      const old = panes[cur], nw = panes[n]
+      view.style.setProperty('--d', n > cur ? 1 : -1)
+      tabs.forEach((t, i) => { t.classList.toggle('on', i === n); t.setAttribute('aria-selected', String(i === n)); t.tabIndex = i === n ? 0 : -1 })
+      bubTo(tabs[n])
+      const skip = instant || matchMedia('(prefers-reduced-motion: reduce)').matches
+      view.style.height = view.offsetHeight + 'px'
+      panes.forEach((p) => { p.classList.remove('in', 'out'); p.hidden = p !== nw && (skip || p !== old) })
+      if (!skip && old !== nw) { old.classList.add('out'); nw.classList.add('in') }
+      void view.offsetHeight
+      view.style.height = nw.offsetHeight + 'px'
+      cur = n
+    }
+    view.addEventListener('animationend', (e) => {
+      const p = e.target; if (!p.classList.contains('dt-pane')) return
+      if (p.classList.contains('out')) { p.classList.remove('out'); p.hidden = true } else p.classList.remove('in')
+    })
+    tabs.forEach((t, i) => t.addEventListener('click', () => go(i)))
+    el.querySelector('.dt-bar').addEventListener('keydown', (e) => {
+      const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return
+      e.preventDefault(); go(cur + d); tabs[cur].focus()
+    })
+    el.querySelectorAll('.dt-sw').forEach((s) => s.addEventListener('click', () => { const on = !s.classList.contains('on'); s.classList.toggle('on', on); s.setAttribute('aria-checked', String(on)) }))
+    bub.classList.add('snap'); bubTo(tabs[0]); void bub.offsetWidth; bub.classList.remove('snap')
+    el.dtGo = go
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.dtGo(1, true) }, // 落定在「通知」
+    loop (later) {
+      later(() => el.dtGo(1), 500)
+      later(() => el.dtGo(2), 1800)
+      later(() => el.dtGo(1), 3100)
+      later(() => el.dtGo(0), 4400)
+      later(() => DEMO.loop(later), 5400)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

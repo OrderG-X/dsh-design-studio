@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>闪烁网格</title>
+<script type="application/json" id="meta">{"id":"flickering-grid","zh":"闪烁网格","en":"Flickering Grid","cat":"bg","desc":"满屏小方格随机明暗闪烁，鼠标划过的地方格子温柔亮起，前景浮着一张指标卡","desc_en":"A field of tiny squares flickers at random; squares near the pointer gently brighten behind a metric card","needs":"js","play":"hover","hint":"划过看看","hint_en":"Hover around","source":{"name":"Magic UI Flickering Grid","url":"https://github.com/magicuidesign/magicui/blob/main/apps/www/registry/magicui/flickering-grid.tsx","license":"MIT","author":"Magic UI"},"prompt":"闪烁网格背景：300×180 圆角面板，Canvas 铺 3px 小方格（中心距 7.5px，按 devicePixelRatio 绘制），颜色从 --color-primary 解析成 rgb。每格每秒有 32% 机会换成 0–0.3 的随机透明度，形成柔和明暗闪烁；指针 66px 内的格子按 (1-d/R)^1.5 额外提亮，用指数缓动跟随，离开后慢慢暗回去。边缘用径向 mask 渐隐。前景浮一张毛玻璃指标卡（实时在线人数、涨幅、小折线）。切换深浅主题时重取颜色，舞台暂停时停止刷新。减少动效时只画一次静态网格，指针提亮直接到位。","prompt_en":"Flickering grid: a 300×180 panel with a canvas of 3px squares (7.5px pitch, DPR aware) tinted from --color-primary. Each square has a 32%/s chance to take a random 0-0.3 alpha; squares within 66px of the pointer brighten by (1-d/R)^1.5 with eased follow and fade back on leave. A radial mask fades the edges; a frosted metric card floats on top. Re-tints on theme change. Reduced motion: static grid, instant glow."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#2eb85c;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.12);--color-primary:#3898ff}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+#ghost{position:fixed;left:0;top:0;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(0,0,0,.12),0 2px 8px rgba(0,0,0,.25);opacity:0;transition:opacity .3s;pointer-events:none;z-index:9}
+</style>
+<style data-comp>
+/* 闪烁网格 · 改写自 Magic UI 的 Flickering Grid（MIT，© Magic UI，https://github.com/magicuidesign/magicui/blob/main/apps/www/registry/magicui/flickering-grid.tsx）
+   原版是 React + Canvas，这里改成原生：格子随机明暗闪烁，指针附近的格子缓缓提亮。颜色读 --color-primary（主题切换会重取），面板读 --color-surface / --color-bg / --color-line / --color-text / --color-muted / --color-success */
+.c-flickering-grid{position:relative;width:300px;height:180px;border-radius:18px;overflow:hidden;isolation:isolate;font-family:var(--font-sans,system-ui);color:var(--color-text,#141413);background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--color-primary,#0a84ff) 8%,transparent),transparent 70%),color-mix(in srgb,var(--color-surface,#fff) 68%,var(--color-bg,#efede7));box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 14px 32px -16px rgba(0,0,0,.35)}
+.c-flickering-grid .fg-cv{position:absolute;inset:0;width:100%;height:100%;-webkit-mask:radial-gradient(130% 120% at 50% 50%,#000 35%,transparent 92%);mask:radial-gradient(130% 120% at 50% 50%,#000 35%,transparent 92%)}
+.c-flickering-grid .fg-probe{position:absolute;width:0;height:0;color:var(--color-primary,#0a84ff)}
+.c-flickering-grid .fg-card{position:absolute;left:50%;top:50%;width:176px;padding:12px 14px 10px;box-sizing:border-box;transform:translate(-50%,-50%);border-radius:14px;background:color-mix(in srgb,var(--color-surface,#fff) 76%,transparent);-webkit-backdrop-filter:blur(10px) saturate(1.4);backdrop-filter:blur(10px) saturate(1.4);box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),inset 0 1px 0 rgba(255,255,255,.22),0 10px 28px -12px rgba(0,0,0,.35);pointer-events:none}
+.c-flickering-grid .fg-top{display:flex;justify-content:space-between;align-items:center;font-size:10px;color:var(--color-muted,#76756f)}
+.c-flickering-grid .fg-live{display:inline-flex;align-items:center;gap:5px;font-weight:600;color:var(--color-success,#2eb85c)}
+.c-flickering-grid .fg-live i{width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 20%,transparent);animation:flickering-grid-live 1.8s ease-in-out infinite}
+.c-flickering-grid .fg-k{margin-top:8px;font-size:11px;color:var(--color-muted,#76756f)}
+.c-flickering-grid .fg-v{display:flex;align-items:baseline;gap:7px;margin-top:2px}
+.c-flickering-grid .fg-v b{font-size:24px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.c-flickering-grid .fg-v em{font-style:normal;font-size:10.5px;font-weight:600;padding:1px 5px;border-radius:5px;color:var(--color-success,#2eb85c);background:color-mix(in srgb,var(--color-success,#2eb85c) 14%,transparent)}
+.c-flickering-grid .fg-spark{display:block;width:100%;height:22px;margin-top:6px;color:var(--color-primary,#0a84ff)}
+@keyframes flickering-grid-live{50%{opacity:.4}}
+@media (prefers-reduced-motion:reduce){.c-flickering-grid .fg-live i{animation:none}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-flickering-grid" data-comp="flickering-grid">
+  <canvas class="fg-cv" aria-hidden="true"></canvas><i class="fg-probe"></i>
+  <div class="fg-card">
+    <div class="fg-top"><span class="fg-live"><i></i>实时</span><span>近 7 天</span></div>
+    <div class="fg-k">在线用户</div>
+    <div class="fg-v"><b>12,480</b><em>↑ 8.2%</em></div>
+    <svg class="fg-spark" viewBox="0 0 148 22" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fg-a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".28"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path d="M0 17L14 15 28 16 42 11 56 13 70 9 84 10 98 6 112 8 126 4 148 3V22H0z" fill="url(#fg-a)"/><path d="M0 17L14 15 28 16 42 11 56 13 70 9 84 10 98 6 112 8 126 4 148 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+  </div>
+</div>
+</div>
+<div id="ghost"></div>
+<script data-comp>
+/* 闪烁网格逻辑：Canvas 画 3px 小方格；每格每秒有 32% 机会换一个 0–0.3 的亮度；指针 66px 内按距离提亮，指数缓动跟上，离开慢慢暗回去 */
+(() => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const root = document.documentElement
+  document.querySelectorAll('.c-flickering-grid').forEach((el) => {
+    const cv = el.querySelector('.fg-cv'); const ctx = cv.getContext('2d'); const probe = el.querySelector('.fg-probe')
+    const SQ = 3, CELL = 7.5, MAX = 0.3, CHANCE = 0.32, R = 66
+    const W = el.offsetWidth, H = el.offsetHeight, dpr = Math.min(2, devicePixelRatio || 1)
+    const cols = Math.floor(W / CELL), rows = Math.floor(H / CELL), N = cols * rows
+    const ox = (W - (cols - 1) * CELL - SQ) / 2, oy = (H - (rows - 1) * CELL - SQ) / 2
+    const base = new Float32Array(N).map(() => Math.random() * MAX), hot = new Float32Array(N)
+    let rgb = '10,132,255', px = -999, py = -999, last = 0, raf = 0
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr)
+    const draw = () => {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H)
+      for (let i = 0; i !== N; i++) {
+        const a = Math.min(0.95, base[i] + hot[i] * 0.85)
+        if (a > 0.01) { ctx.fillStyle = `rgba(${rgb},${a.toFixed(3)})`; ctx.fillRect(ox + (i % cols) * CELL, oy + Math.floor(i / cols) * CELL, SQ, SQ) }
+      }
+    }
+    const heat = (k) => { // k：这一帧追上目标的比例（1 = 立刻到位）
+      for (let i = 0; i !== N; i++) {
+        const d = Math.hypot(ox + (i % cols) * CELL + SQ / 2 - px, oy + Math.floor(i / cols) * CELL + SQ / 2 - py)
+        hot[i] += ((d > R ? 0 : (1 - d / R) ** 1.5) - hot[i]) * k
+      }
+    }
+    const tint = () => { const m = getComputedStyle(probe).color.match(/[\d.]+/g); if (m) rgb = m.slice(0, 3).join(','); draw() }
+    const stopLoop = () => { if (raf) { cancelAnimationFrame(raf); raf = 0 }; last = 0 }
+    const tick = (t) => {
+      if (root.classList.contains('paused')) { raf = 0; last = 0; return }
+      const dt = Math.min(0.05, (t - (last || t)) / 1000); last = t
+      const p = CHANCE * dt
+      for (let i = 0; i !== N; i++) if (Math.random() < p) base[i] = Math.random() * MAX
+      heat(Math.min(1, dt * 8)); draw()
+      raf = requestAnimationFrame(tick)
+    }
+    const syncLoop = () => { if (reduced || root.classList.contains('paused')) stopLoop(); else if (!raf) raf = requestAnimationFrame(tick) }
+    const aim = (x, y) => { px = x; py = y; if (reduced || !raf) { heat(1); draw() } }
+    el.addEventListener('pointermove', (e) => { const r = el.getBoundingClientRect(); aim((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H) })
+    el.addEventListener('pointerleave', () => aim(-999, -999))
+    el.fgAim = aim // 给演示舞台用：组件内坐标（px），-999 = 没有指针
+    new MutationObserver((ms) => {
+      if (ms.some((m) => m.attributeName === 'data-theme')) tint()
+      if (ms.some((m) => m.attributeName === 'class')) syncLoop()
+    }).observe(root, { attributes: true, attributeFilter: ['data-theme', 'class'] })
+    tint(); syncLoop()
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const ghost = document.getElementById('ghost'); let raf = 0
+  const show = (x, y) => { const r = el.getBoundingClientRect(), k = r.width / el.offsetWidth; ghost.style.transform = `translate(${r.left + x * k}px,${r.top + y * k}px)`; ghost.style.opacity = '1'; el.fgAim(x, y) }
+  const DEMO = {
+    settle () { el.fgAim(236, 42) }, // 落定：右上角一团格子被点亮
+    loop (later) { // 隐形手指沿一条柔和的 8 字划过面板 5 秒，然后离开歇一会
+      const t0 = performance.now()
+      const f = (t) => {
+        const k = (t - t0) / 5000
+        if (k >= 1) { DEMO.stop(); later(() => DEMO.loop(later), 1600); return }
+        const a = k * Math.PI * 2; show(150 + Math.sin(a + 0.4) * 118, 90 + Math.sin(a * 2) * 58); raf = requestAnimationFrame(f)
+      }
+      raf = requestAnimationFrame(f)
+    },
+    stop () { cancelAnimationFrame(raf); raf = 0; ghost.style.opacity = '0'; el.fgAim(-999, -999) },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>
+

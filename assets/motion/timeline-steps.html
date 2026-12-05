@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>步骤时间线</title>
+<script type="application/json" id="meta">{"id":"timeline-steps","zh":"步骤时间线","en":"Timeline Steps","cat":"web","desc":"节点时间线：已完成打勾、当前呼吸光环、待开始置灰，点步骤连线平滑推进","desc_en":"Step timeline with checked, pulsing current and pending nodes; clicking a step smoothly advances the line","needs":"js","play":"press","hint":"点任一步骤","hint_en":"Click a step","source":{"name":"Origin UI comp-530","url":"https://github.com/origin-space/originui/blob/main/apps/origin/registry/default/components/comp-530.tsx","license":"MIT","author":"Origin UI"},"prompt":"步骤时间线：横向四个节点（需求确认/设计评审/开发联调/上线发布）。已完成节点填 --color-primary 并描出白色对勾，当前节点主色描边+中心圆点+呼吸光环，待开始为灰描边数字。点任意步骤，连线以 scaleX 平滑推进（时长 0.35s + 每跨一步 0.25s），沿途节点按连线到达的时刻依次点亮，回退时反向熄灭；下方详情卡淡入切换说明。方向键也能前后切。读 --color-surface / --color-text / --color-muted / --color-primary，减少动效时直接切换。","prompt_en":"Timeline steps: four horizontal nodes. Done nodes fill with --color-primary and draw a white check; the current node gets a primary ring, center dot and pulsing halo; pending nodes are gray outlines with numbers. Clicking any step advances the connector via scaleX (0.35s plus 0.25s per step) and lights each node as the line reaches it, reversing when going back; a detail card below crossfades. Arrow keys work too. Reads --color-surface / --color-text / --color-primary."}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--color-success:#30b35a;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1);--color-success:#32c75a}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+[hidden]{display:none!important}
+</style>
+<style data-comp>
+/* 步骤时间线 · 改写自 Origin UI comp-530 横向时间线（MIT，© Origin UI，https://github.com/origin-space/originui/blob/main/apps/origin/registry/default/components/comp-530.tsx）
+   原版是已完成 / 当前 / 待开始三种节点 + 连线的静态时间线；这里原生 JS：点任意步骤，连线平滑推进、节点依次点亮，当前节点呼吸光环 */
+.c-timeline-steps{width:306px;padding:13px 12px 12px;box-sizing:border-box;border-radius:18px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 16px 34px -16px rgba(0,0,0,.4);font-family:var(--font-sans,system-ui);color:var(--color-text,#141413)}
+.c-timeline-steps.snap *{transition:none!important}
+.c-timeline-steps .tl-head{display:flex;justify-content:space-between;align-items:center;padding:0 2px}
+.c-timeline-steps .tl-head b{display:block;font-size:13px;font-weight:650}
+.c-timeline-steps .tl-head small{display:block;margin-top:2px;font-size:10px;color:var(--color-muted,#76756f)}
+.c-timeline-steps .tl-badge{height:22px;padding:0 9px;display:flex;align-items:center;gap:3px;border-radius:99px;font-size:10.5px;font-weight:600;color:var(--color-primary,#0a84ff);background:color-mix(in srgb,var(--color-primary,#0a84ff) 12%,transparent)}
+.c-timeline-steps .tl-head .tl-badge b{display:inline;font-size:11px;font-weight:750;font-variant-numeric:tabular-nums}
+.c-timeline-steps .tl-wrap{position:relative;margin-top:13px}
+.c-timeline-steps .tl-line{position:absolute;left:12.5%;right:12.5%;top:11px;height:2px;border-radius:2px;background:color-mix(in srgb,var(--color-text,#141413) 12%,transparent)}
+.c-timeline-steps .tl-line i{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,var(--color-primary,#0a84ff),color-mix(in srgb,var(--color-primary,#0a84ff) 55%,#bf5af2));transform-origin:0 50%;transform:scaleX(var(--prog,0));transition:transform var(--dur,.6s) cubic-bezier(.4,.1,.3,1)}
+.c-timeline-steps .tl-steps{position:relative;display:grid;grid-template-columns:repeat(4,1fr);margin:0;padding:0;list-style:none}
+.c-timeline-steps .tl-step{width:100%;display:flex;flex-direction:column;align-items:center;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
+.c-timeline-steps .tl-node{position:relative;width:24px;height:24px;box-sizing:border-box;border-radius:50%;display:grid;place-items:center;background:var(--color-surface,#fff);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--color-text,#141413) 22%,transparent);transition:background-color .3s var(--dl,0s),box-shadow .3s var(--dl,0s),transform .25s cubic-bezier(.34,1.6,.5,1)}
+.c-timeline-steps .tl-node>*,.c-timeline-steps .tl-node::before{grid-area:1/1}
+.c-timeline-steps .tl-node::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--color-primary,#0a84ff);transform:scale(0);transition:transform .35s cubic-bezier(.34,1.6,.5,1) var(--dl,0s)}
+.c-timeline-steps .tl-node em{font-style:normal;font-size:10px;font-weight:700;color:var(--color-muted,#76756f);transition:opacity .2s var(--dl,0s)}
+.c-timeline-steps .tl-ck{width:14px;height:14px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:14;stroke-dashoffset:14;transition:stroke-dashoffset .3s var(--dl,0s)}
+.c-timeline-steps .tl-step b{margin-top:7px;font-size:11px;font-weight:600;color:var(--color-muted,#76756f);white-space:nowrap;transition:color .3s var(--dl,0s)}
+.c-timeline-steps .tl-step small{margin-top:2px;font-size:9.5px;color:var(--color-muted,#76756f);opacity:.85;font-variant-numeric:tabular-nums}
+.c-timeline-steps .tl-step:hover .tl-node{transform:scale(1.1)}
+.c-timeline-steps .tl-step:focus-visible .tl-node{outline:2px solid var(--color-primary,#0a84ff);outline-offset:3px}
+.c-timeline-steps .tl-step.done .tl-node{background:var(--color-primary,#0a84ff);box-shadow:none}
+.c-timeline-steps .tl-step.done .tl-node em,.c-timeline-steps .tl-step.cur .tl-node em{opacity:0}
+.c-timeline-steps .tl-step.done .tl-ck{stroke-dashoffset:0;transition-delay:calc(var(--dl,0s) + .12s)}
+.c-timeline-steps .tl-step.done b{color:var(--color-text,#141413)}
+.c-timeline-steps .tl-step.cur .tl-node{box-shadow:inset 0 0 0 2px var(--color-primary,#0a84ff)}
+.c-timeline-steps .tl-step.cur .tl-node::before{transform:scale(1)}
+.c-timeline-steps .tl-step.cur .tl-node::after{content:"";position:absolute;inset:0;border-radius:50%;animation:timeline-steps-pulse 1.8s cubic-bezier(.2,.6,.4,1) var(--dl,0s) infinite}
+.c-timeline-steps .tl-step.cur b{color:var(--color-primary,#0a84ff)}
+@keyframes timeline-steps-pulse{from{box-shadow:0 0 0 0 color-mix(in srgb,var(--color-primary,#0a84ff) 45%,transparent)}to{box-shadow:0 0 0 9px color-mix(in srgb,var(--color-primary,#0a84ff) 0%,transparent)}}
+.c-timeline-steps .tl-card{margin-top:11px;padding:9px 11px;border-radius:12px;background:color-mix(in srgb,var(--color-text,#141413) 4%,transparent);box-shadow:inset 0 0 0 .5px var(--color-line,rgba(0,0,0,.1))}
+.c-timeline-steps .tl-card.swap{animation:timeline-steps-swap .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes timeline-steps-swap{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.c-timeline-steps .tl-ct{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:650}
+.c-timeline-steps .tl-ct i{font-style:normal;font-size:9px;font-weight:700;padding:2px 5px;border-radius:4px;color:var(--color-primary,#0a84ff);background:color-mix(in srgb,var(--color-primary,#0a84ff) 13%,transparent)}
+.c-timeline-steps .tl-cd{margin:3px 0 0;font-size:10.5px;line-height:1.5;color:var(--color-muted,#76756f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (prefers-reduced-motion:reduce){.c-timeline-steps *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-timeline-steps" data-comp="timeline-steps">
+  <div class="tl-head"><div><b>上线进度</b><small>设计系统 v2.0</small></div><span class="tl-badge">第 <b class="tl-n">3</b> / 4 步</span></div>
+  <div class="tl-wrap">
+    <span class="tl-line" aria-hidden="true"><i></i></span>
+    <ol class="tl-steps" aria-label="项目步骤">
+      <li><button type="button" class="tl-step"><span class="tl-node"><svg class="tl-ck" viewBox="0 0 16 16"><path d="M3.8 8.4 6.6 11.2 12.2 5.4"/></svg><em>1</em></span><b>需求确认</b><small>11/02</small></button></li>
+      <li><button type="button" class="tl-step"><span class="tl-node"><svg class="tl-ck" viewBox="0 0 16 16"><path d="M3.8 8.4 6.6 11.2 12.2 5.4"/></svg><em>2</em></span><b>设计评审</b><small>11/12</small></button></li>
+      <li><button type="button" class="tl-step"><span class="tl-node"><svg class="tl-ck" viewBox="0 0 16 16"><path d="M3.8 8.4 6.6 11.2 12.2 5.4"/></svg><em>3</em></span><b>开发联调</b><small>11/26</small></button></li>
+      <li><button type="button" class="tl-step"><span class="tl-node"><svg class="tl-ck" viewBox="0 0 16 16"><path d="M3.8 8.4 6.6 11.2 12.2 5.4"/></svg><em>4</em></span><b>上线发布</b><small>12/08</small></button></li>
+    </ol>
+  </div>
+  <div class="tl-card" aria-live="polite"><div class="tl-ct"><span class="tl-cn">开发联调</span><i>进行中</i></div><p class="tl-cd">前后端联调中，已完成 18 / 24 个页面</p></div>
+</div>
+</div>
+<script data-comp>
+/* 步骤时间线：go(i) 把连线推到第 i 个节点；每个节点的过渡延迟 --dl = 连线走到它的时刻，所以一路依次点亮（回退则反向熄灭） */
+(() => {
+  const DESC = ['范围、优先级与验收标准已全部定稿', '42 个页面通过评审，组件库已同步', '前后端联调中，已完成 18 / 24 个页面', '灰度 10% 后全量，预计 12 月 8 日上线']
+  document.querySelectorAll('.c-timeline-steps').forEach((el) => {
+    const steps = [...el.querySelectorAll('.tl-step')], line = el.querySelector('.tl-line'), num = el.querySelector('.tl-n'), card = el.querySelector('.tl-card'), cn = el.querySelector('.tl-cn'), cd = el.querySelector('.tl-cd')
+    let cur = -1
+    const go = (i, instant) => {
+      i = Math.max(0, Math.min(steps.length - 1, i))
+      if (i === cur && !instant) return
+      const from = cur < 0 ? i : cur, span = Math.max(1, Math.abs(i - from)), dur = instant ? 0 : 0.35 + Math.abs(i - from) * 0.25
+      if (instant) el.classList.add('snap')
+      line.style.setProperty('--dur', dur.toFixed(2) + 's')
+      line.style.setProperty('--prog', (i / (steps.length - 1)).toFixed(4))
+      steps.forEach((s, k) => {
+        const t = i >= from ? (k - from) / span : (from - k) / span
+        s.style.setProperty('--dl', (Math.min(1, Math.max(0, t)) * dur).toFixed(2) + 's')
+        s.classList.toggle('done', k < i); s.classList.toggle('cur', k === i)
+        if (k === i) s.setAttribute('aria-current', 'step'); else s.removeAttribute('aria-current')
+      })
+      num.textContent = i + 1; cn.textContent = steps[i].querySelector('b').textContent; cd.textContent = DESC[i]
+      if (instant) { void el.offsetWidth; el.classList.remove('snap') } else { card.classList.remove('swap'); void card.offsetWidth; card.classList.add('swap') }
+      cur = i
+    }
+    steps.forEach((s, k) => s.addEventListener('click', () => go(k)))
+    el.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); go(cur + d); steps[cur].focus() } })
+    go(2, true)
+    el.tlGo = go
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.tlGo(2, true) },
+    loop (later) {
+      later(() => el.tlGo(0), 400)
+      later(() => el.tlGo(1), 1800)
+      later(() => el.tlGo(3), 3200)
+      later(() => el.tlGo(2), 5000)
+      later(() => DEMO.loop(later), 6300)
+    },
+    stop () {},
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>
