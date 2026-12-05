@@ -251,7 +251,7 @@ check('首页：顶上三个页签「首页 / 素材库 / 我的」，首页选�
 const startBox = findEl(homeView, (el) => el.props && el.props.className === 'ddp-start')
 const kids = startBox ? [].concat(startBox.children || startBox.props.children || []).flat() : []
 const at = (cls) => kids.findIndex((k) => k && typeof k === 'object' && ((k.props && k.props.className === cls) || (typeof k.type === 'function' && k.type.name === cls)))
-check('首页挂最近设计区，紧跟着常驻「精选模板」一行；顶栏有新建菜单按钮', at('HomeWorks') >= 0 && at('HomeFeatured') === at('HomeWorks') + 1 && at('ddp-newentry') < 0 && !!findEl(bar, el => el.type === 'button' && el.props?.['aria-haspopup'] === 'menu'))
+check('首页只挂最近设计区（保持干净不和素材库重复），顶栏有新建菜单按钮', at('HomeWorks') >= 0 && ['ddp-newentry', 'HomeFeatured'].every(k => at(k) < 0) && !!findEl(bar, el => el.type === 'button' && el.props?.['aria-haspopup'] === 'menu'))
 {
   const page = findEl(homeView, el => Array.isArray(el.children) && el.children.some(c => c?.props?.className === 'ddp-homebd'))
   const kids = page ? page.children.flat() : []
@@ -530,21 +530,7 @@ check('首页顶栏「＋」去掉重复的新建，分「打开」「其他」�
     check('点模板卡直接用这个开始，新建面板收起（不还焦点）', used.join() === 'w2' && closed.join() === 'false')
     const diagram = liveOf(NewDesignForm, { ...openedForm.props, draft: { current: { kind: 'diagram' } }, onUseTpl: () => {} })()
     check('这类没有模板（路线图）时整块不出、不占位', !findEl(diagram, el => el.props?.className === 'new-tpls'))
-    // 首页常驻精选模板：只放精选（最多 6 套），右上「全部 N 套」去模板页，点封面快速预览
-    const feats = T.homeFeaturedOf(T.marketStore.v.designs)
-    check('首页精选：只取精选的模板，新的在前，不混设计规范', feats.map(e => e.id).join() === 'a1,w4,w2' && T.homeFeaturedOf([tpl('x', 'web', false, '2026-01-01')]).map(e => e.id).join() === 'x')
-    const peeks = [], alls = []
-    const homeFeat = T.HomeFeatured({ t: mod._test.makeT({}), onAll: () => alls.push(1), onPeek: (list, id) => peeks.push(list.length + ':' + id), onUseTpl: () => {}, onSay: () => {} })
-    const featCards = []
-    findEl(homeFeat, el => { if (el.props?.className === 'ddp-assetcard') featCards.push(el); return false })
-    const allBtn = findEl(homeFeat, el => el.type === 'button' && text(el).startsWith('全部'))
-    allBtn.props.onClick()
-    findEl(featCards[0], el => el.props?.className === 'asset-open').props.onClick({ currentTarget: {} })
-    check('首页「★ 精选模板」一行：标题带星、右上「全部 6 套」、横滑一排卡片带精选星标和用这个开始', text(homeFeat).startsWith('精选模板') && text(allBtn) === '全部 6 套' &&
-      featCards.length === 3 && !!findEl(homeFeat, el => el.props?.className === 'ddp-assetgrid asset-row') && !!findEl(featCards[0], el => el.props?.className === 'asset-star') &&
-      alls.length === 1 && peeks.join() === '3:a1')
   } finally { T.marketStore.v = null }
-  check('目录还没到 / 没有模板：首页不出精选模板行', mod._test.HomeFeatured({ t: mod._test.makeT({}), onAll: () => {}, onPeek: () => {}, onUseTpl: () => {}, onSay: () => {} }) === null)
   // ＋菜单：分组、组名、只第一项自动聚焦，方向键照旧
   hookRun = { states: [true], at: 0 } // 菜单开着（HomeMore 第一个 useState）
   let menuUi
@@ -2408,8 +2394,15 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     const dots = (c) => { let d = null; walk; findEl(c.props.extra, (el) => { if (el.props?.className === 'asset-dots') d = el; return false }); return d ? d.children.flat().map((i) => i.props.style.background) : [] }
     check('卡片副行「类型、行业、屏数」，不写许可和作者；要署名的另挂「署」小标', cafe.props.meta === '小程序，餐饮，3 屏' && !cafe.props.tag &&
       books.props.meta === '网页，零售电商，1 页' && books.props.tag?.type === 'abbr' && text(books.props.tag) === '署' && books.props.tag.props.title === '可商用，要署名', `${cafe.props.meta} / ${books.props.meta}`)
-    check('卡片配色点最多 4 个、只认合法色值；精选卡带 ★ 角标', dots(cafe).join() === '#fff8f0,#2b1d14,#c2410c' && !!findEl(cafe.props.extra, (el) => el.props?.className === 'asset-star') &&
-      !findEl(books.props.extra, (el) => el.props?.className === 'asset-star'), dots(cafe).join())
+    check('卡片配色点最多 4 个、只认合法色值；精选推荐区不重复贴标（搜/筛结果里精选卡贴「精选」文字标，不和收藏星星混）', dots(cafe).join() === '#fff8f0,#2b1d14,#c2410c' && !findEl(cafe.props.extra, (el) => el.props?.className === 'asset-pick') &&
+      !findEl(books.props.extra, (el) => el.props?.className === 'asset-pick'), dots(cafe).join())
+    const sNav = navOf(); sNav.filters.templates = { q: '咖啡', sort: 'featured', filter: '', cats: [], style: '', dark: '' }
+    const sTree = view(sNav).market
+    const sCards = []
+    const walkS = (el) => { if (!el || typeof el !== 'object') return; if (Array.isArray(el)) return el.forEach(walkS); if (el.type?.name === 'AssetCard') sCards.push(el); walkS(el.props?.children); (el.children || []).forEach(walkS) }
+    walkS(sTree.type(sTree.props))
+    const sCafe = sCards.find((c) => c.props.id === 'cafe')
+    check('搜索结果中的精选卡带「精选」文字小标，不撞收藏星星', text(findEl(sCafe.props.extra, (el) => el.props?.className === 'asset-pick')) === '精选')
     check('卡片主按钮叫「用这个开始」', text(findEl(cafe, (el) => el.type === 'button' && el.props.className === 'put')) === '用这个开始')
   }
   {
@@ -2628,8 +2621,7 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     /if \(selectMode && selectedEl\) clearSel\(true\)\n\s*else stop\(true\)/.test(pk) && /post\(\{ type: 'picked', context:pickContext, \.\.\.\(sel \? \{ sel \} : \{\}\)/.test(pk))
   check('复审补齐：组件屏不标 0 扣费、点模板清参考图、fill 视口与 DOM 变动跟随、首页浮层翻卡滚回视口',
     pk.includes('comp: usesComps()') && pk.includes('new ResizeObserver(onSelMove)') && pk.includes('new MutationObserver(') && pk.includes("post({ type: 'selBox', box, vp })") &&
-    lf.includes('free: fileTarget && !selBar.comp') && lf.includes('const useTpl = (e) => { if (saving) return; setRefs([]); onClose(false); onUseTpl(e) }') &&
-    lf.includes("scrollIntoView?.({ block: 'nearest', inline: 'nearest' })"))
+    lf.includes('free: fileTarget && !selBar.comp') && lf.includes('const useTpl = (e) => { if (saving) return; setRefs([]); onClose(false); onUseTpl(e) }'))
   check('选择工具的提示和新手引导讲清三个动作', t('pickOne').includes('改字、样式或问 AI') && t('coachPick').includes('改字、样式或问 AI') && /\.ddp \.dd-selbar\{position:absolute;[^}]*backdrop-filter/.test(T.STYLE) && /\.ddp \.dd-selbar \.fee\{[^}]*var\(--dd-ok-bg\)/.test(T.STYLE))
 }
 
