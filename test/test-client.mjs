@@ -8,6 +8,7 @@
 import fs from 'node:fs'
 import { versionAction } from '../lib/edits.js'
 import { readDropFolder } from '../lib/drop-folder.js'
+import { STYLE_PROPS as STYLE_PROPS_CORE } from '../lib/core.js'
 
 const src = fs.readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
 
@@ -2623,6 +2624,172 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     pk.includes('comp: usesComps()') && pk.includes('new ResizeObserver(onSelMove)') && pk.includes('new MutationObserver(') && pk.includes("post({ type: 'selBox', box, vp })") &&
     lf.includes('free: fileTarget && !selBar.comp') && lf.includes('const useTpl = (e) => { if (saving) return; setRefs([]); onClose(false); onUseTpl(e) }'))
   check('选择工具的提示和新手引导讲清三个动作', t('pickOne').includes('改字、样式或问 AI') && t('coachPick').includes('改字、样式或问 AI') && /\.ddp \.dd-selbar\{position:absolute;[^}]*backdrop-filter/.test(T.STYLE) && /\.ddp \.dd-selbar \.fee\{[^}]*var\(--dd-ok-bg\)/.test(T.STYLE))
+}
+
+// ── 调样式第 2 波：五组可折叠、按元素智能展开、全展记忆、描边联动、本页 <style> 同类 N 处 ──
+{
+  const T = mod._test
+  const tZ = T.makeT('zh')
+  const base = { 'font-size': '16px', 'font-weight': '400', color: 'rgb(17, 24, 39)', background: 'rgba(0, 0, 0, 0)', 'border-radius': '0px',
+    'padding-top': '8px', 'padding-right': '12px', 'padding-bottom': '8px', 'padding-left': '12px', gap: 'normal', 'line-height': '24px', 'letter-spacing': 'normal',
+    'text-align': 'start', opacity: '1', 'margin-top': '0px', 'margin-right': '0px', 'margin-bottom': '0px', 'margin-left': '0px', 'border-width': '0px',
+    'border-style': 'none', 'border-color': 'rgb(17, 24, 39)', 'box-shadow': 'none', 'flex-direction': 'row', 'justify-content': 'normal', 'align-items': 'normal', width: 'auto', height: 'auto' }
+  const mk = (extra = {}) => ({ key: 'home.html', selector: 'main > .x', name: 'div.x', text: '', loc: { tag: 'div' }, base, live: {}, vars: {}, rules: {}, layout: '', isMedia: false, hasText: false, tag: 'div', box: { width: 320, height: 48 }, ...extra })
+  const panel = (sty, extra = {}) => T.StylePanel({ t: tZ, head: null, onClose() {}, sty, tokens: [], write: { ok: true, tip: '' }, onSet() {}, onReset() {}, onAsk() {}, onSave() {}, ...extra })
+  const groupsOf = (tree) => { const out = []; findEl(tree, (el) => { if (el.type === 'section' && /\bdd-grp\b/.test(el.props.className || '')) out.push(el); return false }); return out }
+  const openOf = (tree) => groupsOf(tree).filter((g) => / on\b/.test(g.props.className)).map((g) => g.props['data-g'])
+  check('五组：文字 / 颜色 / 间距 / 边框与阴影 / 布局与尺寸，各有标题栏（按钮 + 展开状态）',
+    JSON.stringify(T.STYLE_GROUPS.map((g) => tZ(g[1]))) === JSON.stringify(['文字', '颜色', '间距', '边框与阴影', '布局与尺寸']) &&
+    groupsOf(panel(mk({ hasText: true, tag: 'p' }))).every((g) => { const b = findEl(g, (el) => el.type === 'button' && el.props.className === 'dd-gh'); return b && typeof b.props['aria-expanded'] === 'boolean' }) && groupsOf(panel(mk())).length === 5)
+  check('智能展开：带字的 p → 文字 + 颜色', JSON.stringify(openOf(panel(mk({ hasText: true, tag: 'p', text: '你好' })))) === JSON.stringify(['text', 'color']), JSON.stringify(openOf(panel(mk({ hasText: true, tag: 'p' })))))
+  check('智能展开：flex 容器 → 间距 + 布局与尺寸；普通块容器 → 间距 + 边框与阴影', JSON.stringify(openOf(panel(mk({ layout: 'flex' })))) === JSON.stringify(['space', 'layout']) && JSON.stringify(openOf(panel(mk()))) === JSON.stringify(['space', 'border']))
+  check('智能展开：图片 / SVG / 视频 → 边框与阴影 + 颜色', ['img', 'svg', 'video'].every((tag) => JSON.stringify(openOf(panel(mk({ tag, isMedia: tag === 'img' })))) === JSON.stringify(['color', 'border'])) && T.styleKindOf(mk({ tag: 'svg' })) === 'media')
+  check('智能展开：改过的组也展开，组标题旁亮小圆点', (() => {
+    const tree = panel(mk({ hasText: true, tag: 'p', live: { 'margin-top': '12px' } }))
+    const sp = groupsOf(tree).find((g) => g.props['data-g'] === 'space')
+    return openOf(tree).includes('space') && !!findEl(sp, (el) => el.type === 'i' && el.props.className === 'dd-gdot') && !findEl(groupsOf(tree)[0], (el) => el.type === 'i' && el.props.className === 'dd-gdot')
+  })())
+  {
+    const tree = panel(mk({ hasText: true, tag: 'p' }))
+    const all = findEl(tree, (el) => el.type === 'button' && /\bdd-stall\b/.test(el.props.className || ''))
+    check('全部展开：顶栏右侧有「全部展开」按钮（没按下）', !!all && all.props['aria-pressed'] === false && text(all).includes('全部展开'))
+    all.props.onClick()
+    const after = panel(mk({ layout: 'flex' }))
+    const btn = findEl(after, (el) => el.type === 'button' && /\bdd-stall\b/.test(el.props.className || ''))
+    check('全部展开：点了以后换选下一个元素也保持 5 组全展，按钮变「精简」', openOf(after).length === 5 && btn.props['aria-pressed'] === true && text(btn).includes('精简'), JSON.stringify(openOf(after)))
+    btn.props.onClick()
+    check('精简：再点回到按元素类型展开', JSON.stringify(openOf(panel(mk({ layout: 'flex' })))) === JSON.stringify(['space', 'layout']))
+  }
+  {
+    // 全展开着，看每组里都有什么
+    T.StylePanel // 保持引用
+    const tree0 = panel(mk({ hasText: true, tag: 'p' }))
+    findEl(tree0, (el) => el.type === 'button' && /\bdd-stall\b/.test(el.props.className || '')).props.onClick()
+    const sets = []
+    const tree = panel(mk({ layout: 'flex', tokens: [] }), { onSet: (p) => sets.push(p) })
+    const words = text(tree)
+    check('文字组：字号、字重、行高、字间距、对齐（左 / 中 / 右 / 两端）', ['字号', '字重', '行高', '字间距', '对齐', '两端'].every((w) => words.includes(w)), words.slice(0, 200))
+    check('颜色组：文字、背景、不透明度（显示百分比）', ['不透明度', '100%'].every((w) => words.includes(w)))
+    check('间距组：内边距、外边距（上下 / 左右 + 四边切换），flex 容器才有子元素间距', ['内边距', '外边距', '上下', '左右', '四边', '子元素间距'].every((w) => words.includes(w)) && !text(panel(mk())).includes('子元素间距'))
+    check('边框与阴影组：圆角、描边粗细 / 样式 / 颜色、阴影四档', ['圆角', '描边粗细', '描边样式', '实线', '虚线', '描边颜色', '阴影', '小', '中', '大'].every((w) => words.includes(w)))
+    check('布局与尺寸组：flex 容器有排列方向、主轴 / 交叉轴对齐（图标按钮带名字）；宽高有自动 / 填满 / 像素', ['排列方向', '横排', '竖排', '主轴对齐', '交叉轴对齐', '宽', '高', '自动', '填满', '像素'].every((w) => words.includes(w)) &&
+      !!findEl(tree, (el) => el.type === 'button' && el.props['aria-label'] === '两端分布' && el.children.some((c) => c && c.type === 'svg')) && !text(panel(mk())).includes('排列方向'))
+    const lh = findEl(tree, (el) => el.type === 'input' && el.props['aria-label'] === '行高')
+    lh.props.onChange({ target: { value: '1.5' } })
+    const ls = findEl(tree, (el) => el.type === 'input' && el.props['aria-label'] === '字间距')
+    ls.props.onChange({ target: { value: '-0.5' } })
+    const op = findEl(tree, (el) => el.type === 'input' && el.props['aria-label'] === '不透明度')
+    op.props.onChange({ target: { value: '85' } })
+    check('行高滑杆 1.0–2.4 步长 0.05（24px / 16px 显示 1.5），字间距 -2 到 8 步长 0.5，不透明度写 0–1', lh.props.min === 1 && lh.props.max === 2.4 && lh.props.step === 0.05 && lh.props.value === 1.5 && ls.props.min === -2 && ls.props.max === 8 && ls.props.step === 0.5 &&
+      JSON.stringify(sets.slice(0, 3)) === JSON.stringify([{ 'line-height': '1.5' }, { 'letter-spacing': '-0.5px' }, { opacity: '0.85' }]), JSON.stringify(sets))
+    const fill = findEl(tree, (el) => el.type === 'button' && el.props.role === 'radio' && text(el) === '填满')
+    fill.props.onClick()
+    const between = findEl(tree, (el) => el.type === 'button' && el.props['aria-label'] === '两端分布')
+    between.props.onClick()
+    check('宽高「填满」写 100%，主轴「两端分布」写 space-between', JSON.stringify(sets.slice(3)) === JSON.stringify([{ width: '100%' }, { 'justify-content': 'space-between' }]), JSON.stringify(sets.slice(3)))
+    findEl(tree, (el) => el.type === 'button' && /\bdd-stall\b/.test(el.props.className || '')).props.onClick()
+  }
+  {
+    // 新版 Chrome 有时把 flex-start / flex-end 报成 flow-start / flow-end：主轴、交叉轴照样选中对应那一档，不显示原始值
+    const flow = panel(mk({ layout: 'flex', base: { ...base, 'justify-content': 'flow-start', 'align-items': 'flow-end' } }))
+    const on = (group, label) => { const g = findEl(flow, (el) => el.type === 'div' && el.props.role === 'radiogroup' && el.props['aria-label'] === group); const b = g && findEl(g, (el) => el.type === 'button' && el.props['aria-label'] === label); return !!b && b.props['aria-checked'] === true }
+    check('主轴 flow-start 认成「靠前」、交叉轴 flow-end 认成「靠后」，不显示 flow-*', on('主轴对齐', '靠前') && on('交叉轴对齐', '靠后') && !text(flow).includes('flow-'))
+    const pk = fs.readFileSync(new URL('../lib/picker.js', import.meta.url), 'utf8')
+    check('picker：报给面板的 justify-content / align-items 把 flow-* 统一成 flex-*', /for \(const k of \['justify-content', 'align-items'\]\) css\[k\] = String\(css\[k\] \|\| ''\)\.replace\(\/\\bflow-\(start\|end\)\\b\/g, 'flex-\$1'\)/.test(pk))
+  }
+  {
+    // 四边：原本不等就分开显示四条，带提示；相等就是上下 / 左右两条
+    T.StylePanel
+    const even = panel(mk({ layout: 'flex' }))
+    const pad = findEl(even, (el) => el.props && el.props.className === 'dd-bx' && el.props.key === 'padding')
+    check('内边距：四边相等时默认「上下 / 左右」两条，「四边」按钮没按下', !!pad && text(pad).includes('上下') && !text(pad).includes('原本不等') && findEl(pad, (el) => el.type === 'button' && /dd-four/.test(el.props.className || '')).props['aria-pressed'] === false)
+    const odd = panel(mk({ layout: 'flex', base: { ...base, 'padding-top': '4px' } }))
+    const pad2 = findEl(odd, (el) => el.props && el.props.className === 'dd-bx' && el.props.key === 'padding')
+    check('内边距：四边原本不等 → 自动四边态（上 / 右 / 下 / 左四条），带提示', text(pad2).includes('四边原本不等') && ['上内边距', '右内边距'].every((w) => findEl(pad2, (el) => el.type === 'input' && el.props['aria-label'] === '内边距 ' + w.slice(0, 1))) && findEl(pad2, (el) => el.type === 'button' && /dd-four/.test(el.props.className || '')).props['aria-pressed'] === true)
+    check('改动说明：成对的两边只改了一边就按边说（上外边距），两边一样才合成一条', JSON.stringify(T.styleChanges(tZ, { base, live: { 'margin-top': '12px' } })) === JSON.stringify(['上外边距 0px → 12px']) &&
+      JSON.stringify(T.styleChanges(tZ, { base, live: { 'margin-left': '8px', 'margin-right': '8px' } })) === JSON.stringify(['左右外边距 0px → 8px']) && T.styleChanges(tZ, { base, live: { opacity: '0.5' } })[0] === '不透明度 100% → 50%')
+  }
+  {
+    // 描边：从 0 拖大、现在是 none → 一起设成实线 + 看得见的颜色
+    const s0 = mk()
+    check('描边联动：粗细从 0 调大、样式是 none → 自动 solid + 字色 35% 的线', JSON.stringify(T.borderPatch(s0, 'border-width', '2px', [])) === JSON.stringify({ 'border-width': '2px', 'border-style': 'solid', 'border-color': 'rgba(17, 24, 39, 0.35)' }))
+    check('描边联动：有 --border 这类颜色变量就用变量', T.borderPatch(s0, 'border-width', '1px', [{ name: '--color-border', value: '#e5e7eb' }])['border-color'] === 'var(--color-border)')
+    check('描边联动：已经有线（solid）只改粗细；用户挑过颜色不覆盖；调回 0 不动样式', JSON.stringify(T.borderPatch(mk({ base: { ...base, 'border-style': 'solid', 'border-width': '1px' } }), 'border-width', '3px', [])) === JSON.stringify({ 'border-width': '3px' }) &&
+      !('border-color' in T.borderPatch(mk({ live: { 'border-color': '#f00' } }), 'border-width', '2px', [])) && JSON.stringify(T.borderPatch(s0, 'border-width', '0px', [])) === JSON.stringify({ 'border-width': '0px' }))
+    check('描边联动：选了虚线而粗细是 0 → 粗细给 1px；挑描边颜色而没有线 → 1px 实线', T.borderPatch(s0, 'border-style', 'dashed', [])['border-width'] === '1px' && JSON.stringify(T.borderPatch(s0, 'border-color', '#ff0000', [])) === JSON.stringify({ 'border-color': '#ff0000', 'border-style': 'solid', 'border-width': '1px' }))
+    const sets = []
+    const tree = panel(mk(), { onSet: (p) => sets.push(p) })
+    findEl(tree, (el) => el.type === 'input' && el.props['aria-label'] === '描边粗细').props.onChange({ target: { value: '2' } })
+    check('描边联动：面板上拖描边粗细滑杆就走联动（一拖就看得见边框）', sets.length === 1 && sets[0]['border-style'] === 'solid' && sets[0]['border-width'] === '2px', JSON.stringify(sets))
+    check('阴影四档：优先用设计变量 --shadow-sm / -md / -lg，没有用柔和的默认阴影（过得了写回校验）', JSON.stringify(T.shadowSteps([{ name: '--shadow-sm', value: '0 1px 2px #0001' }, { name: '--shadow-lg', value: '0 8px 24px #0002' }])) === JSON.stringify(['none', 'var(--shadow-sm)', T.shadowSteps([])[2], 'var(--shadow-lg)']) &&
+      T.shadowSteps([]).slice(1).every((v) => /^[\w\s#%.,()+-]{1,160}$/.test(v)))
+  }
+  {
+    // 本页 <style> 同类 N 处：picker 标 page，服务端确认源码里有这条才给开关；数量写明，不说成各屏一起变
+    const H = 'http://127.0.0.1:9/home.html'
+    const rule = { sel: '.card', href: H, n: 0, cls: 'card', cnt: 3, uni: true, sig: 'DIV|card', page: true }
+    const s = (extra = {}) => mk({ live: { 'padding-top': '20px' }, rules: { 'padding-top': rule }, pageOk: { [`${H}|.card|0`]: true }, ...extra })
+    check('本页同类：确认过、同类 3 处 → 写进这条规则，默认一起改', T.shareRule(s()) === rule && T.shareOn(s()) === true && T.shareSel(s()) === '.card')
+    check('本页同类：服务端还没确认 / 源码里没有这条（脚本塞的 <style>）→ 不给', T.shareRule(s({ pageOk: {} })) === null && T.shareRule(s({ pageOk: { [`${H}|.card|0`]: false } })) === null)
+    check('本页同类：全页只有这一个（cnt ≤ 1）→ 不突出同类一起改，只改这一个', T.shareRule(s({ rules: { 'padding-top': { ...rule, cnt: 1 } } })) === null && T.shareSel(s({ rules: { 'padding-top': { ...rule, cnt: 1 } } })) === '')
+    check('本页同类：页面上命中的不全是同一种 → 不默认勾；用户点过的照用户的', T.shareOn(s({ rules: { 'padding-top': { ...rule, uni: false } } })) === false && T.shareOn(s({ shared: false })) === false && T.shareSel(s({ shared: false })) === '')
+    const seg = T.styleSeg(tZ, s(), true, () => {})
+    check('本页同类开关：「仅改这个 / 本页同类 3 处」，提示说只改这一屏', text(seg) === '仅改这个本页同类 3 处' && findEl(seg, (el) => el.type === 'button' && /只改这一屏/.test(el.props['data-tip-d'] || '')), text(seg))
+    const css = { sel: '.pill', href: 'http://127.0.0.1:9/app.css', n: 0, cls: 'pill', cnt: 4, uni: true, sig: 'A|pill' }
+    const segCss = T.styleSeg(tZ, mk({ live: { color: '#fff' }, rules: { color: css }, shareSeen: { pill: true } }), true, () => {})
+    check('共用 .css 开关：「仅改这个 / 各屏同类（本屏 4 处）」', text(segCss) === '仅改这个各屏同类（本屏 4 处）', text(segCss))
+    check('本页同类：规则和 .css 混着（两条规则管）→ 不给', T.shareRule(s({ live: { 'padding-top': '20px', color: '#fff' }, rules: { 'padding-top': rule, color: css } })) === null)
+    const foot = text(panel(s()))
+    check('本页同类：底栏说写进本页 <style> 的哪条规则', foot.includes('写进本页 <style> 的 .card'), foot.slice(-80))
+  }
+  {
+    // 预览：同类一起改时把选择器带给页面（同类别的元素一起跟着变）；picker 收到 share 就套到同类上
+    const lf = src.replace(/\r\n/g, '\n')
+    const pk = fs.readFileSync(new URL('../lib/picker.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+    check('同类预览：右侧栏把 styleShare 发给页面，页面套到同类元素上、换元素 / 退出时还原', lf.includes("postTo(cur, { type: 'style', css: props.styleCss || {}, share: props.styleShare || '' })") && (lf.match(/styleShare: sty && sty\.key === \(sc\.baseKey \|\| sc\.key\)/g) || []).length === 2 &&
+      pk.includes("styleApply(d.css, typeof d.share === 'string' ? d.share : '')") && /function styleSelect\(el\) \{\n\s*if \(el === styleEl\) return\n\s*shareRevert\(\)/.test(pk))
+    check('picker：样式项和 core 的 STYLE_PROPS 一字不差', (() => { const m = /const STYLE_KEYS = (\[[\s\S]*?\])\n/.exec(pk); return m && JSON.stringify(eval(m[1])) === JSON.stringify(STYLE_PROPS_CORE) })())
+    check('picker：本页 <style> 的规则标 page，插件自己塞的 <style>（深色预览抄的那份）不当本页规则', pk.includes("const pg = b && b.page && !b.maybe ? { page: true } : {}") && pk.includes("if (ownSheet(own)) { scan(rules, href, new Map(), true, true, false); continue }") && pk.includes("own.id === '__dsh_design_dark__'"))
+  }
+  {
+    // 第 2 波复审修复：描边单行还原连带撤回自动项、非生效 <style> 照常计数、负外边距、0px 宽高、reverse 排列方向
+    const resets = []
+    const s0 = mk({ key: 'r1.html', selector: '.box' })
+    const t0 = panel(s0, { onSet: () => {} })
+    findEl(t0, (el) => el.type === 'input' && el.props['aria-label'] === '描边粗细').props.onChange({ target: { value: '2' } })
+    const s1 = mk({ key: 'r1.html', selector: '.box', live: { 'border-width': '2px', 'border-style': 'solid', 'border-color': 'rgba(17, 24, 39, 0.35)' } })
+    const t1 = panel(s1, { onReset: (ps) => resets.push(ps) })
+    const bwRow = findEl(t1, (el) => el.props && el.props.className === 'dd-f' && findEl(el, (c) => c.type === 'input' && c.props['aria-label'] === '描边粗细'))
+    findEl(bwRow, (el) => el.type === 'button' && el.props.className === 'dd-restore-one').props.onClick({ currentTarget: { closest: () => null } })
+    check('描边单行还原：自动带上的实线和颜色一并撤回，不留孤立线', JSON.stringify(resets[0]) === JSON.stringify(['border-width', 'border-style', 'border-color']), JSON.stringify(resets[0]))
+    // 若用户自己改过描边颜色，再还原粗细时保留用户选的颜色
+    const resets2 = []
+    const s2 = mk({ key: 'r2.html', selector: '.box' })
+    const t2a = panel(s2, { onSet: () => {} })
+    findEl(t2a, (el) => el.type === 'input' && el.props['aria-label'] === '描边粗细').props.onChange({ target: { value: '2' } })
+    const s2b = mk({ key: 'r2.html', selector: '.box', live: { 'border-width': '2px', 'border-style': 'solid', 'border-color': 'rgba(17, 24, 39, 0.35)' } })
+    const t2b = panel(s2b, { onSet: () => {} })
+    findEl(t2b, (el) => el.type === 'input' && el.props.type === 'color' && el.props['aria-label'] === '描边颜色').props.onChange({ target: { value: '#ff0000' } })
+    const s2c = mk({ key: 'r2.html', selector: '.box', live: { 'border-width': '2px', 'border-style': 'solid', 'border-color': '#ff0000' } })
+    const t2c = panel(s2c, { onReset: (ps) => resets2.push(ps) })
+    const bwRow2 = findEl(t2c, (el) => el.props && el.props.className === 'dd-f' && findEl(el, (c) => c.type === 'input' && c.props['aria-label'] === '描边粗细'))
+    findEl(bwRow2, (el) => el.type === 'button' && el.props.className === 'dd-restore-one').props.onClick({ currentTarget: { closest: () => null } })
+    check('描边单行还原：用户亲自挑过的颜色拆出来保留，只撤粗细和自动实线', JSON.stringify(resets2[0]) === JSON.stringify(['border-width', 'border-style']), JSON.stringify(resets2[0]))
+
+    const neg = panel(mk({ layout: 'flex', base: { ...base, 'margin-top': '-12px', 'margin-bottom': '-12px' } }))
+    const marY = findEl(neg, (el) => el.type === 'input' && el.props['aria-label'] === '外边距 上下')
+    const padY = findEl(neg, (el) => el.type === 'input' && el.props['aria-label'] === '内边距 上下')
+    check('外边距支持负值（min <= -32、原负值不夹回 0）；内边距仍从 0 起', marY.props.min <= -32 && marY.props.value === -12 && padY.props.min === 0, JSON.stringify({ mar: marY.props, pad: padY.props }))
+
+    const zero = panel(mk({ layout: 'flex', base: { ...base, width: '0px', height: '0px', 'flex-direction': 'row-reverse' }, box: { width: 320, height: 48 } }))
+    const wNum = findEl(zero, (el) => el.type === 'input' && el.props['aria-label'] === '宽 像素')
+    const hNum = findEl(zero, (el) => el.type === 'input' && el.props['aria-label'] === '高 像素')
+    const dirG = findEl(zero, (el) => el.type === 'div' && el.props.role === 'radiogroup' && el.props['aria-label'] === '排列方向')
+    check('宽高 0px 保留 0 不回退成测量尺寸；row-reverse 不误高亮横排', wNum.props.value === 0 && hNum.props.value === 0 && /\bnone\b/.test(dirG.props.className) && !findEl(dirG, (el) => el.type === 'button' && el.props['aria-checked'] === true), JSON.stringify({ w: wNum.props.value, h: hNum.props.value, dir: dirG.props.className }))
+
+    const pk = fs.readFileSync(new URL('../lib/picker.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+    check('picker：非生效或禁用的本页 <style>（如 media="print"）照常计数，和服务端 ruleAt 第几条对齐', pk.includes('if (!active) {\n        if (!external && !ownSheet(own)) {\n          if (!countsOf.has(href)) countsOf.set(href, new Map())\n          scan(rules, href, countsOf.get(href), false, false, true)\n        }\n        continue\n      }'))
+  }
 }
 
 console.log(`\n${pass} 通过，${fail} 失败`)
