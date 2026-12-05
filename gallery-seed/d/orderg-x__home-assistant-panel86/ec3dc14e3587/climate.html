@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=480, initial-scale=1">
+<meta name="dsh-design" content="embedded 480x480">
+<title>温控 · 青岚小筑</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="panel">
+    <header class="top">
+      <a class="key back" href="home.html" aria-label="回主页"><svg class="ic" aria-hidden="true"><use href="icons.svg#i-chev-left"/></svg></a>
+      <div class="title"><span class="t">客厅空调</span><span class="s" data-var="ac_fan">风速自动</span></div>
+      <span class="grow"></span>
+      <a class="key jump" href="lights.html"><svg class="ic" aria-hidden="true"><use href="icons.svg#i-bulb"/></svg>灯光</a>
+      <button class="key power" type="button" aria-label="关闭空调"><svg class="ic" aria-hidden="true"><use href="icons.svg#i-power"/></svg></button>
+      <span class="time num" data-var="clock">19:42</span>
+    </header>
+
+    <main class="stage">
+      <svg class="ring" viewBox="0 0 252 252" aria-hidden="true">
+        <path class="trk" d="M49.63 202.37 A108 108 0 1 1 202.37 202.37"/>
+        <path class="act" d="M178.24 31.48 A108 108 0 0 1 202.37 202.37"/>
+        <circle class="now" cx="219.33" cy="71.65" r="4"/>
+        <circle class="knob" cx="178.24" cy="31.48" r="12"/>
+      </svg>
+      <div class="core">
+        <span class="mode"><svg class="ic s20" aria-hidden="true"><use href="icons.svg#i-snowflake"/></svg>制冷至</span>
+        <span class="target num"><span data-var="target_temp">24.5</span><span class="u">°C</span></span>
+        <span class="room num">室温 <span data-var="room_temp">26.1</span> °C</span>
+      </div>
+      <button class="step minus" type="button" aria-label="调低 0.5 °C"><svg class="ic s32" aria-hidden="true"><use href="icons.svg#i-minus"/></svg></button>
+      <button class="step plus" type="button" aria-label="调高 0.5 °C"><svg class="ic s32" aria-hidden="true"><use href="icons.svg#i-plus"/></svg></button>
+      <span class="end lo num">16</span>
+      <span class="end hi num">30</span>
+      <div class="reads">
+        <div><span class="lb"><svg class="ic s20" aria-hidden="true"><use href="icons.svg#i-drop"/></svg>湿度</span><span class="v num"><span data-var="hum">58</span><span class="u">%</span></span></div>
+        <div><span class="lb"><svg class="ic s20" aria-hidden="true"><use href="icons.svg#i-molecule"/></svg>CO₂</span><span class="v num"><span data-var="co2">620</span><span class="u">ppm</span></span></div>
+        <div><span class="lb"><i></i>空气</span><span class="v">良好</span></div>
+      </div>
+    </main>
+
+    <nav class="modes" aria-label="模式">
+      <button class="key on" type="button" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="icons.svg#i-snowflake"/></svg>制冷</button>
+      <button class="key" type="button" style="--c: var(--heat)"><svg class="ic" aria-hidden="true"><use href="icons.svg#i-flame"/></svg>制热</button>
+      <button class="key" type="button" style="--c: var(--fan)"><svg class="ic" aria-hidden="true"><use href="icons.svg#i-fan"/></svg>送风</button>
+      <button class="key" type="button" style="--c: var(--fresh)"><svg class="ic" aria-hidden="true"><use href="icons.svg#i-leaf"/></svg>新风</button>
+    </nav>
+  </div>
+</body>
+</html>

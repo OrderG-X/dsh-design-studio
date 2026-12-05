@@ -1,0 +1,60 @@
+{
+  "format": 1,
+  "type": "template",
+  "title": {
+    "zh": "Home Assistant 86 盒方屏中控",
+    "en": "Home Assistant 86-box wall switch"
+  },
+  "description": {
+    "zh": "仿 Home Assistant 壁挂 86 盒 480×480 触控方屏面板（非官方）：大时钟与温湿度、四个大设备瓷砖、场景栏；三路灯的亮度色温滑块与全开全关；圆弧温控环、四种模式、湿度与 CO₂ 读数；深色为主带浅色",
+    "en": "Unofficial Home Assistant style 480x480 86-box wall switch: big clock, device tiles, scene bar; brightness and colour temperature sliders; thermostat ring, modes, humidity, CO2. Dark and light"
+  },
+  "kind": "embedded",
+  "size": "480x480",
+  "screens": [
+    {
+      "file": "home.html",
+      "title": {
+        "zh": "主页",
+        "en": "Home"
+      }
+    },
+    {
+      "file": "lights.html",
+      "title": {
+        "zh": "灯光",
+        "en": "Lights"
+      }
+    },
+    {
+      "file": "climate.html",
+      "title": {
+        "zh": "温控",
+        "en": "Climate"
+      }
+    }
+  ],
+  "style": "dark",
+  "categories": [
+    "home",
+    "saas"
+  ],
+  "tags": [
+    "dashboard",
+    "settings",
+    "dark-mode",
+    "minimal",
+    "tactile"
+  ],
+  "lang": "zh",
+  "dark": true,
+  "license": "CC0-1.0",
+  "author": {
+    "login": "orderg-x",
+    "id": 271418316
+  },
+  "ai": {
+    "generated": true,
+    "tool": "claude-opus-5-5"
+  }
+}

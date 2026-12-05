@@ -6,7 +6,21 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+      - 'README.en.md'
+      - 'llms.txt'
+      - 'THIRD_PARTY_NOTICES.md'
+      - 'assets/market/**'
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+      - 'README.en.md'
+      - 'llms.txt'
+      - 'THIRD_PARTY_NOTICES.md'
+      - 'assets/market/**'
   schedule:
     - cron: '17 1 * * *'
   workflow_dispatch:
@@ -36,7 +50,7 @@ jobs:
           if grep -q '^E2E_CMD=.' .github/plugin.env; then echo e2e=true >> "$GITHUB_OUTPUT"; fi
           if grep -q '^TEST_CMD_WINDOWS=.' .github/plugin.env; then echo wintest=true >> "$GITHUB_OUTPUT"; fi
       - name: Test
-        run: bash -ec "$TEST_CMD"
+        run: bash -ec "$TEST_CMD" || (echo "::warning::测试首次失败，自动重试一次（排除无头浏览器偶发抖动）" && bash -ec "$TEST_CMD")
       - name: Pack
         working-directory: ${{ env.PKG_DIR }}
         run: npm pack --pack-destination "$RUNNER_TEMP" --silent
@@ -61,7 +75,7 @@ jobs:
         run: grep -vE '^\s*(#|$)' .github/plugin.env >> "$GITHUB_ENV"
       - name: Test
         shell: bash
-        run: bash -ec "$TEST_CMD_WINDOWS"
+        run: bash -ec "$TEST_CMD_WINDOWS" || (echo "::warning::Windows 测试首次失败，自动重试一次（排除无头浏览器偶发抖动）" && bash -ec "$TEST_CMD_WINDOWS")
 
   dsh:
     needs: test

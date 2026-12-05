@@ -1,0 +1,52 @@
+{
+  "format": 1,
+  "type": "template",
+  "title": {
+    "zh": "知远研习院横版证书与成绩单",
+    "en": "Zhiyuan Academy Certificate Suite"
+  },
+  "description": {
+    "zh": "改编自 htmldocs 衬线排印文档的横版 A4 培训机构套件：含经典双线框结业证书、荣誉奖状与同册横版课程成绩单，配原创矢量角花与虚线示例印章",
+    "en": "Landscape A4 training academy suite adapted from htmldocs serif print templates: completion certificate, honorary award, and course transcript"
+  },
+  "kind": "document",
+  "size": "1123x794",
+  "screens": [
+    {
+      "file": "certificate.html",
+      "title": {
+        "zh": "结业证书",
+        "en": "Completion Certificate"
+      }
+    },
+    {
+      "file": "award.html",
+      "title": {
+        "zh": "荣誉奖状",
+        "en": "Honorary Award"
+      }
+    },
+    {
+      "file": "transcript.html",
+      "title": {
+        "zh": "课程成绩单",
+        "en": "Course Transcript"
+      }
+    }
+  ],
+  "style": "editorial",
+  "categories": ["education"],
+  "tags": ["detail", "report", "bilingual"],
+  "lang": "zh",
+  "dark": false,
+  "license": "MIT",
+  "derivedFrom": "https://github.com/htmldocs-js/htmldocs",
+  "author": {
+    "login": "orderg-x",
+    "id": 271418316
+  },
+  "ai": {
+    "generated": true,
+    "tool": "gemini-4-neon"
+  }
+}

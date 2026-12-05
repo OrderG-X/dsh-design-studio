@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "type": "template",
+  "title": { "zh": "禾集百货连锁经营大屏", "en": "Heji Retail Operations" },
+  "description": {
+    "zh": "虚构连锁生活百货品牌禾集百货的三屏经营驾驶舱：全渠道销售总览与分时客流、六大品类毛利与会员漏斗、门店督导与补货预警，暖象牙白与朱砂红浅色会议室风格",
+    "en": "Light-mode three-screen retail executive bigscreen for fictional Heji Retail: omnichannel GMV and hourly footfall, category margins and membership funnel, and store supervision log"
+  },
+  "kind": "bigscreen",
+  "size": "1920x1080",
+  "screens": [
+    { "file": "01-overview.html", "title": { "zh": "经营总览", "en": "Business Overview" } },
+    { "file": "02-merchandise.html", "title": { "zh": "品类会员", "en": "Category & Loyalty" } },
+    { "file": "03-stores.html", "title": { "zh": "门店督导", "en": "Store Supervision" } }
+  ],
+  "style": "warm",
+  "categories": ["retail", "business"],
+  "tags": ["dashboard", "chart", "report", "data-dense"],
+  "lang": "zh",
+  "license": "MIT",
+  "derivedFrom": "https://github.com/dromara/go-view",
+  "author": { "login": "orderg-x", "id": 271418316 },
+  "ai": { "generated": true, "tool": "gemini-4-neon" }
+}

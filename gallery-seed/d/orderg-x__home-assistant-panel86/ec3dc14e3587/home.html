@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=480, initial-scale=1">
+<meta name="dsh-design" content="embedded 480x480">
+<title>主页 · 青岚小筑</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="panel">
+    <header class="hero">
+      <div class="clock">
+        <span class="time num" data-var="clock">19:42</span>
+        <span class="date num" data-var="date">12月5日 周六 · 客厅</span>
+      </div>
+      <div class="env">
+        <div class="col">
+          <span class="lb">室外</span>
+          <span class="v num"><svg class="ic sky" aria-hidden="true"><use href="icons.svg#i-cloud"/></svg><span data-var="out_temp">12</span><span class="u">°C</span></span>
+          <span class="sub num" data-var="weather">多云 8° / 15°</span>
+        </div>
+        <div class="col">
+          <span class="lb">室内</span>
+          <span class="v num"><svg class="ic" aria-hidden="true"><use href="icons.svg#i-thermometer"/></svg><span data-var="in_temp">22.6</span><span class="u">°C</span></span>
+          <span class="sub num">湿度 <span data-var="in_hum">48</span> %</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="tiles">
+      <a class="tile light" href="lights.html">
+        <span class="row"><svg class="ic s32" aria-hidden="true"><use href="icons.svg#i-ceiling-light"/></svg><svg class="ic go" aria-hidden="true"><use href="icons.svg#i-chev-right"/></svg></span>
+        <span><span class="name">客厅灯光</span><span class="val num" data-var="light_state">2 盏开 · 主灯 75 %</span></span>
+      </a>
+      <a class="tile cool" href="climate.html">
+        <span class="row"><svg class="ic s32" aria-hidden="true"><use href="icons.svg#i-ac"/></svg><svg class="ic go" aria-hidden="true"><use href="icons.svg#i-chev-right"/></svg></span>
+        <span><span class="name">客厅空调</span><span class="val num" data-var="ac_state">制冷 · 24.5 °C</span></span>
+      </a>
+      <button class="tile" type="button" aria-pressed="false">
+        <span class="row"><svg class="ic s32" aria-hidden="true"><use href="icons.svg#i-curtains"/></svg><span class="st"><i></i>关</span></span>
+        <span><span class="name">客厅窗帘</span><span class="val">已合上 · 点按打开</span></span>
+      </button>
+      <button class="tile ok" type="button">
+        <span class="row"><svg class="ic s32" aria-hidden="true"><use href="icons.svg#i-lock"/></svg><span class="st"><i></i>已锁</span></span>
+        <span><span class="name">入户门锁</span><span class="val num">电量 86 %</span></span>
+      </button>
+    </main>
+
+    <nav class="dock" aria-label="场景">
+      <button class="on" type="button" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="icons.svg#i-home-in"/></svg>回家</button>
+      <button type="button"><svg class="ic" aria-hidden="true"><use href="icons.svg#i-leave"/></svg>离家</button>
+      <button type="button"><svg class="ic" aria-hidden="true"><use href="icons.svg#i-movie"/></svg>观影</button>
+      <button type="button"><svg class="ic" aria-hidden="true"><use href="icons.svg#i-moon"/></svg>睡眠</button>
+    </nav>
+  </div>
+</body>
+</html>

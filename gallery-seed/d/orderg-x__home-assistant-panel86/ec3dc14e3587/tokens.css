@@ -1,0 +1,108 @@
+/* 青岚小筑 · 86 盒方屏中控（Home Assistant 壁挂面板风格）设计变量
+   480×480 触控方屏，照 LVGL 画得出来的写法：纯色分层（底 → 表面 → 抬起）、1px 描边、圆弧控件、
+   左右两色的色温条；不用毛玻璃、文字阴影、径向或斜向渐变。
+   状态色沿用 Home Assistant 的实体状态色（灯琥珀、制冷蓝、制热橙、送风青、门锁绿）。
+   深浅色：<html data-theme="dark"> 改成 light 即可。 */
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* 三档表面 + 两档描边 */
+  --bg: #0c0d0f;
+  --surface: #17191c;
+  --raised: #23262b;
+  --pressed: #2e3238;
+  --line: #2a2d32;
+  --line-2: #3b3f46;
+  --track: #2a2d32;
+
+  /* 文字 */
+  --text: #f2f4f6;
+  --muted: #9aa2ac;
+
+  /* 主色（选中、主操作） */
+  --primary: #41b6ec;
+  --on-primary: #03202d;
+
+  /* 实体状态色：图标、滑块、开着的瓷砖用；每种配一档同色深底和描边，写字用 *-text 那档（对比度够） */
+  --light: #ffc233;
+  --light-text: #ffc233;
+  --light-surface: #2a2211;
+  --light-line: #574216;
+  --on-light: #261b00;
+  --cool: #4aa8ff;
+  --cool-text: #6cb8ff;
+  --cool-surface: #0f2133;
+  --cool-line: #1f4266;
+  --on-cool: #031a2f;
+  --heat: #ff7a3d;
+  --fan: #2ec4da;
+  --fresh: #5cc46a;
+  --ok: #4cc26b;
+  --warn: #f0b429;
+  --off: #6c747e;
+
+  /* 色温条两端（暖 → 冷） */
+  --ct-warm: #ffae57;
+  --ct-cool: #d4e6ff;
+  --thumb: #ffffff;
+  --thumb-line: #0c0d0f;
+
+  /* 字：一种字体、四档字号、两种字重 */
+  --font: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --fs-1: 14px;
+  --fs-2: 18px;
+  --fs-3: 24px;
+  --fs-4: 64px;
+  --w-regular: 500;
+  --w-bold: 700;
+
+  /* 圆角两档、间距 4 的倍数、触控键至少 48 */
+  --r-s: 12px;
+  --r-l: 16px;
+  --gap: 12px;
+  --pad: 16px;
+  --key: 48px;
+  --key-l: 64px;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #e8eaed;
+  --surface: #ffffff;
+  --raised: #f1f2f4;
+  --pressed: #e2e4e8;
+  --line: #d5d8dd;
+  --line-2: #c3c7cd;
+  --track: #e1e4e8;
+
+  --text: #15181b;
+  --muted: #59616b;
+
+  --primary: #0570b0;
+  --on-primary: #ffffff;
+
+  --light: #f2a900;
+  --light-text: #855600;
+  --light-surface: #fff4d6;
+  --light-line: #f0c96a;
+  --on-light: #2a1d00;
+  --cool: #1d74d0;
+  --cool-text: #155ea8;
+  --cool-surface: #e3effc;
+  --cool-line: #a9cbef;
+  --on-cool: #ffffff;
+  --heat: #d9551b;
+  --fan: #0a8fa3;
+  --fresh: #2f8f3e;
+  --ok: #2f8f45;
+  --warn: #b98100;
+  --off: #8a929c;
+
+  --ct-warm: #ffb15e;
+  --ct-cool: #cfe2ff;
+  --thumb: #ffffff;
+  --thumb-line: #15181b;
+}

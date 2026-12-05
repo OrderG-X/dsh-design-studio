@@ -1,0 +1,16 @@
+:root {
+  --bg: #fcfaf5;
+  --paper-inner: #ffffff;
+  --surface: #f5f0e4;
+  --navy: #182942;
+  --navy-soft: #2e425e;
+  --gold: #947037;
+  --gold-light: #d7c39a;
+  --ink: #1a2230;
+  --muted: #586272;
+  --line: #dcd4c3;
+  --seal: #c4524b;
+  --font-serif: "Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", Georgia, serif;
+  --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "Menlo", "Monaco", "Consolas", monospace;
+}

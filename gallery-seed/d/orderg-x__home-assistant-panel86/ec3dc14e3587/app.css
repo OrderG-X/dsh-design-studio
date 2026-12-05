@@ -1,0 +1,224 @@
+/* 青岚小筑 · 86 盒方屏中控 · 组件样式
+   整屏 480×480 不滚动：外边距 16，分区之间 12。只用 flex、grid 和绝对定位；
+   层次靠底色 → 表面 → 抬起三档纯色和 1px 描边，按下换深一档（:active，板子上就是 pressed 样式）。
+   图标裸放、单色，跟着文字色或实体状态色走。 */
+
+* { box-sizing: border-box; }
+html,
+body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); }
+body {
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--fs-1);
+  font-weight: var(--w-regular);
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; text-decoration: none; }
+button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+.ic { display: block; flex: none; width: 24px; height: 24px; }
+.ic.s20 { width: 20px; height: 20px; }
+.ic.s32 { width: 32px; height: 32px; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.u { color: var(--muted); font-size: var(--fs-1); font-weight: var(--w-regular); }
+
+.panel { display: flex; flex-direction: column; gap: var(--gap); width: 480px; height: 480px; padding: var(--pad); }
+
+/* 实体键的通用底：表面色 + 1px 描边，按下抬一档 */
+.key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: var(--key);
+  height: var(--key);
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  background: var(--surface);
+  color: var(--text);
+  white-space: nowrap;
+}
+.key:active { background: var(--pressed); }
+.key .ic { color: var(--muted); }
+
+/* ── 子页顶栏：返回、标题、跳到另一页、时间 ───────────── */
+.top { display: flex; flex: none; align-items: center; gap: var(--gap); height: var(--key); }
+.top .back { width: var(--key); }
+.top .back .ic { color: var(--text); }
+.title { display: flex; flex-direction: column; min-width: 0; }
+.title .t { font-size: var(--fs-2); font-weight: var(--w-bold); line-height: 24px; white-space: nowrap; }
+.title .s { color: var(--muted); white-space: nowrap; }
+.top .grow { flex: 1; }
+.top .jump { padding: 0 14px 0 12px; font-weight: var(--w-bold); }
+.top .power .ic { color: var(--heat); }
+.top .time { font-size: var(--fs-2); font-weight: var(--w-bold); line-height: 24px; }
+
+/* ── 主页：大时钟 + 室内外读数 ────────────────────────── */
+.hero { display: flex; flex: none; align-items: center; justify-content: space-between; height: 100px; padding: 0 4px; }
+.clock { display: flex; flex-direction: column; gap: 10px; }
+.clock .time { font-size: var(--fs-4); font-weight: var(--w-regular); line-height: 68px; letter-spacing: -0.02em; }
+.clock .date { color: var(--muted); white-space: nowrap; }
+.env { display: flex; gap: 20px; }
+.env .col { display: flex; flex-direction: column; gap: 2px; padding-left: 16px; border-left: 1px solid var(--line); }
+.env .lb { color: var(--muted); white-space: nowrap; }
+.env .v { display: flex; align-items: center; gap: 8px; font-size: var(--fs-3); line-height: 32px; white-space: nowrap; }
+.env .v .ic { color: var(--muted); }
+.env .v .ic.sky { color: var(--cool); }
+.env .v .u { margin-left: -4px; }
+.env .sub { color: var(--muted); white-space: nowrap; }
+
+/* 四个大设备瓷砖：开着的整块换成同色深底 + 同色描边，图标和读数用状态色 */
+.tiles { display: grid; flex: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: var(--gap); min-height: 0; }
+.tile {
+  --c: var(--off);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 14px 14px 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  background: var(--surface);
+  color: var(--text);
+}
+.tile:active { background: var(--pressed); }
+.tile .row { display: flex; align-items: flex-start; justify-content: space-between; }
+.tile .row > .ic { color: var(--c); }
+.tile .go { color: var(--muted); }
+.tile .st { display: flex; align-items: center; gap: 6px; height: 24px; color: var(--muted); white-space: nowrap; }
+.tile .st i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.tile .name { display: block; font-size: var(--fs-2); font-weight: var(--w-bold); line-height: 24px; white-space: nowrap; }
+.tile .val { display: block; color: var(--muted); white-space: nowrap; }
+.tile.light { --c: var(--light); --c-text: var(--light-text); border-color: var(--light-line); background: var(--light-surface); }
+.tile.cool { --c: var(--cool); --c-text: var(--cool-text); border-color: var(--cool-line); background: var(--cool-surface); }
+.tile.light .val,
+.tile.cool .val { color: var(--c-text); }
+.tile.ok { --c: var(--ok); }
+
+/* 底部场景栏：一整条实体键，正在用的场景主色实底 */
+.dock {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  height: 68px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+}
+.dock button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: var(--r-l);
+  font-size: var(--fs-2);
+  font-weight: var(--w-bold);
+  white-space: nowrap;
+}
+.dock button .ic { color: var(--muted); }
+.dock button:active { background: var(--pressed); }
+.dock .on { background: var(--primary); color: var(--on-primary); }
+.dock .on .ic { color: var(--on-primary); }
+
+/* ── 灯光页：三路灯竖排大滑块 + 色温条 ──────────────── */
+.cols { display: grid; flex: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); min-height: 0; }
+.lamp {
+  --c: var(--light);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  background: var(--surface);
+}
+.lamp .head { display: flex; align-items: center; gap: 8px; height: 24px; }
+.lamp .head .ic { color: var(--c); }
+.lamp .head .n { font-size: var(--fs-2); font-weight: var(--w-bold); line-height: 24px; white-space: nowrap; }
+.lamp.off { --c: var(--off); }
+.vbar { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: var(--r-s); background: var(--track); }
+.vbar .fill { position: absolute; right: 0; bottom: 0; left: 0; height: var(--value); background: var(--c); }
+.vbar .grip { position: absolute; left: 50%; bottom: calc(var(--value) - 14px); width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--on-light); opacity: 0.5; }
+.vbar .pct { position: absolute; top: 8px; left: 12px; display: flex; align-items: baseline; gap: 2px; font-size: var(--fs-3); font-weight: var(--w-bold); line-height: 32px; }
+.vbar .lb { position: absolute; top: 14px; right: 12px; color: var(--muted); }
+.lamp.off .vbar .pct { color: var(--muted); }
+.ct-row { display: flex; justify-content: space-between; color: var(--muted); white-space: nowrap; }
+.ct-row .v { color: var(--text); }
+.ct { position: relative; flex: none; height: var(--key); border-radius: var(--r-s); background: linear-gradient(90deg, var(--ct-warm), var(--ct-cool)); }
+.ct .knob { position: absolute; top: 6px; bottom: 6px; left: calc(var(--ct) - 6px); width: 12px; border: 2px solid var(--thumb-line); border-radius: 6px; background: var(--thumb); }
+.lamp.off .ct { opacity: 0.35; }
+.lamp.off .ct-row .v { color: var(--muted); }
+
+/* 底部快捷键：全开主色实底，其余描边 */
+.keys { display: grid; flex: none; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); height: var(--key-l); }
+.keys .key { height: var(--key-l); border-radius: var(--r-l); font-size: var(--fs-2); font-weight: var(--w-bold); }
+.keys .key.main { border-color: var(--light); background: var(--light); color: var(--on-light); }
+.keys .key.main .ic { color: var(--on-light); }
+
+/* ── 温控页：居中圆弧环 ──────────────────────────────── */
+.stage { position: relative; flex: 1; min-height: 0; }
+.ring { position: absolute; top: 0; left: 98px; width: 252px; height: 252px; }
+.ring .trk { fill: none; stroke: var(--track); stroke-width: 18; stroke-linecap: round; }
+.ring .act { fill: none; stroke: var(--cool); stroke-width: 18; stroke-linecap: round; }
+.ring .knob { fill: var(--thumb); stroke: var(--bg); stroke-width: 4; }
+.ring .now { fill: var(--bg); }
+.core { position: absolute; top: 0; left: 98px; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 252px; height: 252px; }
+.core .mode { display: flex; align-items: center; gap: 6px; color: var(--cool-text); font-weight: var(--w-bold); }
+.core .target { display: flex; align-items: flex-start; margin: 6px 0; font-size: var(--fs-4); font-weight: var(--w-regular); line-height: 72px; letter-spacing: -0.02em; }
+.core .target .u { margin: 10px 0 0 4px; font-size: var(--fs-3); line-height: 28px; letter-spacing: 0; }
+.core .room { color: var(--muted); white-space: nowrap; }
+.step {
+  position: absolute;
+  top: 94px;
+  display: grid;
+  place-items: center;
+  width: var(--key-l);
+  height: var(--key-l);
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+}
+.step:active { background: var(--pressed); }
+.step.minus { left: 8px; }
+.step.plus { right: 8px; }
+.end { position: absolute; top: 216px; width: 32px; color: var(--muted); text-align: center; }
+.end.lo { left: 132px; }
+.end.hi { left: 284px; }
+.reads {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  height: 60px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  background: var(--surface);
+}
+.reads > div { display: flex; flex-direction: column; justify-content: center; padding: 0 16px; }
+.reads > div + div { border-left: 1px solid var(--line); }
+.reads .lb { display: flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; }
+.reads .lb i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.reads .v { display: flex; align-items: baseline; gap: 4px; font-size: var(--fs-3); line-height: 28px; white-space: nowrap; }
+
+.modes { display: grid; flex: none; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); height: var(--key-l); }
+.modes .key { --c: var(--muted); height: var(--key-l); border-radius: var(--r-l); font-size: var(--fs-2); font-weight: var(--w-bold); }
+.modes .key .ic { color: var(--c); }
+.modes .key.on { border-color: var(--cool); background: var(--cool); color: var(--on-cool); }
+.modes .key.on .ic { color: var(--on-cool); }
