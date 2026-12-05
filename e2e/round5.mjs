@@ -167,7 +167,11 @@ export async function round5Checks({ lang, dir, html, say, page, until, check, s
   await openTarget(home)
   const single = q('.ddp-single iframe.cur[src*="' + file + '"]')
   await wait(single)
-  await click('.ddp-dock button[data-tip="' + (lang === 'en' ? 'Text' : '文字') + '"]')
+  const openTextTool = async () => {
+    const label = lang === 'en' ? 'Text' : '文字'
+    await page(`(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); const c = document.querySelector('.ddp-dock .dd-cmd'); if (!c) return false; c.click(); for (let i = 0; i < 20 && !document.querySelector('.dd-pal input'); i++) await w(50); const inp = document.querySelector('.dd-pal input'); if (!inp) return false; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(inp, ${JSON.stringify(label)}); inp.dispatchEvent(new Event('input', { bubbles: true })); await w(120); const row = [...document.querySelectorAll('.dd-pal .dd-pr')].find((r) => r.querySelector(':scope>span')?.textContent === ${JSON.stringify(label)}); if (!row) return false; row.click(); return true })()`)
+  }
+  await openTextTool()
   const bar = '.dd-pres:not(.out)>.dd-edbar'
   for (let i = 0; i < 30 && await inPage(single, "document.documentElement.style.cursor") !== 'text'; i++) await sleep(100)
   // The first editable frame can be replaced as its original size is recorded.
@@ -188,8 +192,7 @@ export async function round5Checks({ lang, dir, html, say, page, until, check, s
   await click('.dd-pres:not(.out)>.ddp-toast .dd-bt')
   await wait(single)
   await page(q('.dd-pres:not(.out)>.ddp-toast .dd-x') + '?.click()')
-  const textTool = '.ddp-dock button[data-tip="' + (lang === 'en' ? 'Text' : '文字') + '"]'
-  if (await page(q(textTool) + '?.getAttribute("aria-pressed")==="false"')) await click(textTool)
+  if (await page(`!${q(bar)}`)) await openTextTool()
   await wait(q(bar) + '?.querySelectorAll("button:enabled").length===2')
   for (const n of [400, 320]) {
     await width(n)

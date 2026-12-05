@@ -251,7 +251,7 @@ check('首页：顶上三个页签「首页 / 素材库 / 我的」，首页选�
 const startBox = findEl(homeView, (el) => el.props && el.props.className === 'ddp-start')
 const kids = startBox ? [].concat(startBox.children || startBox.props.children || []).flat() : []
 const at = (cls) => kids.findIndex((k) => k && typeof k === 'object' && ((k.props && k.props.className === cls) || (typeof k.type === 'function' && k.type.name === cls)))
-check('首页只挂载最近设计区，顶栏有新建菜单按钮', at('HomeWorks') >= 0 && ['ddp-newentry', 'HomeFeatured'].every(k => at(k) < 0) && !!findEl(bar, el => el.type === 'button' && el.props?.['aria-haspopup'] === 'menu'))
+check('首页挂最近设计区，紧跟着常驻「精选模板」一行；顶栏有新建菜单按钮', at('HomeWorks') >= 0 && at('HomeFeatured') === at('HomeWorks') + 1 && at('ddp-newentry') < 0 && !!findEl(bar, el => el.type === 'button' && el.props?.['aria-haspopup'] === 'menu'))
 {
   const page = findEl(homeView, el => Array.isArray(el.children) && el.children.some(c => c?.props?.className === 'ddp-homebd'))
   const kids = page ? page.children.flat() : []
@@ -475,11 +475,94 @@ const initial = openedForm.type(openedForm.props)
 const types = []
 findEl(initial, el => { if (el.props?.['data-kind']) types.push(el.props['data-kind']); return false })
 check('新建先列常用类型并提供更多类型', types.join() === mod._test.ASK_KINDS.slice(0,6).join() && !!findEl(initial, el => el.props?.className?.includes('new-more-types')))
-check('初始选中网页、1280×800 和让 AI 挑，可加入对话', !!findEl(initial, el => el.props?.['data-kind'] === 'web' && el.props['aria-pressed']) &&
-  !!findEl(initial, el => el.type === 'button' && el.props['aria-pressed'] && el.props['aria-label'] === '默认 1280×800') && text(initial).includes('让 AI 挑') &&
+check('初始选中网页、默认尺寸 1280×800（收成一行）和让 AI 挑，可加入对话', !!findEl(initial, el => el.props?.['data-kind'] === 'web' && el.props['aria-pressed']) &&
+  text(findEl(initial, el => el.props?.className?.startsWith?.('new-sizeline'))) === '默认尺寸 1280×800改尺寸' && text(initial).includes('让 AI 挑') &&
   !!findEl(initial, el => el.type === 'button' && !el.props.disabled && text(el) === '加入对话'))
-const plusNames = findComp(bar, 'HomeMore').props.items.map(x => x[1])
-check('首页顶栏含独立文件夹与现有项目入口，新建面板有自己的参考图入口', plusNames.join(' ') === '新建设计 打开 HTML… 打开设计文件夹 打开现有项目 从设计包开始… 参考图… 设计规范… 怎么用' && text(initial).includes(plusNames[5]) && [plusNames[4], plusNames[6]].every(name => !text(initial).includes(name)))
+const plusGroups = findComp(bar, 'HomeMore').props.groups
+const plusNames = plusGroups.flatMap(([, items]) => items.map(x => x[1]))
+check('首页顶栏「＋」去掉重复的新建，分「打开」「其他」两组', plusGroups.map(([name, items]) => name + '：' + items.map(x => x[1]).join(' / ')).join(' ｜ ') ===
+  '打开：打开 HTML… / 打开设计文件夹 / 打开现有项目 / 导入设计包（zip） ｜ 其他：参考图… / 设计规范… / 怎么用' && !plusNames.includes('新建设计'), plusNames.join(' '))
+// 新建瘦身：首屏只露类型 → 同类型模板 → 风格 → 一行尺寸 → 更多选项；尺寸、存放位置、参考图点开才出，填过的自动展开
+{
+  const liveOf = (Comp, props) => {
+    const box = { states: [], at: 0 }, refs = []
+    return (patch) => {
+      const prev = [keptRefs, keptAt]
+      box.at = 0; hookRun = box; keptRefs = refs; keptAt = 0
+      try { return Comp(patch ? { ...props, ...patch } : props) } finally { hookRun = null; [keptRefs, keptAt] = prev }
+    }
+  }
+  const NewDesignForm = openedForm.type
+  const order = []
+  const body = findEl(initial, el => el.props?.className === 'new-body')
+  for (const k of [body.children].flat(Infinity)) if (k && typeof k === 'object') order.push(k.props?.className || (k.type === 'section' ? text(k.children?.[0]).slice(0, 4) : k.type))
+  check('新建首屏顺序：类型、风格、一行尺寸、更多选项（目录没模板时不出模板行），没有文件夹输入和参考图', order.join() === '类型,风格,new-size,dd-bt ghost new-more' &&
+    !findEl(initial, el => el.props?.className?.includes?.('new-sizes')) && !findEl(initial, el => el.type === 'input' && el.props['aria-label'] === '存放位置') &&
+    !text(initial).includes(plusNames[4]) && findEl(initial, el => el.props?.className?.split?.(' ').includes('new-more'))?.props['aria-expanded'] === false, order.join())
+  const render = liveOf(NewDesignForm, { ...openedForm.props, draft: { current: { kind: 'web' } } })
+  let ui = render()
+  findEl(ui, el => el.type === 'button' && text(el) === '改尺寸').props.onClick()
+  findEl(ui, el => el.props?.className?.split?.(' ').includes('new-more')).props.onClick()
+  ui = render()
+  check('点「改尺寸」展开预设和自定义，点「更多选项」露出存放位置和参考图',
+    !!findEl(ui, el => el.type === 'button' && el.props['aria-pressed'] && el.props['aria-label'] === '默认 1280×800') &&
+    !!findEl(ui, el => el.type === 'input' && el.props['aria-label'] === '存放位置') && text(ui).includes(plusNames[4]) &&
+    findEl(ui, el => el.type === 'button' && text(el) === '收起')?.props['aria-expanded'] === true)
+  const kept = liveOf(NewDesignForm, { ...openedForm.props, draft: { current: { kind: 'app', customSize: '414x896', folder: '/Designs/Brand' } } })()
+  const line = findEl(kept, el => el.props?.className?.startsWith?.('new-sizeline'))
+  check('改过尺寸、填过存放位置的草稿：尺寸行高亮并展开、更多选项自动展开', line.props.className.includes(' on') && text(line).startsWith('尺寸 414×896') &&
+    !!findEl(kept, el => el.props?.className?.includes?.('new-sizes')) && findEl(kept, el => el.type === 'input' && el.props['aria-label'] === '存放位置')?.props.value === '/Designs/Brand')
+  // 同类型模板：精选在前、再按上架时间，最多 4 张；点一张直接「用这个开始」并收起新建
+  const T = mod._test
+  const tpl = (id, kind, featured, added) => ({ id, type: 'template', kind, featured, added, title: { zh: '模板' + id, en: 'Tpl ' + id }, screens: ['a.html', 'b.html'], rev: '1' })
+  T.marketStore.v = { keys: true, designs: [tpl('w1', 'web', false, '2026-11-01'), tpl('w2', 'web', true, '2026-10-01'), tpl('w3', 'web', false, '2026-11-20'),
+    tpl('w4', 'web', true, '2026-11-02'), tpl('w5', 'web', false, '2026-09-01'), tpl('a1', 'app', true, '2026-11-03'), { id: 's1', type: 'system', kind: 'web', featured: true }], systems: [], styles: [] }
+  try {
+    check('同类型模板排序：精选在前（新的在前），再按上架时间，最多 4 套，不混别的类型', T.kindTemplates(T.marketStore.v.designs, 'web').map(e => e.id).join() === 'w4,w2,w3,w1' &&
+      T.kindTemplates(T.marketStore.v.designs, 'diagram').length === 0)
+    const used = [], closed = []
+    const withTpl = liveOf(NewDesignForm, { ...openedForm.props, draft: { current: { kind: 'web' } }, onUseTpl: e => used.push(e.id), onClose: v => closed.push(v) })()
+    const cards = []
+    findEl(withTpl, el => { if (el.props?.className === 'new-tpl') cards.push(el); return false })
+    check('新建里选网页出 4 张同类型模板，排在类型和风格之间', cards.map(c => c.props['data-id']).join() === 'w4,w2,w3,w1' &&
+      text(findEl(withTpl, el => el.props?.className === 'new-tpls')).startsWith('从模板开始') && cards[0].props['aria-label'].includes('用「模板w4」开始'))
+    cards[1].props.onClick()
+    check('点模板卡直接用这个开始，新建面板收起（不还焦点）', used.join() === 'w2' && closed.join() === 'false')
+    const diagram = liveOf(NewDesignForm, { ...openedForm.props, draft: { current: { kind: 'diagram' } }, onUseTpl: () => {} })()
+    check('这类没有模板（路线图）时整块不出、不占位', !findEl(diagram, el => el.props?.className === 'new-tpls'))
+    // 首页常驻精选模板：只放精选（最多 6 套），右上「全部 N 套」去模板页，点封面快速预览
+    const feats = T.homeFeaturedOf(T.marketStore.v.designs)
+    check('首页精选：只取精选的模板，新的在前，不混设计规范', feats.map(e => e.id).join() === 'a1,w4,w2' && T.homeFeaturedOf([tpl('x', 'web', false, '2026-01-01')]).map(e => e.id).join() === 'x')
+    const peeks = [], alls = []
+    const homeFeat = T.HomeFeatured({ t: mod._test.makeT({}), onAll: () => alls.push(1), onPeek: (list, id) => peeks.push(list.length + ':' + id), onUseTpl: () => {}, onSay: () => {} })
+    const featCards = []
+    findEl(homeFeat, el => { if (el.props?.className === 'ddp-assetcard') featCards.push(el); return false })
+    const allBtn = findEl(homeFeat, el => el.type === 'button' && text(el).startsWith('全部'))
+    allBtn.props.onClick()
+    findEl(featCards[0], el => el.props?.className === 'asset-open').props.onClick({ currentTarget: {} })
+    check('首页「★ 精选模板」一行：标题带星、右上「全部 6 套」、横滑一排卡片带精选星标和用这个开始', text(homeFeat).startsWith('精选模板') && text(allBtn) === '全部 6 套' &&
+      featCards.length === 3 && !!findEl(homeFeat, el => el.props?.className === 'ddp-assetgrid asset-row') && !!findEl(featCards[0], el => el.props?.className === 'asset-star') &&
+      alls.length === 1 && peeks.join() === '3:a1')
+  } finally { T.marketStore.v = null }
+  check('目录还没到 / 没有模板：首页不出精选模板行', mod._test.HomeFeatured({ t: mod._test.makeT({}), onAll: () => {}, onPeek: () => {}, onUseTpl: () => {}, onSay: () => {} }) === null)
+  // ＋菜单：分组、组名、只第一项自动聚焦，方向键照旧
+  hookRun = { states: [true], at: 0 } // 菜单开着（HomeMore 第一个 useState）
+  let menuUi
+  try { menuUi = mod._test.HomeMore({ t: mod._test.makeT({}), groups: plusGroups }) } finally { hookRun = null }
+  // Presence 的孩子在 children 里（假 createElement 不放进 props）：不展开组件，直接在树里找
+  const rawFind = (el, ok) => {
+    if (el == null || typeof el !== 'object') return null
+    if (Array.isArray(el)) { for (const x of el) { const r = rawFind(x, ok); if (r) return r } return null }
+    if (ok(el)) return el
+    return rawFind(el.props?.children, ok) || rawFind(el.children || [], ok)
+  }
+  const menu = rawFind(menuUi, el => el.props?.role === 'menu')
+  const grps = [], items = []
+  findEl(menu, el => { if (el.props?.role === 'group') grps.push(el); if (el.props?.role === 'menuitem') items.push(el); return false })
+  check('＋菜单打开：两组带组名和分隔、↑↓ 键照旧、只第一项自动聚焦', grps.map(g => g.props['aria-label']).join() === '打开,其他' &&
+    grps.every(g => findEl(g, el => el.props?.className === 'mgh')) && typeof menu.props.onKeyDown === 'function' && items.length === 7 &&
+    items.filter(x => x.props.autoFocus).length === 1 && items[0].props.autoFocus && text(items[0]) === '打开 HTML…' && /\.home-menu \.mgrp\+\.mgrp\{[^}]*border-top/.test(mod._test.STYLE))
+}
 for (const lang of ['zh', 'en']) {
   const t = mod._test.makeT(lang === 'zh' ? {} : { locale: { bind: () => key => mod._test.EN[key] } })
   const style = mod._test.STYLES.find(x => x.id === 'warm')
@@ -2219,6 +2302,335 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     segBtns.find((b) => text(b) === '收藏')?.props.onClick()
     check('「我的」切页签：编辑页拦着时不换，放行了才换', opened.join() === 'inspire', opened.join())
   }
+}
+
+// ── 第 1 波 A：找模板 3 秒直达（筛选条常驻、多维筛选、智能搜索、精选顶排、快速预览） ──
+{
+  const T = mod._test
+  const t = T.makeT({}), tE = T.makeT({ locale: { bind: () => (key) => T.EN[key] } })
+  const navOf = () => ({ tab: 'templates', assets: 'templates', mine: 'works', focus: {}, filters: {}, scroll: {}, stack: [], visited: new Set(), assetIndicator: {}, mineIndicator: {}, workCounts: [null, null], wkSub: 'designs' })
+  const metadata = {
+    categories: [{ id: 'food', zh: '餐饮', en: 'Food & drink' }, { id: 'retail', zh: '零售电商', en: 'Retail & shop' }, { id: 'saas', zh: '工具软件', en: 'SaaS & tools' },
+      { id: 'business', zh: '企业官网', en: 'Business' }, { id: 'home', zh: '家居生活', en: 'Home & living' }, { id: 'pets', zh: '宠物', en: 'Pets' }],
+    tags: [{ id: 'dashboard', zh: '仪表盘', en: 'Dashboard' }, { id: 'landing', zh: '落地页', en: 'Landing' }],
+  }
+  const D = (id, x) => ({ id, type: 'template', rev: 'r' + id, kind: 'web', license: 'CC0-1.0', screens: [{ file: 'a.html', title: { zh: '首页', en: 'Home' } }], ...x })
+  const designs = [
+    D('cafe', { title: { zh: '晨光咖啡', en: 'Morning Cafe' }, kind: 'miniprogram', categories: ['food'], style: 'warm', featured: true, added: '2026-11-01', updated: '2026-11-02',
+      screens: [{ title: { zh: '点单', en: 'Order' } }, { title: { zh: '会员', en: 'Member' } }, { title: { zh: '我的', en: 'Me' } }], palette: { bg: '#FFF8F0', text: '#2b1d14', primary: '#c2410c', accent: 'url(x)' } }),
+    D('books', { title: { zh: '拾光书店', en: 'Time Books' }, description: { zh: '书店官网，带咖啡角', en: 'Bookshop site with a coffee corner' }, categories: ['retail'], style: 'editorial', license: 'CC-BY-4.0', added: '2026-11-20', updated: '2026-11-21' }),
+    D('admin', { title: { zh: '云管家', en: 'Cloud Butler' }, kind: 'desktop', categories: ['saas'], tags: ['dashboard'], style: 'tech', dark: true, featured: true, added: '2026-10-01', updated: '2026-12-01' }),
+    D('pitch', { title: { zh: '新品发布', en: 'Launch' }, kind: 'slides', categories: ['business'], style: 'swiss', added: '2026-09-01', updated: '2026-09-02' }),
+    D('ha', { title: { zh: '86 盒中控', en: 'Wall panel' }, kind: 'embedded', categories: ['home'], description: { zh: 'Home Assistant 面板', en: 'Home Assistant panel' }, style: 'tech', dark: true, added: '2026-08-01', updated: '2026-08-02' }),
+    D('happy', { title: { zh: '欢乐时光', en: 'Happy hour' }, description: { zh: 'happy hour 活动', en: 'happy hour event' }, categories: ['pets'], style: 'cute', added: '2026-07-01', updated: '2026-07-02' }),
+  ]
+  const catalog = { designs, systems: [], styles: [], metadata, keys: true, off: false }
+  const rows = (q) => T.assetRows(t, 'templates', catalog, [], [], [], q)
+  const ids = (q) => rows(q).map((r) => r.item.id).sort().join(',')
+  const score = (q, id) => (rows(q).find((r) => r.item.id === id) || {}).score || 0
+
+  // 智能搜索：加权打分 + 同义词 + 屏名 + 中文连写切词
+  check('搜索打分：标题 5 > 行业 / 风格 / 类型 3 > 屏名 / 标签 2 > 说明 / 作者 1', score('晨光', 'cafe') === 5 && score('温暖手作', 'cafe') === 3 &&
+    score('点单', 'cafe') === 2 && score('咖啡角', 'books') === 1 && score('咖啡', 'cafe') === 5 && score('咖啡', 'books') === 1,
+    JSON.stringify(['晨光', '温暖手作', '点单', '咖啡角', '咖啡'].map((q) => rows(q).map((r) => r.item.id + ':' + r.score))))
+  check('同义词：餐厅 / 外卖 → 餐饮，商城 → 零售电商，后台 / 看板 → 工具软件和桌面，PPT / 路演 → 幻灯片，智能家居 / HA → 家居与嵌入式',
+    ids('餐厅') === 'cafe' && ids('外卖') === 'cafe' && ids('商城') === 'books' && ids('后台') === 'admin' && ids('看板') === 'admin' &&
+    ids('PPT') === 'pitch' && ids('路演') === 'pitch' && ids('智能家居') === 'ha' && ids('ha') === 'ha', JSON.stringify(['餐厅', '商城', '后台', 'PPT', '智能家居', 'ha'].map(ids)))
+  check('搜「深色」找到深色模板；中文连写「餐饮小程序」按词切开、两个都得中', ids('深色') === 'admin,ha' && ids('餐饮小程序') === 'cafe' && ids('餐饮 网页') === '' && ids('咖啡店') === 'cafe' && ids('咖啡馆') === 'books,cafe' && score('咖啡馆', 'cafe') > score('咖啡馆', 'books'),
+    JSON.stringify([ids('深色'), ids('餐饮小程序'), ids('餐饮 网页'), ids('咖啡店')]))
+  check('英文按词头匹配：app 不误中 happy，cafe app 命中小程序咖啡店以外的不算', !ids('app').split(',').includes('happy') && ids('happy') === 'happy' && ids('dash') === 'admin', ids('app'))
+  check('没有搜索词时每行都在、分数为 0、原顺序不变', rows('').map((r) => r.item.id).join() === designs.map((e) => e.id).join() && rows('').every((r) => r.score === 0))
+  {
+    const motion = [{ id: 'm1', zh: '光晕按钮', en: 'Glow', cat: 'button', desc: '', prompt: '按住时边缘一圈流光', source: { name: 'Magic UI', repo: 'magicuidesign/magicui' } },
+      { id: 'm2', zh: '步骤条', en: 'Steps', cat: 'nav', desc: '', prompt_en: 'segmented progress', source: { name: 'TDesign', repo: 'Tencent/tdesign' } }]
+    const cr = (q) => T.assetRows(t, 'components', null, [], [], motion, q).map((r) => r.item.id).join()
+    check('组件搜索覆盖配方和来源：搜 Magic UI / TDesign / 流光 / tencent 都能命中', cr('Magic UI') === 'm1' && cr('tdesign') === 'm2' && cr('流光') === 'm1' && cr('tencent') === 'm2' && cr('segmented') === 'm2')
+  }
+  check('文案：主按钮「用这个开始 / Use this」、次按钮「当参考 / Reference」、搜索框带例子、排序没有「最近更新」',
+    T.ZH.copyTpl === '用这个开始' && T.EN.copyTpl === 'Use this' && T.ZH.refTpl === '当参考' && T.EN.refTpl === 'Reference' &&
+    T.ZH.tplSearchHint.startsWith('试试：') && T.EN.tplSearchHint.startsWith('Try:') && !('mkSortUpdated' in T.ZH) && !('mkSortUpdated' in T.EN) &&
+    T.ZH.mkSortRelevance === '最相关' && tE('tplFound', { n: 1 }) === '1 template found' && tE('tplFound', { n: 3 }) === '3 templates found' && t('tplFound', { n: 3 }) === '找到 3 套模板')
+
+  // 渲染素材库：拿到 AssetBrowser 里的各块
+  // box：给 hooks 的状态盒（hookRun），能预置状态、能看 setter 写了什么
+  const view = (nav, box) => {
+    T.marketStore.v = catalog
+    if (box) { box.at = 0; hookRun = box }
+    try {
+      const lib = T.LibraryView({ t, tab: 'templates', nav, setTab: () => {} })
+      const browser = findEl(lib, (el) => el.props?.className === 'ddp-assetbrowser')
+      const kids = browser.children.flat().filter(Boolean)
+      const bar = kids.find((el) => el.props?.className?.startsWith?.('ddp-mkbar'))
+      const opts = bar.children.flat().find((el) => typeof el?.type === 'function' && el.type.name === 'AssetOptions')
+      const inline = kids.find((el) => el.props?.className === 'asset-inline-filters')
+      const pt = kids.find((el) => typeof el?.type === 'function' && el.type.name === 'PageTransition')
+      const market = findComp(pt.props.content, 'MarketTab')
+      const input = findEl(bar, (el) => el.type === 'input')
+      return { browser, kids, bar, opts, inline, market, input, peek: kids.find((el) => el.type === T.QuickPeek) }
+    } finally { hookRun = null; T.marketStore.v = null }
+  }
+  // 不展开子组件地找（假 React 的 children 不在 props 里，展开会丢）
+  const findRaw = (el, ok) => {
+    if (!el || typeof el !== 'object') return null
+    if (Array.isArray(el)) { for (const x of el) { const r = findRaw(x, ok); if (r) return r } return null }
+    if (ok(el)) return el
+    return findRaw(el.props?.children, ok) || findRaw(el.children || [], ok)
+  }
+  {
+    // 窄栏（compact）：筛选芯片照样常驻在吸顶栏下面，不塞进菜单；菜单里是行业 / 风格 / 深浅面板
+    // 所有初值 false 的状态都当成 true：窄栏 compact、菜单开着
+    const narrow = view(navOf(), { states: new Proxy([], { set: (a, k, v) => { a[k] = v === false ? true : v; return true } }) })
+    const at = narrow.kids.indexOf(narrow.bar)
+    check('窄栏也常驻类型筛选条：紧跟吸顶栏、不进图标菜单，菜单只放筛选面板', narrow.bar.props.className.includes('compact') && narrow.kids[at + 1] === narrow.inline &&
+      !!findEl(narrow.inline, (el) => el.props?.className === 'ddp-swf1') && !('chips' in narrow.opts.props) && narrow.opts.props.panel?.type?.name === 'TplFacets' && narrow.opts.props.compact === true)
+    const wide = view(navOf())
+    check('宽栏同样：吸顶栏下面一条筛选芯片，吸顶栏里没有', !wide.bar.props.className.includes('compact') && !!wide.inline && !findEl(wide.bar, (el) => el.props?.className === 'asset-inline-filters'))
+    check('模板搜索框占位带例子，读屏名称仍是「搜索模板」', wide.input.props.placeholder === T.ZH.tplSearchHint && wide.input.props['aria-label'] === '搜索模板')
+    const chips = findEl(wide.inline, (el) => el.props?.className === 'ddp-swf1').children.flat()
+    check('筛选芯片是中性胶囊：不再一类一个颜色（没有 --c）', chips.length > 3 && chips.every((b) => !b.props.style))
+  }
+  {
+    // 无搜索无条件：精选单独一行，下面全部模板；排序推荐 / 最新，没有最近更新
+    const v = view(navOf())
+    check('无搜索无筛选：精选推荐一行在上（只放精选），全部模板放其余，按推荐排', v.market.props.featured.map((e) => e.id).join() === 'admin,cafe' &&
+      !v.market.props.found && v.opts.props.sorts.map(([k]) => k).join() === 'featured,new' && v.opts.props.sort === 'featured' && v.opts.props.badge === 0,
+      JSON.stringify({ featured: v.market.props.featured?.map((e) => e.id), sorts: v.opts.props.sorts }))
+    const tree = v.market.type(v.market.props)
+    const secs = []
+    findEl(tree, (el) => { if (el.type === 'section') secs.push(el); return false })
+    check('精选区带 ★ 标题，全部模板标总数', secs.length === 2 && text(secs[0]).startsWith('精选推荐2') && text(secs[1].children[0]) === '全部模板共 6 套' &&
+      secs[0].children.flat().some((el) => el.props?.className === 'ddp-assetgrid asset-row'), secs.map((x) => text(x).slice(0, 12)).join(' | '))
+    const cards = []
+    findComp(tree, '__none__')
+    const walk = (el) => { if (!el || typeof el !== 'object') return; if (Array.isArray(el)) return el.forEach(walk); if (el.type?.name === 'AssetCard') cards.push(el); walk(el.props?.children); (el.children || []).forEach(walk) }
+    walk(tree)
+    const cafe = cards.find((c) => c.props.id === 'cafe'), books = cards.find((c) => c.props.id === 'books')
+    const dots = (c) => { let d = null; walk; findEl(c.props.extra, (el) => { if (el.props?.className === 'asset-dots') d = el; return false }); return d ? d.children.flat().map((i) => i.props.style.background) : [] }
+    check('卡片副行「类型、行业、屏数」，不写许可和作者；要署名的另挂「署」小标', cafe.props.meta === '小程序，餐饮，3 屏' && !cafe.props.tag &&
+      books.props.meta === '网页，零售电商，1 页' && books.props.tag?.type === 'abbr' && text(books.props.tag) === '署' && books.props.tag.props.title === '可商用，要署名', `${cafe.props.meta} / ${books.props.meta}`)
+    check('卡片配色点最多 4 个、只认合法色值；精选卡带 ★ 角标', dots(cafe).join() === '#fff8f0,#2b1d14,#c2410c' && !!findEl(cafe.props.extra, (el) => el.props?.className === 'asset-star') &&
+      !findEl(books.props.extra, (el) => el.props?.className === 'asset-star'), dots(cafe).join())
+    check('卡片主按钮叫「用这个开始」', text(findEl(cafe, (el) => el.type === 'button' && el.props.className === 'put')) === '用这个开始')
+  }
+  {
+    // 有搜索词：默认最相关、收起精选、显示「找到 N 套」；手动改过排序就按手动的，清空搜索后下次再搜还是最相关
+    const nav = navOf()
+    nav.filters.templates = { q: '咖啡', sort: 'featured', filter: '', cats: [], style: '', dark: '' }
+    let v = view(nav)
+    check('有搜索词：多出「最相关」并默认选它，按相关度排，收起精选，顶上「找到 N 套模板」', v.opts.props.sorts[0][0] === 'relevance' && v.opts.props.sort === 'relevance' &&
+      v.market.props.list.map((e) => e.id).join() === 'cafe,books' && v.market.props.featured === null && v.market.props.found === '找到 2 套模板' && !v.opts.props.changed)
+    v.opts.props.setSort('new')
+    v = view(nav)
+    const manual = v.opts.props.sort === 'new' && v.market.props.list.map((e) => e.id).join() === 'books,cafe' && v.opts.props.changed
+    v.input.props.onChange({ target: { value: '' } })
+    v = view(nav)
+    const cleared = v.opts.props.sort === 'new' && !v.opts.props.sorts.some(([k]) => k === 'relevance')
+    v.input.props.onChange({ target: { value: '书' } })
+    v = view(nav)
+    check('搜索时手动改了排序就照手动的；清空搜索不留「最相关」，下次再搜又默认最相关', manual && cleared && v.opts.props.sort === 'relevance', JSON.stringify({ manual, cleared, sort: v.opts.props.sort }))
+    nav.filters.templates = { q: '', sort: 'updated', filter: '' } // 旧版留下的「最近更新」、没有新字段
+    v = view(nav)
+    check('旧导航状态（sort=updated、没有 cats 等字段）回落到推荐，不报错', v.opts.props.sort === 'featured' && v.opts.props.badge === 0 && !!v.market)
+  }
+  {
+    // 叠加筛选：行业多选 + 深浅；0 个的芯片灰掉（正选着的不灰）；已选条件变成可删芯片；按钮带条件数
+    const nav = navOf()
+    nav.filters.templates = { q: '', sort: 'featured', filter: '', cats: ['saas', 'home'], style: '', dark: 'dark' }
+    let v = view(nav)
+    const chips = findEl(v.inline, (el) => el.props?.className === 'ddp-swf1').children.flat()
+    const chip = (k) => chips.find((b) => b.props['data-k'] === k)
+    check('叠加条件后命中 0 的类型芯片灰掉，「全部类型」和有命中的不灰', chip('desktop').props.disabled === false && chip('embedded').props.disabled === false &&
+      chip('web').props.disabled === true && chip('').props.disabled === false && text(chip('')) === '全部类型2')
+    check('条件生效时收起精选、显示「找到 2 套」，筛选与排序按钮带 2 个条件', v.market.props.featured === null && v.market.props.list.map((e) => e.id).sort().join() === 'admin,ha' &&
+      v.market.props.found === '找到 2 套模板' && v.opts.props.badge === 3)
+    const active = findEl(v.inline, (el) => el.props?.className === 'asset-active')
+    const btns = active.children.flat()
+    check('已选条件成了可删芯片：工具软件 ×、家居生活 ×、深色 ×，外加清除筛选', btns.map((b) => b.props['aria-label'] || text(b)).join('|') === '去掉「工具软件」|去掉「家居生活」|去掉「深色」|清除筛选',
+      btns.map((b) => b.props['aria-label'] || text(b)).join('|'))
+    btns[0].props.onClick({ currentTarget: { closest: () => null } })
+    check('点掉一个行业：只去掉它', nav.filters.templates.cats.join() === 'home' && nav.filters.templates.dark === 'dark')
+    btns[btns.length - 1].props.onClick({ currentTarget: { closest: () => null } })
+    check('清除筛选：行业、风格、深浅、类型全清，搜索词不动', nav.filters.templates.cats.length === 0 && !nav.filters.templates.style && !nav.filters.templates.dark && !nav.filters.templates.filter && nav.filters.templates.q === '')
+    // 面板：只列目录里真有的行业和风格；风格带主色点；数量是叠上其他条件后的；深浅三态
+    nav.filters.templates = { q: '', sort: 'featured', filter: '', cats: [], style: '', dark: 'dark' }
+    v = view(nav)
+    const panel = v.opts.props.panel.type(v.opts.props.panel.props)
+    const groups = []
+    findEl(panel, (el) => { if (el.props?.role === 'group' || el.props?.role === 'radiogroup') groups.push(el); return false })
+    const [cg, sg, tg] = groups
+    const label = (b) => text(b)
+    check('行业：只列用到的（6 个），每项带叠上深浅后的数量，0 个灰掉', cg.children.flat().map(label).join() === '餐饮0,零售电商0,工具软件1,企业官网0,家居生活1,宠物0' &&
+      cg.children.flat().filter((b) => b.props.disabled).length === 4, cg.children.flat().map(label).join())
+    const sb = sg.children.flat()
+    check('风格：只列模板里出现过的，按自带风格顺序，带主色点和名称', sb.map((b) => b.props.key).join() === 'warm,editorial,tech,cute,swiss' &&
+      sb.every((b) => /^#[0-9a-f]{6}$/i.test(b.children.flat()[0].props.style.background)) && label(sb[2]) === '专业科技2', sb.map(label).join())
+    const tb = tg.children.flat()
+    check('深浅三态：全部 / 浅色 / 深色，当前深色选中', tb.map((b) => b.props['aria-checked']).join() === 'false,false,true' && label(tb[1]) === '浅色4' && label(tb[2]) === '深色2')
+    sb[2].props.onClick()
+    cg.children.flat()[2].props.onClick()
+    check('点风格单选、点行业多选，都记进导航状态', nav.filters.templates.style === 'tech' && nav.filters.templates.cats.join() === 'saas')
+    v = view(nav)
+    const again = findEl(v.opts.props.panel.type(v.opts.props.panel.props), (el) => el.type === 'button' && el.props.key === 'tech')
+    again.props.onClick()
+    check('再点已选风格就取消', again.props['aria-pressed'] === true && nav.filters.templates.style === '')
+  }
+  {
+    // 选项菜单：模板的按钮带图标 + 字 + 数量徽标；菜单里先面板、再「排序」小标题、再刷新
+    const v = view((() => { const n = navOf(); n.filters.templates = { q: '', sort: 'featured', filter: '', cats: ['food'], style: '', dark: '' }; return n })())
+    const tree = v.opts.type(v.opts.props)
+    const btn = tree.children[0]
+    check('「筛选与排序」按钮：图标 + 文字 + 条件数徽标，读屏名称带条件数', btn.props['aria-label'].startsWith('筛选与排序') && btn.props['aria-label'].includes('1 个筛选条件') &&
+      text(btn).includes('筛选与排序') && !!findEl(btn, (el) => el.type === 'b' && el.props.className === 'n' && text(el) === '1'), btn.props['aria-label'])
+  }
+  {
+    // 快速预览：点卡片封面开浮层（不换路由），上一套 / 下一套、第几套，键盘
+    const nav = navOf()
+    const v = view(nav)
+    const hooks = { states: [] }
+    const v2 = view(nav, hooks)
+    const tree2 = v2.market.type(v2.market.props)
+    const cafeCard = findComp(tree2, 'AssetCard') && (() => { let c = null; const walk = (el) => { if (!el || typeof el !== 'object' || c) return; if (Array.isArray(el)) return el.forEach(walk); if (el.type?.name === 'AssetCard' && el.props.id === 'cafe') c = el; walk(el.props?.children); (el.children || []).forEach(walk) }; walk(tree2); return c })()
+    const marker = { tag: 'card' }
+    cafeCard.props.onOpen({ currentTarget: marker })
+    const peekSet = hooks.states.find((x) => x && typeof x === 'object' && x.tab === 'templates' && 'from' in x)
+    check('点模板卡片：开快速预览（记下从哪张卡开的），不改详情路由', peekSet && peekSet.tab === 'templates' && peekSet.id === 'cafe' && peekSet.from === 'cafe' && peekSet.el === marker && !nav.focus.templates && !v.peek)
+    const list = designs.slice(0, 3)
+    const calls = []
+    const qp = T.QuickPeek({ t, list, id: 'books', onGo: (id) => calls.push('go:' + id), onClose: () => calls.push('close'), onUseTpl: (e) => calls.push('use:' + e.id), onPutMarket: () => {}, onSay: () => {} })
+    const box = qp.children[0]
+    const nav2 = box.children[0], detail = box.children[1]
+    check('浮层：对话框、第 2 / 3 套、上一套 / 下一套都能点，详情复用 MarketDetail', box.props.role === 'dialog' && box.props['aria-modal'] === true && text(findEl(nav2, (el) => el.props?.className === 'of')) === '第 2 / 3 套' &&
+      nav2.children.flat().filter((el) => el.type === 'button').every((b) => !b.props.disabled) && detail.type === T.MarketDetail && detail.props.key === 'books' && !!detail.props.peek)
+    const ev = (key, target = { closest: () => null }, extra = {}) => ({ key, target, ...extra, defaultPrevented: false, preventDefault() { this.dp = true; this.defaultPrevented = true }, stopPropagation() { this.sp = true } })
+    detail.props.peek.current = { n: 3, step: (d) => calls.push('step:' + d), use: () => calls.push('use') }
+    const keys = ['j', 'k', 'ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Enter'].map((k) => { const e = ev(k); box.props.onKeyDown(e); return e })
+    check('键盘：j / ↓ 下一套，k / ↑ 上一套，← → 换屏，Enter 用这个开始，都拦下默认行为', calls.join() === 'go:admin,go:cafe,go:admin,go:cafe,step:1,step:-1,use' && keys.every((e) => e.dp && e.sp), calls.join())
+    calls.length = 0
+    box.props.onKeyDown(ev('Enter', { closest: (sel) => sel.includes('button') ? {} : null }))
+    box.props.onKeyDown(ev('ArrowDown', { closest: (sel) => sel.includes('input') ? {} : null }))
+    box.props.onKeyDown(ev('j', { closest: () => null }, { metaKey: true }))
+    check('焦点在按钮上的 Enter 交给按钮、输入框里的方向键不抢、带修饰键的不管', calls.length === 0, calls.join())
+    const esc = ev('Escape')
+    box.props.onKeyDown(esc)
+    check('Esc 关浮层并拦下（不让素材库自己的 Esc 把整页关掉）', calls.join() === 'close' && esc.dp && esc.sp)
+    calls.length = 0
+    detail.props.onUseTpl(list[1])
+    check('浮层里点「用这个开始」：先收起浮层再用', calls.join() === 'close,use:books', calls.join())
+    const first = T.QuickPeek({ t, list, id: 'cafe', onGo: () => {}, onClose: () => {} }).children[0].children[0].children.flat().filter((el) => el.type === 'button')
+    check('第一套：上一套灰掉，下一套能点', first[0].props.disabled === true && first[1].props.disabled === false)
+    check('不在列表里的那套：不渲染浮层', T.QuickPeek({ t, list, id: 'gone', onGo: () => {}, onClose: () => {} }) === null)
+  }
+  {
+    // MarketDetail 在快速预览里：把屏数 / 换屏 / 用这个开始报给浮层；卸掉后的旧详情晚回来的「实时预览」不再动状态
+    const peek = { current: null }
+    const used = []
+    const e = designs[0]
+    T.MarketDetail({ t, e, favorite: { saved: null, add: {}, onSay: () => {} }, onBack: () => {}, onUseTpl: (x) => used.push(x.id), onPutMarket: () => {}, onSay: () => {}, peek })
+    peek.current.use()
+    check('详情把共几屏和「用这个开始」报给浮层', peek.current.n === 0 && typeof peek.current.step === 'function' && used.join() === 'cafe')
+    // 真跑 effect（含清理）：开实时预览 → 卸掉 → 回包到了也不 setLive / 不提示
+    const box = { states: [], at: 0 }, fx = { deps: [], at: 0, queue: [] }, refs = [], cleanups = []
+    const realFetch = globalThis.fetch
+    let reply
+    globalThis.fetch = (url) => String(url).endsWith('mlive') ? new Promise((ok) => { reply = ok }) : Promise.resolve({ ok: true, json: async () => (String(url).includes('mstage') ? { shots: ['a.jpg'] } : { items: [] }) })
+    const said = []
+    const prev = [keptRefs, keptAt]
+    let tree
+    try {
+      hookRun = box; fxRun = fx; keptRefs = refs; keptAt = 0
+      try { tree = T.MarketDetail({ t, e: { ...e, kind: 'web' }, favorite: { saved: null, add: {}, onSay: () => {} }, onBack: () => {}, onUseTpl: () => {}, onPutMarket: () => {}, onSay: (m) => said.push(m), peek: { current: null } }) }
+      finally { hookRun = null; fxRun = null; [keptRefs, keptAt] = prev }
+      for (const fn of fx.queue.splice(0)) { const c = fn(); if (typeof c === 'function') cleanups.push(c) }
+      const liveBtn = findRaw(tree, (el) => el.type === 'button' && (el.children || []).includes(t('mkLive')))
+      liveBtn.props.onClick()
+      await new Promise((r) => setTimeout(r, 0))
+      cleanups.forEach((c) => c()) // 换下一套：旧详情卸掉
+      const snap = JSON.stringify(box.states)
+      reply({ ok: true, json: async () => ({ origin: 'http://127.0.0.1:9', screens: ['a.html'], id: e.id, rev: 'other' }) })
+      await new Promise((r) => setTimeout(r, 0)); await new Promise((r) => setTimeout(r, 0))
+      check('快速预览连翻：卸掉的旧详情的实时预览回包晚到，不改状态、不弹提示', !!reply && JSON.stringify(box.states) === snap && !said.length, JSON.stringify({ said }))
+    } finally { globalThis.fetch = realFetch }
+  }
+  {
+    const { STYLE } = T
+    check('素材网格自适应列数（最小 210px，窄栏落两列），快速预览盖在素材库这一页上', /\.ddp \.ddp-assetgrid\{display:grid;grid-template-columns:repeat\(auto-fill,minmax\(min\(210px,100%\),1fr\)\)/.test(STYLE) &&
+      /@container \(max-width:520px\)\{\s*\.ddp \.ddp-assetgrid\{grid-template-columns:repeat\(auto-fill,minmax\(min\(150px,100%\),1fr\)\)\}/.test(STYLE) &&
+      /\.ddp \.ddp-qview\{position:absolute;inset:0;z-index:8;[^}]*overflow:auto/.test(STYLE))
+    check('筛选芯片去掉彩虹色：没有按类着色的规则，选中用主题主色实底，深色主题换深字，有键盘焦点和禁用样式',
+      !/ddp-swf1\.ddp-swf1\.ddp-swf1/.test(STYLE) && !/var\(--c\)/.test(STYLE.slice(STYLE.indexOf('.ddp :is(.ddp-swf1'), STYLE.indexOf('.ddp .ddp-swcomm{'))) &&
+      /\.ddp :is\(\.ddp-swf1,\.asset-facets \.fchips,\.asset-facets \.fseg\)>button\.on\{background:var\(--dd-acc\);box-shadow:none;color:#fff/.test(STYLE) &&
+      /body\[data-ds-dark-theme\] \.ddp :is\(\.ddp-swf1,[^{]*\)>button\.on\{color:#111112\}/.test(STYLE) &&
+      /:is\(\.ddp-swf1,[^{]*\)>button:focus-visible\{outline:2px solid var\(--dd-acc\)/.test(STYLE) && /:is\(\.ddp-swf1,[^{]*\)>button:disabled\{opacity:\.4/.test(STYLE))
+    check('窄栏类型筛选单行横滑，不吸顶', /@container \(max-width:560px\)\{\.ddp \.asset-inline-filters \.ddp-swf1\{flex-wrap:nowrap;overflow-x:auto/.test(STYLE) && !/asset-inline-filters\{[^}]*sticky/.test(STYLE))
+  }
+}
+
+// ── 选择工具：底栏 3 个点元素按钮合成 1 个「选择」，点中元素旁浮出「改字 ｜ 样式 ｜ 问 AI」 ──
+{
+  const T = mod._test, t = T.makeT({}), en = T.makeT({ locale: { bind: () => key => T.EN[key] } })
+  const stage = { left: 0, top: 0, width: 800, height: 600 }
+  const frame = { left: 100, top: 40, width: 390, height: 844 }
+  const at = (box, o = {}) => T.selBarAt({ stage: o.stage || stage, frame: o.frame || frame, box, vp: { w: 390, h: 844 }, w: 240, h: 40, bottom: o.bottom || 0 })
+  const above = at({ left: 20, top: 200, width: 100, height: 40 })
+  const below = at({ left: 300, top: 0, width: 80, height: 30 })
+  const inside = at({ left: 0, top: -10, width: 390, height: 900 }, { bottom: 60 })
+  const zoom = T.selBarAt({ stage, frame: { left: 100, top: 40, width: 195, height: 422 }, box: { left: 20, top: 200, width: 100, height: 40 }, vp: { w: 390, h: 844 }, w: 240, h: 40 })
+  const narrow = at({ left: 20, top: 200, width: 100, height: 40 }, { stage: { left: 0, top: 0, width: 330, height: 600 }, bottom: 60 })
+  const gone = at({ left: 20, top: -300, width: 100, height: 40 })
+  check('操作条放元素上方（让开「已选」小标签），上方放不下放下方，再不行贴元素里侧；左右夹在设计台里', above.side === 'above' && above.y === 168 && above.x === 50 &&
+    below.side === 'below' && below.y === 102 && below.x === 320 && inside.side === 'inside' && inside.y === 48, JSON.stringify({ above, below, inside }))
+  check('画布缩放时按 iframe 实际大小换算元素位置；窄栏贴工具条上方居中；元素滚出这一屏就藏起来', zoom.side === 'above' && zoom.x === 15 && zoom.y === 68 &&
+    narrow.side === 'safe' && narrow.x === 45 && narrow.y === 492 && gone.hidden === true && above.hidden === false, JSON.stringify({ zoom, narrow }))
+  check('页面报上来的元素框只认有限数、宽高不为负', !!T.boxOf({ left: 1, top: 2, width: 3, height: 4 }) && T.boxOf({ left: 1, top: NaN, width: 3, height: 4 }) === null && T.boxOf({ left: 1, top: 2, width: -1, height: 4 }) === null && T.boxOf(null) === null)
+  const acts = []
+  const sel = { id: 1, ik: 'a.html', box: { left: 0, top: 0, width: 10, height: 10 }, at: { current: null }, vp: { w: 390, h: 844 }, frame: null, text: true, name: 'button' }
+  const bar = (o = {}) => T.SelBar({ t, sel: { ...sel, ...o.sel }, stage: { current: null }, dock: { current: null }, busy: !!o.busy, free: o.free !== false, styleOk: o.styleOk !== false, onAct: a => acts.push(a) })
+  const btns = (ui) => { const out = []; findEl(ui, el => { if (el.type === 'button') out.push(el); return false }); return out }
+  const ui = bar(), [bText, bStyle, bAsk] = btns(ui)
+  check('操作条三个键：改字、样式（标 0 扣费、说明不用 AI）、问 AI（AI 图标、说明用 AI 额度）', btns(ui).map(text).join('|') === '改字|样式|问 AI' && text(ui).includes('0 扣费') &&
+    bText.props['data-tip-d'].includes('0 扣费') && bStyle.props['data-tip-d'].includes('0 扣费') && bAsk.props['data-tip-d'].includes('AI 额度') && bAsk.props.className.includes('ai') &&
+    ui.props.role === 'toolbar' && ui.props['aria-label'].includes('button'))
+  bText.props.onClick(); bStyle.props.onClick(); bAsk.props.onClick()
+  check('点改字 / 样式 / 问 AI 各发一次动作（改字、样式一步直达，不用再点元素）', acts.join() === 'text,style,ask')
+  const noText = btns(bar({ sel: { text: false } }))[0], busyText = btns(bar({ busy: true }))[0], offStyle = btns(bar({ styleOk: false }))[1]
+  check('元素里没字、AI 正在干活时改字灰掉并说原因；不能调样式时样式灰掉', noText.props.disabled && noText.props['data-tip-d'] === '这个元素里没有能直接改的字' &&
+    busyText.props.disabled && busyText.props['data-tip-d'].includes('AI 正在改') && offStyle.props.disabled && !btns(ui)[0].props.disabled)
+  const remote = bar({ free: false })
+  check('不是本地文件（开发服务器）：不标 0 扣费，说明改好交给 AI 写回', !text(remote).includes('0 扣费') && btns(remote)[0].props['data-tip-d'].includes('交给 AI'))
+  const esc = []
+  T.SelBar({ t, sel, stage: { current: null }, dock: { current: null }, busy: false, free: true, styleOk: true, onAct: a => esc.push(a) }).props.onKeyDown({ key: 'Escape', keyCode: 27, preventDefault: () => {}, stopPropagation: () => {} })
+  check('焦点在操作条上按 Esc：收起操作条', esc.join() === 'clear')
+  const eb = T.SelBar({ t: en, sel, stage: { current: null }, dock: { current: null }, busy: false, free: true, styleOk: true, onAct: () => {} })
+  check('英文：Edit text、Style、Ask AI、Free', btns(eb).map(text).join('|') === 'Edit text|Style|Ask AI' && text(eb).includes('Free'))
+  // 源码层：底栏只剩一个「选择」，命令面板和快捷键照旧；pick 消息带 select；调样式开关先于选取开关发
+  const lf = src.replace(/\r\n/g, '\n')
+  const dock = lf.slice(lf.indexOf("tool('pick', picking || textEdit || styleEdit"), lf.indexOf("tool('dm', !!demo"))
+  check('底栏：一个「选择」顶原来编辑元素、文字、元素样式三格，开着改字 / 样式时也亮着', dock.includes("toggleSelect, I.pick, t('pick')") && !dock.includes('toggleText') && !dock.includes('toggleStyle') &&
+    (dock.match(/\btool\(/g) || []).length === 2 && /const nTools = mockOn \? 6 : 5/.test(lf))
+  check('命令面板里的选择、改字（T）、样式仍在', /add\('pick', I\.pick, t\('pick'\), togglePick/.test(lf) && /add\('text', I\.text, t\('textShort'\), toggleText, \{ key: 'T'/.test(lf) && /add\('style', I\.sliders, t\('styleShort'\), toggleStyle/.test(lf))
+  check('点选消息带 select，页面报的选中框和收起都只在选择开着时收', /const pickMsg = \(\) => \(\{ type: 'pick',[^\n]*select: true \}\)/.test(lf) &&
+    /case 'selBox':\n\s*if \(isCur && p\.picking && p\.onSelBox\)/.test(lf) && /case 'selNone':\n\s*if \(isCur && p\.picking && d\.context === p\.pickContext/.test(lf))
+  const iStyle = lf.indexOf("if (props.styleEdit) styleTo(cur, props); else postTo(cur, { type: 'styleMode', on: false })"), iPick = lf.indexOf("postTo(cur, props.picking ? pickMsg() : { type: 'cancel' })"), iAct = lf.indexOf("postTo(cur, { type: 'selAct', act: props.selAct.act })"), iEdit = lf.indexOf("if (cur) postTo(cur, { type: 'edit', on: !!props.textEdit, hint: false, lang: props.lang })")
+  check('发给页面的顺序：先调样式开关、再选取开关、再改字开关、最后操作条动作', iStyle > 0 && iStyle < iPick && iPick < iEdit && iEdit < iAct)
+  const iReady = lf.indexOf("case 'ready': {"), iReadySel = lf.indexOf('if (id >= curRef.current && p.onSelNone) p.onSelNone()')
+  check('点中以后那页改过：同一帧重载或新帧顶上（ready）立即收起操作条；问 AI 前核对页面签名，过期的不带进对话（#34）',
+    iReady > 0 && iReadySel > iReady && iReadySel < lf.indexOf("case 'picked'") &&
+    lf.includes("if (fr && !fr.isConnected) onAct('gone')") && lf.includes("if (act === 'gone') return closeSelBar(false)") &&
+    lf.includes("if (pickStale(b.payload)) { sendSelAct('clear', b); return sayErr(t('stalePick')) }") &&
+    /const pickStale = \(payload\) => \{[\s\S]{0,200}return now === '' \|\| !!\(sig && now && sig !== now\)/.test(lf) &&
+    lf.includes('onSelNone: (fr) => { const b = selBarR.current; if (b && b.ik === ik(sc) && (!fr || b.frame === fr)) setSelBar(null) }'))
+  // 页面里（picker.js）：老协议原样，select 模式和 selAct 是加的
+  const pk = fs.readFileSync(new URL('../lib/picker.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+  check('picker：pick 带 select 进选择模式，selAct 改字直接对选住的字开改、样式直接选中它，老的 pick / cancel / edit / styleMode 不变',
+    pk.includes("if (d.type === 'pick') start(d.hint !== false,d.context,d.select === true)") && pk.includes("else if (d.type === 'selAct') selAct(String(d.act || ''))") &&
+    pk.includes("else if (d.type === 'cancel') { if (!styleOn) stop(true) }") && pk.includes("else if (d.type === 'edit') setTextEdit(!!d.on, d.hint !== false)") && pk.includes("else if (d.type === 'styleMode') setStyleMode(!!d.on)") &&
+    /if \(act === 'text'\) \{\n\s*if \(!textEdit\) setTextEdit\(true, false\)[\s\S]{0,200}beginEdit\(n\)/.test(pk) && /\} else if \(act === 'style'\) \{\n\s*if \(!styleOn\) setStyleMode\(true\)\n\s*pickStyleEl\(el\)/.test(pk) &&
+    /if \(selectMode && selectedEl\) clearSel\(true\)\n\s*else stop\(true\)/.test(pk) && /post\(\{ type: 'picked', context:pickContext, \.\.\.\(sel \? \{ sel \} : \{\}\)/.test(pk))
+  check('复审补齐：组件屏不标 0 扣费、点模板清参考图、fill 视口与 DOM 变动跟随、首页浮层翻卡滚回视口',
+    pk.includes('comp: usesComps()') && pk.includes('new ResizeObserver(onSelMove)') && pk.includes('new MutationObserver(') && pk.includes("post({ type: 'selBox', box, vp })") &&
+    lf.includes('free: fileTarget && !selBar.comp') && lf.includes('const useTpl = (e) => { if (saving) return; setRefs([]); onClose(false); onUseTpl(e) }') &&
+    lf.includes("scrollIntoView?.({ block: 'nearest', inline: 'nearest' })"))
+  check('选择工具的提示和新手引导讲清三个动作', t('pickOne').includes('改字、样式或问 AI') && t('coachPick').includes('改字、样式或问 AI') && /\.ddp \.dd-selbar\{position:absolute;[^}]*backdrop-filter/.test(T.STYLE) && /\.ddp \.dd-selbar \.fee\{[^}]*var\(--dd-ok-bg\)/.test(T.STYLE))
 }
 
 console.log(`\n${pass} 通过，${fail} 失败`)
