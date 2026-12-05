@@ -417,13 +417,13 @@ async function checks(ctx) {
   const pdfInfo = (f) => py('import sys,json\nfrom pypdf import PdfReader\nr=PdfReader(sys.argv[1])\nprint(json.dumps([[round(float(p.mediabox.width),1),round(float(p.mediabox.height),1)] for p in r.pages]))', f)
   const zipInfo = (f) => py('import sys,json,zipfile\nz=zipfile.ZipFile(sys.argv[1])\nm=json.loads(z.read("design.json"))\na="ATTRIBUTION.md" in z.namelist()\nprint(json.dumps({"files":z.namelist(),"license":m.get("license"),"derivedFrom":m.get("derivedFrom"),"screens":[s["file"] for s in m["screens"]],"attr":a,"attrText":z.read("ATTRIBUTION.md").decode()[:60] if a else ""}))', f)
   const isA4 = (p) => Math.abs(p[0] - 595.3) < 2 && Math.abs(p[1] - 841.9) < 2
-  const homeShown = `!!document.querySelector('.ddp-home .ddp-homebar')`
+  const homeShown = `!!document.querySelector('.ddp-home')`
   const goHome = async () => {
     if (!(await evaluate(homeShown))) await evaluate(`(document.querySelector('.ddp-top .dd-logo') || { click() {} }).click(), 1`)
     return until(homeShown, 15000)
   }
-  const leaveHome = async () => { await evaluate(`(document.querySelector('.ddp-homeback') || { click() {} }).click(), 1`); return until(`!document.querySelector('.ddp-home')`, 5000) }
-  const tab = (name) => until(`(() => { const b = [...document.querySelectorAll('.ddp-homebar [role=tab]')].find((x) => x.getClientRects().length && x.textContent.trim() === ${JSON.stringify(name)}); if (b) b.click(); return !!b })()`, 5000)
+  const leaveHome = async () => { await evaluate(`(document.querySelector('.dd-ptab.away .dd-pj') || { click() {} }).click(), 1`); return until(`!document.querySelector('.ddp-home')`, 5000) }
+  const tab = (name) => until(`(() => { const b = [...document.querySelectorAll('.dd-nav [role=tab]')].find((x) => x.getClientRects().length && x.textContent.trim() === ${JSON.stringify(name)}); if (b) b.click(); return !!b })()`, 5000)
   const opened = async (file, n = 1) => {
     const ok = await until(`(() => { const a = document.querySelector('.ddp-addr'); return !!a && (a.dataset.src || '').endsWith(${JSON.stringify(path.basename(file))}) && [...document.querySelectorAll('.ddp-dev')].filter((d) => d.getClientRects().length).length >= ${n} })()`, 40000)
     await leaveHome()
