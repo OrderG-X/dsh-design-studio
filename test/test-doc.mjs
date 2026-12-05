@@ -273,6 +273,23 @@ check('接口：页面尺寸不像话就按图片的一半算', r.status === 200
   check('各屏一起改核对：别的屏（收起来的也算）有不一样的 → 不勾；没有这个 class 的 → 不勾', diff && r.body.same === false, JSON.stringify(r.body))
   r = await call('sharecheck', { session: 'm1', cls: 'a"b', sig: 'A|pill' })
   check('各屏一起改核对：class 名不像样 → 不勾', r.status === 200 && r.body.same === false)
+  // 本页 <style> 同类一起改（第 2 波）：href 是正在改的这一屏 → 写它自己的 <style>；指到别的屏的 HTML → no-rule，一个字不写
+  {
+    const pgHtml = '<!doctype html><style>.tag{padding:4px}</style><i class="tag">a</i><i class="tag">b</i>'
+    fs.writeFileSync(path.join(many, 's12.html'), pgHtml)
+    const s13 = '<!doctype html><style>.tag{padding:1px}</style><i class="tag">z</i>'
+    fs.writeFileSync(path.join(many, 's13.html'), s13)
+    const origin = new URL(openedMany.body.url).origin
+    const body = (href, key = 's12.html') => ({ session: 'm1', targetKey: openedMany.body.targetKey, key, loc: { tag: 'i', n: 0, total: 2, cls: ['tag'] }, css: { 'padding-top': '10px' }, name: 'i.tag', rule: { href, sel: '.tag', n: 0, cls: 'tag' } })
+    r = await call('style', body(origin + '/s13.html'))
+    const away = r.body.reason === 'no-rule' && fs.readFileSync(path.join(many, 's13.html'), 'utf8') === s13 && fs.readFileSync(path.join(many, 's12.html'), 'utf8') === pgHtml
+    r = await call('style', body(origin + '/s12.html', '../s12.html'))
+    const dotdot = r.body.ok !== true && fs.readFileSync(path.join(many, 's12.html'), 'utf8') === pgHtml
+    check('本页同类：规则地址是别的屏的 HTML、key 带路径 → 不写（绝不越界写别的 HTML）', away && dotdot, JSON.stringify(r.body))
+    r = await call('style', body(origin + '/s12.html?state=open#top'))
+    const now = fs.readFileSync(path.join(many, 's12.html'), 'utf8')
+    check('本页同类：规则地址就是正在改的这一屏 → 写进它的 <style>，回执标 page、带本页同类几处', r.body.ok === true && r.body.scope === 'page' && r.body.count === 2 && now === '<!doctype html><style>.tag{padding:4px; padding-top: 10px; }</style><i class="tag">a</i><i class="tag">b</i>', JSON.stringify({ ok: r.body.ok, scope: r.body.scope, count: r.body.count, reason: r.body.reason }) + now)
+  }
   // 超过 1000 屏：只给前 1000，cut 说后面有几屏没给（右侧栏提示）
   for (let i = 65; i < 1003; i++) fs.writeFileSync(path.join(many, `t${String(i).padStart(4, '0')}.html`), '<p>x</p>')
   r = await call('hidden', { session: 'm1' })

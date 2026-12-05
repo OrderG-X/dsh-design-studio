@@ -1158,6 +1158,80 @@ check('调样式：它干完又能写', tE.editStyle('sE', { key: 'c.html', loc:
   check('说明的语言：看用户这一轮说的话', langOf([{ source: { kind: 'user' }, content: [{ type: 'text', text: 'build it into the app' }] }]) === 'en' && langOf([{ source: { kind: 'user' }, content: '做进项目' }]) === 'zh' && langOf([]) === 'zh')
 }
 
+// ── 调样式第 2 波：排版级属性、margin / border / font 简写、本页 <style> 同类一起改 ──
+{
+  check('新属性：行高、字间距、对齐、不透明度、外边距、描边、阴影、flex 对齐、宽高都收', JSON.stringify(Object.keys(cleanCss({ 'line-height': '1.5', 'letter-spacing': '-0.02em', 'text-align': 'center', opacity: '0.85', 'margin-top': '-4px', 'margin-left': 'auto',
+    'border-width': '2px', 'border-style': 'dashed', 'border-color': 'var(--line)', 'box-shadow': '0 4px 12px rgba(0, 0, 0, 0.12)', 'flex-direction': 'column', 'justify-content': 'space-between', 'align-items': 'center', width: '100%', height: 'fit-content' }))) ===
+    JSON.stringify(['line-height', 'letter-spacing', 'text-align', 'opacity', 'margin-top', 'margin-left', 'border-width', 'border-style', 'border-color', 'box-shadow', 'flex-direction', 'justify-content', 'align-items', 'width', 'height']))
+  const longShadow = '0 1px 2px rgba(15, 23, 42, 0.06), 0 4px 12px rgba(15, 23, 42, 0.08), 0 12px 32px rgba(15, 23, 42, 0.12)'
+  check('阴影：多层的放宽到 160 个字，none / var() 都收；别的属性还是 80', longShadow.length > 80 && cleanCss({ 'box-shadow': longShadow })?.['box-shadow'] === longShadow && cleanCss({ 'box-shadow': 'none' }) && cleanCss({ 'box-shadow': 'var(--shadow-md)' }) &&
+    cleanCss({ 'box-shadow': '0 0 0 ' + 'rgba(0, 0, 0, 0.1), '.repeat(12) + '0 0 1px red' }) === null && cleanCss({ width: 'calc(' + '1px + '.repeat(16) + '1px)' }) === null)
+  check('注入照样挡：引号、分号、尖括号、url(、expression、冒号、斜杠、反斜杠、!important、花括号', ['red"', "0 0 1px red'", '1px;color:red', '<b>', 'url(x.png)', 'expression(alert(1))', 'EXPRESSION (1)', 'a:b', '1px/2px', 'expr\\65ssion(1)', '1px !important', '0 0 1px {x}'].every((v) => cleanCss({ 'box-shadow': v, width: v }) === null))
+  check('mergeStyle：写 margin-top 而原来的 margin-top 后面还有 margin 简写 → 挪到最后（不然白写）', mergeStyle('margin-top: 4px; margin: 8px 0', { 'margin-top': '20px' }) === 'margin: 8px 0; margin-top: 20px' && mergeStyle('margin: 8px 0; margin-top: 4px', { 'margin-top': '20px' }) === 'margin: 8px 0; margin-top: 20px')
+  check('mergeStyle：写 line-height 而后面有 font 简写 → 挪到最后；写 border-width 去掉四边各自的粗细', mergeStyle('line-height: 1; font: 600 14px/1.2 a', { 'line-height': '1.6' }) === 'font: 600 14px/1.2 a; line-height: 1.6' &&
+    mergeStyle('border-top-width: 3px; border: 1px solid red', { 'border-width': '2px' }) === 'border: 1px solid red; border-width: 2px')
+  const L = { tag: 'a', n: 0, total: 1, cls: ['k'] }
+  const m1 = clearInline('<a class="k" style="margin: 4px auto; color: red">x</a>', L, ['margin-top'])
+  check('清行内：margin 简写拆四边，只去掉改了的那边（auto 照留）', m1.ok && m1.html === '<a class="k" style="color: red; margin-right: auto; margin-bottom: 4px; margin-left: auto">x</a>', m1.html)
+  check('清行内：margin 用了 var() / 逻辑方向（margin-inline）→ inline', clearInline('<a class="k" style="margin: var(--m)">x</a>', L, ['margin-left']).reason === 'inline' && clearInline('<a class="k" style="margin-inline: 4px">x</a>', L, ['margin-left']).reason === 'inline')
+  const b1 = clearInline('<a class="k" style="border: 1px solid red; color: blue">x</a>', L, ['border-width'])
+  check('清行内：border 简写拆成三项，只去掉改了的粗细（样式、颜色照留）', b1.ok && b1.html === '<a class="k" style="color: blue; border-style: solid; border-color: red">x</a>', b1.html)
+  const b2 = clearInline('<a class="k" style="border: 2px dashed !important">x</a>', L, ['border-color'])
+  check('清行内：border 简写没写颜色 → 照 currentcolor 补上（不然露出样式表里的颜色），!important 跟着', b2.ok && b2.html.includes('border-width: 2px !important') && b2.html.includes('border-style: dashed !important') && !b2.html.includes('border-color'), b2.html)
+  const b3 = clearInline('<a class="k" style="border: 1px solid">x</a>', L, ['border-style'])
+  check('清行内：border 简写里没写的颜色给 currentcolor', b3.ok && b3.html === '<a class="k" style="border-width: 1px; border-color: currentcolor">x</a>', b3.html)
+  check('清行内：border-top 这种只管一边的简写、border 里用了 var() → inline', clearInline('<a class="k" style="border-top: 1px solid red">x</a>', L, ['border-width']).reason === 'inline' && clearInline('<a class="k" style="border: 1px solid var(--line)">x</a>', L, ['border-width']).reason === 'inline')
+  const b4 = clearInline('<a class="k" style="border-left-width: 4px; border-top-color: red">x</a>', L, ['border-width'])
+  check('清行内：四边各自的粗细去掉，别的边框分写照留', b4.ok && b4.html === '<a class="k" style="border-top-color: red">x</a>', b4.html)
+  check('清行内：font 简写又改行高 → inline；flex-flow / place-items 同理', clearInline('<a class="k" style="font: 14px/1 a">x</a>', L, ['line-height']).reason === 'inline' && clearInline('<a class="k" style="flex-flow: row wrap">x</a>', L, ['flex-direction']).reason === 'inline' && clearInline('<a class="k" style="place-items: center">x</a>', L, ['align-items']).reason === 'inline')
+  check('清行内：宽高、阴影、不透明度直接去掉（inline-size 也算宽）', clearInline('<a class="k" style="inline-size: 30px; box-shadow: none; opacity: .5; color: red">x</a>', L, ['width', 'box-shadow', 'opacity']).html === '<a class="k" style="color: red">x</a>')
+  check('inlineOverrides：行内 margin / border 简写也算盖过', inlineOverrides('<a class="k" style="margin: 0">x</a>', 'k', ['margin-top']) === 1 && inlineOverrides('<a class="k" style="border: 0">x</a>', 'k', ['border-color']) === 1 && inlineOverrides('<a class="k" style="color: red">x</a>', 'k', ['border-color']) === 0)
+  const r1 = setRuleProps('.c { border: 1px solid red !important; border-top-width: 3px; margin: 0 auto; }', '.c', 0, { 'border-width': '2px', 'margin-top': '12px' })
+  check('写规则：border-width 去掉四边各自的粗细、border 简写带 !important 就跟着带；margin-top 写在最后', r1.ok && !r1.text.includes('border-top-width') && /border-width: 2px !important;/.test(r1.text) && r1.text.indexOf('margin-top: 12px;') > r1.text.indexOf('margin: 0 auto;') && r1.imp.join() === 'border-width', r1.text)
+  // 页面 <style> 的规则：HTML 注释、<script>、<template> 里写着的 <style> 不算（浏览器不当样式表，也不能写进去）
+  const page = '<!-- <style>.card{color:red}</style> --><script>const s = "<style>.card{}</style>"</script><template><style>.card{}</style></template><style>/* .card{} */\n.card { padding: 8px; }\n</style><div class="card">a</div>'
+  check('找规则：HTML 注释 / 脚本 / 模板里的 <style> 不算，第 0 条就是真正的 <style> 里那条', findRule(page, '.card', 0) === 2 && findRule(page, '.card', 1) === 0)
+  const r2 = setRuleProps(page, '.card', 0, { 'padding-top': '20px' })
+  check('写规则：写进真正的 <style>，注释、脚本、模板一个字都不动', r2.ok && r2.text.startsWith('<!-- <style>.card{color:red}</style> --><script>const s = "<style>.card{}</style>"</script><template><style>.card{}</style></template><style>/* .card{} */\n.card { padding: 8px; padding-top: 20px; }'), r2.text)
+}
+{
+  // 本页 <style> 同类一起改：规则和元素在同一份 HTML，一次读写、一次落盘、一次版本
+  const dir = fs.mkdtempSync(path.join(tmp, 'page-rule-'))
+  const html = '<!doctype html><html><head><style>\n.card {\n  padding: 8px;\n  border-radius: 8px;\n}\n</style></head><body><div class="card" style="padding: 4px 6px; color: red">A</div><div class="card">B</div><div class="card">C</div></body></html>'
+  fs.writeFileSync(path.join(dir, 'home.html'), html)
+  fs.writeFileSync(path.join(dir, 'other.html'), '<style>.card{padding:1px}</style><div class="card">X</div>')
+  fs.writeFileSync(path.join(dir, 'app.css'), '.card { padding: 2px; }\n')
+  const writes = []
+  const snaps = []
+  const hist = { ...editHistory, snapshot: (root, label, by) => { snaps.push(label); return editHistory.snapshot(root, label, by) } }
+  const tk = createTracker({ open: async () => ({ origin: 'http://127.0.0.1:42301' }), history: hist })
+  await tk.setTarget('pg', { kind: 'file', file: path.join(dir, 'home.html'), root: dir }, { source: 'tool' })
+  const loc = { tag: 'div', n: 0, total: 3, cls: ['card'], sig: sigOf(html) }
+  check('本页同类：没说是本页 <style>（page）的 HTML 照旧不写', tk.editRule('pg', { key: 'home.html', loc, file: path.join(dir, 'home.html'), sel: '.card', css: { 'padding-top': '20px' } }).reason === 'no-rule')
+  check('本页同类：说是本页、但文件是别的屏 / .css → 不写（绝不越界写别的 HTML）', tk.editRule('pg', { key: 'home.html', loc, file: path.join(dir, 'other.html'), page: true, sel: '.card', css: { 'padding-top': '20px' } }).reason === 'no-rule' &&
+    tk.editRule('pg', { key: 'home.html', loc, file: path.join(dir, 'app.css'), page: true, sel: '.card', css: { 'padding-top': '20px' } }).reason === 'no-rule' && fs.readFileSync(path.join(dir, 'other.html'), 'utf8').includes('padding:1px'))
+  snaps.length = 0
+  const before = editHistory.list ? editHistory.list({ kind: 'file', file: path.join(dir, 'home.html'), root: dir }).length : -1
+  const w = tk.editRule('pg', { key: 'home.html', loc, file: path.join(dir, 'home.html'), page: true, sel: '.card', n: 0, css: { 'padding-top': '20px', 'box-shadow': '0 4px 12px rgba(0, 0, 0, 0.08)' }, name: 'div.card', cls: 'card' })
+  const now = fs.readFileSync(path.join(dir, 'home.html'), 'utf8')
+  check('本页同类：规则写进 <style>、这个元素行内的 padding 只去掉上边（右下左照留），一次写完', w.ok && w.file === 'home.html' && w.scope === 'page' && w.count === 3 && w.others === 0 &&
+    now.includes('.card {\n  padding: 8px;\n  border-radius: 8px;\n  padding-top: 20px;\n  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);\n}') && now.includes('<div class="card" style="color: red; padding-right: 6px; padding-bottom: 4px; padding-left: 6px">A</div>') && w.sig === sigOf(now), JSON.stringify({ w, now }))
+  check('本页同类：一次版本（改前一版 + 改后一版，和别的调样式一样），标题说是本页 <style>', JSON.stringify(snaps) === JSON.stringify(['', '调样式「区块」→ home.html 的 <style>']), JSON.stringify(snaps))
+  const got = tk.unreadEdits('pg')
+  check('本页同类：手改记录一条，记着文件、规则、改了什么、是本页', got.length === 1 && got[0].kind === 'rule' && got[0].files.join() === 'home.html' && got[0].sel === '.card' && got[0].page === true && got[0].css['padding-top'] === '20px', JSON.stringify(got))
+  check('本页同类：别的屏、共用 .css 一个字都没动', fs.readFileSync(path.join(dir, 'other.html'), 'utf8') === '<style>.card{padding:1px}</style><div class="card">X</div>' && fs.readFileSync(path.join(dir, 'app.css'), 'utf8') === '.card { padding: 2px; }\n')
+  check('本页同类：文件改过（sig 对不上）→ changed，不写', tk.editRule('pg', { key: 'home.html', loc, file: path.join(dir, 'home.html'), page: true, sel: '.card', css: { color: 'blue' } }).reason === 'changed')
+  // 单页预览也能用（只动这一屏）；行内 font 简写盖着行高 → inline，文件不动
+  const solo = fs.mkdtempSync(path.join(tmp, 'page-solo-'))
+  const one = '<style>.b{line-height:1}</style><p class="b" style="font: 14px/1 a">x</p><p class="b">y</p>'
+  fs.writeFileSync(path.join(solo, 'one.html'), one)
+  await tk.setTarget('solo', parseTarget(path.join(solo, 'one.html')), { source: 'tool' })
+  const sl = { tag: 'p', n: 0, total: 2, cls: ['b'], sig: sigOf(one) }
+  check('本页同类：行内 font 简写盖着行高 → inline，HTML 一个字都不动', tk.editRule('solo', { key: 'one.html', loc: sl, file: path.join(solo, 'one.html'), page: true, sel: '.b', css: { 'line-height': '1.6' } }).reason === 'inline' && fs.readFileSync(path.join(solo, 'one.html'), 'utf8') === one)
+  const ok2 = tk.editRule('solo', { key: 'one.html', loc: { ...sl, n: 1 }, file: path.join(solo, 'one.html'), page: true, sel: '.b', css: { 'line-height': '1.6' } })
+  check('本页同类：同名的旧值去掉、新值写在规则最后，只改了 <style>', ok2.ok && fs.readFileSync(path.join(solo, 'one.html'), 'utf8') === '<style>.b{ line-height: 1.6; }</style><p class="b" style="font: 14px/1 a">x</p><p class="b">y</p>', fs.readFileSync(path.join(solo, 'one.html'), 'utf8'))
+}
+
 {
   const open = async () => ({ origin: 'http://127.0.0.1:42000' })
   const dir = fs.mkdtempSync(path.join(tmp, 'settings-'))
@@ -1263,6 +1337,18 @@ check('调样式：它干完又能写', tE.editStyle('sE', { key: 'c.html', loc:
     pic && pic.binary === true && !('base64' in pic) && !('text' in pic) && pic.path === 'assets/pic.png' && pic.bytes === pngBytes.length && typeof pic.sha256 === 'string' && pic.exists === true &&
     utf8Img && utf8Img.binary === true && !('text' in utf8Img) && utf8Img.bytes === utf8ImgBytes.length,
     JSON.stringify({ pic, utf8Img }))
+}
+
+{
+  const mkEv = (file) => [{ kind: 'rule', files: [file], name: 'div.card', file, sel: '.card', css: { 'border-radius': '12px' } }]
+  const zhHtml = editsNotice(mkEv('home.html'), 'zh')?.text || ''
+  const zhCss = editsNotice(mkEv('app.css'), 'zh')?.text || ''
+  const enHtml = editsNotice(mkEv('home.html'), 'en')?.text || ''
+  const enCss = editsNotice(mkEv('app.css'), 'en')?.text || ''
+  check('调样式记录文案：本页 <style> 写本页一起变，共用 .css 写各屏一起变（中英）',
+    zhHtml.includes('本页用这条规则的元素一起变') && zhCss.includes('用这条规则的各屏一起变') &&
+    enHtml.includes('matching elements on this screen change') && enCss.includes('every screen using that rule changes'),
+    JSON.stringify({ zhHtml, zhCss, enHtml, enCss }))
 }
 
 fs.rmSync(tmp, { recursive: true, force: true })
