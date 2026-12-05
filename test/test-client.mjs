@@ -787,7 +787,7 @@ check('摆好后整块在舞台里', cam.x >= 0 && cam.y >= 0 && cam.x + L.bw * 
     }
     // 只有改倍率的地方关跟随：平移（滚轮、拖、空格拖）、体检里点一条定位都不关
     check('画布跟随：只有 zoomAt（捏合、⌘ 滚轮、放大缩小、实际大小）才关跟随', (src.match(/zoomed\.current = true/g) || []).length === 1 &&
-      /const z = clampZ\(c\.z \* factor\)\n\s*auto\.current = false\n\s*zoomed\.current = true/.test(src) && /if \(type === 'pan'\) \{ auto\.current = false; setCam/.test(src))
+      /const z = clampZ\(c\.z \* factor\)\r?\n\s*auto\.current = false\r?\n\s*zoomed\.current = true/.test(src) && /if \(type === 'pan'\) \{ auto\.current = false; setCam/.test(src))
     check('画布跟随：中英文「跟随宽度」都有', mod._test.ZH.zoomAuto === '跟随宽度' && mod._test.EN.zoomAuto === 'Follows width')
   }
 }
