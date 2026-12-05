@@ -143,6 +143,7 @@ export async function round5Checks({ lang, dir, html, say, page, until, check, s
   }
   await width(1040)
   await click('.dd-pj')
+  await click('.dd-pm [data-setting=page] [role=menuitem]')
   await click('.dd-pm [data-setting=devices] button[role=menuitem]')
   const saved = fs.readFileSync(settings, 'utf8'), rev = (await state()).rev
   await click('.dd-pm [data-size="820x1180"]')
@@ -185,6 +186,7 @@ export async function round5Checks({ lang, dir, html, say, page, until, check, s
   await wait(q(bar + ' .n'))
   if (!fs.readFileSync(home,'utf8').includes('<h1>Coffee</h1>')) throw Error('Heading edit did not reach the file')
   await click('.dd-pj')
+  await click('.dd-pm [data-setting=page] [role=menuitem]')
   await click('.dd-pm [data-setting=kind] button[role=menuitem]')
   await click('.dd-pm [data-kind=poster]')
   await wait(q('.dd-pres:not(.out)>.ddp-toast .dd-bt'))

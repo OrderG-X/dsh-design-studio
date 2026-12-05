@@ -849,6 +849,38 @@ check('落地：被拒的包一个文件都没写', fs.readdirSync(work).length 
 // ── 作品库卡片 ──
 const card = describeWork(library.get(r1.dir))
 check('作品卡片：名字、类型、屏数、缩略图版本', card.title === '晨光咖啡' && card.kind === 'app' && card.screens === 2 && card.exists && /^[0-9a-f]{10}$/.test(card.thumb) && card.trust === 'zip')
+check('拖入 ZIP 的作品直接是正式作品', card.trial === false && !Object.hasOwn(library.get(r1.dir), 'trial'))
+{
+  const trials = createLibrary({ dir: path.join(tmp, 'trial-library') })
+  const dir = r1.dir
+  const file = path.join(dir, card.first)
+  const asTrial = trials.put(dir, { trial: true, trust: 'market' })
+  const saved = { s: { source: 'user', at: Date.now(), target: { kind: 'file', directory: true, root: dir, file } } }
+  check('作品库：同步会话写盘后仍保留试用态', trials.sync(saved) && trials.get(dir)?.trial === true && describeWork(trials.get(dir)).trial === true)
+  check('作品库：转正删除 trial 并保留作品身份和来源', trials.promote(dir) && !Object.hasOwn(trials.get(dir), 'trial')
+    && trials.get(dir).workId === asTrial.workId && trials.get(dir).trust === 'market' && trials.get(dir).updated >= asTrial.updated)
+  const rename = mock.method(fs, 'renameSync', () => { throw new Error('unexpected write') })
+  try {
+    check('作品库：重复转正或找不到作品都不写盘', trials.promote(dir) === false && trials.promote(path.join(tmp, 'missing')) === false && rename.mock.callCount() === 0)
+  } finally { rename.mock.restore() }
+
+  trials.put(dir, { trial: true })
+  const routes = createLibraryRoutes({ admit: () => true, readBody: async req => req.body,
+    json: (res, code, body) => Object.assign(res, { code, body }), tracker: {}, library: trials, storeLoad: () => saved })
+  const works = async (body) => {
+    const res = {}
+    await routes.works({ method: body ? 'POST' : 'GET', body }, res)
+    return res
+  }
+  const before = await works()
+  const keep = await works({ op: 'keep', workId: asTrial.workId })
+  const after = await works()
+  check('我的作品：试用项可见，keep 成功后列表里的 trial 为 false', before.body.works[0]?.trial === true && keep.code === 200 && keep.body.ok === true && after.body.works[0]?.trial === false)
+
+  trials.sync({ s: { source: 'user', at: Date.now(), target: { kind: 'file', scope: 'file', root: dir, file } } })
+  trials.put(file, { trial: true })
+  check('作品库：单文件作品按文件路径转正', trials.promote(file) && trials.get(file)?.scope === 'file' && !Object.hasOwn(trials.get(file), 'trial'))
+}
 const gone = describeWork({ dir: path.join(tmp, 'nope'), title: '挪走了', kind: 'web' })
 check('作品卡片：文件夹挪走了标出来', gone.exists === false && gone.title === '挪走了')
 fs.renameSync(r2.dir, path.join(work, 'moved'))
@@ -1237,6 +1269,61 @@ check('组件收藏：缺失的组件不会写进收藏', (() => { try { reopene
   const depsK = Object.fromEntries(['home.html', 'tokens.css', 'assets/cup.jpg'].map((k) => [k, path.join(rk.dir, k)]))
   const lc = packDesign(rk.dir, { screens: ['home.html'], single: true, dependencies: depsK, license: 'CC0-1.0', mode: 'zip', inherit: { license: 'MIT', derivedFrom: SRC } })
   check('只打一屏：署名文件叫 attribution.md 也带上', lc.ok && attrOf(lc) === ATTR, JSON.stringify(lc.errors.slice(0, 3)))
+
+  // workthumb：无头浏览器没截出来时，从市场装的模板第一屏回退到现成封面（生产里 market.thumbFile 返回 Buffer）；第二屏仍 503
+  const fakeCoverBuf = Buffer.from('RIFFfakewebp')
+  const thumbRoutes = createLibraryRoutes({
+    admit: () => true,
+    readBody: async (req) => req.body || {},
+    json: (res, code, body) => { res.code = code; res.body = body },
+    tracker: { snapshot: () => ({}) },
+    library,
+    history: { list: () => [] },
+    inspiration: { list: () => [] },
+    studio: { browser: null },
+    open: async () => ({ origin: 'http://127.0.0.1:0' }),
+    storeLoad: () => ({}),
+    thumbDir: path.join(tmp, 'work-thumbs'),
+    marketThumb: (id) => (id === 'alice__cafe-kit' ? fakeCoverBuf : null),
+  })
+  const rkWork = library.get(rk.dir)
+  const wtRes0 = await new Promise((resolve) => {
+    const chunks = []
+    const res = {
+      writeHead(code, headers) { this.code = code; this.headers = headers },
+      on() { return this }, once() { return this }, emit() { return false },
+      write(c) { chunks.push(c); return true },
+      end(c) { if (c) chunks.push(c); this.buf = Buffer.concat(chunks); resolve(this) },
+    }
+    Promise.resolve(thumbRoutes.workthumb({ url: `/dsh-design-studio/api/workthumb?id=${rkWork.workId}` }, res)).then(() => { if (res.body) resolve(res) })
+  })
+  check('workthumb 截图失败时，市场模板第一屏直接回退 marketThumb 的 Buffer 封面（200 image/webp）',
+    wtRes0.code === 200 && wtRes0.headers?.['Content-Type'] === 'image/webp' && wtRes0.headers?.['Cache-Control'] === 'no-store' && wtRes0.buf?.toString() === 'RIFFfakewebp',
+    JSON.stringify({ code: wtRes0.code, headers: wtRes0.headers }))
+  const wtRes1 = {}
+  await thumbRoutes.workthumb({ url: `/dsh-design-studio/api/workthumb?id=${rkWork.workId}&i=1` }, wtRes1)
+  check('workthumb 第二屏截图失败仍返回 503（由前端背面卡静默隐藏）', wtRes1.code === 503 || wtRes1.code === 404, String(wtRes1.code))
+
+  // 隐藏的试用作品点「保留」：解除隐藏并转正（不返回 404）；隐藏的设计系统不能被 keep 解除隐藏
+  library.put(rk.dir, { trial: true, hidden: true, hiddenAt: Date.now() })
+  const keepHidden = {}
+  await thumbRoutes.works({ method: 'POST', url: '/dsh-design-studio/api/works', body: { op: 'keep', dir: rk.dir } }, keepHidden)
+  const afterKeep = library.get(rk.dir)
+  check('隐藏中的试用作品点「保留」：200 且同时解除隐藏并转正', keepHidden.code === 200 && !afterKeep?.hidden && !afterKeep?.trial, JSON.stringify({ code: keepHidden.code, w: afterKeep }))
+  const sysDir = path.join(tmp, 'hidden-sys')
+  fs.mkdirSync(sysDir)
+  library.put(sysDir, { kind: 'system', hidden: true, hiddenAt: Date.now(), trial: true })
+  const keepSys = {}
+  await thumbRoutes.works({ method: 'POST', url: '/dsh-design-studio/api/works', body: { op: 'keep', dir: sysDir } }, keepSys)
+  check('隐藏的设计系统不能经由 op:keep 露出', keepSys.code === 400 && library.get(sysDir)?.hidden === true, JSON.stringify({ code: keepSys.code }))
+
+  // 非试用 installPack 覆盖已有试用目录记录时清掉旧 trial
+  const zipBase = path.join(tmp, 'zip-clear-trial')
+  fs.mkdirSync(zipBase)
+  const stalePath = path.join(zipBase, '干净样板')
+  library.put(stalePath, { trial: true })
+  const cleanInst = installPack(prepared, { base: zipBase, name: '干净样板', trust: 'zip', library })
+  check('非试用 installPack 复用带旧 trial 的目录记录时清掉 trial', cleanInst.dir === stalePath && !library.get(cleanInst.dir)?.trial, JSON.stringify(library.get(cleanInst.dir)))
 }
 
 fs.rmSync(tmp, { recursive: true, force: true })

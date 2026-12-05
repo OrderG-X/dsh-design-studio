@@ -31,7 +31,7 @@ export async function round4Checks({ dir, html, tokens, page, until, clickElemen
   const custom = '.dd-pm [data-size="412x901"]', tablet = '.dd-pm [data-size="820x1180"]'
   const devices = '.dd-pm [data-setting=devices] button[role=menuitem]'
   const frame = w => "[...document.querySelectorAll('.ddp-cell iframe.cur')].find(f=>f.clientWidth==="+w+")"
-  const menu = async () => { if (!await page(q('.dd-pj')+".getAttribute('aria-expanded')==='true'")) await click('.dd-pj'); await until('!!'+q('.dd-pm .dd-multi'),2500) }
+  const menu = async () => { if (!await page(q('.dd-pj')+".getAttribute('aria-expanded')==='true'")) await click('.dd-pj'); await until('!!'+q('.dd-pm'),2500); if (await page('!'+q('.dd-pm .dd-multi'))) await click('.dd-pm [data-setting=page] [role=menuitem]'); await until('!!'+q('.dd-pm .dd-multi'),2500) }
   const toast = '.dd-pres:not(.out)>.ddp-toast'
   const message = q(toast+'>span')+'?.textContent'
   const clear = async () => { await page(q(toast+' .dd-x')+'?.click()'); await until('!'+q(toast),2000) }

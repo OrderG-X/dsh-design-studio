@@ -9,6 +9,7 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import zlib from 'node:zlib'
+import { mock } from 'node:test'
 import { createMarket, verifyCatalog, vcmp, race, MarketError, STALE_MS, RETRY_MS } from '../lib/gallery/market.js'
 import { createMarketRoutes, installSystem, recordSystem } from '../lib/gallery/market-routes.js'
 import { packDesign } from '../lib/gallery/pack.js'
@@ -384,6 +385,46 @@ check('用这个开始：落到会话目录下新文件夹，画布打开第一�
 const w = library.get(r.body.dir)
 check('用这个开始：登记成「市场来的」，带上来源', w && w.trust === 'market' && w.from.id === 'alice__matcha' && /github\.com\/OrderG-X\/dsh-design-gallery/.test(w.from.url))
 check('用这个开始：落地的页面预览时加硬规矩', library.strictHtml(fs.readFileSync(path.join(r.body.dir, 'home.html'))))
+check('用这个开始：回包和作品记录都标出试用态', r.body.trial === true && w.trial === true)
+{
+  const custom = path.join(tmp, 'custom', 'nested')
+  for (const dest of [custom, path.relative(work, custom)]) {
+    const r = await call('muse', { session: 's1', id: 'alice__matcha', dest: ` ${dest} ` })
+    check('自定义父目录：支持绝对路径和相对会话的路径，缺少的目录自动创建', r.code === 200 && path.dirname(r.body.dir) === custom && library.get(r.body.dir)?.trial === true, JSON.stringify(r.body))
+  }
+  const home = mock.method(os, 'homedir', () => tmp)
+  try {
+    const r = await call('muse', { session: 's1', id: 'alice__matcha', dest: '~/home-relative' })
+    check('自定义父目录：展开 ~', r.code === 200 && path.dirname(r.body.dir) === path.join(tmp, 'home-relative'), JSON.stringify(r.body))
+  } finally { home.mock.restore() }
+  const blank = await call('muse', { session: 's1', id: 'alice__matcha', dest: '  ' })
+  check('自定义父目录：空白字符串沿用会话目录', blank.code === 200 && path.dirname(blank.body.dir) === work, JSON.stringify(blank.body))
+  const file = path.join(custom, 'plain.txt')
+  fs.writeFileSync(file, 'keep')
+  const rootLink = path.join(tmp, 'root-link')
+  fs.symlinkSync(path.parse(custom).root, rootLink)
+  const before = library.list().length
+  for (const dest of [file, path.join(file, 'nested'), path.parse(custom).root, path.join(rootLink, 'nested')]) {
+    const r = await call('muse', { session: 's1', id: 'alice__matcha', dest })
+    check('自定义父目录：普通文件、文件下的路径、系统根及指向根的软链接返回 400', r.code === 400 && r.body.error === 'badDest' && library.list().length === before, JSON.stringify(r.body))
+  }
+  const rich = createMarketRoutes({
+    admit: () => true,
+    readBody: async (req) => req.body,
+    json: (res, code, body) => { res.code = code; res.body = body },
+    tracker,
+    library,
+    market: m,
+    open: async () => ({ origin: 'http://127.0.0.1:1' }),
+    systemsDir: sysDir,
+    snapshot: () => ({ ok: 1, trial: true, strict: ['http://127.0.0.1:1/home.html'] }),
+  })
+  const richRes = {}
+  await rich.muse({ method: 'POST', url: '/x', body: { session: 's1', id: 'alice__matcha' } }, richRes)
+  check('用这个开始：snap 使用增强快照（首屏立刻带 strict 沙盒和 trial）',
+    richRes.code === 200 && richRes.body.snap?.trial === true && richRes.body.snap?.strict?.[0] === 'http://127.0.0.1:1/home.html',
+    JSON.stringify(richRes.body?.snap))
+}
 // 等会话目录的这会儿目录刷新、这一套换了版本 / 下架：不落地
 {
   let release
