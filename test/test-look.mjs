@@ -13,9 +13,9 @@ import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { EventEmitter } from 'node:events'
 import { PassThrough, Writable } from 'node:stream'
-import { autoSize, fitSize, parseMeta, sizeOf, designOf, metaOfFile, pickScreens, scaleFor, formatMeasure, issueSnapshot, formatShots, detailOf, measureAll, shootAll, pickCrops, cropIssues } from '../lib/look.js'
+import { autoSize, fitSize, parseMeta, sizeOf, designOf, metaOfFile, pickScreens, scaleFor, formatMeasure, issueSnapshot, formatShots, detailOf, measureAll, shootAll, pickCrops, cropIssues, MAX_SHOTS, MAX_CROPS } from '../lib/look.js'
 import { findBrowser, frameReader, createBrowser } from '../lib/browser.js'
-import { checkTool, lookTool, studio } from '../lib/index.js'
+import { previewTool, readDesignChangesTool, checkTool, lookTool, systemTool, handoffTool, compareTool, photoTool, findIconsTool, useIconsTool, fontTool, styleTool, frameTool, studio } from '../lib/index.js'
 import { createHub } from '../lib/serve.js'
 import { findRule } from '../lib/core.js'
 
@@ -61,7 +61,14 @@ check('挑屏：不给就全部', pickScreens(snap, [], 12).list.length === 3)
 }
 check('挑屏：超过上限的数出来', pickScreens(snap, [], 2).more === 1)
 check('挑屏：单页预览（没有 screens）就是那一页', pickScreens({ url: 'http://x/a', focus: '/a', screens: [] }, [], 12).list[0].url === 'http://x/a')
-check('截图缩放：手机放大到长边约 1568，网页 1.23 倍，大图不缩', scaleFor(390, 844) === 1.86 && scaleFor(1280, 800) === 1.23 && scaleFor(3000, 3000) === 1)
+check('截图缩放：目标长边 1024，超大图不缩', scaleFor(390, 844) === 1.21 && scaleFor(480, 320) === 2 && scaleFor(1280, 800) === 1 && scaleFor(3000, 3000) === 1)
+check('截图张数上限降为 4 / 2', MAX_SHOTS === 4 && MAX_CROPS === 2)
+{
+  const allTools = [previewTool, readDesignChangesTool, checkTool, lookTool, systemTool, handoffTool, compareTool, photoTool, findIconsTool, useIconsTool, fontTool, styleTool, frameTool]
+  const totalJson = allTools.reduce((n, t) => n + JSON.stringify({ name: t.name, description: t.description, parameters: t.parameters }).length, 0)
+  const totalDesc = allTools.reduce((n, t) => n + t.description.length, 0)
+  check('13 个工具 schema 瘦身守卫（总 JSON <= 6500，总说明 <= 1000）', totalJson <= 6500 && totalDesc <= 1000, `json=${totalJson} desc=${totalDesc}`)
+}
 check('问题细节：底栏压住，给出底部至少再留多少（压住的 + 16）', /滚到底还被底栏 nav 压住 52px（给内容留出栏的高度：底部至少再留 68px，用 padding-bottom/.test(detailOf({ type: 'covered', edge: 'bottom', bar: 'nav', px: 52 })))
 check('问题细节：脚本报错带文件和行号', detailOf({ type: 'jserr', msg: 'x is not defined', src: 'app.js', line: 3 }) === 'x is not defined（app.js:3）')
 check('问题细节：叠字带可能的原因（负 margin / 绝对定位）', detailOf({ type: 'overlap', other: 'p.a', otherText: '作者', cause: { sel: '.row', prop: 'margin-top', value: '-26px' } }).endsWith('（可能是 .row 的 margin-top: -26px）') && /\.price 用了绝对定位 position: absolute/.test(detailOf({ type: 'overlap', other: 'x', cause: { sel: '.price', prop: 'position', value: 'absolute' } })))
@@ -385,7 +392,7 @@ const pageEval = (opts = {}) => (expr) => {
   const ckBlocks = checkTool.output.render({}, ck)
   const cropShot = log.filter((x) => x.method === 'Page.captureScreenshot').pop()
   const cropMetrics = log.filter((x) => x.method === 'Emulation.setDeviceMetricsOverride').pop().params
-  check('check_design 附图：按截图缩放重开一页，截问题那一块', cropMetrics.width === 375 && cropMetrics.deviceScaleFactor === 2 && cropShot && isDeepStrictEqual(cropShot.params.clip, { x: 0, y: 520, width: 375, height: 147, scale: 1 }), JSON.stringify([cropMetrics, cropShot && cropShot.params]))
+  check('check_design 附图：按截图缩放重开一页，截问题那一块', cropMetrics.width === 375 && cropMetrics.deviceScaleFactor === scaleFor(375, 667) && cropShot && isDeepStrictEqual(cropShot.params.clip, { x: 0, y: 520, width: 375, height: 147, scale: 1 }), JSON.stringify([cropMetrics, cropShot && cropShot.params]))
   check('check_design 附图：图存进附件库、引用在结果里，render 出文字 + 图', Array.isArray(ck.images) && ck.images.length === 1 && ckBlocks.length === 2 && ckBlocks[1].type === 'image' && saved.length === 1 && saved[0].mediaType === 'image/jpeg', JSON.stringify(ck))
   check('check_design 附图：清单里那条写「看图 1」', ck.text.includes('严重的问题附了 1 张局部截图') && /压住 40px.*（看图 1）/.test(ck.text), ck.text)
   const evals = log.filter((x) => x.method === 'Runtime.evaluate' && x.params.expression.includes('.crop(')).map((x) => x.params.expression)
@@ -410,8 +417,22 @@ const pageEval = (opts = {}) => (expr) => {
   const el = await lookTool.execute({ screens: ['home'], selector: 'nav.tab' }, exec, ctx)
   const clip = log.filter((x) => x.method === 'Page.captureScreenshot').pop().params.clip
   check('look_design：selector 只截那个元素（四周留 8px）', /元素/.test(el.text) && clip.x === 2 && clip.y === 692 && clip.width === 316 && clip.height === 96, JSON.stringify(clip))
+  check('pickScreens：精确 key 优先于去扩展名匹配（cart.htm 在前时点选 cart.html 仍中 cart.html）',
+    pickScreens({ screens: [{ key: 'cart.htm', url: 'http://x/cart.htm' }, { key: 'cart.html', url: 'http://x/cart.html' }] }, ['cart.html'], 4).list[0]?.key === 'cart.html')
   const bad = await lookTool.execute({ size: 'huge' }, exec, ctx)
   check('look_design：认不出的尺寸说清楚', /认不出尺寸「huge」/.test(bad.text), bad.text)
+  // 默认聚焦屏与画布选屏联动、空数组 screens: [] 同不传
+  {
+    const prevSel = studio.selectedFocus
+    studio.selectedFocus = () => 'cart.html'
+    const defSel = await lookTool.execute({}, exec, ctx)
+    const emptyArr = await lookTool.execute({ screens: [] }, exec, ctx)
+    studio.selectedFocus = prevSel
+    check('look_design：画布点选 cart.html 后，不传 screens 与传 screens:[] 均默认截选中屏并列出未截屏',
+      defSel.images?.length === 1 && /cart\.html/.test(defSel.text) && /未截屏：home\.html/.test(defSel.text) &&
+      emptyArr.images?.length === 1 && /cart\.html/.test(emptyArr.text) && /未截屏：home\.html/.test(emptyArr.text),
+      JSON.stringify({ def: defSel.text, empty: emptyArr.text }))
+  }
   const nofile = await lookTool.execute({ screens: ['home'] }, exec, { get: () => null })
   const files = (nofile.text.match(/(?:[A-Za-z]:\\|\/)[^\n]+\.jpg/g) || [])
   check('look_design：附件库用不了 → 存成文件告诉模型在哪', files.length === 1 && fs.existsSync(files[0]), nofile.text)
@@ -923,7 +944,8 @@ document.getElementById('f').src = q.get('src')
 
     const shots = await shootAll(b, { screens: screens.slice(0, 2), size: [375, 667], at: 'bottom' })
     const dim = (buf) => { for (let i = 2; i < buf.length - 9;) { const len = buf.readUInt16BE(i + 2); if (buf[i + 1] >= 0xc0 && buf[i + 1] <= 0xc2) return [buf.readUInt16BE(i + 7), buf.readUInt16BE(i + 5)]; i += 2 + len } return null }
-    check('真浏览器：截图是 JPEG，按缩放放大（375×667 → 长边约 1568）', shots.length === 2 && shots.every((s) => s.jpg && s.jpg[0] === 0xff && s.jpg[1] === 0xd8) && JSON.stringify(dim(shots[0].jpg)) === '[750,1334]', JSON.stringify(shots.map((s) => [s.error, s.jpg && dim(s.jpg)])))
+    const expW = Math.round(375 * scaleFor(375, 667)), expH = Math.round(667 * scaleFor(375, 667))
+    check('真浏览器：截图是 JPEG，按缩放放大（375×667 → 长边约 1024）', shots.length === 2 && shots.every((s) => s.jpg && s.jpg[0] === 0xff && s.jpg[1] === 0xd8) && JSON.stringify(dim(shots[0].jpg)) === JSON.stringify([expW, expH]), JSON.stringify(shots.map((s) => [s.error, s.jpg && dim(s.jpg)])))
     const el = await shootAll(b, { screens: screens.slice(0, 1), size: [390, 844], at: 'top', selector: 'nav' })
     check('真浏览器：元素裁剪只截那一块（底栏 390×83，上面留 8px，不伸出视口）', el[0].jpg && JSON.stringify(dim(el[0].jpg)) === JSON.stringify([Math.round(390 * scaleFor(390, 844)), Math.round(91 * scaleFor(390, 844))]), JSON.stringify(el[0].jpg && dim(el[0].jpg)))
     const more = await measureAll(b, { screens: ['clip.html', 'front.html'].map((key) => ({ key, url: `${entry.origin}/${key}`, label: key })), sizes: [[390, 844]], kind: 'app' })

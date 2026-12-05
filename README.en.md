@@ -30,7 +30,7 @@ Describe what you want and watch **web pages, mobile apps, WeChat mini programs,
 
 | Templates | Style Wall | Components | Icon Library |
 | :---: | :---: | :---: | :---: |
-| **106** (incl. embedded) | **50** (incl. HMI) | **132** (incl. HMI) | **1,506** (110 offline built-in) |
+| **108** (incl. embedded & HA) | **50** (incl. HMI) | **132** (incl. HMI) | **1,506** (110 offline built-in) |
 
 ---
 
@@ -73,12 +73,12 @@ Describe what you want and watch **web pages, mobile apps, WeChat mini programs,
 
 ---
 
-## ✨ What's New in v2.4
+## ✨ What's New in v2.5
 
-- **Built-in Monochrome Icon Library (`find_icons` / `use_icons`, zero UI bloat)**: Ships **1,506** curated Tabler & Phosphor monochrome SVG icons (110 uniform-stroke Tabler icons baked in at 47 KB for instant offline use; 1,396 extended icons fetched on demand via `dsh-design-icons` with SHA-256 verification). Merges cleanly into `icons.svg` for `<use>` across all targets and exports natively to LVGL A8 C arrays and QML PNGs.
-- **Authentic Embedded HMI Styles & Craft**: Keeps the 2.0 shell and 20 built-in style wall cards intact while adding **5** LVGL-safe embedded HMI styles (Industrial Steel, Smart Panel Matte, Clinical Monitor, Appliance Graphite, High-Contrast OLED), replacing the mismatched light web SaaS default and upgrading `references/embedded.md` with 5 hardware screen layout archetypes.
-- **10 Live Embedded HMI Components (122 → 132)**: Added the **Embedded / HMI** filter to **Library → Components** with 10 LVGL-faithful interactive widgets (Arc Gauge, Status Bar, Alarm Banner, Rotary Focus, Industrial Numpad, Thermostat Ring, Stepper Param, Tank Level, Waveform Scope, Rocker Switch).
-- **First Embedded Gallery Pack**: Published **4** HMI style cards and **6** multi-screen embedded templates (CNC 800×480, Smart Thermostat 480×480, Patient Monitor 1024×600, EV Charger 800×480, Espresso Bar 480×272, Handheld OLED Meter 240×240) to the shared gallery.
+- **End-to-End Token Diet (instant on upgrade, no config change needed)**: All 13 registered tool schemas slimmed by **49.0%** (11,816 → 6,029 chars, cutting per-turn overhead in both Standard and Design modes); `SKILL.md` split into a two-layer progressive loader (**-65.1%**, 19,170 → 6,697 chars, with modular `references/craft.md`, `workflow-extra.md`, `homeassistant.md`); `look_design` now defaults to the selected/focused screen, caps screenshots at 1024px long edge & max 4 shots (2 issue crops); `read_design_changes` summarizes >4KB text and sends metadata only for binaries.
+- **Sidebar Drag Auto-Zoom Fixes**: Resolved 3 real bugs when resizing the DSH sidebar divider — `ResizeObserver` detachment across stage render branches, wheel/drag panning permanently locking width-follow, and small viewports capped at 100% in wide sidebars (embedded screens now scale up to 180%, phone/mini-program/email up to 135%, desktop/web & >4 screens stay at 100% with zero flicker).
+- **Open Existing Project + React 19 Source Locator**: Added **Open existing project** in both `+` and `More` menus (desktop picker & web path input) with automatic routing for web dev servers, native WeChat Mini Programs (screenshot-rebuild & write-back), Flutter, and embedded HMI projects; `picker.js` now resolves React 19 business source files via `_debugStack` / `_debugOwner` while filtering bundled chunks and preserving React 18 `_debugSource`.
+- **Flutter Code Handoff + Home Assistant Dashboards**: `handoff_design` and the Handoff panel now natively support **Flutter (Dart)** (`pubspec.yaml` detection, `ThemeData`/`ColorScheme`/`TextTheme` mapping, offline `--no-web-resources-cdn` Flutter Web & simulator screenshot checks); published **2 Home Assistant dashboard templates** (Wall Control Panel 3 screens + Energy & Battery Dashboard 2 screens, 106 → 108 templates) plus `references/homeassistant.md`.
 
 ---
 
@@ -86,10 +86,10 @@ Describe what you want and watch **web pages, mobile apps, WeChat mini programs,
 
 | Area | Highlights |
 | :--- | :--- |
-| **Canvas & Multi-Direction** | Three-page studio (Home / Library / Mine); live multi-cursor generation; 3-direction comparison & per-screen variants; open or drag-and-drop existing HTML files or live local dev servers with HMR |
-| **Library & Assets** | **106** templates (incl. 6 embedded HMI), **50** try-on styles, **132** interactive components (App, mini program, web, charts, embedded HMI), **1,506** monochrome icons (110 offline built-in + Tabler/Phosphor pack), **5** design guidelines, **64** AI placeholder images, **18** free commercial fonts; visual zero-token guidelines editor & one-click community submissions |
-| **Editing, Prototyping & Check** | Click/region pick & freehand markup inserted as clean chips; live text/style/page-setting edits with undo/redo; clickable prototypes, per-screen states, `mock.json` reactive mock data & reusable `<c-*>` components; automated checks (overflow, contrast, tap size, notch & WeChat capsule safe areas) |
-| **Export, Share & Code Handoff** | Export PNG showcases, PDF, clickable PPTX (up to 1,000 screens), self-contained interactive HTML demos, temporary online links, and mobile QR live preview; convert designs to **React, Vue, Next.js, plain HTML, uni-app, native WeChat Mini Program, LVGL (C), or Qt Quick / QML** with pixel-by-pixel visual comparison |
+| **Canvas & Multi-Direction** | Three-page studio (Home / Library / Mine); live multi-cursor generation; 3-direction comparison & per-screen variants; open or drag-and-drop existing HTML files, existing projects, or live local dev servers with HMR |
+| **Library & Assets** | **108** templates (incl. 6 embedded HMI + 2 Home Assistant dashboards), **50** try-on styles, **132** interactive components (App, mini program, web, charts, embedded HMI), **1,506** monochrome icons (110 offline built-in + Tabler/Phosphor pack), **5** design guidelines, **64** AI placeholder images, **18** free commercial fonts; visual zero-token guidelines editor & one-click community submissions |
+| **Editing, Prototyping & Check** | Click/region pick & freehand markup inserted as clean chips (React 18/19, Vue, Svelte source detection); live text/style/page-setting edits with undo/redo; clickable prototypes, per-screen states, `mock.json` reactive mock data & reusable `<c-*>` components; automated checks (overflow, contrast, tap size, notch & WeChat capsule safe areas) |
+| **Export, Share & Code Handoff** | Export PNG showcases, PDF, clickable PPTX (up to 1,000 screens), self-contained interactive HTML demos, temporary online links, and mobile QR live preview; convert designs to **React, Vue, Next.js, Flutter, plain HTML, uni-app, native WeChat Mini Program, LVGL (C), or Qt Quick / QML** with pixel-by-pixel visual comparison |
 
 > Full tool reference, keyboard shortcuts, and security model: [Full Features](https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/features.md) · Local dev & tests: [Development Guide](https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/development.md) · Third-party notices: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
@@ -100,7 +100,7 @@ Describe what you want and watch **web pages, mobile apps, WeChat mini programs,
 <details>
 <summary><b>1. Which design targets and code frameworks are supported?</b></summary>
 
-14 targets: Web, Mobile App, WeChat Mini Program, Desktop App (macOS/Windows), Tablet, Poster, Slides (PPT), Email, Resume (A4), Forms & Certificates, Data Dashboard (1920×1080), Diagrams & Roadmaps (mind map, technical roadmap, architecture diagram), DSH Plugin UI shells, and Embedded Displays. Code handoff supports **React, Vue, Next.js, plain HTML, uni-app, native WeChat Mini Program, LVGL (C), and Qt Quick / QML**.
+14 targets: Web, Mobile App, WeChat Mini Program, Desktop App (macOS/Windows), Tablet, Poster, Slides (PPT), Email, Resume (A4), Forms & Certificates, Data Dashboard (1920×1080), Diagrams & Roadmaps (mind map, technical roadmap, architecture diagram), DSH Plugin UI shells, and Embedded Displays. Code handoff supports **React, Vue, Next.js, Flutter, plain HTML, uni-app, native WeChat Mini Program, LVGL (C), and Qt Quick / QML**.
 </details>
 
 <details>

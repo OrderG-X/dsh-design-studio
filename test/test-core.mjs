@@ -1231,6 +1231,40 @@ check('调样式：它干完又能写', tE.editStyle('sE', { key: 'c.html', loc:
   }
 }
 
+// ── readChanges 瘦身守卫：大文本返回摘要，二进制只返元数据不给 base64 ──
+{
+  const open = async () => ({ origin: 'http://127.0.0.1:42002' })
+  const history = createHistory({ base: path.join(tmp, 'changes-slim-history') })
+  const tk = createTracker({ open, history })
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(tmp, 'changes-slim-')))
+  fs.mkdirSync(path.join(dir, 'assets'), { recursive: true })
+  const bigHtml = '<meta name="dsh-design" content="web"><p>Hello</p>' + 'x'.repeat(6000)
+  fs.writeFileSync(path.join(dir, 'big.html'), bigHtml)
+  fs.writeFileSync(path.join(dir, 'small.html'), '<meta name="dsh-design" content="web"><p>Small</p><img src="assets/pic.png"><img src="assets/utf8.png">')
+  const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0xff, 0xfe])
+  const utf8ImgBytes = Buffer.from('BMxxxxvalidutf8img', 'utf8')
+  fs.writeFileSync(path.join(dir, 'assets', 'pic.png'), pngBytes)
+  fs.writeFileSync(path.join(dir, 'assets', 'utf8.png'), utf8ImgBytes)
+  const snap0 = history.snapshot(dir, 'v1')
+  await tk.setTarget('slim', parseTarget(dir), { source: 'tool' })
+  tk.editText('slim', { key: 'big.html', before: 'Hello', after: 'World' })
+  tk.editText('slim', { key: 'small.html', before: 'Small', after: 'Tiny' })
+  fs.writeFileSync(path.join(dir, 'assets', 'pic.png'), Buffer.concat([pngBytes, Buffer.from([1, 2, 3])]))
+  fs.writeFileSync(path.join(dir, 'assets', 'utf8.png'), Buffer.from('BMxxxxchanged', 'utf8'))
+  tk.restoreVersion('slim', snap0.n, { root: dir, at: snap0.at })
+  const targetKey = 'file|' + dir
+  const batch = tk.readChanges('slim', { targetKey, limit: 10 })
+  check('readChanges 瘦身：小文本内联正文，大文本(>4KB)给摘要不塞全文',
+    typeof batch.files['small.html']?.text === 'string' && !batch.files['big.html']?.text && /按需读取/.test(batch.files['big.html']?.summary || '') && batch.files['big.html']?.bytes > 4096,
+    JSON.stringify({ small: batch.files['small.html'], big: batch.files['big.html'] }))
+  const pic = batch.files['assets/pic.png']
+  const utf8Img = batch.files['assets/utf8.png']
+  check('readChanges 瘦身：二进制文件（含可合法 UTF-8 往返的图像扩展名）不给 base64 或正文，只返 binary/path/bytes/sha256',
+    pic && pic.binary === true && !('base64' in pic) && !('text' in pic) && pic.path === 'assets/pic.png' && pic.bytes === pngBytes.length && typeof pic.sha256 === 'string' && pic.exists === true &&
+    utf8Img && utf8Img.binary === true && !('text' in utf8Img) && utf8Img.bytes === utf8ImgBytes.length,
+    JSON.stringify({ pic, utf8Img }))
+}
+
 fs.rmSync(tmp, { recursive: true, force: true })
 console.log(`\n${pass} 通过，${fail} 失败`)
 process.exit(fail ? 1 : 0)

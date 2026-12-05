@@ -40,7 +40,54 @@ const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ha
   fs.writeFileSync(path.join(p, 'package.json'), JSON.stringify({ dependencies: { nuxt: '3', vue: '3' } }))
   check('项目：Nuxt 算 vue', detectProject(p).framework === 'vue' && detectProject(p).label === 'Nuxt')
 }
-check('框架：八种都有名字，新建命令带项目名占位（原生小程序、纯 HTML、嵌入式没有脚手架）', Object.keys(FRAMEWORKS).join() === 'react,vue,next,html,uniapp,weapp,lvgl,qml' && FRAMEWORKS.react.create.includes('{name}') && FRAMEWORKS.uniapp.create.includes('{name}') && !FRAMEWORKS.html.create && !FRAMEWORKS.weapp.create)
+check('框架：九种都有名字，新建命令带项目名占位（原生小程序、纯 HTML、嵌入式没有脚手架）', Object.keys(FRAMEWORKS).join() === 'react,vue,next,html,uniapp,weapp,flutter,lvgl,qml' && FRAMEWORKS.react.create.includes('{name}') && FRAMEWORKS.uniapp.create.includes('{name}') && !FRAMEWORKS.html.create && !FRAMEWORKS.weapp.create)
+
+// ── Flutter ──
+{
+  const app = path.join(tmp, 'flutter-app')
+  const sub = path.join(app, 'lib', 'screens')
+  fs.mkdirSync(sub, { recursive: true })
+  fs.mkdirSync(path.join(app, 'web'))
+  fs.writeFileSync(path.join(app, 'web', 'index.html'), '<div></div>')
+  fs.writeFileSync(path.join(app, 'pubspec.yaml'), '\uFEFFname: flutter_app\r\ndependencies:\r\n  flutter:\r\n    sdk: flutter # Flutter SDK\r\nflutter:\r\n  uses-material-design: true\r\n')
+  const flutter = detectProject(app)
+  check('Flutter：有 Flutter SDK 依赖，识别为现有工程', flutter.framework === 'flutter' && flutter.label === 'Flutter' && !flutter.empty && !flutter.pkg && isCode(flutter))
+  check('Flutter：现有子目录、未建的子目录和带 index.html 的 web/ 都沿用工程根', [sub, path.join(sub, 'new'), path.join(app, 'web')].every((dir) => projectFor(dir).dir === app && projectFor(dir).framework === 'flutter'))
+  check('Flutter：默认跟现有工程，嵌入式设计仍默认 LVGL', defaultFramework(projectFor(sub), 'app') === 'same' && defaultFramework(flutter, 'embedded') === 'lvgl' && pickedDest(sub).dest === sub)
+
+  const dart = path.join(tmp, 'dart_cli')
+  fs.mkdirSync(dart)
+  fs.writeFileSync(path.join(dart, 'pubspec.yaml'), 'name: dart_cli\ndescription: |\n  sdk: flutter\nenvironment:\n  sdk: ^3.0.0\ndependencies:\n  args: ^2.0.0 # sdk: flutter\n  cli:\n    path: |\n      sdk: flutter\n# dependencies:\n#   flutter: {sdk: flutter}\n')
+  check('Flutter：纯 Dart 包的 SDK、注释和多行文本不误判', !detectProject(dart).framework && !isCode(projectFor(dart)) && defaultFramework(projectFor(dart), 'app') === 'react')
+  fs.writeFileSync(path.join(dart, 'pubspec.yaml'), 'name: dart_cli\ndev_dependencies:\n  flutter_test: { sdk: "flutter" } # Flutter SDK\n')
+  check('Flutter：也识别行内写法和开发依赖', detectProject(dart).framework === 'flutter')
+
+  const root = path.join(tmp, 'flutter-design')
+  fs.mkdirSync(path.join(root, 'components'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'index.html'), '<main><c-item-card></c-item-card><a href="detail.html">详情</a></main>')
+  fs.writeFileSync(path.join(root, 'detail.html'), '<main><c-item-card></c-item-card><a data-back href="index.html">返回</a></main>')
+  fs.writeFileSync(path.join(root, 'components', 'item-card.html'), '<article>商品</article>')
+  fs.writeFileSync(path.join(root, 'tokens.css'), ':root { --color-primary: #1460de; }')
+  fs.writeFileSync(path.join(root, 'icons.svg'), '<svg><symbol id="check" viewBox="0 0 24 24"/></svg>')
+  const dest = path.join(tmp, 'flutter_new')
+  const out = await buildHandoff(null, { root, kind: 'app', dest, project: detectProject(dest), framework: 'flutter' })
+  const md = fs.readFileSync(out.file, 'utf8')
+  const expected = ['Flutter（Dart，跨端 App / Web）', 'flutter --version', '停下并告知用户', 'flutter create flutter_new',
+    'tokens.css', 'lib/theme/tokens.dart', 'ThemeData', 'ColorScheme', 'TextTheme', 'TextLeadingDistribution.even', '1:1', 'lib/screens/', 'MaterialApp.routes',
+    'lib/widgets/item_card.dart', 'icons.svg', 'flutter pub add flutter_svg', 'flutter_svg', 'pubspec.yaml', 'flutter.assets', 'flutter.fonts', 'ThemeData.fontFamily', 'Navigator.maybePop',
+    'flutter run -d web-server --web-port <端口> --no-web-resources-cdn', '热重启', 'compare_design', '本机地址', '模拟器截图', '图片路径', 'CanvasKit', '组件对齐', '`/detail`']
+  const missing = expected.filter((s) => !md.includes(s))
+  check('Flutter：HANDOFF.md 包含 SDK、脚手架、主题、路由、组件、资源和两种验收方式', md === out.md && !missing.length && !/npm |src\/styles\/tokens\.css|\.tsx/.test(md), missing.join('、'))
+  const same = await buildHandoff(null, { root, kind: 'app', dest: sub, project: projectFor(sub), framework: 'same' })
+  check('Flutter：same 用现有工程根，跳过脚手架', same.md.includes('Flutter（跟项目一样）') && same.md.includes(`做到：\`${app}\``) && same.md.includes('flutter pub get') && !same.md.includes('flutter create'))
+  const react = path.join(tmp, 'react-host')
+  fs.mkdirSync(react)
+  fs.writeFileSync(path.join(react, 'package.json'), '{"dependencies":{"react":"19"}}')
+  const mismatch = await buildHandoff(null, { root, dest: react, project: projectFor(react), framework: 'flutter' })
+  check('Flutter：现有 React 工程里单独建 Flutter 子项目', mismatch.md.includes(`在 \`${react}\` 下新建独立 Flutter 子项目`) && mismatch.md.includes('flutter create flutter_app') && !mismatch.md.includes('沿用现有 Flutter 工程'))
+  const otherTarget = await buildHandoff(null, { root, dest: app, project: projectFor(app), framework: 'react' })
+  check('Flutter：明确选择 React 时单独建子项目且不撞 Flutter 自带 web/ 目录', otherTarget.md.includes('在 Flutter 工程下单独建立 React + Vite') && otherTarget.md.includes('web_app') && !otherTarget.md.includes('vite@latest web`') && !otherTarget.md.includes('flutter --version'))
+}
 
 // ── 小程序项目（issue #4）：uni-app（命令行 / HBuilderX）、微信原生、Taro ──
 {

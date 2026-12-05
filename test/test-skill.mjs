@@ -3,6 +3,8 @@
  *   node test/test-skill.mjs
  *
  * 技能文件都在、提到的参考文件都有；提供者交出来的东西过得了 DSH 技能服务的校验；
+ * 技能分两层：SKILL.md 是每次都发的精简总控（不超过 7000 字符），细则在 references/ 里按需读——
+ *   每一篇都从 SKILL.md 找得到、互相提到的不断链、写到「读某篇的某一节」的那一节真的在；
  * 技能那行（DSH 有技能服务时）把提供者挂上；工具那行挂 preview_page 和 check_design，工作台没开时说清楚；
  * check_design 经轮询（checkReq）交给右侧栏、右侧栏 POST /api/check 交回来，右侧栏没开就超时说明；
  * 自动打开预览那行开关得了；bundle patch 里每行都对得上包的入口，设计模式带齐标准模式的插件和这两行。
@@ -40,6 +42,35 @@ check('技能覆盖六种工作台标签，加入对话后等用户发送',
   && body.includes('发送后才处理'))
 const refs = [...new Set(body.match(/references\/[\w-]+\.md/g) || [])]
 check('提到的参考文件都在', refs.length >= 5 && refs.every((r) => fs.existsSync(path.join(dir, r))), refs.join(','))
+
+// 两层结构：SKILL.md 只留每次开工都要用的主干，细则拆在 references/ 里按需读
+const refDir = path.join(dir, 'references')
+const refFiles = fs.readdirSync(refDir).filter((f) => f.endsWith('.md'))
+const refText = Object.fromEntries(refFiles.map((f) => [f, fs.readFileSync(path.join(refDir, f), 'utf8')]))
+check('SKILL.md 是精简的总控（不超过 7000 字符）', body.length <= 7000, String(body.length))
+check('SKILL.md 末尾不留空行（载入时后面还要接设计系统那一节）', /\n$/.test(body) && !/\n\n$/.test(body))
+const orphans = refFiles.filter((f) => !body.includes('references/' + f))
+check('references/ 里每一篇都从 SKILL.md 找得到（没有孤儿文档）', refFiles.length >= 20 && orphans.length === 0, orphans.join(','))
+const linked = (text) => (text.match(/references\/[\w-]+\.md/g) || []).map((r) => r.slice('references/'.length))
+// 设计目录里用户自己的文件（rules.md、HANDOFF.md 这些）不是参考文档，同名不算断链
+const notAReference = new Set(['SKILL.md', 'rules.md', 'ATTRIBUTION.md', 'HANDOFF.md', 'DESIGN.md'])
+const bare = refFiles.flatMap((f) => [...refText[f].matchAll(/`([\w-]+\.md)`/g)].map((m) => m[1]))
+const broken = [...new Set([...refFiles.flatMap((f) => linked(refText[f])), ...linked(body), ...bare])].filter((f) => !notAReference.has(f) && !refFiles.includes(f))
+check('references/ 之间互相提到的都在（没有断链）', broken.length === 0, broken.join(','))
+const section = /(references\/[\w-]+\.md)`「([^」]+)」/g
+const dangling = [
+  ...refFiles.flatMap((f) => [...refText[f].matchAll(section)].map((m) => [f, m[1], m[2]])),
+  ...[...body.matchAll(section)].map((m) => ['SKILL.md', m[1], m[2]]),
+].filter(([, file, name]) => !fs.readFileSync(path.join(dir, file), 'utf8').includes(name))
+check('写到「读某篇的某一节」的，那一节真的在', dangling.length === 0, JSON.stringify(dangling))
+check('工具结果里让模型去查的还在：技能里有「自查」清单、「调节滑块」',
+  /^## 自查/m.test(body) && body.includes('调节滑块'))
+check('设计功底在 craft.md：原则、中文排版、别有「AI 味」、风格卡',
+  ['## 设计原则', '## 中文排版', '## 别有「AI 味」', '## 风格卡', '## 自查清单', 'tabular-nums', '运动能量'].every((x) => refText['craft.md'].includes(x)))
+check('低频流程在 workflow-extra.md：三个方向、适配设备、配图字体、手改、滑块、项目规矩、标记大全、检查修法、分享、转成代码、改现有项目、原生小程序写回',
+  ['## 新做设计', '## 适配设备', '## 配图与字体', '## 用户在工作台里手改过', '## 调节滑块', '## `rules.md`', '标记大全', '## 改检查出来的问题', '## 准备分享', '## 转成代码', '## 改现有的前端项目', '## 原生小程序', 'home-a.html', '`framework` 填 `same`'].every((x) => refText['workflow-extra.md'].includes(x)))
+check('Home Assistant 参考：主题变量、卡片、sections 网格、实体状态色',
+  ['--primary-color', 'ha-card', 'Sections', '--state-'].every((x) => refText['homeassistant.md'].includes(x)))
 {
   const app = fs.readFileSync(path.join(dir, 'references', 'app.md'), 'utf8')
   const devices = [['标准手机', '390×844'], ['大折叠内屏', '884×1104'], ['平板竖屏', '820×1180']]
