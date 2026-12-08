@@ -468,6 +468,7 @@ const emptyEd = { querySelector: () => null, children: [{ textContent: '' }] }
 globalThis.document = { querySelectorAll: () => [emptyEd] }
 const sent = []
 const iaNew = { captureInsertion: () => ({ start: 0, end: 0 }), insertText: (x) => { sent.push(x); return true }, submit: () => sent.push('<submit>') }
+mod._test.toggleStore('sEmpty').sync(true)
 const barFor = (ia, t = body.opts.inject('sEmpty').t) => findComp(body.comp({ sid: 'sEmpty', t, inputActions: ia }), 'NewDesignDialog')
 const newBar = barFor(iaNew)
 const formProps = { ...newBar.props, open: true }
@@ -2830,7 +2831,7 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
   check('点中以后那页改过：同一帧重载或新帧顶上（ready）立即收起操作条；问 AI 前核对页面签名，过期的不带进对话（#34）',
     iReady > 0 && iReadySel > iReady && iReadySel < lf.indexOf("case 'picked'") &&
     lf.includes("if (fr && !fr.isConnected) onAct('gone')") && lf.includes("if (act === 'gone') return closeSelBar(false)") &&
-    lf.includes("if (pickStale(b.payload)) { sendSelAct('clear', b); return sayErr(t('stalePick')) }") &&
+    lf.includes("if (pickStale(b.payload)) { setSelBar(null); sendSelAct('clear', b); return sayErr(t('stalePick')) }") &&
     /const pickStale = \(payload\) => \{[\s\S]{0,200}return now === '' \|\| !!\(sig && now && sig !== now\)/.test(lf) &&
     lf.includes('onSelNone: (fr) => { const b = selBarR.current; if (b && b.ik === ik(sc) && (!fr || b.frame === fr)) setSelBar(null) }'))
   // 页面里（picker.js）：老协议原样，select 模式和 selAct 是加的
@@ -3086,6 +3087,238 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     src.includes("const keep = () => op(w, 'keep')") && T.ZH.triedTpls === '试过的模板' && T.EN.triedTpls === 'Tried templates' &&
     !('triedTip' in T.ZH) && !('triedTip' in T.EN) && !('newTplHint' in T.ZH) && !('newTplHint' in T.EN) &&
     /\.ddp \.ddp-library-page \.ddp-work\{border-radius:var\(--dd-r3\);background:var\(--dd-s1\);box-shadow:var\(--dd-ring\),var\(--dd-sh1\)\}/.test(S))
+  // 输入框左侧设计台开关（issue #37）：真实驱动未就绪态、切视图携带旧 enabled、串行相反请求、分栏等待确认、浮动草稿部分清空与纯文字不强开
+  const enT = T.makeT({ locale: { bind: () => (k) => T.EN[k] } })
+  const sidInit = 'sTogInit_' + Date.now()
+  const togWait = runHooks(() => T.ComposerToggle({ sid: sidInit, t })).out
+  const origFetch = globalThis.fetch
+  const sentBodies = []
+  let nextToggleReply = null
+  globalThis.fetch = async (url, init) => {
+    const body = init?.body ? JSON.parse(init.body) : null
+    if (String(url).endsWith('/toggle')) {
+      sentBodies.push(body)
+      if (typeof nextToggleReply === 'function') return await nextToggleReply(body)
+      return { ok: true, status: 200, json: async () => ({ ok: true, enabled: body.enabled }) }
+    }
+    return { ok: true, status: 200, json: async () => ({ enabled: false }) }
+  }
+  try {
+    // 1. 首次未读完前禁用且中性灰点（不闪绿点、不报 aria-pressed=true），点击不发请求
+    togWait.props.onClick()
+    check('输入框开关：首次状态未回来前按钮禁用且中性灰点（不闪绿点），点击不发请求',
+      togWait.props.disabled === true && togWait.props.className === 'ddp-ctog pending' &&
+      togWait.props['aria-pressed'] === undefined && sentBodies.length === 0)
+    // 2. 开启 → 关闭成功（poll.state 仍留旧 enabled: true）→ 切视图拷贝旧快照 + 迟到 /view 带旧 enabled: true → 开关仍关闭 → 再点发出 enabled: true
+    const sidView = 'sTogView_' + Date.now()
+    const pView = T.poller(sidView)
+    T.toggleStore(sidView).sync(true)
+    pView.apply({ enabled: true, view: 'canvas', screens: [{ key: 'a.html' }], focus: 'a.html' })
+    await T.toggleStore(sidView).set(false)
+    pView.set({ ...pView.state, view: 'single' }) // 局部视图更新拷贝了旧 poll.state.enabled === true
+    pView.set({ enabled: true, view: 'single', screens: [{ key: 'a.html' }, { key: 'b.html' }], focus: 'b.html' }) // 迟到的旧 /view 回包
+    const togOffAfterView = runHooks(() => T.ComposerToggle({ sid: sidView, t })).out
+    togOffAfterView.props.onClick()
+    await new Promise(r => setTimeout(r, 15))
+    const gView = T.toggleStore(sidView)
+    check('输入框开关：关闭后切视图（携带旧 enabled: true）和迟到 /view 回包均不覆盖开关，再点真实发出 enabled: true',
+      togOffAfterView.props.className === 'ddp-ctog off' && togOffAfterView.props['aria-pressed'] === false &&
+      togOffAfterView.props.disabled === false && sentBodies.at(-1)?.session === sidView && sentBodies.at(-1)?.enabled === true &&
+      gView.enabled === true && gView.pending === null)
+    // 3. 串行相反请求 + 分栏插入等待确认：关闭 POST 在途时点「加入对话」，绝不并发第二条，先等 false 完成再发 true，确认后才插入宿主输入框
+    const sidSer = 'sTogSer_' + Date.now()
+    T.toggleStore(sidSer).sync(true)
+    const queueRes = []
+    const beforeSer = sentBodies.length
+    nextToggleReply = () => new Promise((resolve) => { queueRes.push(resolve) })
+    const pOff = T.toggleStore(sidSer).set(false)
+    const inserted = []
+    const errs = []
+    T.insertDesignPrompt({
+      sid: sidSer, text: '〔选定方向〕改首页', done: 'insertedSend', copy: false,
+      hiddenComposer: false, hasInput: true,
+      insertInComposer: (txt) => { inserted.push(txt); return true },
+      copyDraft: async () => true, say: () => {}, sayErr: (m, act) => errs.push({ m, act }), again: (fn) => ({ run: fn }), t,
+    })
+    await new Promise(r => setTimeout(r, 10))
+    const duringOff = { sent: sentBodies.length - beforeSer, firstVal: sentBodies[beforeSer]?.enabled, insertedCount: inserted.length }
+    queueRes.shift()({ ok: true, status: 200, json: async () => ({ ok: true, enabled: false }) })
+    await new Promise(r => setTimeout(r, 10))
+    const duringOn = { sent: sentBodies.length - beforeSer, secondVal: sentBodies[beforeSer + 1]?.enabled, insertedCount: inserted.length }
+    queueRes.shift()({ ok: true, status: 200, json: async () => ({ ok: true, enabled: true }) })
+    await pOff
+    await new Promise(r => setTimeout(r, 15))
+    const enabledAfter3a = T.toggleStore(sidSer).enabled
+    // 3b. 分栏恢复失败时绝不插入宿主输入框，给出带重试动作的报错，开关回滚为 false
+    nextToggleReply = null
+    await T.toggleStore(sidSer).set(false)
+    nextToggleReply = async () => ({ ok: false, status: 500, json: async () => ({ ok: false, error: 'persist failed' }) })
+    T.insertDesignPrompt({
+      sid: sidSer, text: '〔新设计〕失败不入框', done: 'insertedSend', copy: false,
+      hiddenComposer: false, hasInput: true,
+      insertInComposer: (txt) => { inserted.push(txt); return true },
+      copyDraft: async () => true, say: () => {}, sayErr: (m, act) => errs.push({ m, act }), again: (fn) => ({ run: fn }), t,
+    })
+    await new Promise(r => setTimeout(r, 15))
+    check('分栏插入与串行队列：关闭在途时点加入对话不并发 POST，严格先 false 后 true，确认后才插进输入框；恢复失败不入框、回滚关闭且带重试报错',
+      duringOff.sent === 1 && duringOff.firstVal === false && duringOff.insertedCount === 0 &&
+      duringOn.sent === 2 && duringOn.secondVal === true && duringOn.insertedCount === 0 &&
+      inserted.length === 1 && inserted[0] === '〔选定方向〕改首页' && enabledAfter3a === true &&
+      T.toggleStore(sidSer).enabled === false && errs.length === 1 && errs[0].m === T.ZH.composerToggleFailed && typeof errs[0].act?.run === 'function',
+      JSON.stringify({ duringOff, duringOn, inserted, errs: errs.length, enabledAfter3a, endVal: T.toggleStore(sidSer).enabled }))
+    // 4. 浮动输入框：发送第一项等待开关确认期间加入第二项 → 只移除第一项、保留第二项；纯文字发送不打开开关
+    const sidFloat = 'sTogFloat_' + Date.now()
+    T.toggleStore(sidFloat).sync(false)
+    let releaseFloat
+    const beforeFloat = sentBodies.length
+    nextToggleReply = () => new Promise((resolve) => { releaseFloat = resolve })
+    const item1 = { text: '〔改字〕第一项', label: '第一项', icon: 'pick' }
+    const item2 = { text: '〔改字〕第二项', label: '第二项', icon: 'pick' }
+    let draft = { items: [item1], text: '附言', sending: false }
+    const updateDraft = (patch) => { draft = { ...draft, ...patch } }
+    const floatSubmitted = []
+    const sendPromise = T.submitLocalDraft({
+      sid: sidFloat, draft, busy: false, getDraft: () => draft, updateDraft,
+      ia: { insertText: () => true, submit: async () => { floatSubmitted.push('submitted'); return true } },
+      insertInComposer: (msg) => { floatSubmitted.push(msg); return true },
+      copyDraft: async () => true, say: () => {}, sayErr: () => {}, t,
+    })
+    await new Promise(r => setTimeout(r, 10))
+    const waitingBeforeAck = floatSubmitted.length === 0 && sentBodies.length === beforeFloat + 1
+    // 等待开关确认期间用户又加入了第二项
+    updateDraft({ items: [...draft.items, item2] })
+    releaseFloat({ ok: true, status: 200, json: async () => ({ ok: true, enabled: true }) })
+    await sendPromise
+    // 4b. 纯文字发送尊重关闭态，不发 toggle 请求
+    nextToggleReply = null
+    await T.toggleStore(sidFloat).set(false)
+    const beforePlain = sentBodies.length
+    let plainDraft = { items: [], text: '直接改项目代码', sending: false }
+    const plainSub = []
+    await T.submitLocalDraft({
+      sid: sidFloat, draft: plainDraft, busy: false, getDraft: () => plainDraft,
+      updateDraft: (patch) => { plainDraft = { ...plainDraft, ...patch } },
+      ia: { insertText: () => true, submit: async () => { plainSub.push('ok'); return true } },
+      insertInComposer: (msg) => { plainSub.push(msg); return true },
+      copyDraft: async () => true, say: () => {}, sayErr: () => {}, t,
+    })
+    const sidEn = 'sTogEn_' + Date.now()
+    T.toggleStore(sidEn).sync(true)
+    const togEn = runHooks(() => T.ComposerToggle({ sid: sidEn, t: enT })).out
+    check('浮动输入框：带设计标签等到确认再提交且保留等待期间新加的第二项；纯文字发送不打开开关；英文文案与槽位完整',
+      waitingBeforeAck && floatSubmitted.length === 2 && floatSubmitted[0].includes('第一项') && !floatSubmitted[0].includes('第二项') &&
+      draft.items.length === 1 && draft.items[0] === item2 && draft.text === '' &&
+      sentBodies.length === beforePlain && T.toggleStore(sidFloat).enabled === false && plainSub.length === 2 &&
+      src.includes("ctx.slots.inject('conversation.input.left'") && src.includes("id: 'dsh-design-studio-toggle'") &&
+      text(togEn) === 'Studio' && togEn.props.title === T.EN.composerToggleOnTip &&
+      T.ZH.composerToggleFailed && T.EN.composerToggleFailed && S.includes('.ddp-ctog.on .dot{background:#22c55e;opacity:1}'),
+      JSON.stringify({ waitingBeforeAck, floatSubmitted, remItems: draft.items.length, plainSent: sentBodies.length - beforePlain }))
+    // 5. 未就绪（!ready 且无轮询在途）也必须先等 /toggle 确认；HTTP 200 {} 缺布尔 enabled 视作失败；等待期间切会话不丢选区（onDone 不提前清）、切全屏改入浮动草稿
+    const sidUnready = 'sTogUnready_' + Date.now()
+    let releaseBad
+    const beforeUnready = sentBodies.length
+    nextToggleReply = () => new Promise((resolve) => { releaseBad = resolve })
+    const unreadyIns = []
+    let unreadyDone = 0, unreadyFail = 0
+    const retSync = T.insertDesignPrompt({
+      sid: sidUnready, text: '〔选定方向〕未就绪', done: 'insertedSend', copy: false,
+      hiddenComposer: false, hasInput: true,
+      insertInComposer: (txt) => { unreadyIns.push(txt); return true },
+      copyDraft: async () => true, say: () => {}, sayErr: () => {}, t,
+      onDone: () => { unreadyDone++ }, onFail: () => { unreadyFail++ },
+    })
+    await new Promise(r => setTimeout(r, 10))
+    const waitedWhenUnready = retSync === false && unreadyIns.length === 0 && unreadyDone === 0 && sentBodies.length === beforeUnready + 1
+    // HTTP 200 但回包 {} 缺少布尔 enabled → 视作失败，不入框、不清选区、回滚未就绪
+    releaseBad({ ok: true, status: 200, json: async () => ({}) })
+    await new Promise(r => setTimeout(r, 15))
+    const rejectedEmpty200 = unreadyIns.length === 0 && unreadyDone === 0 && unreadyFail === 1 && T.toggleStore(sidUnready).ready === false
+    // 等待开启期间切会话：isCurrent 变 false → 绝不入框、绝不触发 onDone（选区不丢）
+    const sidSwitch = 'sTogSwitch_' + Date.now()
+    T.toggleStore(sidSwitch).sync(false)
+    let releaseSwitch, stillCurrent = true, switchDone = 0, switchFail = 0
+    const switchIns = []
+    nextToggleReply = () => new Promise((resolve) => { releaseSwitch = resolve })
+    const swRet = T.insertDesignPrompt({
+      sid: sidSwitch, text: '〔元素〕选区', done: 'insertedSend', copy: false,
+      hiddenComposer: false, hasInput: true,
+      insertInComposer: (txt) => { switchIns.push(txt); return true },
+      copyDraft: async () => true, say: () => {}, sayErr: () => {}, t,
+      isCurrent: () => stillCurrent,
+      onDone: () => { switchDone++ }, onFail: () => { switchFail++ },
+    })
+    stillCurrent = false // 回包前切换会话
+    releaseSwitch({ ok: true, status: 200, json: async () => ({ ok: true, enabled: true }) })
+    await new Promise(r => setTimeout(r, 15))
+    // 等待开启期间从分栏切全屏：getHiddenComposer 变 true → 改入浮动草稿而不写入隐藏的宿主框
+    const sidLayout = 'sTogLayout_' + Date.now()
+    T.toggleStore(sidLayout).sync(false)
+    let releaseLayout, isHidden = false, layoutDone = 0
+    const layoutHost = [], layoutQueued = []
+    nextToggleReply = () => new Promise((resolve) => { releaseLayout = resolve })
+    T.insertDesignPrompt({
+      sid: sidLayout, text: '〔改字〕布局切换', done: 'insertedSend', copy: false,
+      hiddenComposer: false, getHiddenComposer: () => isHidden, hasInput: true,
+      queueDraft: (item) => layoutQueued.push(item),
+      insertInComposer: (txt) => { layoutHost.push(txt); return true },
+      copyDraft: async () => true, say: () => {}, sayErr: () => {}, t,
+      onDone: () => { layoutDone++ },
+    })
+    isHidden = true // 回包前切到全屏
+    releaseLayout({ ok: true, status: 200, json: async () => ({ ok: true, enabled: true }) })
+    await new Promise(r => setTimeout(r, 15))
+    check('未就绪与切换边界：!ready 必等确认、200 {} 缺布尔判失败、等待时切会话保留选区不入框、切全屏改入浮动草稿',
+      waitedWhenUnready && rejectedEmpty200 &&
+      swRet === false && switchIns.length === 0 && switchDone === 0 && switchFail === 1 &&
+      layoutHost.length === 0 && layoutQueued.length === 1 && layoutDone === 1,
+      JSON.stringify({ waitedWhenUnready, rejectedEmpty200, swRet, switchIns, switchDone, switchFail, layoutHost, layoutQueued: layoutQueued.length, layoutDone }))
+    // 6. 标注 makeMarkup 传 sidRef 不报 ReferenceError；isComposerHidden 实时认 fullscreen DOM；失败重试后 onDone 清掉待发区条目
+    const sidMk = 'sTogMk_' + Date.now()
+    T.toggleStore(sidMk).sync(false)
+    nextToggleReply = null
+    const mkSidRef = { current: sidMk }
+    const mkIns = []
+    let mkClosed = false, mkErr = ''
+    const { sendMark } = T.makeMarkup({
+      sid: sidMk, sidRef: mkSidRef, st: { label: '首页', target: null }, stRef: { current: { url: 'http://127.0.0.1:1/a.html', target: null } },
+      url: 'http://127.0.0.1:1/a.html', shown: [], ik: x => x.key, apis: { current: new Map() },
+      stageRef: { current: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 300 }) } },
+      markRun: { current: 1 }, markBusy: false, setMarkBusy: () => {}, setMark: (v) => { if (v === false) mkClosed = true },
+      curScreen: null, insert: (txt) => { mkIns.push(txt); return true },
+      say: (m, _a, err) => { if (err) mkErr = m }, t,
+    })
+    const fsPane = { closest: (sel) => sel === '[data-sidebar-right-panel="fullscreen"]' ? {} : null }
+    const normPane = { closest: () => null }
+    // 模拟手改文字首次失败进入待发区 → 点错误条重试成功后 onDone 清空待发区
+    const sidRetry = 'sTogRetry_' + Date.now()
+    T.toggleStore(sidRetry).sync(false)
+    let heldList = [], retryAct = null, retryInserted = 0
+    let heldEntry = null
+    const holdFn = () => { if (!heldEntry) { heldEntry = { message: '改字' }; heldList.push(heldEntry) } }
+    const dropFn = () => { if (heldEntry) { const x = heldEntry; heldEntry = null; heldList = heldList.filter(i => i !== x) } }
+    nextToggleReply = async () => ({ ok: false, status: 500, json: async () => ({ ok: false, error: 'persist failed' }) })
+    T.insertDesignPrompt({
+      sid: sidRetry, text: '〔改字〕', done: 'insertedSend', copy: false,
+      hiddenComposer: false, hasInput: true,
+      insertInComposer: () => { retryInserted++; return true },
+      copyDraft: async () => true, say: () => {}, sayErr: (_m, a) => { retryAct = a }, again: (fn) => ({ run: fn }), t,
+      onDone: dropFn, onFail: holdFn,
+    })
+    await new Promise(r => setTimeout(r, 15))
+    const heldAfterFail = heldList.length === 1 && retryInserted === 0 && typeof retryAct?.run === 'function'
+    nextToggleReply = null
+    retryAct.run()
+    await new Promise(r => setTimeout(r, 15))
+    const clearedAfterRetry = heldList.length === 0 && retryInserted === 1
+    check('标注工厂、实时全屏检测与失败重试：makeMarkup 接收 sidRef、isComposerHidden 实时识别全屏、重试成功后清掉待发区',
+      typeof sendMark === 'function' && !mkErr && !mkClosed &&
+      T.isComposerHidden(fsPane, sidMk) === true && T.isComposerHidden(normPane, sidMk) === true &&
+      heldAfterFail && clearedAfterRetry &&
+      src.includes('makeMarkup({ sid, sidRef,') && src.includes('if (b.asking) return') && src.includes('added = await onAdd('),
+      JSON.stringify({ mkErr, heldAfterFail, clearedAfterRetry, heldLen: heldList.length, retryInserted }))
+  } finally {
+    globalThis.fetch = origFetch
+  }
 }
 
 console.log(`\n${pass} 通过，${fail} 失败`)
