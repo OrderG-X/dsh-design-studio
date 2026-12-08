@@ -1,12 +1,35 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.6.0`（2026-12-06）的全部 **60** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.6.1`（2026-12-08）的全部 **61** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**60** releases from `v0.3.0` to `v2.6.0`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**61** releases from `v0.3.0` to `v2.6.1`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（10 版）：跳至 [v2.6.0](#v260)
+- **v2.x 系列**（11 版）：跳至 [v2.6.1](#v261)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
+
+---
+
+<a id="v261"></a>
+## [v2.6.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.6.1) (2026-12-08)
+
+**会话级设计台开关与触发词收紧（#37）/ Per-Session Design Studio Toggle & Stricter Trigger Rules (#37)**
+
+- **会话输入框左下角新增「设计台」开关（会话级隔离）**：
+  - 在 DSH 输入框左下角工具栏新增 `● 设计台` 开关按钮，默认开启，仅作用于当前会话，不影响其他并行对话。
+  - 关闭当前会话后四层能力同步停用：模型不再看到 13 个设计台工具（彻底省掉工具定义 Token 消耗）、`ui-design` Skill 从当前会话可用列表移除、不再拦截消息自动弹侧栏、不再自动打开预览；重新点开或在侧栏主动发起标注 / 选元素 / 新建 / 发送设计修改时自动恢复，并等待服务端确认后再入框或发送。
+  - 关闭状态按会话独立落盘持久化（`~/.dsh/cache/dsh-design-studio-disabled/`），跨实例与重启保持一致、会话归档时自动清理；首帧状态未确认前禁用按钮并显示中性灰点防误触。
+- **收紧 `ui-design` Skill 与设计模式触发条件**：
+  - 明确日常直接修改已有前端工程代码或样式时，除非用户明确要求先做设计稿 / 原型 / 视觉方案，否则直接改代码，不再默认套用 `ui-design` 流程。
+  - 同步优化设计模式提示词，当本会话已关闭设计台时尊重关闭状态，不再要求模型调用已停用工具。
+
+- **Per-session Design Studio toggle in the composer bar**:
+  - Added a `● Design Studio` (`● 设计台`) toggle button in DSH's bottom-left composer toolbar (`conversation.input.left`), enabled by default and strictly scoped to the active session.
+  - Turning it off disables all 4 layers for that session only: hides all 13 Design Studio tools from the model (zero tool-schema token overhead), removes the `ui-design` skill from the session's skill list, skips `agent/pre-step` auto-open interception, and suppresses preview auto-open; turning it back on—or triggering explicit sidebar design actions (markup, pick, new design, text edits)—restores the session through a serialized queue and waits for server confirmation before inserting or submitting.
+  - Persists per-session disabled markers atomically under `~/.dsh/cache/dsh-design-studio-disabled/`, cleans them up on session archive, and keeps the button disabled with a neutral dot until initial state confirmation.
+- **Tightened `ui-design` skill & Design preset triggers**:
+  - Clarified `ui-design` trigger rules so routine edits to existing frontend codebases edit code directly instead of loading the mockup workflow unless explicitly requested.
+  - Updated `preset-design` instructions to respect the disabled session toggle instead of telling the model to call disabled tools.
 
 ---
 
