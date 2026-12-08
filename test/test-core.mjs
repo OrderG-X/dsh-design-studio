@@ -1351,6 +1351,30 @@ check('调样式：它干完又能写', tE.editStyle('sE', { key: 'c.html', loc:
     JSON.stringify({ zhHtml, zhCss, enHtml, enCss }))
 }
 
+// 会话级开关（issue #37）：autoOpen 收到 sessionId，关闭的会话不自动弹预览
+{
+  const seenIds = []
+  const dirA = fs.mkdtempSync(path.join(tmp, 'ao-a-'))
+  const fileA = path.join(dirA, 'home.html')
+  fs.writeFileSync(fileA, '<!doctype html><meta name="dsh-design" content="web"><title>A</title>')
+  const tk = createTracker({
+    open: async () => ({ origin: 'http://127.0.0.1:43111' }),
+    autoOpen: (sid) => { seenIds.push(sid); return sid !== 'sOff' },
+  })
+  const ev = (id, callId) => [
+    { type: 'tool/call', time: Date.now(), data: { id: callId, name: 'write', arguments: { file_path: fileA } } },
+    { type: 'tool/result', time: Date.now(), data: { toolCallId: callId, message: { content: 'ok', isError: false } } },
+  ]
+  for (const e of ev('sOff', 'c1')) tk.observe('sOff', e)
+  for (const e of ev('sOn', 'c2')) tk.observe('sOn', e)
+  await sleep(30)
+  check('会话级 autoOpen：传 sessionId，关闭的会话只记 hint 不自动弹，开启的会话正常自动打开',
+    seenIds.includes('sOff') && seenIds.includes('sOn') &&
+    !tk.snapshot('sOff').target && tk.snapshot('sOff').hint === fileA &&
+    tk.snapshot('sOn').target?.file === fileA,
+    JSON.stringify({ seenIds, off: tk.snapshot('sOff'), on: tk.snapshot('sOn') }))
+}
+
 fs.rmSync(tmp, { recursive: true, force: true })
 console.log(`\n${pass} 通过，${fail} 失败`)
 process.exit(fail ? 1 : 0)

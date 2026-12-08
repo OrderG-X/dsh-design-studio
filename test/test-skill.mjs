@@ -308,6 +308,99 @@ studio.tracker = saved
     live.length = 0
     fs.rmSync(hb, { recursive: true, force: true })
   }
+  // 会话级开关（issue #37）：按会话启停设计台工具、技能、预步骤通知和自动预览，重启可保留，归档时清理
+  {
+    const regTools = []
+    toolRow.apply({ tools: { register: (t, opts) => regTools.push({ t, opts }) } })
+    let skillInv = 0
+    const ac = new AbortController()
+    skillRow.apply({
+      logger: { warn: () => {} },
+      inject: (deps, fn) => {
+        if (deps.includes('skills')) fn({ skills: { registerProvider: (f) => f({ signal: ac.signal, invalidate: () => { skillInv++ } }) } })
+      },
+    })
+    const callRaw = (name, method, url, rawBody) => new Promise((resolve) => {
+      const req = Readable.from(rawBody !== undefined ? [Buffer.from(rawBody)] : [])
+      Object.assign(req, { method, url, headers: { host: '127.0.0.1:1' }, socket: { remoteAddress: '127.0.0.1' } })
+      const res = { headersSent: false, writeHead(code) { this.code = code; this.headersSent = true }, end(s) { resolve({ code: this.code, body: JSON.parse(s) }) } }
+      routes[name](req, res)
+    })
+    const stInit = await call('state', 'GET', '/dsh-design-studio/api/state?session=sTogA')
+    const badMethod = await callRaw('toggle', 'GET', '/dsh-design-studio/api/toggle')
+    const badJson = await callRaw('toggle', 'POST', '/dsh-design-studio/api/toggle', '{bad')
+    const badMissing = await call('toggle', 'POST', '/dsh-design-studio/api/toggle', { session: '', enabled: false })
+    const badLong = await call('toggle', 'POST', '/dsh-design-studio/api/toggle', { session: 'x'.repeat(300), enabled: false })
+    const badBool = await call('toggle', 'POST', '/dsh-design-studio/api/toggle', { session: 'sTogA', enabled: 'false' })
+    const badNoBool = await call('toggle', 'POST', '/dsh-design-studio/api/toggle', { session: 'sTogA' })
+    const offRes = await call('toggle', 'POST', '/dsh-design-studio/api/toggle', { session: 'sTogA', enabled: false })
+    const stOff = await call('state', 'GET', '/dsh-design-studio/api/state?session=sTogA')
+    const stOther = await call('state', 'GET', '/dsh-design-studio/api/state?session=sTogB')
+    const scopeA = { scope: { session: { id: 'sTogA' } } }
+    const scopeB = { scope: { session: { id: 'sTogB' } } }
+    const listOff = await skillProvider.list(scopeA)
+    const getOff = await skillProvider.get(designSkill, scopeA)
+    const listOther = await skillProvider.list(scopeB)
+    const toolsOff = regTools.every(({ opts }) => opts?.when({ agent: { session: { id: 'sTogA' } } }) === false)
+    const toolsOther = regTools.every(({ opts }) => opts?.when({ agent: { session: { id: 'sTogB' } } }) === true)
+    let guardMsg = ''
+    try { await regTools[0].t.execute({ target: '/tmp/x.html' }, { agent: { session: { id: 'sTogA' } } }) } catch (e) { guardMsg = e.message }
+    // 关闭后 open / view / close 回包均保留 enabled: false，且 agent/pre-step 不注入设计台通知
+    const tmpDir = path.join(fakeHome, 'tog-design')
+    fs.mkdirSync(tmpDir)
+    fs.writeFileSync(path.join(tmpDir, 'home.html'), '<meta name="dsh-design" content="web"><title>测试A</title>')
+    fs.writeFileSync(path.join(tmpDir, 'detail.html'), '<meta name="dsh-design" content="web"><title>测试B</title>')
+    const openOff = await call('open', 'POST', '/x', { session: 'sTogA', target: tmpDir })
+    const viewOff = await call('view', 'POST', '/x', { session: 'sTogA', focus: 'detail.html' })
+    const userMsg = { id: 'uTog', role: 'user', source: { kind: 'user' }, content: '改首页' }
+    const preOff = await events['agent/pre-step']({ agent: { session: { id: 'sTogA' } } }, async () => ({ kind: 'enter', messages: [userMsg] }))
+    const closeOff = await call('close', 'POST', '/x', { session: 'sTogA' })
+    await call('open', 'POST', '/x', { session: 'sTogA', target: tmpDir })
+    // 持久化目录按会话独立文件记下了关闭的会话
+    const disabledDir = path.join(fakeHome, '.dsh', 'cache', 'dsh-design-studio-disabled')
+    const savedDisabled = fs.readdirSync(disabledDir).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(disabledDir, f), 'utf8')).id)
+    // 重新打开 → 工具、技能和通知恢复，且再次触发技能缓存失效
+    const onRes = await call('toggle', 'POST', '/dsh-design-studio/api/toggle', { session: 'sTogA', enabled: true })
+    const listBack = await skillProvider.list(scopeA)
+    const toolsBack = regTools.every(({ opts }) => opts?.when({ agent: { session: { id: 'sTogA' } } }) === true)
+    const preOn = await events['agent/pre-step']({ agent: { session: { id: 'sTogA' } } }, async () => ({ kind: 'enter', messages: [userMsg] }))
+    // 写盘失败 → 返回 500、内存不改、不失效缓存；存储恢复后重试成功
+    fs.rmSync(disabledDir, { recursive: true, force: true })
+    fs.writeFileSync(disabledDir, 'block') // 同名普通文件占坑导致 mkdir/write 必败
+    const invBeforeFail = skillInv
+    const failRes = await call('toggle', 'POST', '/dsh-design-studio/api/toggle', { session: 'sPersistFail', enabled: false })
+    const memAfterFail = studio.isEnabled('sPersistFail')
+    const invAfterFail = skillInv
+    fs.rmSync(disabledDir, { force: true }) // 恢复存储
+    const retryRes = await call('toggle', 'POST', '/dsh-design-studio/api/toggle', { session: 'sPersistFail', enabled: false })
+    // 归档会话自动清理关闭记录，卸载技能提供者不再触发失效回调
+    await call('toggle', 'POST', '/dsh-design-studio/api/toggle', { session: 'sTogArc', enabled: false })
+    events['workspace/session-archived']({ sessionId: 'sTogArc' })
+    const stArc = await call('state', 'GET', '/dsh-design-studio/api/state?session=sTogArc')
+    const invBeforeAbort = skillInv
+    ac.abort()
+    await call('toggle', 'POST', '/dsh-design-studio/api/toggle', { session: 'sTogA', enabled: false })
+    await call('toggle', 'POST', '/dsh-design-studio/api/toggle', { session: 'sTogA', enabled: true })
+    check('会话级开关：校验方法与参数（非 POST 405，非法 JSON / 缺 session / 超长 / 非布尔 enabled 均返 400）',
+      badMethod.code === 405 && badJson.code === 400 && badMissing.code === 400 && badLong.code === 400 && badBool.code === 400 && badNoBool.code === 400,
+      JSON.stringify([badMethod.code, badJson.code, badMissing.code, badLong.code, badBool.code, badNoBool.code]))
+    check('会话级开关：默认开启，关闭后持久化且只影响当前会话；open / view / close 回包均保留 enabled',
+      stInit.body.enabled === true && offRes.code === 200 && offRes.body.enabled === false &&
+      stOff.body.enabled === false && stOther.body.enabled === true && savedDisabled.includes('sTogA') && onRes.body.enabled === true &&
+      openOff.body.enabled === false && viewOff.body.enabled === false && closeOff.body.enabled === false)
+    check('会话级开关：写盘失败返 500 且不改内存不刷缓存，恢复后重试成功',
+      failRes.code === 500 && failRes.body.ok === false && memAfterFail === true && invAfterFail === invBeforeFail &&
+      retryRes.code === 200 && retryRes.body.enabled === false,
+      JSON.stringify({ failRes, memAfterFail, invBeforeFail, invAfterFail, retryRes }))
+    check('会话级开关：关闭后 13 个工具 when 返回 false、强行执行报错、ui-design 技能隐身并刷新缓存，其他会话不受影响',
+      regTools.length === 13 && toolsOff && toolsOther && /已关闭设计工作台/.test(guardMsg) &&
+      listOff.length === 0 && getOff === undefined && listOther.length === 1 && listBack.length === 1 && toolsBack && skillInv >= 3 && skillInv === invBeforeAbort)
+    check('会话级开关：关闭后 agent/pre-step 不注入设计上下文，重开恢复；会话归档自动清理',
+      preOff.messages.length === 1 && preOn.messages.length > 1 && stArc.body.enabled === true)
+    const patchText = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'cordis.patch.yml'), 'utf8')
+    check('触发词收紧：designSkill、SKILL.md 和设计模式人设均明确改已有前端项目或开关关闭时不启动设计台',
+      designSkill.description.includes('已有前端工程代码') && body.includes('修改开发好的前端') && patchText.includes('disabled by the user'))
+  }
   studio.tracker = { snapshot: () => ({ url: 'http://127.0.0.1:9/home.html' }) }
   const t0 = Date.now()
   const waiting = checkTool.execute({}, exec)
@@ -317,6 +410,67 @@ studio.tracker = saved
   studio.tracker = realTracker
   check('check_design：插件停掉时等着的体检马上返回', Date.now() - t0 < 1000 && /没开着/.test(stopped.text) && studio.check === null, stopped.text)
   check('插件停掉时无头浏览器也收走', studio.browser === null)
+  // 模拟 DSH 冷重启：前一个实例完全停掉后再挂载新实例，确认从磁盘重载 sPersistFail 仍保持关闭
+  {
+    const routes2 = {}
+    const disposers2 = []
+    apply({
+      logger: { warn: () => {} },
+      effect: (fn) => { const d = fn(); if (typeof d === 'function') disposers2.push(d) },
+      webServer: { register: (r) => { routes2[r.path.split('/').pop()] = r.handler; return () => {} }, getOrigin: () => 'http://127.0.0.1:1' },
+      tools: { register: () => {} },
+      on: () => {},
+      get: () => null,
+    })
+    const reloaded = await new Promise((resolve) => {
+      const req = Readable.from([])
+      Object.assign(req, { method: 'GET', url: '/dsh-design-studio/api/state?session=sPersistFail', headers: { host: '127.0.0.1:1' }, socket: { remoteAddress: '127.0.0.1' } })
+      const res = { headersSent: false, writeHead(code) { this.code = code; this.headersSent = true }, end(s) { resolve({ code: this.code, body: JSON.parse(s) }) } }
+      routes2.state(req, res)
+    })
+    const reloadSkill = await skillProvider.list({ scope: { session: { id: 'sPersistFail' } } })
+    // 多实例并发共享目录：两个实例分别关闭 sMultiA 和 sMultiB 互不覆盖，且 A 能删掉 B 写入的独立标记文件
+    const routes3 = {}
+    const disposers3 = []
+    apply({
+      logger: { warn: () => {} },
+      effect: (fn) => { const d = fn(); if (typeof d === 'function') disposers3.push(d) },
+      webServer: { register: (r) => { routes3[r.path.split('/').pop()] = r.handler; return () => {} }, getOrigin: () => 'http://127.0.0.1:1' },
+      tools: { register: () => {} },
+      on: () => {},
+      get: () => null,
+    })
+    const postTo = (rt, body) => new Promise((resolve) => {
+      const req = Readable.from([Buffer.from(JSON.stringify(body))])
+      Object.assign(req, { method: 'POST', url: '/dsh-design-studio/api/toggle', headers: { host: '127.0.0.1:1' }, socket: { remoteAddress: '127.0.0.1' } })
+      const res = { headersSent: false, writeHead(code) { this.code = code; this.headersSent = true }, end(s) { resolve({ code: this.code, body: JSON.parse(s) }) } }
+      rt.toggle(req, res)
+    })
+    const [mA, mB] = await Promise.all([
+      postTo(routes2, { session: 'sMultiA', enabled: false }),
+      postTo(routes3, { session: 'sMultiB', enabled: false }),
+    ])
+    const getFrom = (rt, sid) => new Promise((resolve) => {
+      const req = Readable.from([])
+      Object.assign(req, { method: 'GET', url: '/dsh-design-studio/api/state?session=' + encodeURIComponent(sid), headers: { host: '127.0.0.1:1' }, socket: { remoteAddress: '127.0.0.1' } })
+      const res = { headersSent: false, writeHead(code) { this.code = code; this.headersSent = true }, end(s) { resolve({ code: this.code, body: JSON.parse(s) }) } }
+      rt.state(req, res)
+    })
+    // 实例 3 关闭 sMultiB 后，已运行的实例 2 实时读到 false；实例 2 开启 sMultiB 后，实例 3 实时读到 true
+    const crossOffSeenBy2 = (await getFrom(routes2, 'sMultiB')).body.enabled
+    const dd = path.join(fakeHome, '.dsh', 'cache', 'dsh-design-studio-disabled')
+    const bothSaved = fs.readdirSync(dd).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(dd, f), 'utf8')).id)
+    const multiOn = await postTo(routes2, { session: 'sMultiB', enabled: true })
+    const crossOnSeenBy3 = (await getFrom(routes3, 'sMultiB')).body.enabled
+    const afterDisk = fs.readdirSync(dd).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(dd, f), 'utf8')).id)
+    disposers3.forEach((d) => d())
+    disposers2.forEach((d) => d())
+    check('会话级开关：模拟重启冷重载后持久化生效，双实例并发关闭互不覆盖且跨实例实时读到最新状态',
+      reloaded.body.enabled === false && reloadSkill.length === 0 && mA.code === 200 && mB.code === 200 &&
+      crossOffSeenBy2 === false && bothSaved.includes('sMultiA') && bothSaved.includes('sMultiB') &&
+      multiOn.code === 200 && crossOnSeenBy3 === true && afterDisk.includes('sMultiA') && !afterDisk.includes('sMultiB'),
+      JSON.stringify({ reloaded: reloaded.body.enabled, reloadSkill, crossOffSeenBy2, bothSaved, multiOn, crossOnSeenBy3, afterDisk }))
+  }
 }
 
 // 自动打开预览那行：开着 +1，关掉还原
