@@ -38,6 +38,11 @@ test('package version, CHANGELOG release count, and motion component count stay 
   for (const [name, text] of [['llms.txt', llms], ['README.md', readme], ['README.en.md', readmeEn], ['docs/开发.md', devZh], ['docs/development.md', devEn]]) {
     assert.ok(text.includes(String(motionCount)), `${name} missing current motion count ${motionCount}`)
   }
+
+  const testFiles = fs.readdirSync(path.join(ROOT, 'test')).filter((n) => /^test-.*\.mjs$/.test(n)).length
+  assert.ok(devZh.includes(`${testFiles} 个测试文件`), `docs/开发.md test file count mismatch (${testFiles})`)
+  assert.ok(devEn.includes(`${testFiles} test files`), `docs/development.md test file count mismatch (${testFiles})`)
+  assert.ok(read('docs/功能详解.md').includes(`v${ver}`), `docs/功能详解.md missing v${ver}`)
 })
 
 test('llms.txt lists every registered agent tool and its parameters', async () => {

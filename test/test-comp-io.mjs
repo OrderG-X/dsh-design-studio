@@ -174,11 +174,11 @@ const hub = createHub({ history })
   check('自动打开：第一个真页面 → 打开设计目录（不是 components/）', opened.length === 1 && opened[0].root === site2, JSON.stringify(opened))
 }
 
-// ── 技能里的例子原样能跑（SKILL.md 最小例子、references/components.md 完整示例）──
+// ── 技能里的例子原样能跑（references/components.md 单一事实源示例）──
 {
   const { expandComponents } = await import('../lib/components.js')
   const here = path.dirname(fileURLToPath(import.meta.url)) // Windows：URL 的 pathname 是 /D:/…
-  for (const f of ['skills/ui-design/SKILL.md', 'skills/ui-design/references/components.md']) {
+  for (const f of ['skills/ui-design/references/components.md']) {
     const md = fs.readFileSync(path.join(here, '..', f), 'utf8').replace(/\r\n/g, '\n') // Windows 签出可能是 CRLF
     const blocks = [...md.matchAll(/```html\n([\s\S]*?)```/g)].map((m) => m[1].replace(/^\s{3}/gm, ''))
     const ci = blocks.findIndex((b) => /<!-- components\/activity-card\.html -->/.test(b))

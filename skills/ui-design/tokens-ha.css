@@ -1,0 +1,44 @@
+/* Home Assistant 2026.11 主题与实体状态变量起手模板（与 tokens.css 同级复制引入） */
+:root {
+  --primary-color: #009ac7;
+  --accent-color: #ff9800;
+  --primary-background-color: #fafafa;
+  --card-background-color: #ffffff;
+  --secondary-background-color: #e5e5e5;
+  --divider-color: rgba(0, 0, 0, .12);
+  --primary-text-color: #141414;
+  --secondary-text-color: #5e5e5e;
+  --error-color: #db4437;
+  --warning-color: #ffa600;
+  --success-color: #43a047;
+  --info-color: #039be5;
+  --state-active-color: #ffc107;
+  --state-inactive-color: #9e9e9e;
+  --state-unavailable-color: #bdbdbd;
+  --state-climate-heat-color: #ff6f22;
+  --state-climate-cool-color: #2196f3;
+  --state-climate-auto-color: #4caf50;
+  --state-climate-fan-color: #00bcd4;
+  --state-climate-dry-color: #ff9800;
+  --state-lock-locked-color: #4caf50;
+  --state-lock-unlocked-color: #f44336;
+  --state-home-color: #4caf50;
+  --state-fan-active-color: #00bcd4;
+  --energy-solar-color: #ff9800;
+  --energy-grid-consumption-color: #488fc2;
+  --energy-grid-return-color: #8353d1;
+  --energy-battery-in-color: #f06292;
+  --energy-battery-out-color: #4db6ac;
+  --energy-gas-color: #8e021b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --primary-background-color: #111111;
+    --card-background-color: #1c1c1c;
+    --secondary-background-color: #282828;
+    --divider-color: rgba(225, 225, 225, .12);
+    --primary-text-color: #e1e1e1;
+    --secondary-text-color: #9b9b9b;
+  }
+}
