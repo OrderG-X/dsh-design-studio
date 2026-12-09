@@ -39,7 +39,7 @@ const body = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8')
 check('SKILL.md 在', body.length > 1000)
 check('技能覆盖六种工作台标签，加入对话后等用户发送',
   ['〔新设计〕', '〔模板参考〕', '〔用设计系统新建〕', '〔换风格补齐〕', '〔抽组件〕', '〔组件 名称〕'].every(tag => body.includes('- ' + tag))
-  && body.includes('发送后才处理'))
+  && body.includes('发出后才处理'))
 const refs = [...new Set(body.match(/references\/[\w-]+\.md/g) || [])]
 check('提到的参考文件都在', refs.length >= 5 && refs.every((r) => fs.existsSync(path.join(dir, r))), refs.join(','))
 
@@ -47,7 +47,7 @@ check('提到的参考文件都在', refs.length >= 5 && refs.every((r) => fs.ex
 const refDir = path.join(dir, 'references')
 const refFiles = fs.readdirSync(refDir).filter((f) => f.endsWith('.md'))
 const refText = Object.fromEntries(refFiles.map((f) => [f, fs.readFileSync(path.join(refDir, f), 'utf8')]))
-check('SKILL.md 是精简的总控（不超过 7000 字符）', body.length <= 7000, String(body.length))
+check('SKILL.md 是精简的总控（不超过 4000 字符）', body.length <= 4000, String(body.length))
 check('SKILL.md 末尾不留空行（载入时后面还要接设计系统那一节）', /\n$/.test(body) && !/\n\n$/.test(body))
 const orphans = refFiles.filter((f) => !body.includes('references/' + f))
 check('references/ 里每一篇都从 SKILL.md 找得到（没有孤儿文档）', refFiles.length >= 20 && orphans.length === 0, orphans.join(','))
@@ -65,12 +65,13 @@ const dangling = [
 check('写到「读某篇的某一节」的，那一节真的在', dangling.length === 0, JSON.stringify(dangling))
 check('工具结果里让模型去查的还在：技能里有「自查」清单、「调节滑块」',
   /^## 自查/m.test(body) && body.includes('调节滑块'))
-check('设计功底在 craft.md：原则、中文排版、别有「AI 味」、风格卡',
-  ['## 设计原则', '## 中文排版', '## 别有「AI 味」', '## 风格卡', '## 自查清单', 'tabular-nums', '运动能量'].every((x) => refText['craft.md'].includes(x)))
-check('低频流程在 workflow-extra.md：三个方向、适配设备、配图字体、手改、滑块、项目规矩、标记大全、检查修法、分享、转成代码、改现有项目、原生小程序写回',
-  ['## 新做设计', '## 适配设备', '## 配图与字体', '## 用户在工作台里手改过', '## 调节滑块', '## `rules.md`', '标记大全', '## 改检查出来的问题', '## 准备分享', '## 转成代码', '## 改现有的前端项目', '## 原生小程序', 'home-a.html', '`framework` 填 `same`'].every((x) => refText['workflow-extra.md'].includes(x)))
-check('Home Assistant 参考：主题变量、卡片、sections 网格、实体状态色',
-  ['--primary-color', 'ha-card', 'Sections', '--state-'].every((x) => refText['homeassistant.md'].includes(x)))
+check('设计功底在 craft.md：原则、中英排版、别有「AI 味」、风格卡',
+  ['## 设计原则与做工', '## 中英排版', '## 别有「AI 味」', '## 风格卡', '## 自查清单', 'tabular-nums', '运动能量'].every((x) => refText['craft.md'].includes(x)))
+check('低频流程在 workflow-extra.md：新做设计、适配设备、页面状态、配图字体、滑块、项目规矩、标记大全、转成代码、改现有项目与原生小程序',
+  ['## 新做设计', '## 适配设备', '## 页面状态', '## 配图与字体取舍', '## 调节滑块与 `rules.md`', '## 标记大全', '## 转成代码', '## 改现有的前端项目与原生小程序', 'home-a.html', '`framework` 填 `same`'].every((x) => refText['workflow-extra.md'].includes(x)))
+check('Home Assistant 参考与 tokens-ha.css：主题变量、卡片、sections 网格、实体状态色',
+  ['tokens-ha.css', 'ha-card', 'Sections', '--state-'].every((x) => refText['homeassistant.md'].includes(x)) &&
+  ['--primary-color', '--state-active-color'].every((x) => fs.readFileSync(path.join(dir, 'tokens-ha.css'), 'utf8').includes(x)))
 {
   const app = fs.readFileSync(path.join(dir, 'references', 'app.md'), 'utf8')
   const devices = [['标准手机', '390×844'], ['大折叠内屏', '884×1104'], ['平板竖屏', '820×1180']]
@@ -84,9 +85,10 @@ check('起手的设计变量模板在', /--color-primary/.test(fs.readFileSync(p
 check('图表：类型表里有 diagram，指向细则；diagram.css 在、四种图都有、没有脚本', body.includes('`diagram`') && body.includes('references/diagram.md') && (() => { const css = fs.readFileSync(path.join(dir, 'diagram.css'), 'utf8'); return ['.mm-root', '.tr-row', '.rm-bar', '.ar-layer'].every((x) => css.includes(x)) && !/<script|javascript:|@import|url\(/i.test(css) })())
 {
   const md = fs.readFileSync(path.join(dir, 'references', 'diagram.md'), 'utf8')
+  const fx = fs.readFileSync(path.join(dir, 'references', 'diagram-fx.md'), 'utf8')
   const css = fs.readFileSync(path.join(dir, 'diagram.css'), 'utf8')
-  check('图表细则：申报书炫酷样式（fx-*）有部件表和骨架，diagram.css 里都有这些部件、颜色走 tokens', ['## 申报书炫酷样式', 'fx-page', 'fx-rail', 'fx-flow', 'fx-loop', '--color-primary'].every((x) => md.includes(x)) && ['.fx-page', '.fx-title', '.fx-panel', '.fx-rail', '.fx-band', '.fx-tag', '.fx-slab', '.fx-item', '.fx-arrow', '.fx-loop', '.fx-ribbon', '.fx-core', '.fx-flow', '.fx-warm', '.fx-cool'].every((x) => css.includes(x)) && /--fx-1: var\(--color-primary/.test(css))
-  check('图表细则：先列逻辑骨架请用户确认、版块之间要有关系（带关系词的箭头、对齐成栏、编号对应）、照参考图画、字号按画幅定；diagram.css 有 dg-link、字号乘 --dg-scale', ['## 先理逻辑，确认了再画', '逻辑骨架', '（推测）', '## 版块之间要有关系', '## 照参考图画', '## 字号', 'dg-links', '画幅宽 ÷ 70'].every((x) => md.includes(x)) && body.includes('先列「逻辑骨架」请用户确认再画') && ['.dg-link', '.dg-links', '.dg-link.up', '.dg-link.two'].every((x) => css.includes(x)) && !/font(-size)?: [^;]*\d+px;/.test(css.replace(/calc\([^;]*var\(--dg-scale, 1\.25\)\)/g, '')))
+  check('图表细则：申报书炫酷样式（fx-*）按需拆至 diagram-fx.md，diagram.css 部件齐备且走 tokens', ['## 申报书炫酷样式', 'references/diagram-fx.md'].every((x) => md.includes(x)) && ['fx-page', 'fx-rail', 'fx-flow', 'fx-loop', '--color-primary'].every((x) => fx.includes(x)) && ['.fx-page', '.fx-title', '.fx-panel', '.fx-rail', '.fx-band', '.fx-tag', '.fx-slab', '.fx-item', '.fx-arrow', '.fx-loop', '.fx-ribbon', '.fx-core', '.fx-flow', '.fx-warm', '.fx-cool'].every((x) => css.includes(x)) && /--fx-1: var\(--color-primary/.test(css))
+  check('图表细则：先理逻辑骨架请用户确认、版块之间要有关系、照参考图画、字号按画幅定；diagram.css 有 dg-link、字号乘 --dg-scale', ['## 先理逻辑，确认了再画', '逻辑骨架', '（推测）', '## 版块之间要有关系', '## 照参考图画', '## 字号', 'dg-links', '画幅宽 ÷ 70'].every((x) => md.includes(x)) && body.includes('先列「逻辑骨架」请用户确认') && ['.dg-link', '.dg-links', '.dg-link.up', '.dg-link.two'].every((x) => css.includes(x)) && !/font(-size)?: [^;]*\d+px;/.test(css.replace(/calc\([^;]*var\(--dg-scale, 1\.25\)\)/g, '')))
 }
 
 // 按 DSH 技能服务（dsh-skill）的校验规则过一遍
