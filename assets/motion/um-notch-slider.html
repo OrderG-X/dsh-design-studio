@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>档位滑块</title>
+<script type="application/json" id="meta">{"zh":"档位滑块","en":"Notch Slider","cat":"slider","desc":"五档尺码滑块：拖动时滑钮拉宽，吸附到 XS–XL 档位，选中档的标签上浮并染成主色","desc_en":"Five-step size slider: the thumb widens while dragging, snaps to XS-XL and lifts the chosen label in the accent","needs":"js","play":"drag","hint":"拖动选尺码","hint_en":"Drag to size","source":{"name":"UI Moments","url":"https://github.com/guanmo-ai/ui-moments/blob/main/gallery/originals/inputs.html","license":"MIT","author":"2026 guanmo-ai"},"prompt":"档位滑块：210px 宽、34px 高圆角胶囊轨道，上方 XS / S / M / L / XL 五个标签，轨道内五颗 4px 档位点。34×28 表面色滑钮带柔影，按档位用回弹曲线 cubic-bezier(.3,1.45,.5,1)（0.45s）吸附过去，左侧主色浅底条同步伸缩；按住拖动时滑钮拉宽到 44px 并轻缩 0.96，选中标签上浮 3px、加粗并染主色。底层是透明的原生 range（0–4 步进 1），键盘与读屏原生可用。颜色读 --color-surface / --color-text / --color-muted / --color-line / --color-primary。","prompt_en":"Notch slider: 210x34 capsule track, XS-XL labels above, five 4px notch dots. A 34x28 light thumb snaps between steps on cubic-bezier(.3,1.45,.5,1) (.45s) while a soft --color-primary fill follows; dragging widens the thumb to 44px at .96 scale and the chosen label lifts 3px, bolds and turns accent. A transparent native range (0-4) keeps keyboard and screen readers native. Reads --color-surface / --color-text / --color-muted / --color-line / --color-primary.","id":"um-notch-slider"}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+#ghost{position:fixed;left:0;top:0;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(0,0,0,.12),0 2px 8px rgba(0,0,0,.25);opacity:0;transition:opacity .3s;pointer-events:none;z-index:9}
+</style>
+<style data-comp>
+/* 档位滑块：改写自 UI Moments（MIT，© 2026 guanmo-ai，https://github.com/guanmo-ai/ui-moments）的 gallery/originals/inputs.html（#notch-slider）：保留 210px 宽、34px 轨道、34×28 滑钮、五档点位公式、拖动拉宽到 44px、标签上浮 3px 与 .45s 回弹曲线，底条改主色浅底并接设计变量。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary */
+.c-um-notch-slider{--v:2;--ns-acc:var(--color-primary,#0a84ff);--ns-sp:cubic-bezier(.3,1.45,.5,1);position:relative;width:210px;padding-top:26px;font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent}
+.c-um-notch-slider .ns-labels{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;font-size:12px;color:var(--color-muted,#76756f)}
+.c-um-notch-slider .ns-labels span{width:34px;text-align:center;transition:color .25s,translate .35s var(--ns-sp),font-weight .25s}
+.c-um-notch-slider .ns-labels span[data-on]{color:var(--ns-acc);font-weight:650;translate:0 -3px}
+.c-um-notch-slider .ns-track{position:relative;height:34px;border-radius:17px;background:color-mix(in srgb,var(--color-text,#141413) 11%,transparent);box-shadow:inset 0 1px 2px rgba(0,0,0,.06)}
+.c-um-notch-slider .ns-track i{position:absolute;top:50%;left:calc(20px + var(--n) * (100% - 40px) / 4);width:4px;height:4px;margin:-2px;border-radius:50%;background:var(--color-muted,#76756f);opacity:.5}
+.c-um-notch-slider .ns-fill{position:absolute;inset:0 auto 0 0;width:calc(var(--v) * (100% - 40px) / 4 + 37px);border-radius:17px;background:color-mix(in srgb,var(--ns-acc) 18%,transparent);transition:width .45s var(--ns-sp)}
+.c-um-notch-slider .ns-thumb{position:absolute;top:3px;left:calc(var(--v) * (100% - 40px) / 4 + 3px);width:34px;height:28px;border-radius:14px;background:color-mix(in srgb,var(--color-surface,#fff) 14%,#fff);box-shadow:inset 0 -1px 1px rgba(0,0,0,.06),0 0 0 .5px var(--color-line,rgba(0,0,0,.09)),0 1px 2px rgba(0,0,0,.12),0 6px 18px rgba(0,0,0,.14);transition:left .45s var(--ns-sp),width .3s var(--ns-sp),margin .3s var(--ns-sp),scale 45ms cubic-bezier(.2,.8,.2,1)}
+.c-um-notch-slider[data-drag] .ns-thumb{width:44px;margin-left:-5px;scale:.96}
+.c-um-notch-slider input{position:absolute;inset:26px 0 0;width:100%;height:34px;margin:0;opacity:0;cursor:grab;touch-action:none;z-index:1}
+.c-um-notch-slider[data-drag] input{cursor:grabbing}
+.c-um-notch-slider input:focus-visible~.ns-track{outline:2px solid var(--ns-acc);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.c-um-notch-slider *{transition-duration:0s!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-um-notch-slider" data-comp="um-notch-slider" style="--v:2">
+  <div class="ns-labels" aria-hidden="true"><span>XS</span><span>S</span><span data-on>M</span><span>L</span><span>XL</span></div>
+  <input type="range" min="0" max="4" step="1" value="2" aria-label="尺码" aria-valuetext="M">
+  <div class="ns-track" aria-hidden="true"><span class="ns-fill"></span><i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i><i style="--n:3"></i><i style="--n:4"></i><span class="ns-thumb"></span></div>
+</div>
+</div>
+<div id="ghost"></div>
+<script data-comp>
+/* 档位滑块逻辑：透明原生 range 负责拖动 / 键盘 / 读屏，这里只把值同步成 --v 和选中标签；按住时加 data-drag 让滑钮拉宽 */
+(() => {
+  const sizes = ['XS', 'S', 'M', 'L', 'XL']
+  document.querySelectorAll('.c-um-notch-slider').forEach((el) => {
+    const range = el.querySelector('input'), labels = [...el.querySelectorAll('.ns-labels span')]
+    let id = null
+    const sync = () => {
+      el.style.setProperty('--v', range.value)
+      labels.forEach((l, i) => l.toggleAttribute('data-on', i === range.valueAsNumber))
+      range.setAttribute('aria-valuetext', sizes[range.value])
+    }
+    range.addEventListener('input', sync)
+    range.addEventListener('pointerdown', (e) => { if (e.button === 0 && e.isPrimary) { id = e.pointerId; el.dataset.drag = ''; try { range.setPointerCapture(e.pointerId) } catch {} } })
+    const fin = (e) => { if (e.pointerId !== id) return; id = null; delete el.dataset.drag; try { if (range.hasPointerCapture?.(e.pointerId)) range.releasePointerCapture(e.pointerId) } catch {} }
+    ;['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => range.addEventListener(t, fin))
+    ;['pointerup', 'pointercancel'].forEach((t) => addEventListener(t, fin, true))
+    el.nsSet = (v) => { range.value = v; sync() }
+    el.nsDrag = (on) => el.toggleAttribute('data-drag', on)
+    sync()
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const ghost = document.getElementById('ghost'), thumb = el.querySelector('.ns-thumb'); let raf = 0
+  const track = () => { const r = thumb.getBoundingClientRect(); ghost.style.transform = `translate(${r.left + r.width / 2}px,${r.top + r.height / 2}px)`; raf = requestAnimationFrame(track) }
+  const grab = (on) => { cancelAnimationFrame(raf); el.nsDrag(on); ghost.style.opacity = on ? '1' : '0'; if (on) track() }
+  const run = (later, seq, t0) => { // 隐形手指按住滑钮，依次拖过几档再松手
+    later(() => grab(true), t0)
+    seq.forEach((v, i) => later(() => el.nsSet(v), t0 + 240 + i * 340))
+    later(() => grab(false), t0 + 300 + seq.length * 340)
+  }
+  const DEMO = {
+    settle () { grab(false); el.nsSet(3) }, // 落定：选中 L
+    loop (later) {
+      run(later, [3, 4], 500)
+      run(later, [3, 2, 1], 2300)
+      run(later, [2], 4300)
+      later(() => DEMO.loop(later), 5600)
+    },
+    stop () { grab(false) },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

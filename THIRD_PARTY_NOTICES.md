@@ -342,7 +342,7 @@ SOFTWARE.
 ## UI Moments
 
 - Source: https://github.com/guanmo-ai/ui-moments
-- Used in: um-bell.html (Bell Toggle), um-chips.html (Chip Input), um-coin.html (Flip Coin), um-hue.html (Hue Orbit), um-ink-switch.html (Ink Switch), um-leaf-tabs.html (Leaf Tabs), um-plan.html (Plan Picker), um-radial.html (Radial Menu), um-stroke-check.html (Stroke Checklist), um-swipe-confirm.html (Swipe Confirm), um-tide.html (Tide Progress)
+- Used in: um-bell.html (Bell Toggle), um-bloom-toggle.html (Bloom Toggle), um-breath-orb.html (Breath Orb), um-chips.html (Chip Input), um-coin.html (Flip Coin), um-elastic-string.html (Elastic String), um-hue.html (Hue Orbit), um-ink-switch.html (Ink Switch), um-jelly-pad.html (Jelly Cube), um-leaf-tabs.html (Leaf Tabs), um-magnet-grid.html (Magnet Grid), um-merge-drops.html (Merge Drops), um-notch-slider.html (Notch Slider), um-plan.html (Plan Picker), um-pull-cord.html (Pull Cord Lamp), um-radial.html (Radial Menu), um-ripple-pad.html (Ripple Pad), um-scrub-wave.html (Scrub Wave), um-stroke-check.html (Stroke Checklist), um-swipe-confirm.html (Swipe Confirm), um-tide.html (Tide Progress)
 
 ```
 MIT License
