@@ -14,7 +14,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { EventEmitter } from 'node:events'
 import { PassThrough, Writable } from 'node:stream'
 import { autoSize, fitSize, parseMeta, sizeOf, designOf, metaOfFile, pickScreens, scaleFor, formatMeasure, issueSnapshot, formatShots, detailOf, measureAll, shootAll, pickCrops, cropIssues, MAX_SHOTS, MAX_CROPS } from '../lib/look.js'
-import { findBrowser, frameReader, createBrowser } from '../lib/browser.js'
+import { findBrowser, detectBrowser, resolveBrowserPath, frameReader, createBrowser } from '../lib/browser.js'
 import { previewTool, readDesignChangesTool, checkTool, lookTool, systemTool, handoffTool, compareTool, photoTool, findIconsTool, useIconsTool, fontTool, styleTool, frameTool, studio } from '../lib/index.js'
 import { createHub } from '../lib/serve.js'
 import { findRule } from '../lib/core.js'
@@ -181,6 +181,53 @@ check('问题细节：缺样式表', /样式表 a\.css 载不出来/.test(detail
   check('找浏览器：Mac 没 Chrome 用 Edge', findBrowser({ env: {}, platform: 'darwin', exists: has(['/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge']) }) === '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge')
   check('找浏览器：Windows 自带的 Edge', findBrowser({ env: { PROGRAMFILES: 'C:\\PF', 'PROGRAMFILES(X86)': 'C:\\PF86' }, platform: 'win32', exists: has(['C:\\PF86\\Microsoft\\Edge\\Application\\msedge.exe']) }) === 'C:\\PF86\\Microsoft\\Edge\\Application\\msedge.exe')
   check('找浏览器：都没有给 null', findBrowser({ env: {}, platform: 'linux', exists: () => false }) === null)
+  // #40：PATH 探测、自定义路径优先级、macOS .app 包解析与失效自定义路径回退
+  const byPathLinux = detectBrowser({ env: { PATH: '/opt/bin:/usr/local/bin' }, platform: 'linux', exists: has(['/usr/local/bin/chromium']) })
+  check('找浏览器（#40）：Linux 从 PATH 探测 chromium', byPathLinux.bin === '/usr/local/bin/chromium' && byPathLinux.source === 'path', JSON.stringify(byPathLinux))
+  const byPathWin = detectBrowser({ env: { PATH: 'C:\\Tools;D:\\Browsers' }, platform: 'win32', exists: has(['D:\\Browsers\\msedge.exe']) })
+  check('找浏览器（#40）：Windows 从 PATH 探测 msedge.exe', byPathWin.bin === 'D:\\Browsers\\msedge.exe' && byPathWin.source === 'path', JSON.stringify(byPathWin))
+  const customWin = detectBrowser({ custom: '/custom/chrome', env: { DSH_DESIGN_BROWSER: '/env/chrome' }, platform: 'linux', exists: has(['/custom/chrome', '/env/chrome']) })
+  check('找浏览器（#40）：自定义配置路径优先于环境变量', customWin.bin === '/custom/chrome' && customWin.source === 'custom' && !customWin.invalidCustom, JSON.stringify(customWin))
+  const badCustom = detectBrowser({ custom: '/gone/chrome', env: { PATH: '/opt/bin' }, platform: 'linux', exists: has(['/opt/bin/google-chrome']) })
+  check('找浏览器（#40）：失效的自定义路径标 invalidCustom 并自动回退 PATH', badCustom.bin === '/opt/bin/google-chrome' && badCustom.source === 'path' && badCustom.invalidCustom === true, JSON.stringify(badCustom))
+  const macApp = resolveBrowserPath('/Applications/MyBrowser.app', {
+    platform: 'darwin',
+    exists: has(['/Applications/MyBrowser.app/Contents/MacOS/MyExec']),
+    readFile: () => '<plist><dict><key>CFBundleExecutable</key><string>MyExec</string></dict></plist>',
+  })
+  check('找浏览器（#40）：macOS .app 自动解析 Info.plist 可执行文件', macApp === '/Applications/MyBrowser.app/Contents/MacOS/MyExec', String(macApp))
+  const macHome = resolveBrowserPath('~/Applications/Chromium.app', {
+    platform: 'darwin',
+    home: '/Users/alice',
+    exists: has(['/Users/alice/Applications/Chromium.app/Contents/MacOS/Chromium']),
+    readFile: () => { throw new Error('no plist') },
+  })
+  check('找浏览器（#40）：支持 ~/ 展开与 .app 包名回退', macHome === '/Users/alice/Applications/Chromium.app/Contents/MacOS/Chromium', String(macHome))
+  const relApp = resolveBrowserPath('Relative.app', { platform: 'darwin' })
+  check('找浏览器（#40 审查回归）：拒绝相对路径 .app', relApp === null, String(relApp))
+}
+// #40：setBin 热切换免重启 + testBin 连通测试
+{
+  const launched = []
+  const fake = (bin, args) => {
+    launched.push(bin)
+    const p = fakeLaunch([], () => ({}))(bin, args)
+    return p
+  }
+  const has = (set) => (p) => set.includes(p)
+  const b = createBrowser({ env: {}, platform: 'linux', exists: has(['/opt/chrome-a', '/opt/chrome-b']), launch: fake, idleMs: 5000 })
+  check('热切换（#40）：初始未找到浏览器', b.available() === false && b.info().source === 'none')
+  const s1 = b.setBin('/opt/chrome-a')
+  check('热切换（#40）：setBin 立即生效无需重启', s1.available && s1.bin === '/opt/chrome-a' && s1.source === 'custom', JSON.stringify(s1))
+  await b.withPage({ url: 'http://x', w: 100, h: 100 }, async () => {})
+  check('热切换（#40）：旧路径已启动运行中', b.running() === true && launched[0] === '/opt/chrome-a')
+  const s2 = b.setBin('/opt/chrome-b')
+  await new Promise((r) => setTimeout(r, 15))
+  check('热切换（#40）：切换路径后自动关闭旧进程并指向新路径', s2.bin === '/opt/chrome-b' && b.running() === false, JSON.stringify(s2))
+  const tOk = await b.testBin('/opt/chrome-b')
+  const tBad = await b.testBin('/no/such/chrome')
+  check('热切换（#40）：testBin 验证合法路径成功、无效路径返回清晰报错', tOk.ok === true && tOk.bin === '/opt/chrome-b' && tBad.ok === false && /路径不存在/.test(tBad.error), JSON.stringify({ tOk, tBad }))
+  b.destroy()
 }
 {
   const got = []
@@ -440,8 +487,36 @@ const pageEval = (opts = {}) => (expr) => {
   studio.browser.stop()
 
   studio.browser = createBrowser({ bin: null })
+  const prevLook = studio.look
+  studio.look = null
   const nob = await lookTool.execute({}, exec, ctx)
-  check('look_design：没有浏览器 → 说清楚，指向 check_design', /没找到 Chrome/.test(nob.text) && /check_design/.test(nob.text), nob.text)
+  check('look_design：没有浏览器且无右侧栏 → 说清楚，指向 check_design 与浏览器设置', /没找到 Chrome/.test(nob.text) && /check_design/.test(nob.text) && /无头浏览器/.test(nob.text), nob.text)
+  // #41：无头浏览器不可用时降级复用右侧栏已渲染预览抓图
+  {
+    const fbSaved = []
+    const fbCtx = { get: (k) => (k === 'attachments' ? { saveImages: async (list) => list.map((x, i) => { fbSaved.push(x); return { id: `fb-${i}` } }) } : null) }
+    const gotReq = []
+    studio.look = async (sid, opts) => {
+      gotReq.push({ sid, opts })
+      return {
+        shots: [{ key: 'home.html', label: '首页', w: 390, h: 844, scrollH: 844, jpg: Buffer.from([0xff, 0xd8, 0xff, 0xd9]) }],
+        error: '',
+      }
+    }
+    const fbRes = await lookTool.execute({ screens: ['home'], size: '375', dark: true }, exec, fbCtx)
+    check('look_design（#41）：无头浏览器不可用 → 降级复用右侧栏预览抓图并带降级说明与附件',
+      gotReq.length === 1 && gotReq[0].opts.screens[0] === 'home.html' &&
+      fbSaved.length === 1 && fbSaved[0].mediaType === 'image/jpeg' &&
+      Array.isArray(fbRes.images) && fbRes.images.length === 1 &&
+      /降级复用右侧栏已渲染预览/.test(fbRes.text) && /已忽略参数：size=375、dark/.test(fbRes.text),
+      JSON.stringify({ gotReq, text: fbRes.text, images: fbRes.images }))
+    const badScreenNoBr = await lookTool.execute({ screens: ['missing.html'] }, exec, fbCtx)
+    check('look_design（#41 审查回归）：无浏览器时屏名写错先报「没找到要截的屏」', /没找到要截的屏：missing\.html/.test(badScreenNoBr.text), badScreenNoBr.text)
+    studio.look = async () => ({ shots: [{ key: 'home.html', label: '首页', error: 'iframe blocked' }], error: '' })
+    const shotErrRes = await lookTool.execute({ screens: ['home'] }, exec, fbCtx)
+    check('look_design（#41 审查回归）：侧栏单屏抓图失败时透出具体错误而非「预览未就绪」', /iframe blocked/.test(shotErrRes.text), shotErrRes.text)
+  }
+  studio.look = prevLook
   studio.check = null
   const nock = await checkTool.execute({ sizes: ['375'] }, exec)
   check('check_design：没有浏览器、右侧栏也没开 → 照自查清单', /没找到能用的 Chrome/.test(nock.text) && /自查/.test(nock.text), nock.text)
