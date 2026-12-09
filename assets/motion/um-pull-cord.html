@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>拉绳灯</title>
+<script type="application/json" id="meta">{"zh":"拉绳灯","en":"Pull Cord Lamp","cat":"input","desc":"按住灯绳末端的拉珠往下拉，拉过一截松手即开关台灯，灯泡亮起投下暖色光锥，拉珠阻尼回弹","desc_en":"Pull the bead down and let go to switch the lamp; the bulb glows, a warm light cone fades in and the cord springs back","needs":"js","play":"drag","hint":"往下拉","hint_en":"Pull down","source":{"name":"UI Moments","url":"https://github.com/guanmo-ai/ui-moments/blob/main/gallery/originals/color.html","license":"MIT","author":"2026 guanmo-ai"},"prompt":"拉绳灯开关：120×150 吊灯，64×34 灯罩下露出 22px 灯泡，右侧 2px 灯绳末端挂 16×20 圆角拉珠。按住拉珠向下拖，0–40px 行程带 16px 橡皮筋阻尼，灯绳按 (52+位移)/100 同步拉长；拉过 18px、快速下甩或轻点即切换开关，松手按阻尼弹簧（exp(-15t)·cos 13t，480ms）回弹。开灯时灯泡变 --color-warning 并发 18px 柔光，下方淡入 150×120 梯形暖色光锥。颜色读 --color-surface / --color-text / --color-muted / --color-line / --color-warning，减少动效直接切态。","prompt_en":"Pull cord lamp: 120x150 pendant with a 64x34 shade, 22px bulb and a 2px cord ending in a 16x20 bead. Dragging the bead travels 0-40px with 16px rubber-band resistance while the cord stretches in sync; passing 18px, a downward flick or a tap toggles it and release springs back (damped spring, 480ms). On, the bulb glows --color-warning and a 150x120 warm cone fades in. Reads --color-surface / --color-text / --color-muted / --color-line / --color-warning; reduced motion snaps.","id":"um-pull-cord"}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+#ghost{position:fixed;left:0;top:0;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(0,0,0,.12),0 2px 8px rgba(0,0,0,.25);opacity:0;transition:opacity .3s;pointer-events:none;z-index:9}
+</style>
+<style data-comp>
+/* 拉绳灯：改写自 UI Moments（MIT，© 2026 guanmo-ai，https://github.com/guanmo-ai/ui-moments）的 gallery/originals/color.html（#pull-cord）：保留 120×150 灯体、灯绳 scaleY 联动、0–40px 橡皮筋行程（16px 阻尼）、超过 18px / 下甩 / 轻点即切换与阻尼弹簧回弹，补一段吊线，灯光改读 --color-warning 并接设计变量。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary / --color-warning */
+.c-um-pull-cord{--pc-glow:var(--color-warning,#ffb340);--pc-rail:color-mix(in srgb,var(--color-text,#141413) 11%,transparent);--pull:0px;--cord:.52;position:relative;width:120px;height:150px;font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent}
+.c-um-pull-cord .pc-light{position:absolute;top:40px;left:50%;width:150px;height:120px;margin-left:-75px;background:radial-gradient(ellipse 50% 70% at 50% 0,color-mix(in srgb,var(--pc-glow) 45%,transparent),transparent 70%);clip-path:polygon(38% 0,62% 0,100% 100%,0 100%);opacity:0;transition:opacity .35s;pointer-events:none}
+.c-um-pull-cord .pc-shade{position:absolute;top:6px;left:50%;width:64px;height:34px;margin-left:-32px;border-radius:32px 32px 8px 8px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.09)),0 1px 2px rgba(0,0,0,.1),0 6px 18px rgba(0,0,0,.07)}
+.c-um-pull-cord .pc-shade::before{content:"";position:absolute;left:50%;bottom:100%;width:1.5px;height:26px;margin-left:-.75px;background:linear-gradient(transparent,var(--color-muted,#76756f))}
+.c-um-pull-cord .pc-bulb{position:absolute;top:34px;left:50%;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:var(--pc-rail);transition:background .3s,box-shadow .4s}
+.c-um-pull-cord[data-on] .pc-bulb{background:var(--pc-glow);box-shadow:0 0 18px 6px color-mix(in srgb,var(--pc-glow) 60%,transparent)}
+.c-um-pull-cord[data-on] .pc-light{opacity:1}
+.c-um-pull-cord .pc-cord{position:absolute;top:30px;left:calc(50% + 24px);width:2px;height:100px;background:var(--color-muted,#76756f);transform:scaleY(var(--cord,.52));transform-origin:top}
+.c-um-pull-cord .pc-bead{position:absolute;top:78px;left:calc(50% + 25px);width:16px;height:20px;margin-left:-8px;padding:0;border:0;border-radius:8px;background:var(--color-muted,#76756f);translate:0 var(--pull,0px);cursor:grab;touch-action:none;transition:background .2s,scale 45ms cubic-bezier(.2,.8,.2,1)}
+.c-um-pull-cord .pc-bead:hover,.c-um-pull-cord .pc-bead[data-drag]{background:var(--color-text,#141413)}
+.c-um-pull-cord .pc-bead[data-drag]{scale:.96;cursor:grabbing}
+.c-um-pull-cord .pc-bead:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.c-um-pull-cord *{transition-duration:0s!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-um-pull-cord" data-comp="um-pull-cord" data-on>
+  <span class="pc-light" aria-hidden="true"></span><span class="pc-shade" aria-hidden="true"></span><span class="pc-bulb" aria-hidden="true"></span><span class="pc-cord" aria-hidden="true"></span>
+  <button class="pc-bead" type="button" role="switch" aria-checked="true" aria-label="拉绳开关灯"></button>
+</div>
+</div>
+<div id="ghost"></div>
+<script data-comp>
+/* 拉绳灯逻辑：拉珠 0–40px 橡皮筋下拉，灯绳同步拉长；拉过 18px、快速下甩或轻点即开关灯，松手阻尼弹簧回弹 */
+(() => {
+  const rm = matchMedia('(prefers-reduced-motion: reduce)')
+  const ok = () => !rm.matches && !document.documentElement.classList.contains('paused')
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
+  const rubber = (v, a, b, lim = 28) => { const e = clamp(v, a, b), ex = (v - e) * .35; return e + ex / (1 + Math.abs(ex) / lim) }
+  // 原版 interaction.mjs 的阻尼弹簧：exp(-15t)·(cos 13t, sin 13t)，最长 480ms，中途打断保留当前位置
+  const spring = (v, paint) => {
+    let raf = 0
+    const stop = () => { cancelAnimationFrame(raf); raf = 0 }
+    const set = (n) => { stop(); v = n; paint(v) }
+    const to = (tg, vel = []) => {
+      stop(); if (!ok()) return set(tg)
+      const from = v; let t0 = 0
+      const tick = (now) => {
+        t0 = t0 || now; const t = (now - t0) / 1000
+        if (!ok() || t >= .48) return set(tg)
+        const d = Math.exp(-15 * t), c = Math.cos(13 * t), s = Math.sin(13 * t)
+        v = tg.map((e, i) => { const k = from[i] - e; return e + d * (k * c + (clamp(vel[i] || 0, -1100, 1100) + 15 * k) / 13 * s) })
+        paint(v); raf = requestAnimationFrame(tick)
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    return { get value () { return v }, set, to, stop }
+  }
+  // 拖拽：按住捕获指针，记最近 100ms 的轨迹算松手速度（松手前停顿越久速度越小）
+  const drag = (h, o) => {
+    let id = null, s = []
+    h.addEventListener('pointerdown', (e) => {
+      if (id !== null || e.button !== 0 || !e.isPrimary) return
+      id = e.pointerId; s = [{ x: e.clientX, y: e.clientY, t: e.timeStamp }]
+      h.dataset.drag = ''; h.setPointerCapture(id); o.start(e)
+    })
+    h.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== id) return
+      const p = { x: e.clientX, y: e.clientY, t: e.timeStamp }; s.push(p)
+      while (s.length > 2 && p.t - s[1].t >= 100) s.shift()
+      if (o.move) o.move(e)
+    })
+    const fin = (e) => {
+      if (e.pointerId !== id) return
+      id = null; delete h.dataset.drag
+      const a = s[0], b = s.at(-1), up = e.type === 'pointerup', w = up ? Math.max(0, 1 - (e.timeStamp - b.t) / 100) : 0, sec = Math.max(.008, (b.t - a.t) / 1000)
+      if (o.end) o.end(e, { released: up, vx: (b.x - a.x) * w / sec, vy: (b.y - a.y) * w / sec })
+    }
+    ;['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => h.addEventListener(t, fin))
+  }
+  document.querySelectorAll('.c-um-pull-cord').forEach((el) => {
+    const bead = el.querySelector('.pc-bead')
+    let org = 0, at = 0, sc = 1
+    const flip = (on = bead.getAttribute('aria-checked') !== 'true') => { bead.setAttribute('aria-checked', String(on)); el.toggleAttribute('data-on', on) }
+    const pos = spring([0], ([px]) => {
+      el.style.setProperty('--pull', px.toFixed(2) + 'px')
+      el.style.setProperty('--cord', ((52 + px) / 100).toFixed(4))
+    })
+    drag(bead, {
+      start (e) { pos.stop(); sc = el.getBoundingClientRect().width / el.offsetWidth || 1; at = e.clientY / sc; org = at - pos.value[0] },
+      move (e) { pos.set([rubber(e.clientY / sc - org, 0, 40, 16)]) },
+      end (e, { released, vy }) {
+        const moved = e.clientY / sc - at
+        if (released && (pos.value[0] > 18 || (moved > 8 && vy / sc > 300) || Math.abs(moved) < 3)) flip()
+        pos.to([0], [vy / sc * .3])
+      },
+    })
+    bead.addEventListener('click', (e) => { if (e.detail !== 0) return; flip(); if (ok()) { pos.set([22]); pos.to([0]) } })
+    el.pcSet = (on) => { pos.set([0]); flip(on) }
+    el.pcPull = (px) => pos.set([px])
+    el.pcLet = (on) => { if (on !== undefined) flip(on); pos.to([0]) }
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const ghost = document.getElementById('ghost'), bead = el.querySelector('.pc-bead'); let raf = 0
+  const hand = (on) => { const r = bead.getBoundingClientRect(); ghost.style.transform = `translate(${r.left + r.width / 2}px,${r.top + r.height / 2}px)`; ghost.style.opacity = on ? '1' : '0' }
+  const pull = (later, on) => { // 隐形手指捏住拉珠往下拉 34px，停一下再松手
+    let t0 = 0
+    const f = (t) => {
+      t0 = t0 || t
+      const k = Math.min(1, (t - t0) / 520), e = k * k * (3 - 2 * k)
+      el.pcPull(34 * e); hand(true)
+      if (k < 1) raf = requestAnimationFrame(f)
+      else later(() => { el.pcLet(on); hand(false) }, 160)
+    }
+    raf = requestAnimationFrame(f)
+  }
+  const DEMO = {
+    settle () { cancelAnimationFrame(raf); el.pcSet(true) }, // 落定：灯亮着
+    loop (later) {
+      later(() => pull(later, false), 600)
+      later(() => pull(later, true), 2700)
+      later(() => DEMO.loop(later), 4600)
+    },
+    stop () { cancelAnimationFrame(raf); hand(false); el.pcLet() },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

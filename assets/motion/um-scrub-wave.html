@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>波形拖动</title>
+<script type="application/json" id="meta">{"zh":"波形拖动","en":"Scrub Wave","cat":"slider","desc":"语音条式波形进度：点播放逐根点亮，按住波形左右拖动跳到任意位置，松手带惯性再滑一小段","desc_en":"Voice-note waveform: play lights the bars in turn, drag across to scrub anywhere and a flick coasts a little further","needs":"js","play":"drag","hint":"拖动波形","hint_en":"Drag to scrub","source":{"name":"UI Moments","url":"https://github.com/guanmo-ai/ui-moments/blob/main/gallery/originals/gestures.html","license":"MIT","author":"2026 guanmo-ai"},"prompt":"波形拖动：语音消息式胶囊卡片，左侧 40px 主色圆形播放钮，右接 30 根 3px 圆角波形条（高 10–44px，间距 2px）与时间读数。播放时每毫秒前进 1/60%，约 6 秒走完一遍并逐根点亮成主色；按住波形条左右拖动即跳到指针位置（整条轻缩 0.96），松手按 0.07 倍甩速补一段惯性并用阻尼弹簧（480ms）落定。方向键每次 5%，Home / End 到头尾。颜色读 --color-surface / --color-text / --color-muted / --color-line / --color-primary。","prompt_en":"Scrub wave: voice-note capsule with a 40px --color-primary play button, 30 rounded 3px bars (10-44px, 2px gaps) and a time readout. Playing advances 1/60% per ms (about 6s per pass) lighting bars in the accent; pressing the bars scrubs to the pointer (bars scale to .96) and release adds 7% of the flick as inertia, settling with a damped spring (480ms). Arrow keys step 5%, Home / End jump. Reads --color-surface / --color-text / --color-muted / --color-line / --color-primary.","id":"um-scrub-wave"}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+#ghost{position:fixed;left:0;top:0;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(0,0,0,.12),0 2px 8px rgba(0,0,0,.25);opacity:0;transition:opacity .3s;pointer-events:none;z-index:9}
+</style>
+<style data-comp>
+/* 波形拖动：改写自 UI Moments（MIT，© 2026 guanmo-ai，https://github.com/guanmo-ai/ui-moments）的 gallery/originals/gestures.html（#scrub-wave）与 interaction.mjs：保留 40px 播放钮、30 根波形高度表、3px 条 2px 间距、每毫秒 1/60% 播放速度、拖动跳转与 0.07 倍惯性 + 阻尼弹簧，外面包成语音条胶囊并补时间读数。
+   读 --color-surface / --color-text / --color-muted / --color-line / --color-primary */
+.c-um-scrub-wave{--sw-acc:var(--color-primary,#0a84ff);display:flex;align-items:center;gap:10px;padding:8px 16px 8px 8px;border-radius:30px;background:var(--color-surface,#fff);box-shadow:0 0 0 .5px var(--color-line,rgba(0,0,0,.1)),0 2px 4px rgba(0,0,0,.04),0 14px 30px -14px rgba(0,0,0,.28);font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent}
+.c-um-scrub-wave .sw-play{display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:var(--sw-acc);color:#fff;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 6px 14px -6px color-mix(in srgb,var(--sw-acc) 70%,transparent);transition:scale .13s cubic-bezier(.2,.9,.34,1.16)}
+.c-um-scrub-wave .sw-play:active{scale:.92}
+.c-um-scrub-wave .sw-play:focus-visible,.c-um-scrub-wave .sw-bars:focus-visible{outline:2px solid var(--sw-acc);outline-offset:3px}
+.c-um-scrub-wave .sw-play svg{width:14px;height:14px;fill:currentColor}
+.c-um-scrub-wave .sw-pause,.c-um-scrub-wave .sw-play[aria-pressed="true"] .sw-go{display:none}
+.c-um-scrub-wave .sw-play[aria-pressed="true"] .sw-pause{display:block}
+.c-um-scrub-wave .sw-bars{position:relative;display:flex;align-items:center;gap:2px;height:48px;border-radius:6px;cursor:grab;touch-action:none;transition:scale 45ms cubic-bezier(.2,.8,.2,1)}
+.c-um-scrub-wave .sw-bars[data-drag]{scale:.96;cursor:grabbing}
+.c-um-scrub-wave .sw-bars i{width:3px;height:var(--h);border-radius:2px;background:color-mix(in srgb,var(--color-text,#141413) 14%,transparent);transition:background .15s}
+.c-um-scrub-wave .sw-bars i[data-on]{background:var(--sw-acc)}
+.c-um-scrub-wave .sw-time{min-width:28px;font-size:11px;font-weight:600;color:var(--color-muted,#76756f);font-variant-numeric:tabular-nums;text-align:right}
+@media (prefers-reduced-motion:reduce){.c-um-scrub-wave *{transition-duration:0s!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-um-scrub-wave" data-comp="um-scrub-wave">
+  <button class="sw-play" type="button" aria-pressed="false" aria-label="播放"><svg class="sw-go" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.8v10.4L13 8z"/></svg><svg class="sw-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h3v10H4zm5 0h3v10H9z"/></svg></button>
+  <div class="sw-bars" role="slider" tabindex="0" aria-label="播放进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="35"></div>
+  <span class="sw-time" aria-hidden="true">0:11</span>
+</div>
+</div>
+<div id="ghost"></div>
+<script data-comp>
+/* 波形拖动逻辑：播放每毫秒前进 1/60%；按住波形跳到指针处，松手补 0.07 倍惯性再用阻尼弹簧落定；方向键 5%，Home / End 到头尾 */
+(() => {
+  const rm = matchMedia('(prefers-reduced-motion: reduce)')
+  const ok = () => !rm.matches && !document.documentElement.classList.contains('paused')
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
+  const rubber = (v, a, b, lim = 28) => { const e = clamp(v, a, b), ex = (v - e) * .35; return e + ex / (1 + Math.abs(ex) / lim) }
+  // 原版 interaction.mjs 的阻尼弹簧：exp(-15t)·(cos 13t, sin 13t)，最长 480ms，中途打断保留当前位置
+  const spring = (v, paint) => {
+    let raf = 0
+    const stop = () => { cancelAnimationFrame(raf); raf = 0 }
+    const set = (n) => { stop(); v = n; paint(v) }
+    const to = (tg, vel = []) => {
+      stop(); if (!ok()) return set(tg)
+      const from = v; let t0 = 0
+      const tick = (now) => {
+        t0 = t0 || now; const t = (now - t0) / 1000
+        if (!ok() || t >= .48) return set(tg)
+        const d = Math.exp(-15 * t), c = Math.cos(13 * t), s = Math.sin(13 * t)
+        v = tg.map((e, i) => { const k = from[i] - e; return e + d * (k * c + (clamp(vel[i] || 0, -1100, 1100) + 15 * k) / 13 * s) })
+        paint(v); raf = requestAnimationFrame(tick)
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    return { get value () { return v }, set, to, stop }
+  }
+  // 拖拽：按住捕获指针，记最近 100ms 的轨迹算松手速度（松手前停顿越久速度越小）
+  const drag = (h, o) => {
+    let id = null, s = []
+    h.addEventListener('pointerdown', (e) => {
+      if (id !== null || e.button !== 0 || !e.isPrimary) return
+      id = e.pointerId; s = [{ x: e.clientX, y: e.clientY, t: e.timeStamp }]
+      h.dataset.drag = ''; h.setPointerCapture(id); o.start(e)
+    })
+    h.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== id) return
+      const p = { x: e.clientX, y: e.clientY, t: e.timeStamp }; s.push(p)
+      while (s.length > 2 && p.t - s[1].t >= 100) s.shift()
+      if (o.move) o.move(e)
+    })
+    const fin = (e) => {
+      if (e.pointerId !== id) return
+      id = null; delete h.dataset.drag
+      const a = s[0], b = s.at(-1), up = e.type === 'pointerup', w = up ? Math.max(0, 1 - (e.timeStamp - b.t) / 100) : 0, sec = Math.max(.008, (b.t - a.t) / 1000)
+      if (o.end) o.end(e, { released: up, vx: (b.x - a.x) * w / sec, vy: (b.y - a.y) * w / sec })
+    }
+    ;['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => h.addEventListener(t, fin))
+  }
+  const H = [12, 20, 30, 18, 38, 44, 26, 16, 34, 40, 22, 14, 28, 42, 36, 20, 12, 24, 38, 30, 18, 26, 44, 32, 16, 22, 34, 20, 14, 10]
+  document.querySelectorAll('.c-um-scrub-wave').forEach((el) => {
+    const bars = el.querySelector('.sw-bars'), play = el.querySelector('.sw-play'), time = el.querySelector('.sw-time')
+    const items = H.map((h) => { const b = document.createElement('i'); b.style.setProperty('--h', h + 'px'); return bars.appendChild(b) })
+    let value = 35, raf = 0, box = null
+    const set = (n) => {
+      value = clamp(n, 0, 100)
+      const lit = Math.round(value / 100 * items.length), s = Math.round(value * .3)
+      items.forEach((b, i) => b.toggleAttribute('data-on', i < lit))
+      bars.setAttribute('aria-valuenow', Math.round(value)); bars.setAttribute('aria-valuetext', `${Math.round(value)}%`)
+      time.textContent = `0:${String(s).padStart(2, '0')}`
+    }
+    const pause = () => { cancelAnimationFrame(raf); raf = 0; play.setAttribute('aria-pressed', 'false'); play.setAttribute('aria-label', '播放') }
+    const run = (last) => {
+      raf = requestAnimationFrame((now) => {
+        if (!ok()) return pause()
+        set(value + (last ? now - last : 0) / 60)
+        if (value >= 100) { set(0); return pause() }
+        run(now)
+      })
+    }
+    const pos = spring([value], ([n]) => set(n))
+    const start = () => { if (raf) return; pos.stop(); play.setAttribute('aria-pressed', 'true'); play.setAttribute('aria-label', '暂停'); run(0) }
+    play.addEventListener('click', () => { if (raf) pause(); else start() })
+    const from = (e) => pos.set([(e.clientX - box.left) / box.width * 100])
+    drag(bars, {
+      start (e) { if (raf) pause(); pos.stop(); box = bars.getBoundingClientRect(); from(e) },
+      move: from,
+      end (e, { released, vx }) { const v = vx / box.width * 100; pos.to([clamp(value + (released ? v * .07 : 0), 0, 100)], [v * .3]) },
+    })
+    bars.addEventListener('keydown', (e) => {
+      const d = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key]
+      if (e.key === 'Home') set(0); else if (e.key === 'End') set(100); else if (d !== undefined) set(value + d); else return
+      e.preventDefault(); pos.stop()
+    })
+    el.swSet = (n) => { pause(); pos.set([n]) }
+    el.swPlay = (on) => { if (on) start(); else pause() }
+    el.swLet = (n) => pos.to([n])
+    el.swValue = () => value
+    set(value)
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const ghost = document.getElementById('ghost'), bars = el.querySelector('.sw-bars'), play = el.querySelector('.sw-play'); let raf = 0
+  const hand = (v, on) => { const r = bars.getBoundingClientRect(); ghost.style.transform = `translate(${r.left + r.width * v / 100}px,${r.top + r.height / 2}px)`; ghost.style.opacity = on ? '1' : '0' }
+  const tap = (on) => { if (!reduced) play.animate([{ scale: '1' }, { scale: '.9' }, { scale: '1' }], { duration: 260, easing: 'cubic-bezier(.2,.9,.34,1.16)' }); el.swPlay(on) }
+  const scrub = (later, to) => { // 隐形手指按住波形往回拖，松手
+    const from = el.swValue(); let t0 = 0
+    bars.dataset.drag = ''
+    const f = (t) => {
+      t0 = t0 || t
+      const k = Math.min(1, (t - t0) / 760), e = k * k * (3 - 2 * k), v = from + (to - from) * e
+      el.swSet(v); hand(v, true)
+      if (k < 1) raf = requestAnimationFrame(f)
+      else later(() => { delete bars.dataset.drag; el.swLet(to); hand(to, false) }, 120)
+    }
+    raf = requestAnimationFrame(f)
+  }
+  const DEMO = {
+    settle () { cancelAnimationFrame(raf); delete bars.dataset.drag; el.swSet(42) }, // 落定：播到四成
+    loop (later) {
+      later(() => tap(true), 400)
+      later(() => tap(false), 2800)
+      later(() => scrub(later, 18), 3300)
+      later(() => DEMO.loop(later), 5400)
+    },
+    stop () { cancelAnimationFrame(raf); delete bars.dataset.drag; ghost.style.opacity = '0'; el.swPlay(false) },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

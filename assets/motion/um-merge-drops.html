@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>融合水滴</title>
+<script type="application/json" id="meta">{"zh":"融合水滴","en":"Merge Drops","cat":"gesture","desc":"把小水滴拖向大水滴，靠近时两滴像液体一样拉出颈部并融成一团，松手弹回原位","desc_en":"Drag the small drop toward the big one; they neck and fuse like liquid, then it springs back on release","needs":"js","play":"drag","hint":"拖近融合","hint_en":"Drag it closer","source":{"name":"UI Moments","url":"https://github.com/guanmo-ai/ui-moments/blob/main/gallery/originals/visual.html","license":"MIT","author":"2026 guanmo-ai"},"prompt":"融合水滴：210×140 拖拽区里用 SVG 画两颗主色水滴（大 r30 在 (78,70)，小 r17 在 (150,70)），整组套 goo 滤镜（高斯模糊 7 + 透明度矩阵 22/−9），靠近时边缘像液体一样拉出颈部融成一团。区域内任意处按住即可拖小水滴，x 限 18–192、y 限 18–122 外加橡皮筋阻尼，按住时小水滴轻缩 0.96；松手带 0.3 倍甩速用阻尼弹簧（480ms）回原位。方向键每次挪 12，0.9 秒后自动回家，空格直接回家。颜色读 --color-primary。","prompt_en":"Merge drops: SVG in a 210x140 pad with two --color-primary drops (r30 at 78,70 and r17 at 150,70) under a goo filter (blur 7, alpha matrix 22/-9) so they neck and fuse like liquid when close. Press anywhere to drag the small drop within x 18-192 / y 18-122 plus rubber-band, shrinking it to .96; release springs it home with 30% of the flick (damped spring, 480ms). Arrow keys move it 12 and it returns after .9s; Space returns at once. Reads --color-primary.","id":"um-merge-drops"}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+#ghost{position:fixed;left:0;top:0;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(0,0,0,.12),0 2px 8px rgba(0,0,0,.25);opacity:0;transition:opacity .3s;pointer-events:none;z-index:9}
+</style>
+<style data-comp>
+/* 融合水滴：改写自 UI Moments（MIT，© 2026 guanmo-ai，https://github.com/guanmo-ai/ui-moments）的 gallery/originals/visual.html（#merge-drops）与 interaction.mjs：保留 210×140 画布、r30 / r17 两滴位置、goo 滤镜参数（blur 7、alpha 22/−9）、拖动边界与橡皮筋、0.3 倍甩速阻尼弹簧，水滴改主色竖向渐变并补同色柔影。
+   读 --color-primary */
+.c-um-merge-drops{--md-acc:var(--color-primary,#0a84ff);position:relative;width:210px;height:140px;border-radius:18px;cursor:grab;touch-action:none;font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent}
+.c-um-merge-drops:focus-visible{outline:2px solid var(--md-acc);outline-offset:2px}
+.c-um-merge-drops[data-drag]{cursor:grabbing}
+.c-um-merge-drops svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 10px 16px color-mix(in srgb,var(--md-acc) 32%,transparent))}
+.c-um-merge-drops .md-hi{stop-color:color-mix(in srgb,var(--md-acc) 72%,#fff)}
+.c-um-merge-drops .md-lo{stop-color:var(--md-acc)}
+.c-um-merge-drops .md-small{transform-box:fill-box;transform-origin:center;transition:scale 45ms cubic-bezier(.2,.8,.2,1)}
+.c-um-merge-drops[data-drag] .md-small{scale:.96}
+@media (prefers-reduced-motion:reduce){.c-um-merge-drops .md-small{transition-duration:0s!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-um-merge-drops" data-comp="um-merge-drops" tabindex="0" role="img" aria-label="融合水滴：把小水滴拖向大水滴，两滴会融在一起">
+  <svg viewBox="0 0 210 140" aria-hidden="true"><defs><linearGradient id="um-merge-drops-g" x1="0" y1="30" x2="0" y2="110" gradientUnits="userSpaceOnUse"><stop class="md-hi" offset="0"/><stop class="md-lo" offset="1"/></linearGradient><filter id="um-merge-drops-goo"><feGaussianBlur in="SourceGraphic" stdDeviation="7"/><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9"/></filter></defs><g filter="url(#um-merge-drops-goo)" fill="url(#um-merge-drops-g)"><circle class="md-big" cx="78" cy="70" r="30"/><circle class="md-small" cx="150" cy="70" r="17"/></g></svg>
+</div>
+</div>
+<div id="ghost"></div>
+<script data-comp>
+/* 融合水滴逻辑：区域内按住即拖小水滴（换算到 SVG 坐标，边界外橡皮筋）；松手阻尼弹簧回 (150,70)；方向键挪 12，0.9 秒后回家 */
+(() => {
+  const rm = matchMedia('(prefers-reduced-motion: reduce)')
+  const ok = () => !rm.matches && !document.documentElement.classList.contains('paused')
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
+  const rubber = (v, a, b, lim = 28) => { const e = clamp(v, a, b), ex = (v - e) * .35; return e + ex / (1 + Math.abs(ex) / lim) }
+  // 原版 interaction.mjs 的阻尼弹簧：exp(-15t)·(cos 13t, sin 13t)，最长 480ms，中途打断保留当前位置
+  const spring = (v, paint) => {
+    let raf = 0
+    const stop = () => { cancelAnimationFrame(raf); raf = 0 }
+    const set = (n) => { stop(); v = n; paint(v) }
+    const to = (tg, vel = []) => {
+      stop(); if (!ok()) return set(tg)
+      const from = v; let t0 = 0
+      const tick = (now) => {
+        t0 = t0 || now; const t = (now - t0) / 1000
+        if (!ok() || t >= .48) return set(tg)
+        const d = Math.exp(-15 * t), c = Math.cos(13 * t), s = Math.sin(13 * t)
+        v = tg.map((e, i) => { const k = from[i] - e; return e + d * (k * c + (clamp(vel[i] || 0, -1100, 1100) + 15 * k) / 13 * s) })
+        paint(v); raf = requestAnimationFrame(tick)
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    return { get value () { return v }, set, to, stop }
+  }
+  // 拖拽：按住捕获指针，记最近 100ms 的轨迹算松手速度（松手前停顿越久速度越小）
+  const drag = (h, o) => {
+    let id = null, s = []
+    h.addEventListener('pointerdown', (e) => {
+      if (id !== null || e.button !== 0 || !e.isPrimary) return
+      id = e.pointerId; s = [{ x: e.clientX, y: e.clientY, t: e.timeStamp }]
+      h.dataset.drag = ''; h.setPointerCapture(id); o.start(e)
+    })
+    h.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== id) return
+      const p = { x: e.clientX, y: e.clientY, t: e.timeStamp }; s.push(p)
+      while (s.length > 2 && p.t - s[1].t >= 100) s.shift()
+      if (o.move) o.move(e)
+    })
+    const fin = (e) => {
+      if (e.pointerId !== id) return
+      id = null; delete h.dataset.drag
+      const a = s[0], b = s.at(-1), up = e.type === 'pointerup', w = up ? Math.max(0, 1 - (e.timeStamp - b.t) / 100) : 0, sec = Math.max(.008, (b.t - a.t) / 1000)
+      if (o.end) o.end(e, { released: up, vx: (b.x - a.x) * w / sec, vy: (b.y - a.y) * w / sec })
+    }
+    ;['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => h.addEventListener(t, fin))
+  }
+  document.querySelectorAll('.c-um-merge-drops').forEach((el) => {
+    const svg = el.querySelector('svg'), small = el.querySelector('.md-small'), home = [150, 70]
+    let org = [0, 0], u = 1, kt = 0
+    const pos = spring(home, ([x, y]) => { small.setAttribute('cx', x.toFixed(1)); small.setAttribute('cy', y.toFixed(1)) })
+    const toSvg = (e) => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return [p.x, p.y] }
+    drag(el, {
+      start (e) { clearTimeout(kt); pos.stop(); u = 1 / Math.abs(svg.getScreenCTM().a); const p = toSvg(e); org = [p[0] - pos.value[0], p[1] - pos.value[1]] },
+      move (e) { const [x, y] = toSvg(e).map((v, i) => v - org[i]); pos.set([rubber(x, 18, 192, 16), rubber(y, 18, 122, 12)]) },
+      end (e, { vx, vy }) { pos.to(home, [vx * u * .3, vy * u * .3]) },
+    })
+    el.addEventListener('keydown', (e) => {
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); pos.to(home); return }
+      const m = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, -12], ArrowDown: [0, 12] }[e.key]
+      if (!m) return
+      e.preventDefault(); clearTimeout(kt)
+      const [x, y] = pos.value
+      pos.set([clamp(x + m[0], 18, 192), clamp(y + m[1], 18, 122)])
+      kt = setTimeout(() => pos.to(home), 900)
+    })
+    el.mdSet = (x, y) => { clearTimeout(kt); pos.set([x, y]) }
+    el.mdHome = () => pos.to(home)
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const ghost = document.getElementById('ghost'); let raf = 0
+  const hand = (x, y, on) => { const r = el.getBoundingClientRect(), k = r.width / 210; ghost.style.transform = `translate(${r.left + x * k}px,${r.top + y * k}px)`; ghost.style.opacity = on ? '1' : '0' }
+  const pull = (later, tx, ty) => { // 隐形手指把小水滴拖进大水滴，停一会松手
+    let t0 = 0
+    el.dataset.drag = ''
+    const f = (t) => {
+      t0 = t0 || t
+      const k = Math.min(1, (t - t0) / 950), e = k * k * (3 - 2 * k), x = 150 + (tx - 150) * e, y = 70 + (ty - 70) * e
+      el.mdSet(x, y); hand(x, y, true)
+      if (k < 1) raf = requestAnimationFrame(f)
+      else later(() => { delete el.dataset.drag; el.mdHome(); hand(x, y, false) }, 420)
+    }
+    raf = requestAnimationFrame(f)
+  }
+  const DEMO = {
+    settle () { cancelAnimationFrame(raf); delete el.dataset.drag; el.mdSet(reduced ? 150 : 121, 70) }, // 落定：两滴刚连上颈
+    loop (later) {
+      later(() => pull(later, 102, 62), 500)
+      later(() => DEMO.loop(later), 3300)
+    },
+    stop () { cancelAnimationFrame(raf); delete el.dataset.drag; ghost.style.opacity = '0'; el.mdHome() },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

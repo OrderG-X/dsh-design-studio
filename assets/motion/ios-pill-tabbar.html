@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>液态底栏</title>
+<script type="application/json" id="meta">{"zh":"液态底栏","en":"iOS Liquid Pill","cat":"mobile","desc":"iOS 26 液态玻璃悬浮底栏：四项主胶囊加独立圆形搜索钮，切换时高亮胶囊前后缘错相拉伸滑过去，点搜索钮主胶囊收成圆、搜索条展开","desc_en":"iOS 26 style floating Liquid Glass tab bar: a four-tab capsule plus a round search button; the lens stretches between tabs and search morphs open","needs":"js","play":"press","hint":"点标签","hint_en":"Tap a tab","source":null,"prompt":"iOS 26 液态玻璃悬浮底栏：宽 296px，左侧 236×50 玻璃主胶囊放首页 / 发现 / 收藏 / 我的（21px 1.75 线性图标 + 10.5px 字），右侧隔 10px 是 50×50 圆形玻璃搜索钮。玻璃为表面色 56% 半透明 + blur(22px) saturate(180%)，顶边 1px 内高光、0.5px 折光描边与轻环境影，背后是缓慢滚动的彩色内容流。切标签时选中胶囊前缘强弹簧、后缘弱弹簧错相拉伸再收拢（过冲 < 5%），图标回弹变主色；点搜索钮主胶囊收成只剩当前图标的圆、搜索条弹性展开并闪光标。读 --color-bg / --color-surface / --color-text / --color-muted / --color-primary。","prompt_en":"iOS 26 Liquid Glass floating tab bar, 296px: a 236x50 glass capsule with Home / Discover / Saved / Me (21px line icons, 10.5px labels) plus a 50x50 round glass search button. Glass: 56% --color-surface, blur(22px) saturate(180%), 1px top highlight, .5px rim, soft shadow. Switching tabs morphs the lens with a stiff leading and soft trailing edge spring (under 5% overshoot) as the icon pops to --color-primary; search collapses the capsule and springs open a field.","id":"ios-pill-tabbar"}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+</style>
+<style data-comp>
+/* 液态底栏（原创）：iOS 26 液态玻璃双体悬浮底栏。读 --color-bg / --color-surface / --color-text / --color-muted / --color-line / --color-primary */
+.c-ios-pill-tabbar{--sp:cubic-bezier(.32,1.18,.5,1);--i:0;position:relative;width:316px;height:192px;border-radius:28px;overflow:hidden;isolation:isolate;background:color-mix(in srgb,var(--color-surface) 55%,var(--color-bg));box-shadow:inset 0 0 0 .5px var(--color-line),0 18px 40px -20px rgba(0,0,0,.35);color:var(--color-text)}
+.c-ios-pill-tabbar .pt-feed{position:absolute;inset:0 12px auto;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:70px;gap:8px;padding-top:12px;animation:ios-pill-tabbar-feed 22s linear infinite}
+.c-ios-pill-tabbar .pt-feed i{position:relative;border-radius:16px;background:linear-gradient(150deg,color-mix(in oklab,oklch(.8 .12 var(--h)) 82%,var(--color-bg)),color-mix(in oklab,oklch(.64 .16 calc(var(--h) + 50)) 82%,var(--color-bg)))}
+.c-ios-pill-tabbar .pt-feed i::after{content:"";position:absolute;left:10px;bottom:10px;width:46%;height:5px;border-radius:3px;background:rgba(255,255,255,.75);box-shadow:0 -9px 0 rgba(255,255,255,.4)}
+.c-ios-pill-tabbar .pt-dock{position:absolute;left:10px;right:10px;bottom:12px;display:flex;gap:10px;z-index:1}
+.c-ios-pill-tabbar .pt-bar,.c-ios-pill-tabbar .pt-search{position:relative;flex:none;box-sizing:border-box;width:236px;height:50px;border-radius:25px;overflow:hidden;background:color-mix(in srgb,var(--color-surface) 56%,transparent);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 0 0 .5px rgba(255,255,255,.16),0 0 0 .5px var(--color-line),0 10px 26px -10px rgba(0,0,0,.3);transition:width .52s var(--sp)}
+.c-ios-pill-tabbar .pt-search{width:50px;display:flex;align-items:center;gap:7px;padding:0 0 0 15px;border:0;color:inherit;font:inherit;cursor:pointer}
+.c-ios-pill-tabbar[data-search] .pt-bar{width:50px;cursor:pointer}
+.c-ios-pill-tabbar[data-search] .pt-search{width:236px}
+.c-ios-pill-tabbar .pt-row{position:absolute;top:3px;left:3px;display:flex;width:230px;height:44px;transition:transform .52s var(--sp)}
+.c-ios-pill-tabbar[data-search] .pt-row{transform:translateX(calc(-6.75px - var(--i) * 57.5px))}
+.c-ios-pill-tabbar .pt-lens{position:absolute;width:57.5px;height:44px;border-radius:22px;background:color-mix(in srgb,var(--color-text) 8%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.28);transition:opacity .25s}
+.c-ios-pill-tabbar .pt-tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;border:0;background:none;color:inherit;font:600 10.5px/1 var(--font-sans);cursor:pointer;transition:color .25s,opacity .25s}
+.c-ios-pill-tabbar .pt-tab[aria-selected=true]{color:var(--color-primary)}
+.c-ios-pill-tabbar svg{flex:none;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;transition:translate .45s var(--sp)}
+.c-ios-pill-tabbar .pt-tab span{transition:opacity .2s}
+.c-ios-pill-tabbar[data-search] .pt-lens,.c-ios-pill-tabbar[data-search] .pt-tab:not([aria-selected=true]),.c-ios-pill-tabbar[data-search] .pt-tab span{opacity:0}
+.c-ios-pill-tabbar[data-search] .pt-tab svg{translate:0 6px}
+.c-ios-pill-tabbar button:focus-visible{outline:2px solid var(--color-primary);outline-offset:2px}
+.c-ios-pill-tabbar .pt-q{font-size:14px;color:var(--color-muted);white-space:nowrap;opacity:0;transition:opacity .15s}
+.c-ios-pill-tabbar .pt-caret{flex:none;width:2px;height:17px;margin-right:-5px;border-radius:1px;background:var(--color-primary);opacity:0}
+.c-ios-pill-tabbar[data-search] .pt-q{opacity:1;transition-delay:.18s}
+.c-ios-pill-tabbar[data-search] .pt-caret{animation:ios-pill-tabbar-blink 1s steps(1) .35s infinite}
+@keyframes ios-pill-tabbar-feed{to{transform:translateY(-234px)}}
+@keyframes ios-pill-tabbar-blink{0%{opacity:1}50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.c-ios-pill-tabbar *{animation:none!important;transition-duration:0s!important;transition-delay:0s!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-ios-pill-tabbar" data-comp="ios-pill-tabbar">
+  <div class="pt-feed" aria-hidden="true"></div>
+  <div class="pt-dock">
+    <div class="pt-bar" role="tablist" aria-label="主导航"><div class="pt-row"><span class="pt-lens" aria-hidden="true"></span></div></div>
+    <button class="pt-search" type="button" aria-expanded="false" aria-label="搜索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><i class="pt-caret"></i><span class="pt-q">搜索</span></button>
+  </div>
+</div>
+</div>
+<script data-comp>
+/* 液态底栏逻辑：胶囊两缘各一条阻尼弹簧（ζ≈.74，过冲<5%），前缘劲大先到、后缘后跟 → 先拉长再收拢 */
+(() => {
+  const rm = matchMedia('(prefers-reduced-motion: reduce)')
+  const ok = () => !rm.matches && !document.documentElement.classList.contains('paused')
+  const W = 57.5, H = [255, 25, 165, 305, 75, 210]
+  const T = [['首页', '<path d="M4 10.4 12 4l8 6.4V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/>'], ['发现', '<circle cx="12" cy="12" r="8.5"/><path d="m15.4 8.6-2 4.8-4.8 2 2-4.8z"/>'], ['收藏', '<path d="M12 19.5s-7.5-4.3-7.5-9.8A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.5c0 5.5-7.5 9.8-7.5 9.8z"/>'], ['我的', '<circle cx="12" cy="8.5" r="3.7"/><path d="M5 20a7 7 0 0 1 14 0"/>']]
+  document.querySelectorAll('.c-ios-pill-tabbar').forEach((el) => {
+    const bar = el.querySelector('.pt-bar'), row = el.querySelector('.pt-row'), lens = el.querySelector('.pt-lens'), find = el.querySelector('.pt-search')
+    el.querySelector('.pt-feed').innerHTML = H.concat(H).map((h) => `<i style="--h:${h}"></i>`).join('')
+    row.insertAdjacentHTML('beforeend', T.map(([n, d]) => `<button class="pt-tab" type="button" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg><span>${n}</span></button>`).join(''))
+    const tabs = [...row.querySelectorAll('.pt-tab')]
+    let cur = 0, L = 0, R = W, vl = 0, vr = 0, tl = 0, tr = W, kl = 300, kr = 300, raf = 0, last = 0
+    const paint = () => { // 越拉越扁，像被拖动的液滴
+      lens.style.width = (R - L).toFixed(2) + 'px'
+      lens.style.transform = `translateX(${L.toFixed(2)}px) scaleY(${(1 - Math.min(.1, Math.max(0, R - L - W) / 360)).toFixed(4)})`
+    }
+    const halt = () => { cancelAnimationFrame(raf); raf = 0; L = tl; R = tr; vl = vr = 0; paint() }
+    const step = (now) => {
+      if (!ok()) return halt()
+      const dt = last ? Math.min(.017, (now - last) / 2e3) : .008; last = now
+      for (let n = 0; n < 2; n++) {
+        vl += (-kl * (L - tl) - 1.48 * Math.sqrt(kl) * vl) * dt; L += vl * dt
+        vr += (-kr * (R - tr) - 1.48 * Math.sqrt(kr) * vr) * dt; R += vr * dt
+      }
+      if (Math.abs(L - tl) + Math.abs(R - tr) + Math.abs(vl) + Math.abs(vr) < .04) return halt()
+      raf = requestAnimationFrame(step); paint()
+    }
+    const pop = (svg) => { if (ok()) svg.animate([{ scale: '1' }, { scale: '.82' }, { scale: '1.12' }, { scale: '1' }], { duration: 460, easing: 'ease-out' }) }
+    const go = (i, anim = true) => {
+      const dir = Math.sign(i - cur)
+      cur = i; tl = i * W; tr = tl + W
+      el.style.setProperty('--i', i)
+      tabs.forEach((t, k) => { t.ariaSelected = k === i; t.tabIndex = k === i ? 0 : -1 })
+      if (!anim || !ok()) return halt()
+      kl = dir > 0 ? 210 : 460; kr = dir > 0 ? 460 : 210
+      pop(tabs[i].firstChild)
+      if (!raf) { last = 0; raf = requestAnimationFrame(step) }
+    }
+    const search = (on, anim = true) => {
+      el.toggleAttribute('data-search', on)
+      find.ariaExpanded = on; find.ariaLabel = on ? '收起搜索' : '搜索'
+      if (anim) pop(find.firstChild)
+    }
+    bar.addEventListener('click', (e) => { // 搜索展开时点主胶囊任意处都是收起
+      const k = tabs.indexOf(e.target.closest('.pt-tab'))
+      if (el.hasAttribute('data-search')) search(false); else if (k >= 0 && k !== cur) go(k)
+    })
+    bar.addEventListener('keydown', (e) => {
+      const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
+      if (!d || el.hasAttribute('data-search')) return
+      e.preventDefault(); const n = (cur + d + 4) % 4; go(n); tabs[n].focus()
+    })
+    find.addEventListener('click', () => search(!el.hasAttribute('data-search')))
+    el.ptGo = go
+    el.ptSearch = search
+    el.ptStop = halt
+    go(0, false)
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const DEMO = {
+    settle () { el.ptSearch(false, false); el.ptGo(1, false) }, // 落定：选中「发现」
+    loop (later) { // 切过四项，点搜索展开再收起
+      later(() => el.ptGo(1), 700)
+      later(() => el.ptGo(2), 1650)
+      later(() => el.ptGo(3), 2600)
+      later(() => el.ptSearch(true), 3800)
+      later(() => el.ptSearch(false), 5600)
+      later(() => el.ptGo(0), 6600)
+      later(() => DEMO.loop(later), 7400)
+    },
+    stop () { el.ptStop() },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

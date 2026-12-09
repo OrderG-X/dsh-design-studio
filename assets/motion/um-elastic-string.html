@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>弹弦</title>
+<script type="application/json" id="meta">{"zh":"弹弦","en":"Elastic String","cat":"gesture","desc":"按住琴弦任意处拉开，弦按二次曲线弯成弧，松手带着速度阻尼回弹","desc_en":"Grab the string anywhere and pull it into a curve; let go and it snaps back with a damped wobble","needs":"js","play":"drag","hint":"拨一下","hint_en":"Pluck it","source":{"name":"UI Moments","url":"https://github.com/guanmo-ai/ui-moments/blob/main/gallery/originals/gestures.html","license":"MIT","author":"2026 guanmo-ai"},"prompt":"弹弦：220×120 的 SVG 里一根 2.4px 圆头弦连在 (14,60) 与 (206,60) 两颗 5px 弦钉之间，用二次贝塞尔 Q 控制点画弧。按住任意处即抓弦（整体轻缩 0.96、弦染主色），控制点横向跟手限 40–180，纵向位移按一半计并在 ±24 外加 14 的橡皮筋阻尼，控制点偏移取其 2 倍；松手带 0.23 倍纵向甩速用阻尼弹簧（480ms）回直。空格或回车在中点拨一下。颜色读 --color-text / --color-primary，减少动效直接回直。","prompt_en":"Elastic string: a 2.4px string in a 220x120 SVG between 5px pegs at (14,60) and (206,60), drawn as a quadratic curve. Press anywhere to grab it (scales to .96, tints --color-primary); the control point follows x within 40-180 while half the vertical drag, rubber-banded past +-24 by 14, bends it at double offset. Release springs it straight with 23% of the vertical flick (damped spring, 480ms). Space or Enter plucks the middle. Reads --color-text / --color-primary.","id":"um-elastic-string"}</script>
+<style data-stage>
+:root{color-scheme:light;--color-bg:#efede7;--color-surface:#fff;--color-text:#141413;--color-muted:#76756f;--color-line:rgba(20,20,19,.1);--color-primary:#0a84ff;--color-danger:#ff375f;--color-warning:#ffb340;--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--color-bg:#17171a;--color-surface:#2c2c30;--color-text:#f5f5f4;--color-muted:#8e8d88;--color-line:rgba(255,255,255,.1)}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--color-bg);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paused *{animation-play-state:paused!important}
+.stage-fit{position:absolute;left:50%;top:50%;width:max-content;display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--fit,1))}
+#ghost{position:fixed;left:0;top:0;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(0,0,0,.12),0 2px 8px rgba(0,0,0,.25);opacity:0;transition:opacity .3s;pointer-events:none;z-index:9}
+</style>
+<style data-comp>
+/* 弹弦：改写自 UI Moments（MIT，© 2026 guanmo-ai，https://github.com/guanmo-ai/ui-moments）的 gallery/originals/gestures.html（#elastic-string）与 interaction.mjs：保留 220×120 画布、两端 (14,60)/(206,60)、Q 控制点 40–180 横向跟手、半程纵向 ±24 橡皮筋（14）、0.23 倍甩速阻尼弹簧，抓弦时弦染主色，补弦钉外圈。
+   读 --color-text / --color-primary */
+.c-um-elastic-string{position:relative;width:220px;height:120px;cursor:grab;touch-action:none;font-family:var(--font-sans,system-ui);-webkit-tap-highlight-color:transparent}
+.c-um-elastic-string:focus-visible{outline:2px solid var(--color-primary,#0a84ff);outline-offset:2px;border-radius:12px}
+.c-um-elastic-string[data-drag]{cursor:grabbing}
+.c-um-elastic-string svg{display:block;width:100%;height:100%;overflow:visible;transition:scale 45ms cubic-bezier(.2,.8,.2,1)}
+.c-um-elastic-string[data-drag] svg{scale:.96}
+.c-um-elastic-string .es-line{fill:none;stroke:var(--color-text,#141413);stroke-width:2.4;stroke-linecap:round;transition:stroke .25s}
+.c-um-elastic-string[data-drag] .es-line{stroke:var(--color-primary,#0a84ff)}
+.c-um-elastic-string .es-peg{fill:var(--color-text,#141413)}
+.c-um-elastic-string .es-ring{fill:none;stroke:color-mix(in srgb,var(--color-text,#141413) 18%,transparent);stroke-width:1}
+@media (prefers-reduced-motion:reduce){.c-um-elastic-string svg,.c-um-elastic-string .es-line{transition-duration:0s!important}}
+</style>
+</head>
+<body>
+<div class="stage-fit">
+<div class="c-um-elastic-string" data-comp="um-elastic-string" tabindex="0" role="img" aria-label="弹弦：拖动琴弦再松手，或按空格拨一下">
+  <svg viewBox="0 0 220 120" aria-hidden="true"><circle class="es-ring" cx="14" cy="60" r="9"/><circle class="es-ring" cx="206" cy="60" r="9"/><path class="es-line" d="M14 60 Q110 60 206 60"/><circle class="es-peg" cx="14" cy="60" r="5"/><circle class="es-peg" cx="206" cy="60" r="5"/></svg>
+</div>
+</div>
+<div id="ghost"></div>
+<script data-comp>
+/* 弹弦逻辑：按住任意处抓弦，Q 控制点横向跟手（40–180）、纵向半程 ±24 橡皮筋；松手带 0.23 倍甩速阻尼回直；空格 / 回车拨中点 */
+(() => {
+  const rm = matchMedia('(prefers-reduced-motion: reduce)')
+  const ok = () => !rm.matches && !document.documentElement.classList.contains('paused')
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
+  const rubber = (v, a, b, lim = 28) => { const e = clamp(v, a, b), ex = (v - e) * .35; return e + ex / (1 + Math.abs(ex) / lim) }
+  // 原版 interaction.mjs 的阻尼弹簧：exp(-15t)·(cos 13t, sin 13t)，最长 480ms，中途打断保留当前位置
+  const spring = (v, paint) => {
+    let raf = 0
+    const stop = () => { cancelAnimationFrame(raf); raf = 0 }
+    const set = (n) => { stop(); v = n; paint(v) }
+    const to = (tg, vel = []) => {
+      stop(); if (!ok()) return set(tg)
+      const from = v; let t0 = 0
+      const tick = (now) => {
+        t0 = t0 || now; const t = (now - t0) / 1000
+        if (!ok() || t >= .48) return set(tg)
+        const d = Math.exp(-15 * t), c = Math.cos(13 * t), s = Math.sin(13 * t)
+        v = tg.map((e, i) => { const k = from[i] - e; return e + d * (k * c + (clamp(vel[i] || 0, -1100, 1100) + 15 * k) / 13 * s) })
+        paint(v); raf = requestAnimationFrame(tick)
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    return { get value () { return v }, set, to, stop }
+  }
+  // 拖拽：按住捕获指针，记最近 100ms 的轨迹算松手速度（松手前停顿越久速度越小）
+  const drag = (h, o) => {
+    let id = null, s = []
+    h.addEventListener('pointerdown', (e) => {
+      if (id !== null || e.button !== 0 || !e.isPrimary) return
+      id = e.pointerId; s = [{ x: e.clientX, y: e.clientY, t: e.timeStamp }]
+      h.dataset.drag = ''; h.setPointerCapture(id); o.start(e)
+    })
+    h.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== id) return
+      const p = { x: e.clientX, y: e.clientY, t: e.timeStamp }; s.push(p)
+      while (s.length > 2 && p.t - s[1].t >= 100) s.shift()
+      if (o.move) o.move(e)
+    })
+    const fin = (e) => {
+      if (e.pointerId !== id) return
+      id = null; delete h.dataset.drag
+      const a = s[0], b = s.at(-1), up = e.type === 'pointerup', w = up ? Math.max(0, 1 - (e.timeStamp - b.t) / 100) : 0, sec = Math.max(.008, (b.t - a.t) / 1000)
+      if (o.end) o.end(e, { released: up, vx: (b.x - a.x) * w / sec, vy: (b.y - a.y) * w / sec })
+    }
+    ;['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => h.addEventListener(t, fin))
+  }
+  document.querySelectorAll('.c-um-elastic-string').forEach((el) => {
+    const svg = el.querySelector('svg'), line = el.querySelector('.es-line')
+    let x = 110, org = 0, u = 1
+    const pos = spring([0], ([y]) => line.setAttribute('d', `M14 60 Q${x.toFixed(1)} ${(60 + y * 2).toFixed(1)} 206 60`))
+    const toSvg = (e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse())
+    drag(el, {
+      start (e) { pos.stop(); org = toSvg(e).y / 2 - pos.value[0]; u = 1 / Math.abs(svg.getScreenCTM().d) },
+      move (e) { const p = toSvg(e); x = clamp(p.x, 40, 180); pos.set([rubber(p.y / 2 - org, -24, 24, 14)]) },
+      end (e, { vy }) { pos.to([0], [vy * u * .23]) },
+    })
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== ' ' && e.key !== 'Enter') return
+      e.preventDefault(); x = 110; pos.set([ok() ? 20 : 0]); pos.to([0])
+    })
+    el.esSet = (nx, y) => { x = nx; pos.set([y]) }
+    el.esLet = (v = 0) => pos.to([0], [v])
+  })
+})()
+</script>
+<script data-stage>
+/* 演示舞台：每个组件都一样，只改 DEMO 那一段。组件按 340×212 设计，卡片小了整体等比缩小。 */
+(() => {
+  const q = new URLSearchParams(location.search); const root = document.documentElement
+  root.dataset.theme = (q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const el = document.querySelector('.stage-fit > [data-comp]')
+  // 桌面版里框常常先报 0 宽高、之后变大却不触发 resize：读到 0 不能记下来（会一直缩没），框变化和外层发消息时再算
+  const fit = () => { if (innerWidth > 0 && innerHeight > 0) root.style.setProperty('--fit', Math.min(1, innerWidth / 340, innerHeight / 212).toFixed(3)) }
+  fit(); addEventListener('resize', fit); addEventListener('load', fit); addEventListener('message', fit)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(root)
+  let playing = !q.has('still'); let hovering = false; let timers = []
+  const later = (fn, ms) => timers.push(setTimeout(() => { if (playing && !hovering) fn() }, ms)) // 演示用的定时器：用户一来就全部作废
+  const stop = () => { timers.forEach(clearTimeout); timers = []; DEMO.stop() }
+  const go = (ms) => { stop(); if (playing && !hovering && !reduced) later(() => DEMO.loop(later), ms) }
+  // ===== 只改这一段 =====
+  const ghost = document.getElementById('ghost'); let raf = 0
+  const hand = (x, y, on) => { const r = el.getBoundingClientRect(), k = r.width / 220; ghost.style.transform = `translate(${r.left + (55 + x / 2) * k}px,${r.top + (60 + y) * k}px)`; ghost.style.opacity = on ? '1' : '0' }
+  const pluck = (later, x, ty) => { // 隐形手指勾住弦拉开，松手时往回一甩
+    let t0 = 0
+    el.dataset.drag = ''
+    const f = (t) => {
+      t0 = t0 || t
+      const k = Math.min(1, (t - t0) / 520), e = k * k * (3 - 2 * k)
+      el.esSet(x, ty * e); hand(x, ty * e, true)
+      if (k < 1) raf = requestAnimationFrame(f)
+      else later(() => { delete el.dataset.drag; el.esLet(-ty * 25); hand(x, ty, false) }, 140)
+    }
+    raf = requestAnimationFrame(f)
+  }
+  const DEMO = {
+    settle () { cancelAnimationFrame(raf); delete el.dataset.drag; el.esSet(124, reduced ? 0 : 14) }, // 落定：弦被拉成一道弧
+    loop (later) {
+      later(() => pluck(later, 128, 20), 500)
+      later(() => pluck(later, 86, -16), 2100)
+      later(() => DEMO.loop(later), 3700)
+    },
+    stop () { cancelAnimationFrame(raf); delete el.dataset.drag; ghost.style.opacity = '0'; el.esLet() },
+  }
+  // =====================
+  document.body.addEventListener('pointerenter', () => { hovering = true; stop() })
+  document.body.addEventListener('pointerleave', () => { hovering = false; go(1400) })
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || typeof d !== 'object') return
+    if (d.theme === 'light' || d.theme === 'dark') root.dataset.theme = d.theme
+    if (typeof d.ddpPlay === 'boolean') { playing = d.ddpPlay; root.classList.toggle('paused', !playing); if (playing) go(400); else stop() }
+  })
+  try { parent.postMessage({ ddpMotionReady: 1 }, '*') } catch (e) { /* 单独打开时没有外层 */ }
+  if (reduced || q.has('still')) DEMO.settle(); else go(600)
+})()
+</script>
+</body>
+</html>

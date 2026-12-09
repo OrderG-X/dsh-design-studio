@@ -2703,8 +2703,32 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     const qp = T.QuickPeek({ t, list, id: 'books', onGo: (id) => calls.push('go:' + id), onClose: () => calls.push('close'), onUseTpl: (e) => calls.push('use:' + e.id), onPutMarket: () => {}, onSay: () => {} })
     const box = qp.children[0]
     const nav2 = box.children[0], detail = box.children[1]
+    const navBtns = (n) => { const out = []; findEl(n, (el) => { if (el.type === 'button') out.push(el); return false }); return out }
+    const byCls = (n, c) => navBtns(n).find((b) => String(b.props.className || '').split(' ').includes(c))
     check('浮层：对话框、第 2 / 3 套、上一套 / 下一套都能点，详情复用 MarketDetail', box.props.role === 'dialog' && box.props['aria-modal'] === true && text(findEl(nav2, (el) => el.props?.className === 'of')) === '第 2 / 3 套' &&
-      nav2.children.flat().filter((el) => el.type === 'button').every((b) => !b.props.disabled) && detail.type === T.MarketDetail && detail.props.key === 'books' && !!detail.props.peek)
+      !byCls(nav2, 'qprev').props.disabled && !byCls(nav2, 'qnext').props.disabled && detail.type === T.MarketDetail && detail.props.key === 'books' && !!detail.props.peek)
+    {
+      // 吸顶导航条：最左「← 返回」（带边框的实体胶囊）、最右「×」，都关浮层；顺序：返回 → 上一套 · 第几套 · 下一套 → 键位 → ×
+      const kids = nav2.children.flat().filter(Boolean)
+      const back = byCls(nav2, 'qback'), x = byCls(nav2, 'qx')
+      const closes = []
+      const qpC = T.QuickPeek({ t, list, id: 'books', onGo: () => {}, onClose: () => closes.push('close'), onUseTpl: () => {}, onPutMarket: () => {}, onSay: () => {} })
+      const navC = qpC.children[0].children[0]
+      byCls(navC, 'qback').props.onClick(); byCls(navC, 'qx').props.onClick()
+      check('快速预览吸顶导航条：左边「← 返回」、右边「×」都调 onClose，带 Esc 提示与可读名字', closes.join() === 'close,close' &&
+        kids[0] === back && kids[kids.length - 1] === x && text(back) === '返回' && back.props['aria-keyshortcuts'] === 'Escape' && x.props['aria-label'] === t('closeT') && x.props['aria-keyshortcuts'] === 'Escape' &&
+        kids[1].props.className === 'qstep' && !!findEl(kids[1], (el) => el.props?.className === 'of'), closes.join())
+      check('快速预览里详情头不再放第二个返回（只有浮层导航条那一个）', (() => {
+        const head = T.MarketDetail({ ...detail.props, favorite: { saved: null, add: {}, onSay: () => {} } })
+        const hd = findRaw(head, (el) => el.type === T.AssetHeader)
+        const tree = T.AssetHeader(hd.props)
+        return hd.props.onBack == null && !navBtns(tree).some((b) => /asset-back/.test(b.props.className || '')) && tree.props.className.includes('inpeek')
+      })())
+      const S2 = T.STYLE
+      check('快速预览样式：导航条吸顶（sticky + 毛玻璃），对话框最宽 1080、不超过面板高，详情自己滚', /\.ddp \.ddp-qbox \.qnav\{position:sticky;top:0;z-index:6;[^}]*backdrop-filter:blur\(16px\)/.test(S2) &&
+        /\.ddp \.ddp-qbox\{display:flex;flex-direction:column;width:min\(100%,1080px\);max-height:100%/.test(S2) && /\.ddp \.ddp-qbox>\.ddp-mkd\{[^}]*overflow:auto/.test(S2) &&
+        /\.ddp \.ddp-qbox \.qnav \.dd-bt\.qback\{[^}]*box-shadow:inset 0 0 0 1px var\(--dd-line2\)/.test(S2))
+    }
     const ev = (key, target = { closest: () => null }, extra = {}) => ({ key, target, ...extra, defaultPrevented: false, preventDefault() { this.dp = true; this.defaultPrevented = true }, stopPropagation() { this.sp = true } })
     detail.props.peek.current = { n: 3, step: (d) => calls.push('step:' + d), use: () => calls.push('use') }
     const keys = ['j', 'k', 'ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Enter'].map((k) => { const e = ev(k); box.props.onKeyDown(e); return e })
@@ -2724,8 +2748,9 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     const qpFail = T.QuickPeek({ t, list, id: 'books', onGo: () => {}, onClose: () => failCalls.push('close'), onUseTpl: async () => { failCalls.push('use'); return false }, onPutMarket: () => {}, onSay: () => {} })
     await qpFail.children[0].children[1].props.onUseTpl(list[1], '/bad')
     check('浮层里点「用这个开始」失败（如路径非法）：留在浮层里不关', failCalls.join() === 'use', failCalls.join())
-    const first = T.QuickPeek({ t, list, id: 'cafe', onGo: () => {}, onClose: () => {} }).children[0].children[0].children.flat().filter((el) => el.type === 'button')
-    check('第一套：上一套灰掉，下一套能点', first[0].props.disabled === true && first[1].props.disabled === false)
+    const firstNav = T.QuickPeek({ t, list, id: 'cafe', onGo: () => {}, onClose: () => {} }).children[0].children[0]
+    check('第一套：上一套灰掉，下一套能点（返回、× 一直能点）', byCls(firstNav, 'qprev').props.disabled === true && byCls(firstNav, 'qnext').props.disabled === false &&
+      !byCls(firstNav, 'qback').props.disabled && !byCls(firstNav, 'qx').props.disabled)
     check('不在列表里的那套：不渲染浮层', T.QuickPeek({ t, list, id: 'gone', onGo: () => {}, onClose: () => {} }) === null)
   }
   {
@@ -3318,6 +3343,164 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
       JSON.stringify({ mkErr, heldAfterFail, clearedAfterRetry, heldLen: heldList.length, retryInserted }))
   } finally {
     globalThis.fetch = origFetch
+  }
+}
+
+// ── 旗舰升级：去 AI 味外壳、模板预览返回 / 全屏、真机舞台、演示屏内转场、iPhone 16 / 17 画幅 ──
+{
+  const T = mod._test, t = T.makeT({}), S = T.STYLE
+  const pick = (sel) => { const i = S.indexOf(sel); return i < 0 ? '' : S.slice(i, S.indexOf('}', i) + 1) }
+  const kids = (el) => { const out = []; const walk = (x) => { if (!x || typeof x !== 'object') return; if (Array.isArray(x)) return x.forEach(walk); out.push(x); walk(x.props?.children); (x.children || []).forEach(walk) }; walk(el); return out }
+  // 1. 去 AI 味：外壳不再有蓝紫硬编码渐变、霓虹外发光、四色彩虹分段、四角星
+  check('去 AI 味：外壳样式里没有蓝紫硬编码渐变和紫色光晕', !/#2f5fe8|#7c3aed|#4f46e5|#a21caf|#0f766e|#c2410c/i.test(S) && !/linear-gradient\(135deg,#2f5fe8/.test(S))
+  check('去 AI 味：Logo、主按钮、对比拖柄不再发青色霓虹光', !/0 0 26px color-mix\(in srgb,var\(--dd-c2\)/.test(S) && !/0 0 24px color-mix\(in srgb,var\(--dd-c2\)/.test(S) &&
+    !/0 6px 22px color-mix\(in srgb,var\(--dd-c2\)/.test(S) && !/ddp-knob[^{]*\{[^}]*var\(--dd-c2\)/.test(S) && !/ddp-knob::before\{[^}]*linear-gradient/.test(S) &&
+    /\.ddp \.dd-bar \.ddp-btn\.pri\{[^}]*box-shadow:var\(--dd-sh1\)/.test(S) && /\.ddp \.dd-logo:hover\{background:var\(--dd-f2\)\}/.test(S) && /\.ddp \.dd-logo\.on\{background:var\(--dd-f2\);box-shadow:inset 0 0 0 1px var\(--dd-line2\)\}/.test(S))
+  check('去 AI 味：通用主按钮、拖动条圆头和按住光圈、底栏工具高亮都不再带青色外发光', /\.ddp \.dd-bt\.pri\{[^}]*box-shadow:var\(--dd-sh1\)\}/.test(S) &&
+    !/box-shadow:[^;}]*color-mix\(in srgb,var\(--dd-c[12]\) \d+%,transparent\)/.test(S) && !/dd-slw>i\{[^}]*var\(--dd-c2\)/.test(S))
+  check('去 AI 味：滑块进度、进度条、首页标题强调都是纯色，不再渐变裁切字', !/linear-gradient\(90deg,var\(--dd-c1\),var\(--dd-c2\)\)/.test(S) && /\.ddp \.dd-prog>i\{[^}]*background:var\(--dd-t1\)/.test(S) &&
+    /\.ddp \.ddp-hero h1 em\{font-style:normal;color:var\(--dd-t1\)/.test(S) && !/ddp-hero h1 em\{[^}]*background-clip:text/.test(S))
+  check('顶栏一级页签：亮色浮起白滑块 + 细描边，暗色 --dd-s3 + 顶部内高光，选中字用正文色', /\.ddp \.dd-nav::before\{[^}]*background:var\(--dd-s1\);box-shadow:0 1px 2px rgba\(20,20,19,\.08\),inset 0 0 0 \.5px var\(--dd-line2\)/.test(S) &&
+    /body\[data-ds-dark-theme\] \.ddp \.dd-nav::before\{background:var\(--dd-s3\);box-shadow:inset 0 1px 0 rgba\(255,255,255,\.08\),0 1px 3px rgba\(0,0,0,\.38\)\}/.test(S) &&
+    /\.ddp \.dd-nav \.dd-navt\.on\{color:var\(--dd-t1\)/.test(S) && /\.ddp \.dd-nav \.dd-navt\.on:focus-visible\{outline-color:var\(--dd-t1\)\}/.test(S) && !/\.dd-navt\.on\{color:#fff/.test(S))
+  check('素材库分段：零彩虹零光晕，滑块和顶栏同源（白 / --dd-s3），图标跟字同色，组件不用四角星', !/--seg-c|--tab-c/.test(S + src) &&
+    !pick('.ddp .ddp-mkbar .dd-seg.ddp-assetseg.ddp-assetseg::before').includes('0 8px 18px') && /\.ddp-assetseg\.ddp-assetseg::before\{background:var\(--dd-s1\)/.test(S) &&
+    Object.values(T.ASSET_LOOK).every((x) => x.length === 1 && !/^#/.test(x[0])) && T.ASSET_LOOK.components[0] !== 'sparkle' && T.ASSET_LOOK.components[0] === 'states')
+  {
+    const mark = T.BrandMark()
+    const parts = kids(mark)
+    check('顶栏 Logo：单色精工 SVG 徽标（实心圆角底 + 取景四角 + 中心画框），不再是紫蓝四角星图；类名和回首页不变', mark.type === 'svg' && mark.props.className === 'dd-mark' &&
+      parts.some((x) => x.type === 'rect' && x.props.className === 'bd') && parts.some((x) => x.type === 'path' && x.props.className === 'in') && !src.includes("art('brand-mark'") &&
+      /className: 'dd-logo'[^\n]*onClick: \(\) => navTo\(''\) \}, h\(BrandMark\)\)/.test(src) && /\.ddp \.dd-mark \.bd\{fill:currentColor\}/.test(S))
+  }
+  // 2. 全页详情吸顶头 + 实体返回胶囊；试用态顶栏常驻「返回原设计」「保留」
+  {
+    const backs = []
+    const head = T.AssetHeader({ t, name: 'A', onBack: () => backs.push(1), favorite: {} })
+    const back = head.children.flat().find((x) => x && x.type === 'button')
+    back.props.onClick()
+    check('全页详情头：「← 返回」是带边框的实体胶囊（34 高），头部吸顶毛玻璃 + 底线', backs.length === 1 && back.props.className.includes('asset-back') && !back.props.className.includes('ghost') &&
+      /\.ddp \.ddp-assethead:not\(\.inpeek\)\{position:sticky;top:0;z-index:5;[^}]*backdrop-filter:var\(--dd-blur\);box-shadow:inset 0 -1px 0 var\(--dd-line\)\}/.test(S) &&
+      /\.ddp \.ddp-assethead \.dd-bt\.asset-back\{flex:none;height:34px;padding:0 12px 0 9px;gap:5px;border-radius:10px;background:var\(--dd-s1\);box-shadow:inset 0 0 0 1px var\(--dd-line2\),var\(--dd-sh1\);color:var\(--dd-t1\)/.test(S) &&
+      /\.ddp \.ddp-assethead \.dd-bt\.asset-back:hover\{background:var\(--dd-f2\)\}/.test(S))
+    const acts = []
+    const bar = T.TrialBar({ t, prev: '/Users/me/old', onBack: () => acts.push('back'), onKeep: () => acts.push('keep') })
+    const btns = bar.children.flat().filter(Boolean)
+    btns.forEach((b) => b.props.onClick())
+    const noPrev = T.TrialBar({ t, prev: '', onBack: () => {}, onKeep: () => {} }).children.flat().filter(Boolean)
+    check('试用态顶栏：「返回原设计」+「保留」常驻（带说明），没有原设计时只剩「保留」', acts.join() === 'back,keep' && btns.length === 2 && text(btns[0]).includes('返回原设计') && text(btns[1]).includes('保留') &&
+      btns.every((b) => b.props['data-tip'] && b.props['aria-label']) && noPrev.length === 1 && noPrev[0].props.className.includes('dd-trkeep'))
+    check('试用态接线：进试用记住原设计（连着试也记最早那个，不等轮询回写 st.trial），保留 / 换到正式设计就清掉；只在画布视图、st.trial 时挂在项目页签右边',
+      src.includes("if (d.trial) setTrialPrev((p) => (p && p.previous ? { ...p, dir: d.dir, seen: false } : previous ? { previous, dir: d.dir, seen: false } : null))") &&
+      src.includes("if (st?.trial) { if (!trialPrev.seen) setTrialPrev({ ...trialPrev, seen: true }) } else if (st && trialPrev.seen) setTrialPrev(null)") &&
+      /!addr && url && onCanvasView && st\?\.trial \? h\(TrialBar, \{ key: 'trial'/.test(src) && src.indexOf("h(TrialBar, { key: 'trial'") > src.indexOf("key: 'proj', t, history") &&
+      src.indexOf("h(TrialBar, { key: 'trial'") < src.indexOf("h(NavTabs, { key: 'nav', t, tab: lib") && /@container \(max-width:1100px\)\{\.ddp \.dd-bar \.dd-trialbar \.dd-trback \.lb\{display:none\}/.test(S) &&
+      /@container \(max-width:980px\)\{\.ddp \.dd-top\.has-proj:has\(\.dd-trialbar\) \.dd-navt \.lb\{display:none\}/.test(S) &&
+      /\.ddp \.dd-bar \.dd-trialbar \.dd-trkeep\{[^}]*color:color-mix\(in srgb,var\(--dd-ok\) 70%,#000\)/.test(S) &&
+      T.ZH.trialBackTip && T.EN.trialBackTip && T.ZH.trialKeepTip && T.EN.trialKeepTip)
+  }
+  // 3. 真机舞台：按模板真实画幅缩放、App 套 iPhone 外框（灵动岛 + Home 条），不裁不滚
+  {
+    check('模板画幅：先认 size（393x852 / 1440×900），没写或写坏按类型默认', JSON.stringify(T.tplSize({ kind: 'app', size: '393x852' })) === '[393,852]' &&
+      JSON.stringify(T.tplSize({ kind: 'desktop', size: '1440×900' })) === '[1440,900]' && JSON.stringify(T.tplSize({ kind: 'app' })) === '[390,844]' &&
+      JSON.stringify(T.tplSize({ kind: 'miniprogram', size: 'huge' })) === '[375,812]' && JSON.stringify(T.tplSize({ kind: 'nope' })) === '[1280,800]' && JSON.stringify(T.tplSize({ kind: 'web', size: '20x20' })) === '[1280,800]')
+    const phone = T.deviceBox('app', [393, 852]), desk = T.deviceBox('desktop', [1280, 800])
+    const sPhone = T.fitScale([1000, 600], phone), sDesk = T.fitScale([1000, 600], desk)
+    check('舞台缩放：整台设备（含外框）长宽都装进去、不放大；全屏可放大到上限；量不到按 1', phone.join() === '415,874' && Math.abs(sPhone - 600 / 874) < 1e-9 && phone[1] * sPhone <= 600 && phone[0] * sPhone <= 1000 &&
+      Math.abs(sDesk - 600 / 800) < 1e-9 && desk[0] * sDesk <= 1000 && T.fitScale([4000, 4000], phone) === 1 && T.fitScale([4000, 4000], phone, 2) === 2 && T.fitScale(null, phone) === 1)
+    const layer = { type: 'div', props: { key: 's:a.jpg', className: 'ddp-stscr cur' }, children: [] }
+    const st = T.FitStage({ t, kind: 'app', size: [393, 852], label: 'Now', full: false, onFull: () => {}, layers: [null, layer] })
+    const dev = kids(st).find((x) => x.type === T.Device)
+    const devTree = T.Device({ ...dev.props, children: dev.children })
+    const vp = devTree.children.find((x) => x?.props?.className === 'ddp-vp')
+    const isl = devTree.children.find((x) => x?.props?.className === 'ddp-island'), ind = devTree.children.find((x) => x?.props?.className === 'ddp-homeind')
+    const full = kids(st).find((x) => x.type === 'button' && /stfull/.test(x.props.className || ''))
+    check('App 模板舞台：真实 393×852 套 iPhone 外框（灵动岛 + 底部 Home 条），屏幕层在设备视口里，右上角有「全屏看」', st.props.className.includes('stage fit k-app') &&
+      dev.props.kind === 'app' && dev.props.w === 393 && dev.props.h === 852 && vp.props.style.width === 393 && vp.props.style.height === 852 && [vp.children].flat(3).includes(layer) &&
+      isl.props.style.display === 'block' && ind.props.style.display === 'block' && ind.props.style.bottom === 19 && full.props['aria-expanded'] === false && full.props['aria-label'] === '全屏看')
+    const se = T.Device({ kind: 'app', w: 375, h: 667 })
+    check('SE 矮屏：外框照旧，灵动岛和 Home 条都不画', se.children.find((x) => x?.props?.className === 'ddp-island').props.style.display === 'none' && se.children.find((x) => x?.props?.className === 'ddp-homeind').props.style.display === 'none')
+    const fullOn = T.FitStage({ t, kind: 'desktop', size: [1440, 900], label: '', full: true, onFull: () => {}, layers: [layer] })
+    check('全屏看：铺满面板（fixed），按钮变「退出全屏」带 Esc；顶栏与回顶部按钮让开，侧栏拖宽用 ResizeObserver 同步重定位', fullOn.props.className.includes(' full') && kids(fullOn).find((x) => x.type === 'button').props['aria-label'] === '退出全屏' &&
+      /\.ddp \.ddp-mkd \.stage\.fit\.fit\.full\{position:fixed;inset:0;z-index:60/.test(S) && /\.ddp:has\(\.ddp-mkd \.stage\.fit\.full\) :is\(\.ddp-top,\.ddp-floatchat,\.ddp-qbox>\.qnav,\.ddp-totop\)\{visibility:hidden\}/.test(S) &&
+      /new ResizeObserver\(place\)/.test(T.FitStage.toString()) &&
+      /if \(isEsc\(ev\)\) \{ ev\.preventDefault\(\); ev\.stopPropagation\(\); setFull\(false\) \}/.test(src))
+    { const src = T.FitStage.toString()
+      check('快速预览舞台按浮层可见区收高、让开底下对话条与切屏条，不重复减 scrollTop；全屏时不插手', /closest\('\.ddp-qbox>\.ddp-mkd'\)/.test(src) && /\.ddp-floatchat/.test(src) && /!full && el/.test(src) &&
+        !/bottom - r\.top - sc\.scrollTop/.test(src) && /bottom - r\.top/.test(src) && /if \(fc\) ro\.observe\(fc\)/.test(src) &&
+        /Math\.max\(300, want\)/.test(src) && /new ResizeObserver\(fit\)/.test(src) && /el\.style\.height = '' *\}/.test(src)) }
+    check('舞台样式：不写死 390 宽 / 50vh 高、不出滚动条（overflow:hidden），设备居中按 scale 缩、不被详情列挤矮（flex:none）；Home 条 134×5 圆角、点不到', /\.ddp \.ddp-mkd \.stage\.fit\.fit\{position:relative;display:block;flex:none;height:clamp\(340px,60vh,720px\);[^}]*overflow:hidden/.test(S) &&
+      /\.ddp \.ddp-qbox \.ddp-mkd \.stage\.fit\.fit\{height:clamp\(320px,62vh,680px\)/.test(S) && /\.ddp-homeind\{position:absolute;left:50%;width:134px;height:5px;margin-left:-67px;border-radius:999px;[^}]*pointer-events:none\}/.test(S) &&
+      /\.ddp \.ddp-mkd \.stage\.fit\.fit \.ddp-stscr>iframe\.live\{display:block;width:100%;height:100%/.test(S) && /\.ddp-island::after\{/.test(S))
+    const e = { id: 'x', type: 'template', kind: 'app', size: '393x852', screens: [{ title: 'a' }, { title: 'b' }] }
+    const md = T.MarketDetail({ t, e, favorite: { saved: null, add: {}, onSay: () => {} }, onBack: () => {}, onUseTpl: () => {}, onPutMarket: () => {}, onSay: () => {} })
+    check('详情还没拿到截图：不硬画空手机，先显示准备中', !kids(md).some((x) => x.type === T.FitStage) && text(md).includes(t('mkStaging')))
+    const ph = T.SingleThumb({ kind: 'app', src: '/a.webp' }), web = T.SingleThumb({ kind: 'web', src: '/a.webp' })
+    const stack = T.PaperStack({ kind: 'miniprogram', srcs: ['/a.jpg', '/b.jpg'] })
+    check('模板卡封面：App / 小程序套手机细框 + 迷你灵动岛（单屏带 container-type:size，裂图回退不留黑框），网页不套', ph.props.className === 'ddp-singlethumb phone' && ph.children[0].props.className === 'ddp-phthumb' && web.props.className === 'ddp-singlethumb' &&
+      stack.props.className === 'ddp-paperstack phone' && /\.ddp \.ddp-paperstack\.phone>\.front::after,\.ddp \.ddp-phthumb::after\{/.test(S) &&
+      /\.ddp \.ddp-singlethumb\.phone\{[^}]*container-type:size/.test(S) && /\.ddp \.ddp-paperstack\.phone img:not\(\.dd-art\)\{/.test(S) &&
+      /PHONE_KIND\[kind\] && !frontDead \? ' phone' : ''/.test(T.PaperStack.toString()))
+    check('交叉审查 P0 回归：素材库选中分段焦点圈不用白框、全屏焦点陷阱跳过 hidden 元素并拦截后台上下键、详情按 key 独立记 loaded',
+      !/\.ddp-assetseg>button\.on:focus-visible\{outline-color:#fff\}/.test(S) &&
+      /\.ddp-assetseg>button\.on:focus-visible\{outline-color:var\(--dd-t1\)\}/.test(S) &&
+      /getComputedStyle\(x\)\.visibility !== 'hidden'/.test(T.QuickPeek.toString()) &&
+      /if \(fullStage\) return/.test(T.QuickPeek.toString()) &&
+      /const markLoaded = \(key\) => setLoaded/.test(T.MarketDetail.toString()) &&
+      /const done = isCur \? \(\) => markLoaded\(key\) : undefined/.test(T.MarketDetail.toString()))
+  }
+  // 4. 演示：静止外壳 + 屏内转场；底栏 / 页签切换走溶入
+  {
+    let d = { stack: [{ key: 'a.html', state: '' }], layers: [{ id: 1, key: 'a.html', state: '', dir: 0, shown: true }] }
+    const seq = { current: 1 }
+    const nav = T.makeDemoNav({ setDemo: (f) => { d = typeof f === 'function' ? f(d) : f }, demoSeq: seq, fileTarget: true })
+    nav.demoGo('/b.html', '', false, '', true)
+    const tab1 = d.layers[1].tr === 'tab' && d.layers[1].dir === 1 && d.stack.map((x) => x.key).join() === 'a.html,b.html'
+    nav.demoShown(2)
+    nav.demoGo('/c.html', '', false, '')
+    const push = !d.layers[d.layers.length - 1].tr && d.layers[d.layers.length - 1].dir === 1
+    nav.demoGo('', '', true, '', true)
+    const pop = !d.layers[d.layers.length - 1].tr && d.layers[d.layers.length - 1].dir === -1
+    nav.demoGo('/b.html', '', false, '', true)
+    const same = d.layers[d.layers.length - 1].key === 'b.html'
+    check('makeDemoNav：第 5 个参数 tab 记 tr:"tab"（底栏切页签），不给就是普通推屏，返回不算页签', tab1 && push && pop && same, JSON.stringify(d))
+    const top = { id: 2, dir: 1, shown: false }, under = { id: 1, dir: 0, shown: true }
+    const cls = (l, tp) => T.demoLayerClass(l, tp)
+    check('演示层样式：顶层没载好 wait、底层等顶层载好才 out；前进 f、返回 b（含曾返回的底层再前进仍按新方向 f）、页签 t，第一屏直接显示',
+      cls(top, top) === 'lay top wait f' && cls(under, top) === 'lay under f' && cls(under, { ...top, shown: true }) === 'lay under out f' &&
+      cls({ id: 1, dir: -1, shown: true }, { id: 2, dir: 1, shown: false }) === 'lay under f' &&
+      cls({ id: 1, dir: -1, shown: true }, { id: 2, dir: 1, shown: true }) === 'lay under out f' &&
+      cls({ id: 3, dir: -1, shown: false }, { id: 3, dir: -1, shown: false }) === 'lay top wait b' && cls(under, { id: 3, dir: -1, shown: true }) === 'lay under out b' &&
+      cls({ id: 4, dir: 1, tr: 'tab', shown: false }, { id: 4, dir: 1, tr: 'tab', shown: false }) === 'lay top wait t' && cls({ id: 1, dir: 0, shown: true }, { id: 1, dir: 0, shown: true }) === 'lay top f')
+    const demoAt = src.indexOf('      if (demo) {\n        const aside = rightOn')
+    const demoSrc = src.slice(demoAt, src.indexOf('      } else if (inStAll) {', demoAt))
+    check('演示：只渲染一台静止的设备外壳，各层屏放进它的视口（.ddp-demo-stage），不再每层各包一台设备', (demoSrc.match(/h\(Device,/g) || []).length === 1 &&
+      demoSrc.indexOf("h('div', { className: 'ddp-demo-stage ' + motion }, ...layers)") > demoSrc.indexOf('h(Device, {') && T.DEMO_IOS.app && T.DEMO_IOS.miniprogram && T.DEMO_IOS.tablet && !T.DEMO_IOS.web && !T.DEMO_IOS.desktop)
+    check('演示过场：iOS 推屏 380ms (.32,.72,0,1)、旧屏左移 28% 压暗 .18、返回旧屏在上层滑走、页签溶入 .986→1，减少动态效果淡出底层不遮挡',
+      /\.ddp-demo-stage\.ios \.lay\{transition:transform 380ms cubic-bezier\(\.32,\.72,0,1\)/.test(S) && /\.ddp-demo-stage\.ios \.lay\.top\.f\.wait\{transform:translate3d\(100%,0,0\)\}/.test(S) &&
+      /\.ddp-demo-stage\.ios \.lay\.under\.f\.out\{transform:translate3d\(-28%,0,0\)\}/.test(S) && /\.ddp-demo-stage\.ios \.lay\.under\.f\.out::after\{opacity:\.18\}/.test(S) &&
+      /\.ddp-demo-stage\.ios \.lay\.under\.b\{z-index:3;box-shadow:-14px 0 36px rgba\(0,0,0,\.22\)\}/.test(S) && /\.ddp-demo-stage\.ios \.lay\.under\.b\.out\{transform:translate3d\(100%,0,0\)\}/.test(S) &&
+      /\.ddp-demo-stage \.lay\.top\.t\.wait\{opacity:0;transform:scale\(\.986\)\}/.test(S) &&
+      /@media \(prefers-reduced-motion:reduce\)\{\s*\.ddp \.ddp-demo-stage \.lay\{transform:none!important[\s\S]*?\.ddp \.ddp-demo-stage \.lay\.top\.wait,\.ddp \.ddp-demo-stage \.lay\.under\.out\{opacity:0\}/.test(S) &&
+      !/\.ddp-demo \.lay\.wait\.f\{transform:translateX\(var\(--dd-x3\)\)\}/.test(S))
+    check('Screen 把页面报的 tab 透传给 onNav（第 5 个参数），拉取失败也触发 onShown 防演示冻死', src.includes("d.hash : '', d.tab === true)") && src.includes('if (!curRef.current) { setFailed(true); if (P.current.onShown) P.current.onShown() }'))
+    const pk = fs.readFileSync(new URL('../lib/picker.js', import.meta.url), 'utf8')
+    check('picker：仅显式底栏 / 页签或底部 2–6 项导航条才带 tab:true（不误伤顶部导航与页脚）；试用时挂 data-dsh-demo，按压用独立 scale .968',
+      pk.includes(`const DEMO_TAB_SEL = '[role="tablist"], [role="tab"], .tabbar, .tab-bar, .tabs, .dock, .bottom-bar, .bottom-nav, .tab-nav, .pill-bar'`) &&
+      pk.includes('function isDemoTab(el)') && pk.includes('const tab = !l.back && isDemoTab(el)') && pk.includes('...(tab ? { tab: true } : null)') &&
+      pk.includes("else if (d.type === 'demo') setDemoMode(!!d.on)") && pk.includes("root.setAttribute('data-dsh-demo', '1')") && pk.includes("root.removeAttribute('data-dsh-demo')") &&
+      pk.includes("':where(:active){scale:.968;opacity:.86}'") && pk.includes('@media (prefers-reduced-motion:reduce){') && !/:active\{[^}]*transform:/.test(pk.slice(pk.indexOf('const DEMO_TOUCH'), pk.indexOf('let demoStyle'))))
+  }
+  // 5. iPhone 16 / 17 画幅预设（默认 App 画幅不变）
+  {
+    const app = T.KIND_PRESETS.app || []
+    const has = (list, w, ht) => list.some((x) => x[0] === w && x[1] === ht)
+    const dev = T.deviceOptions('app').map(([, , wh]) => wh.join('x'))
+    check('iPhone 预设：App 画幅菜单有 iPhone 16 / 16 Pro / 16 Pro Max / 14 / SE，多设备里也能一键选；默认仍 390×844', JSON.stringify(T.KIND_SIZE.app) === '[390,844]' &&
+      has(app, 393, 852) && has(app, 402, 874) && has(app, 440, 956) && has(app, 390, 844) && has(app, 375, 667) && ['393x852', '402x874', '440x956'].every((x) => dev.includes(x)) &&
+      ['393x852', '402x874', '440x956'].every((x) => T.pageSizes('app').grid.some(([w, ht]) => w + 'x' + ht === x)) && T.pageSizes('app').pick(390, 844) === '' && T.pageSizes('app').pick(402, 874) === '402x874')
+    check('iPhone 预设名中英成对', ['szIp16', 'szIp16Pro', 'szIp16Max', 'szIp14', 'szIpSe'].every((k) => T.ZH[k] && T.EN[k]) && T.ZH.szIp16Pro === 'iPhone 16 Pro / 17' && T.EN.szIp16Max === 'iPhone 16 Pro Max' &&
+      app.every((x) => typeof x[2] === 'string' && T.ZH[x[2]]))
   }
 }
 
