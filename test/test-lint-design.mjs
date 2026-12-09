@@ -1,0 +1,168 @@
+/**
+ * 静态设计规范检查器（lib/lint-design.js）及新增机制化校验回归测试：
+ *   node --test test/test-lint-design.mjs
+ */
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { lintDesign, formatDesignLint } from '../lib/lint-design.js'
+import { mockExpr } from '../lib/mock.js'
+import { expandComponents } from '../lib/components.js'
+import { lintTweaks } from '../lib/tweaks.js'
+import { lintAnnotations } from '../lib/annotations.js'
+import { createBrowser } from '../lib/browser.js'
+import { createHub } from '../lib/serve.js'
+import { detailOf } from '../lib/look.js'
+
+function mk(t, files) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-lint-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  for (const [rel, content] of Object.entries(files)) {
+    const abs = path.join(dir, rel)
+    fs.mkdirSync(path.dirname(abs), { recursive: true })
+    fs.writeFileSync(abs, content)
+  }
+  return dir
+}
+
+test('lintDesign: clean modern app passes with 0 findings', (t) => {
+  const dir = mk(t, {
+    'tokens.css': ':root { --bg: #F2F2F7; --surface: #FFFFFF; --text: #111111; --primary: #007AFF; }\n',
+    'home.html': `<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="dsh-design" content="app"><title>首页 · 豆谱</title><link rel="stylesheet" href="tokens.css"></head><body><h1>今日手冲</h1><a href="detail.html" data-back>返回</a></body></html>`,
+  })
+  const r = lintDesign(dir, { kind: 'app' })
+  assert.deepEqual(r, [])
+  assert.equal(formatDesignLint(r), '')
+})
+
+test('lintDesign: catches external URLs, static scripts, history.back, placeholders, AI slop, emoji icons, and missing tokens', (t) => {
+  const dir = mk(t, {
+    'tokens.css': ':root { --primary: #007AFF; }\n',
+    'poster.html': `<!doctype html><html><head><title>海报</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter"></head><body><img src="https://example.com/a.jpg"><h1>Powered by AI 一站式平台</h1><p>Lorem ipsum dolor sit amet</p><button>🚀 立即体验</button><a onclick="history.back()">返回</a><script>alert(1)</script></body></html>`,
+  })
+  const r = lintDesign(dir, { kind: 'poster' })
+  const codes = new Set(r.map((x) => x.code))
+  for (const want of ['no-meta', 'ext-res', 'static-script', 'history-back', 'placeholder-copy', 'ai-slop', 'emoji-icon', 'no-tokens']) {
+    assert.ok(codes.has(want), `missing expected code ${want} in ${[...codes].join(',')}`)
+  }
+  assert.match(formatDesignLint(r), /静态规范检查/)
+})
+
+test('lintDesign: catches PII, fake tax invoice, USCC, mock localStorage, design.json drift, frame scope, embedded units, email layout, HA nested card', (t) => {
+  const docDir = mk(t, {
+    'doc.html': `<!doctype html><html><head><meta name="dsh-design" content="document"><title>单据 · 测试</title></head><body><p>增值税专用发票 统一社会信用代码 91110108MA01ABCD23 联系 13912347788</p></body></html>`,
+  })
+  const docCodes = new Set(lintDesign(docDir, { kind: 'document' }).map((x) => x.code))
+  assert.ok(docCodes.has('pii') && docCodes.has('fake-gov'))
+
+  const mockDir = mk(t, {
+    'mock.json': JSON.stringify({ count: 1 }),
+    'design.json': JSON.stringify({ screens: [{ file: 'home.html' }, { file: 'missing.html' }] }),
+    'home.html': `<!doctype html><html><head><meta name="dsh-design" content="app"><title>首页 · 原型</title></head><body><script>localStorage.setItem("a","1")</script></body></html>`,
+    'extra.html': `<!doctype html><html><head><meta name="dsh-design" content="app"><title>多余 · 原型</title></head><body><p>ok</p></body></html>`,
+  })
+  const mockCodes = new Set(lintDesign(mockDir, { kind: 'app' }).map((x) => x.code))
+  assert.ok(mockCodes.has('mock-storage') && mockCodes.has('design-screens'))
+
+  const frameDir = mk(t, {
+    'panel.html': `<!doctype html><html><head><meta name="dsh-design" content="dshplugin"><title>面板 · 插件</title><style>body { color: red } [data-slot="main"] .ok { color: blue }</style></head><body><div data-slot="main"></div></body></html>`,
+  })
+  assert.ok(lintDesign(frameDir, { kind: 'dshplugin' }).some((x) => x.code === 'frame-scope'))
+
+  const embDir = mk(t, {
+    'hmi.html': `<!doctype html><html><head><meta name="dsh-design" content="embedded 800x480"><title>主屏 · 冷水机</title><style>.box{width:50vw;font-family:"PingFang SC",sans-serif}</style></head><body><div class="box">温度监控</div></body></html>`,
+  })
+  const embCodes = new Set(lintDesign(embDir, { kind: 'embedded' }).map((x) => x.code))
+  assert.ok(embCodes.has('embedded-unit') && embCodes.has('embedded-zh-font'))
+
+  const emailDir = mk(t, {
+    'mail.html': `<!doctype html><html><head><meta name="dsh-design" content="email"><title>周报 · 邮件</title><style>.row{display:flex}</style></head><body><div class="row">Hi</div></body></html>`,
+  })
+  const emailCodes = new Set(lintDesign(emailDir, { kind: 'email' }).map((x) => x.code))
+  assert.ok(emailCodes.has('email-layout') && emailCodes.has('email-style'))
+
+  const haDir = mk(t, {
+    'ha.html': `<!doctype html><html><head><meta name="dsh-design" content="tablet"><title>全屋 · HA</title></head><body><div class="ha-card"><div class="ha-card">嵌套</div></div></body></html>`,
+  })
+  assert.ok(lintDesign(haDir, { kind: 'tablet' }).some((x) => x.code === 'ha-nested-card'))
+})
+
+test('mockExpr: explicit helpful errors for ?. and ??', () => {
+  const X = mockExpr()
+  assert.throws(() => X.lex('user?.name'), /不支持可选链/)
+  assert.throws(() => X.lex('user.name ?? "匿名"'), /不支持空值合并/)
+})
+
+test('components: rejects ../ relative src/href paths', () => {
+  const read = (f) => f === 'components/hero-pic.html' ? '<div class="hp"><img src="../assets/a.png"></div>' : null
+  const r = expandComponents('<c-hero-pic />', { read, page: 'home.html' })
+  assert.ok(r.errors.some((e) => e.code === 'rel-path'), JSON.stringify(r.errors))
+})
+
+test('lintTweaks: detects mismatched :root default and invalid <html> attr value', (t) => {
+  const dir = mk(t, {
+    'tokens.css': ':root { --density: 2; }\n',
+    'app.css': '.card { padding: calc(16px * var(--density)); }\n[data-layout="list"] .card { padding: 8px }\n',
+    'home.html': '<!doctype html><html lang="zh" data-layout="bogus"><head></head><body><div class="card">x</div></body></html>',
+    'tweaks.json': JSON.stringify({
+      tweaks: [
+        { id: 'd', label: '密度', var: '--density', min: 0.8, max: 2, value: 1 },
+        { id: 'l', label: '版式', attr: 'data-layout', options: ['grid', 'list'], value: 'grid' },
+      ],
+    }),
+  })
+  const list = lintTweaks(dir)
+  assert.ok(list.some((x) => /默认值不一致/.test(x)), JSON.stringify(list))
+  assert.ok(list.some((x) => /bogus/.test(x)), JSON.stringify(list))
+})
+
+test('lintAnnotations: detects invalid type/status, dangling related id, and fragile nth-child selector', (t) => {
+  const dir = mk(t, {
+    'home.html': '<h1>首页</h1>',
+    'annotations.json': JSON.stringify([
+      { id: 'a1', page: 'home.html', title: '规则', type: 'weird', status: 'draft', related: ['nope'], selector: 'div > div:nth-child(2)' },
+    ]),
+  })
+  const list = lintAnnotations(dir)
+  assert.ok(list.some((x) => /weird/.test(x)), JSON.stringify(list))
+  assert.ok(list.some((x) => /draft/.test(x)), JSON.stringify(list))
+  assert.ok(list.some((x) => /nope/.test(x)), JSON.stringify(list))
+  assert.ok(list.some((x) => /脆弱/.test(x)), JSON.stringify(list))
+})
+
+test('picker.js DOM checks: pagefit, margin, emlayout, emtable, viewport, fakeshell, emfx textclip, dgdepth', async (t) => {
+  const browser = createBrowser()
+  if (!browser.available()) return t.skip('no headless browser')
+  t.after(() => browser.stop())
+  const hub = createHub({ parents: () => [] })
+  t.after(() => hub.closeAll())
+  const dir = mk(t, {
+    'resume.html': '<!doctype html><html><head><meta name="dsh-design" content="resume"><style>html,body{margin:0;padding:0;font-size:14px}.tall{height:1400px}</style></head><body><p style="margin:4px">贴边简历文字</p><div class="tall"></div></body></html>',
+    'mail.html': '<!doctype html><html><head><meta name="dsh-design" content="email"><style>.row{display:flex;gap:12px}</style></head><body><div class="row"><div>A</div><div>B</div></div></body></html>',
+    'app.html': '<!doctype html><html><head><meta name="dsh-design" content="app"><style>body{margin:0}.isl{position:fixed;top:11px;left:132px;width:126px;height:34px;background:#000;border-radius:17px}</style></head><body><div class="isl"></div><main style="padding-top:70px">内容</main></body></html>',
+    'hmi.html': '<!doctype html><html><head><meta name="dsh-design" content="embedded 800x480"><style>body{margin:0;width:800px;height:480px}.t{font-size:28px;background:linear-gradient(#f00,#00f);-webkit-background-clip:text;color:transparent;box-shadow:0 4px 32px #000}</style></head><body><div class="t">状态</div></body></html>',
+  })
+  const entry = await hub.open({ kind: 'file', root: dir })
+  const run = (file, kind, w, h) => browser.withPage({ url: `${entry.origin}/${file}`, w, h }, (p) => p.eval(`window.__dshDesign.check(${JSON.stringify(kind)})`))
+
+  const rRes = await run('resume.html', 'resume', 794, 1123)
+  assert.ok(rRes.issues.some((i) => i.type === 'pagefit'), JSON.stringify(rRes.issues))
+  assert.ok(rRes.issues.some((i) => i.type === 'margin'), JSON.stringify(rRes.issues))
+
+  const rMail = await run('mail.html', 'email', 640, 960)
+  assert.ok(rMail.issues.some((i) => i.type === 'emlayout') && rMail.issues.some((i) => i.type === 'emtable'), JSON.stringify(rMail.issues))
+
+  const rApp = await run('app.html', 'app', 390, 844)
+  assert.ok(rApp.issues.some((i) => i.type === 'viewport') && rApp.issues.some((i) => i.type === 'fakeshell'), JSON.stringify(rApp.issues))
+
+  const rHmi = await run('hmi.html', 'embedded', 800, 480)
+  const fxList = rHmi.issues.filter((i) => i.type === 'emfx').flatMap((i) => i.fx || [])
+  assert.ok(fxList.includes('textclip') && fxList.includes('shadow'), JSON.stringify(rHmi.issues))
+
+  // 确认 detailOf 覆盖全部新增检查码
+  for (const code of ['pagefit', 'margin', 'emlayout', 'emtable', 'viewport', 'fakeshell', 'emweight', 'dgdepth', 'dgpos', 'imgalt']) {
+    assert.ok(detailOf({ type: code, kind: 'resume', h: 1400, vh: 1123, px: 4, min: 48, display: 'flex', n: 4, weights: '400 / 500 / 700 / 900' }).length > 0, `empty detailOf for ${code}`)
+  }
+})
