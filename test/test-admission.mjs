@@ -13,6 +13,8 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { EventEmitter } from 'node:events'
+import { studio } from '../lib/tools/shared.js'
 
 let pass = 0
 let fail = 0
@@ -107,6 +109,87 @@ let called = 0
 legacy = { requestRejection: () => { called++; return 0 }, trustedHosts: [] }
 const peerWins = await call({ peer: { id: 'peer-3', principal: { kind: 'owner' } } })
 check('有准入 Peer 时不再走老 connection 那套', okJson(peerWins) && called === 0, `${peerWins.status} called=${called}`)
+
+// ── #40 /api/browser 路由（权限、配置热生效、持久化与清空） + #41 /api/look 降级抓图回传 ──
+function callRoute(name, { method = 'GET', query = '', body = null, peer = { id: 'peer-1', principal: { kind: 'owner' } } } = {}) {
+  const fn = routes.get(name)
+  return new Promise((resolve) => {
+    const res = {
+      headersSent: false,
+      writeHead(code, h) { this.status = code; this.headers = h || {}; this.headersSent = true },
+      setHeader() {}, getHeader() {},
+      end(b) { resolve({ status: this.status, headers: this.headers, body: b ? String(b) : '' }) },
+    }
+    const req = new EventEmitter()
+    req.url = `/dsh-design-studio/api/${name}${query}`
+    req.method = method
+    req.headers = { host: '127.0.0.1:3080', 'content-type': 'application/json' }
+    req.socket = { remoteAddress: '127.0.0.1' }
+    req.destroy = () => {}
+    Promise.resolve(fn(req, res, peer)).catch((e) => resolve({ status: 0, headers: {}, body: '', error: e.message }))
+    if (body !== null) {
+      queueMicrotask(() => {
+        req.emit('data', Buffer.from(typeof body === 'string' ? body : JSON.stringify(body)))
+        req.emit('end')
+      })
+    }
+  })
+}
+
+const brGuest = await callRoute('browser', { peer: { id: 'g', principal: { kind: 'guest' } } })
+check('#40 /api/browser 拒绝非主人访客（403）', brGuest.status === 403, String(brGuest.status))
+const brGet = await callRoute('browser', { method: 'GET' })
+check('#40 /api/browser GET 返回探测结构', brGet.status === 200 && typeof JSON.parse(brGet.body).available === 'boolean', brGet.body)
+const brBad = await callRoute('browser', { method: 'POST', body: { path: '/definitely/not/a/real/chrome' } })
+check('#40 /api/browser POST 无效路径拒存（400）', brBad.status === 400 && /路径不存在/.test(brBad.body), `${brBad.status} ${brBad.body}`)
+
+const fakeBin = path.join(home, 'fake-chromium')
+fs.writeFileSync(fakeBin, '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+const brSave = await callRoute('browser', { method: 'POST', body: { path: fakeBin } })
+const brSavedData = JSON.parse(brSave.body)
+const savedSettings = JSON.parse(fs.readFileSync(path.join(home, '.dsh', 'cache', 'dsh-design-studio-settings.json'), 'utf8'))
+check('#40 /api/browser POST 合法路径立即热生效并持久化（免重启）',
+  brSave.status === 200 && brSavedData.ok === true && brSavedData.bin === fakeBin && brSavedData.source === 'custom' &&
+  studio.browser.bin() === fakeBin && savedSettings.browserPath === fakeBin,
+  `${brSave.status} ${brSave.body}`)
+
+const brReset = await callRoute('browser', { method: 'POST', body: { path: '' } })
+const brResetData = JSON.parse(brReset.body)
+check('#40 /api/browser POST 空路径恢复自动探测并清空设置',
+  brReset.status === 200 && brResetData.ok === true && brResetData.custom === '' && studio.browser.info().custom === '',
+  brReset.body)
+
+// #41 /api/look：挂起 studio.look → GET /api/state 带 lookReq → POST /api/look 拒非法字节、收合法 JPEG 并唤醒
+const lookPending = studio.look('s-look', { screens: ['home.html'], full: true }, 5000)
+const stWithLook = await callRoute('state', { method: 'GET', query: '?session=s-look' })
+const lookReq = JSON.parse(stWithLook.body).lookReq
+check('#41 GET /api/state 暴露挂起的 lookReq', !!(lookReq && lookReq.id && lookReq.screens[0] === 'home.html' && lookReq.full === true), stWithLook.body)
+
+const badImgRes = await callRoute('look', { method: 'POST', body: { session: 's-look', id: lookReq.id, shots: [{ key: 'home.html', w: 390, h: 844, data: Buffer.from('not-jpeg').toString('base64') }] } })
+check('#41 POST /api/look 过滤非 JPEG 字节并继续等待有效结果（held: true）', badImgRes.status === 200 && JSON.parse(badImgRes.body).held === true, badImgRes.body)
+
+const validJpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0xff, 0xd9])
+const goodImgRes = await callRoute('look', { method: 'POST', body: { session: 's-look', id: lookReq.id, shots: [{ key: 'home.html', label: '首页', w: 390, h: 844, data: validJpg.toString('base64') }] } })
+const resolvedLook = await lookPending
+check('#41 POST /api/look 回传合法 JPEG 唤醒 studio.look',
+  goodImgRes.status === 200 && JSON.parse(goodImgRes.body).ok === true &&
+  resolvedLook && resolvedLook.shots.length === 1 && Buffer.isBuffer(resolvedLook.shots[0].jpg) && resolvedLook.shots[0].jpg.equals(validJpg),
+  JSON.stringify({ good: goodImgRes.body, resolved: resolvedLook }))
+
+// 审查回归：单屏报错立刻唤醒不挂死 + targetKey 不一致拒绝防串图
+const errPending = studio.look('s-look-err', { screens: ['home.html'], targetKey: 'dir-A' }, 5000)
+const errReq = JSON.parse((await callRoute('state', { method: 'GET', query: '?session=s-look-err' })).body).lookReq
+const errPost = await callRoute('look', { method: 'POST', body: { session: 's-look-err', id: errReq.id, targetKey: 'dir-A', shots: [{ key: 'home.html', error: 'capture failed' }] } })
+const errResolved = await errPending
+check('#41 审查回归：单屏抓图报错立刻唤醒不挂起', errPost.status === 200 && JSON.parse(errPost.body).ok === true && errResolved?.shots?.[0]?.error === 'capture failed', JSON.stringify({ errPost: errPost.body, errResolved }))
+
+const movePending = studio.look('s-look-mv', { screens: ['home.html'], targetKey: 'dir-A' }, 5000)
+const moveReq = JSON.parse((await callRoute('state', { method: 'GET', query: '?session=s-look-mv' })).body).lookReq
+const movePost = await callRoute('look', { method: 'POST', body: { session: 's-look-mv', id: moveReq.id, targetKey: 'dir-B', shots: [{ key: 'home.html', data: validJpg.toString('base64') }] } })
+const moveResolved = await movePending
+check('#41 审查回归：targetKey 不匹配拒绝并作废，不把别的项目当这次截图',
+  movePost.status === 200 && JSON.parse(movePost.body).reason === 'moved' && moveResolved?.shots?.length === 0 && /切换/.test(moveResolved?.error || ''),
+  JSON.stringify({ movePost: movePost.body, moveResolved }))
 
 for (const d of disposers) { try { d() } catch { /* 收尾 */ } }
 fs.rmSync(home, { recursive: true, force: true })
