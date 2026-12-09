@@ -17,13 +17,13 @@
 3. Click "Enable now", create a session, and select the bundled "Design Mode" preset.
 4. Supports macOS and Windows (DSH Desktop and Web).
 
-## Key Numbers (v2.6.0)
+## Key Numbers (v2.7.0)
 
-- 138 templates across 13 design kinds (web, app, WeChat mini program, tablet, desktop, poster, slides, email, resume, forms & certificates, dashboard, diagram, embedded HMI), including embedded HMI benchmarks and Home Assistant dashboards
-- 50 style cards across 5 mood groups (Minimal, Tactile, Trendy, Business, Eastern) with live try-on (all 50 ship in the offline seed; 20 core styles are built into `pick_style`), plus 5 LVGL-safe embedded HMI styles built into the plugin for `pick_style`
-- 157 live interactive UI components (App screens, mini programs/e-commerce, web blocks, charts, backgrounds, micro-interactions, and 10 embedded HMI widgets), all shipped offline with the plugin
+- 152 templates across 13 design kinds (web, app, WeChat mini program, tablet, desktop, poster, slides, email, resume, forms & certificates, dashboard, diagram, embedded HMI), including embedded HMI benchmarks and Home Assistant dashboards
+- 54 style cards across 5 mood groups (Minimal, Tactile, Trendy, Business, Eastern) with live try-on (50 ship in the offline seed; 20 core styles are built into `pick_style`), plus 5 LVGL-safe embedded HMI styles built into the plugin for `pick_style`
+- 168 live interactive UI components (App screens, mini programs/e-commerce, web blocks, charts, backgrounds, micro-interactions, native iOS liquid tab bar, and 10 embedded HMI widgets), all shipped offline with the plugin
 - 1,506 curated monochrome SVG icons (Tabler & Phosphor, MIT; 110 offline built-in + the `dsh-design-icons` on-demand pack, every file SHA-256 verified; exported for LVGL as A8 alpha arrays and for QML as PNG)
-- 11 design guidelines (create, visually edit, duplicate & delete; extract from a site or project, or install from the library), 64 AI placeholder images (`dsh-design-photos`), 18 free commercial fonts (SIL OFL 1.1, `dsh-design-fonts`)
+- 14 design guidelines (create, visually edit, duplicate & delete; extract from a site or project, or install from the library), 64 AI placeholder images (`dsh-design-photos`), 18 free commercial fonts (SIL OFL 1.1, `dsh-design-fonts`)
 - 14 core design formats (web, app, miniprogram, tablet, desktop, embedded, poster, slides, email, resume, document, bigscreen, diagram, dshplugin) plus custom `framed` shells saved in the frame library
 
 ## Core Capabilities
@@ -34,6 +34,7 @@
 - Automated design checks (`check_design` / `look_design`): headless Chrome/Edge inspection for text overflow, contrast ratio (WCAG), tap target size, clipping, notch/Dynamic Island, and WeChat capsule overlap.
 - Export & sharing: PNG showcase (up to 1,000 screens), PDF with clickable links, clickable PPTX, standalone offline HTML demo, temporary 2-hour share URL, and mobile QR view.
 - Code handoff (`handoff_design` / `compare_design`): converts approved designs to React, Vue, Next.js, Flutter (Dart), plain HTML, uni-app, native WeChat Mini Program, LVGL (C), or Qt Quick / QML, with automated screenshot diffing.
+- De-AI chrome, true-size fullscreen & native iOS transitions (v2.7): monochrome studio chrome, sticky `< Back` / `×` and trial-mode `← Back to design` / `✓ Keep` controls, true-size auto-fit stage with realistic Dynamic Island iPhone frames and fullscreen focus trap, stationary-frame iOS push/pop/tab presentation motion, and per-session `● Design Studio` composer toggle (v2.6.1).
 - Unified top bar & 3-step template trial flow (v2.6): persistent flat 52px top bar (`[Current Project] | [Home / Library / Mine]`), two-level filter popover, transparent per-template save-folder control, sandboxed trial mode that stays out of Home Recent until edited or kept, and unified card tag chips.
 - Typography-grade StylePanel (v2.6): 27 properties across 5 collapsible groups with in-page `<style>` rule write-back and single-row restore.
 - Token diet: the 13 tool schemas and the two-layer `ui-design` skill (a compact `SKILL.md` plus on-demand `references/`) were slimmed by about half in v2.5, and `look_design` shoots only the focused screen by default.

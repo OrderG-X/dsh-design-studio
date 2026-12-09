@@ -1,12 +1,41 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.6.1`（2026-12-08）的全部 **61** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.7.0`（2026-12-09）的全部 **62** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**61** releases from `v0.3.0` to `v2.6.1`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**62** releases from `v0.3.0` to `v2.7.0`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（11 版）：跳至 [v2.6.1](#v261)
+- **v2.x 系列**（12 版）：跳至 [v2.7.0](#v270)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
+
+---
+
+<a id="v270"></a>
+## [v2.7.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.7.0) (2026-12-09)
+
+**设计台外壳去 AI 味、原生 iOS 屏内切屏动效、自适应全屏真机框与组件库增至 168 / De-AI Studio Chrome, Native iOS In-Frame Transitions, True-Size Fullscreen Device Frame & 168 Components**
+
+- **设计台外壳重铸（去 AI 味 + 吸顶返回）**：
+  - 移除顶栏紫蓝渐变、四角星 Logo、彩虹分段标签与青色霓虹发光，全站换装单色取景框 Logo 与精工浮起中性滑块，并补齐亮暗主题对比度与焦点环无障碍细节。
+  - 快速预览与全页详情头部增加吸顶 `< 返回` / `×` 控制条且避开底部「输入消息」条遮挡；进入模板试用态时顶栏常驻 `← 返回原设计` 与 `✓ 保留`（连续试用不再覆盖原设计）。
+- **真尺寸零滚轮舞台 + 真机外框 + 一键全屏**：
+  - 桌面端预览按作品真实 `size` 自动缩放适配舞台，App 预览自动套上钛金属灵动岛与 Home Indicator 仿真机框，画幅预设补齐 iPhone 16 / 16 Pro / 16 Pro Max；支持右上角一键全屏（同步随侧栏宽度伸缩，隔离全屏键盘焦点并收口浮层层级）。
+- **原生 iOS 屏内演示动效**：
+  - 演示模式只保留一台静止手机壳，屏内原生支持 iOS 推屏视差（380ms + 旧屏左移压暗）、退屏反滑、底栏 Tab 淡入切换与按钮独立按压回弹；收紧 `picker.js` 的 Tab 识别，避免误将普通顶部导航/页脚判为 Tab 切页，并补齐慢网/快切竞态与减少动效（`prefers-reduced-motion`）兜底。
+- **组件库增至 168 个 + 设计规范升级**：
+  - 新增 11 个离线可交互组件（157 → 168）：10 个 MIT `ui-moments` 触感微交互（Bloom Toggle / Breath Orb / Elastic String / Jelly Cube / Magnet Grid / Merge Drops / Notch Slider / Pull Cord Lamp / Ripple Pad / Scrub Wave）与 1 个原生 iOS 液态悬浮胶囊底栏（`ios-pill-tabbar`）。
+  - 升级内置 `ui-design` 技能规范：`app.md` 确立默认原生 iOS 旗舰质感与 ≥ 4.5:1 对比度基准，`craft.md` 将去 AI 味细化为硬禁项与直接替换手法（同时为特种风格卡和专项形态保留边界）。
+
+- **De-AI Studio Chrome & Sticky Back Navigation**:
+  - Replaced purple-blue gradients, four-point star icons, rainbow tabs, and cyan neon glows with a monochrome viewfinder logo and neutral floating segmented controls, with light/dark focus-ring and contrast fixes.
+  - Added sticky `< Back` / `×` controls on quick-preview and detail headers clear of the bottom chat input bar, plus persistent `← Back to design` / `✓ Keep` trial-mode actions that preserve the original design across chained trials.
+- **True-Size Zero-Scroll Stage, Realistic Device Frame & Fullscreen Mode**:
+  - Scales previews by real `size` into the viewport with realistic titanium Dynamic Island iPhone frames for apps and iPhone 16 / 16 Pro / 16 Pro Max presets; one-click fullscreen stays synced to sidebar resizing with proper z-index layering and keyboard focus trapping.
+- **Native iOS In-Frame Presentation Transitions**:
+  - Keeps a single stationary phone shell during Present mode with parallax push/pop slides, bottom-bar tab crossfades, and per-button press bounce; tightened `picker.js` tab detection, fetch/rapid-switch race handling, and `prefers-reduced-motion` behavior.
+- **168 Interactive Components & Skill Reference Upgrades**:
+  - Added 11 offline live components (157 → 168): 10 MIT `ui-moments` micro-interactions plus `ios-pill-tabbar`.
+  - Updated `skills/ui-design/references/app.md` (native iOS craft defaults & WCAG ≥ 4.5:1 muted gray) and `craft.md` (explicit anti-AI-slop rules with carve-outs for themed style cards and specialized formats).
 
 ---
 

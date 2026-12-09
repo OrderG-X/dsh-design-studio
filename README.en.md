@@ -30,7 +30,7 @@ Describe what you want and watch **web pages, mobile apps, WeChat mini programs,
 
 | Templates | Style Wall | Components | Icon Library |
 | :---: | :---: | :---: | :---: |
-| **138** (13 kinds) | **50** (incl. HMI) | **157** (incl. HMI & backgrounds) | **1,506** (110 offline built-in) |
+| **152** (13 kinds) | **54** (incl. HMI) | **168** (incl. HMI & backgrounds) | **1,506** (110 offline built-in) |
 
 ---
 
@@ -38,13 +38,13 @@ Describe what you want and watch **web pages, mobile apps, WeChat mini programs,
 
 ![Demo: one sentence → three directions → pick one for the full set → click to edit](assets/demo.gif)
 
-| All-category Template Library (kept growing, 138 now) | v2.2 New Kinds: Dashboard · Resume · Forms & Certs |
+| All-category Template Library (kept growing, 152 now) | v2.2 New Kinds: Dashboard · Resume · Forms & Certs |
 | :---: | :---: |
-| ![All-category template library (138 now)](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/templates-100.jpg) | ![Dashboard, Resume, Forms & Certificates](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/new-kinds.jpg) |
+| ![All-category template library (152 now)](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/templates-100.jpg) | ![Dashboard, Resume, Forms & Certificates](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/new-kinds.jpg) |
 
-| Style Wall (Light & Dark · Try-on, 50 now) | Live Interactive Component Library (157 now) |
+| Style Wall (Light & Dark · Try-on, 54 now) | Live Interactive Component Library (168 now) |
 | :---: | :---: |
-| ![Style wall (50 now)](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/styles-46.jpg) | ![Interactive component library (157 now)](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/components-122.jpg) |
+| ![Style wall (54 now)](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/styles-46.jpg) | ![Interactive component library (168 now)](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/components-122.jpg) |
 
 | One-Click Theme Try-on & Prototype Flows | Exported 6-Screen Presentation Showcase |
 | :---: | :---: |
@@ -73,14 +73,14 @@ Describe what you want and watch **web pages, mobile apps, WeChat mini programs,
 
 ---
 
-## ✨ What's New in v2.6
+## ✨ What's New in v2.7
 
-- **Unified Persistent Top Bar & Cohesive Card System**: Replaced the full-screen home overlay and jumping dual top bars with one flat 52px top bar (`[Current Project] | [Home / Library / Mine]`) across 360–1000px viewports; unified rounded card boxes and crisp pill tag chips across Home, Library, and Mine, with direct server-side Buffer fallback for template covers.
-- **3-Step Template Trial Flow & Transparent Save Location**: Removed featured clutter and added a two-level filter popover (light/dark, industry, style) plus adaptive two-row search bar for narrow sidebars; both New Design and template previews clearly show "Save to: this project / default" with per-template custom folders; starting from a template opens immediately in sandboxed trial mode without polluting Home Recent or the chat box, auto-promoting on real edits or one-click Keep.
-- **Typography-Grade StylePanel (27 Properties)**: Rebuilt into 5 collapsible groups (Typography, Color, Spacing, Border & Shadow, Layout & Size) with in-page `<style>` rule write-back, single-row restore, and direct entry from the selection bar.
-- **157 Interactive Components & Growing Gallery**: Added 25 MIT micro-interaction and animated background components (132 → 157, new `bg` category, light/dark support); public gallery now spans **138 templates** (13 kinds) and **11 design guidelines**.
+- **De-AI Studio Chrome & Sticky Back Navigation**: Replaced purple-blue gradients, four-point star icons, rainbow tabs, and cyan glows with a monochrome viewfinder logo and neutral floating segmented controls; sticky `< Back` / `×` controls stay clear of the bottom chat input bar, and trial mode keeps persistent `← Back to design` / `✓ Keep` actions in the top bar.
+- **True-Size Stage, Realistic Device Frame & One-Click Fullscreen**: Scales previews by true `size` without unwanted scrollbars, wraps mobile apps in realistic titanium Dynamic Island iPhone frames (plus iPhone 16 / 16 Pro / 16 Pro Max presets), and adds fullscreen preview with sidebar-width sync and keyboard focus trapping.
+- **Native iOS In-Frame Presentation Transitions**: Present mode keeps a stationary phone shell with iOS push/pop parallax slides, bottom-bar tab crossfades, and per-button press bounce; also pairs with the per-session `● Design Studio` composer toggle (v2.6.1).
+- **168 Interactive Components & Skill Upgrades**: Added 10 MIT `ui-moments` micro-interactions plus `ios-pill-tabbar` (157 → 168) and upgraded `app.md` / `craft.md` native iOS & anti-AI-slop rules; public gallery now spans **152 templates** (13 kinds), **54 styles**, and **14 design guidelines**.
 
-> Full 60-release history: [CHANGELOG.md](CHANGELOG.md) or [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+> Full 62-release history: [CHANGELOG.md](CHANGELOG.md) or [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
 ---
 
@@ -89,7 +89,7 @@ Describe what you want and watch **web pages, mobile apps, WeChat mini programs,
 | Area | Highlights |
 | :--- | :--- |
 | **Canvas & Multi-Direction** | Three-page studio (Home / Library / Mine); live multi-cursor generation; 3-direction comparison & per-screen variants; open or drag-and-drop existing HTML files, existing projects, or live local dev servers with HMR |
-| **Library & Assets** | **138** templates (13 kinds, incl. embedded HMI & Home Assistant dashboards), **50** try-on styles, **157** interactive components (App, mini program, web, charts, backgrounds, micro-interactions, embedded HMI), **1,506** monochrome icons (110 offline built-in + Tabler/Phosphor pack), **11** design guidelines, **64** AI placeholder images, **18** free commercial fonts; visual zero-token guidelines editor & one-click community submissions |
+| **Library & Assets** | **152** templates (13 kinds, incl. embedded HMI & Home Assistant dashboards), **54** try-on styles, **168** interactive components (App, mini program, web, charts, backgrounds, micro-interactions, embedded HMI), **1,506** monochrome icons (110 offline built-in + Tabler/Phosphor pack), **14** design guidelines, **64** AI placeholder images, **18** free commercial fonts; visual zero-token guidelines editor & one-click community submissions |
 | **Editing, Prototyping & Check** | Click/region pick & freehand markup inserted as clean chips (React 18/19, Vue, Svelte source detection); live text/style/page-setting edits with undo/redo; clickable prototypes, per-screen states, `mock.json` reactive mock data & reusable `<c-*>` components; automated checks (overflow, contrast, tap size, notch & WeChat capsule safe areas) |
 | **Export, Share & Code Handoff** | Export PNG showcases, PDF, clickable PPTX (up to 1,000 screens), self-contained interactive HTML demos, temporary online links, and mobile QR live preview; convert designs to **React, Vue, Next.js, Flutter, plain HTML, uni-app, native WeChat Mini Program, LVGL (C), or Qt Quick / QML** with pixel-by-pixel visual comparison |
 
