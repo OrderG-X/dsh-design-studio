@@ -89,6 +89,36 @@ test('lintDesign: catches PII, fake tax invoice, USCC, mock localStorage, design
   assert.ok(lintDesign(haDir, { kind: 'tablet' }).some((x) => x.code === 'ha-nested-card'))
 })
 
+test('lintDesign (ablation regression): catches unknown data-mock-*, DIY <c-*> runtime, window.name store, embedded web FX, missing data-var, and demo toggles', (t) => {
+  const diyDir = mk(t, {
+    'mock.json': JSON.stringify({ count: 1 }),
+    'components/bean-card.html': '<div class="bc"></div>',
+    'store.js': 'window.name = JSON.stringify({ ok: 1 }); customElements.define("c-bean-card", class extends HTMLElement {});',
+    'home.html': `<!doctype html><html><head><meta name="dsh-design" content="app"><title>首页 · 豆谱</title></head><body><span data-mock-count="x" data-mock-fav="y">0</span><script>const x=new XMLHttpRequest();x.open("GET","components/bean-card.html",false);</script></body></html>`,
+  })
+  const diyCodes = new Set(lintDesign(diyDir, { kind: 'app' }).map((x) => x.code))
+  assert.ok(diyCodes.has('unknown-mock-attr'), [...diyCodes].join(','))
+  assert.ok(diyCodes.has('diy-comp-runtime'), [...diyCodes].join(','))
+  assert.ok(diyCodes.has('mock-storage'), [...diyCodes].join(','))
+
+  const badHmi = mk(t, {
+    'tokens.css': ':root { --g1: linear-gradient(#111,#222); --g2: linear-gradient(#222,#333); --g3: linear-gradient(#333,#444); }\n',
+    'app.css': '@keyframes blink { 0%{opacity:1} 50%{opacity:.2} } .dot { animation: blink 1s infinite; background: radial-gradient(#0ff,#000); filter: brightness(1.1); }\n',
+    'monitor.html': `<!doctype html><html><head><meta name="dsh-design" content="embedded 800x480"><title>主监控 · 锐冷</title><link rel="stylesheet" href="tokens.css"></head><body><div>24.6 °C / 18.7 L/min</div><button>超温演示</button></body></html>`,
+  })
+  const badHmiCodes = new Set(lintDesign(badHmi, { kind: 'embedded' }).map((x) => x.code))
+  assert.ok(badHmiCodes.has('embedded-fx'), [...badHmiCodes].join(','))
+  assert.ok(badHmiCodes.has('embedded-no-datavar'), [...badHmiCodes].join(','))
+  assert.ok(badHmiCodes.has('embedded-demo-toggle'), [...badHmiCodes].join(','))
+
+  const cleanHmi = mk(t, {
+    'tokens.css': ':root { --bg: #0c1216; --text: #edf2f5; }\n',
+    'app.css': 'html,body{margin:0;width:800px;height:480px;overflow:hidden;background:var(--bg);color:var(--text)}\n',
+    'monitor.html': `<!doctype html><html data-state="normal"><head><meta name="dsh-design" content="embedded 800x480"><meta name="dsh-states" content="normal:正常, alarm:超温"><title>主监控 · 锐冷</title><link rel="stylesheet" href="tokens.css"></head><body><span data-var="temp_out">24.6 °C</span></body></html>`,
+  })
+  assert.deepEqual(lintDesign(cleanHmi, { kind: 'embedded' }), [])
+})
+
 test('mockExpr: explicit helpful errors for ?. and ??', () => {
   const X = mockExpr()
   assert.throws(() => X.lex('user?.name'), /不支持可选链/)

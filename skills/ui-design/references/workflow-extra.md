@@ -12,22 +12,11 @@
 
 ## 适配设备
 
-- 已有设计优先遵守 `page-settings.json` 已存的 `devices` 与每屏设置；工具报冲突时以右侧已存为准。
-- 视口分工：390×844 标准手机单列底操作；884×1104 大折叠内屏左右双区同看；820×1180 平板竖屏侧栏+纵向内容。**两种大屏同选时**，每屏必须在导航位置、内容分组、列数或阅读顺序上呈现真实结构差异（微调边距/栏宽不算），见 `references/app.md`。
+已有设计优先遵守 `page-settings.json` 已存的 `devices` 与每屏设置；工具报冲突时以右侧已存为准。双大屏结构差异细则见 `references/app.md`。
 
-## 页面状态（`<meta name="dsh-states">`）
+## 页面状态
 
-同页多形态（空列表 / 有数据 / 已付款 / 出错）写成状态，别另建一屏：
-
-```html
-<meta name="dsh-states" content="default:有数据, empty:空列表, paid:已付款">
-```
-
-`<html data-state="default">`，差异全由 CSS 控制（`[data-state="empty"] .list { display: none }`）；跨屏直达用 `order.html?state=paid`，屏内切态用 `<a href="?state=paid">`。最多 8 个状态，`check_design` 会逐态实测。
-
-## 视觉快扫与交付节奏
-
-调 `look_design` 看截图时按 5 点快扫：① 唯一焦点；② 留白与非嵌套卡片；③ 边缘/阴影/照片 1px 内描边与压字渐变；④ 数字 `tabular-nums` 与字重层级；⑤ 整体气质匹配所选风格。量/看/改最多 3 轮，**先交再精修**——只修实测问题与明显糙点，余留可优化项收尾口头提示由用户拍板。
+`<meta name="dsh-states" content="default:有数据, empty:空列表, paid:已付款">` + `<html data-state="default">`，差异全由 CSS 控制；跨屏直达用 `order.html?state=paid`，屏内切态用 `<a href="?state=paid">`（最多 8 态，`check_design` 会逐态实测）。
 
 ## 从模板开始与换风格
 
