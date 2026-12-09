@@ -44,7 +44,7 @@
 All 13 tools are registered together (at the top level for every mode, and once more inside Design mode) and can be switched off for other modes from the DSH Plugins page.
 
 - `preview_page`: opens or updates a design directory, HTML file, or local dev server in the studio canvas. Parameters: `target`, `kind` (web / app / miniprogram / tablet / desktop / embedded / poster / slides / email / resume / document / bigscreen / diagram / dshplugin / framed), `size`, `devices`, `screens`.
-- `read_design_changes`: reads the user's unread hand edits made in the sidebar (text edits, style tweaks, restored versions) in batches; text files over 4 KB come back as a path summary and binaries as metadata only.
+- `read_design_changes`: reads the user's unread hand edits made in the sidebar (text edits, style tweaks, restored versions) in batches; text files over 4 KB come back as a path summary and binaries as metadata only. Parameters: `targetKey`, `from`, `limit`.
 - `check_design`: runs automated visual & layout QA via headless Chrome/Edge and returns structured measurements plus issue crops (up to 2). Parameters: `screens`, `sizes` (up to 4), `dark`, `images`.
 - `look_design`: captures design screenshots for multimodal visual inspection. Defaults to the focused screen, at most 4 shots with a 1024px long edge. Parameters: `screens`, `size`, `at` (top / bottom / full), `selector`, `dark`.
 - `extract_design_system`: extracts tokens (colors, typography, radii, components) from an existing site or codebase into the design guideline library. Parameters: `sources` (1–5), `name`, `default`.
@@ -65,4 +65,4 @@ All 13 tools are registered together (at the top level for every mode, and once 
 - Full Features (EN): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/features.md
 - Development Guide (ZH): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/开发.md
 - Development Guide (EN): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/development.md
-- Full Changelog (60 releases): https://github.com/OrderG-X/dsh-design-studio/blob/main/CHANGELOG.md
+- Full Changelog (62 releases): https://github.com/OrderG-X/dsh-design-studio/blob/main/CHANGELOG.md

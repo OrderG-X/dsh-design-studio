@@ -149,12 +149,15 @@ test('registered tool HTML resolves to sprite symbols and passes checkPack', asy
   const dir = folder(t)
   const old = { ...studio }
   t.after(() => Object.assign(studio, old))
-  Object.assign(studio, { tracker: { cwdOf: () => dir, stateOf: () => ({ target: { kind: 'file', root: dir } }) }, sessionCwd: null, icons: createIcons() })
+  Object.assign(studio, { tracker: { cwdOf: () => dir, stateOf: () => ({ target: { kind: 'file', root: dir }, kind: 'app' }) }, sessionCwd: null, icons: createIcons() })
   assert.match(findIconsTool.execute({ query: '温度' }).text, /温度.*内置/)
   const { text } = await useIconsTool.execute({ ids: [core[0].id] }, { agent: { session: { id: 'test' } } })
   const html = text.split('\n').find(s => s.startsWith('<svg '))
   assert.ok(html)
-  assert.match(text, /LVGL.*QML/)
+  assert.doesNotMatch(text, /LVGL|QML/, 'non-embedded design should not inject LVGL/QML hints')
+  Object.assign(studio, { tracker: { cwdOf: () => dir, stateOf: () => ({ target: { kind: 'file', root: dir }, kind: 'embedded' }) }, sessionCwd: null, icons: createIcons() })
+  const emb = await useIconsTool.execute({ ids: [core[0].id] }, { agent: { session: { id: 'test' } } })
+  assert.match(emb.text, /LVGL.*QML/, 'embedded design should receive LVGL/QML export hint')
   const href = tokenize(html).find(t => t.tag?.name === 'use').tag.attrs.find(a => a.name === 'href').value
   const [filename, id] = href.split('#')
   const sprite = fs.readFileSync(path.join(dir, filename), 'utf8')
