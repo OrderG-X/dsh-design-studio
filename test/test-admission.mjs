@@ -58,7 +58,7 @@ function call({ remoteAddress = '192.168.168.226', host = '192.168.168.226:3080'
       headersSent: false,
       writeHead(code, h) { this.status = code; this.headers = h || {}; this.headersSent = true },
       setHeader() {}, getHeader() {},
-      end(b) { resolve({ status: this.status, headers: this.headers, body: b ? String(b) : '' }) },
+      end(b) { resolve({ status: this.status, headers: this.headers, body: b ? String(b) : '', raw: b }) },
     }
     const req = { url: '/dsh-design-studio/api/state?session=t', method: 'GET', headers: { host, ...headers }, socket: { remoteAddress } }
     Promise.resolve(state(req, res, peer)).catch((e) => resolve({ status: 0, headers: {}, body: '', error: e.message }))
@@ -118,7 +118,7 @@ function callRoute(name, { method = 'GET', query = '', body = null, peer = { id:
       headersSent: false,
       writeHead(code, h) { this.status = code; this.headers = h || {}; this.headersSent = true },
       setHeader() {}, getHeader() {},
-      end(b) { resolve({ status: this.status, headers: this.headers, body: b ? String(b) : '' }) },
+      end(b) { resolve({ status: this.status, headers: this.headers, body: b ? String(b) : '', raw: b }) },
     }
     const req = new EventEmitter()
     req.url = `/dsh-design-studio/api/${name}${query}`
@@ -135,6 +135,17 @@ function callRoute(name, { method = 'GET', query = '', body = null, peer = { id:
     }
   })
 }
+
+legacy = null
+const legacyGet = await callRoute('browser', { peer: null })
+const legacyPosts = await Promise.all([{ path: '' }, { test: true }].map((body) =>
+  callRoute('browser', { method: 'POST', body, peer: null })))
+check('#40 仅 loopback 的老宿主可以 GET，保存和测试都拒绝', legacyGet.status === 200 && legacyPosts.every((r) => r.status === 403))
+legacy = { requestRejection: () => 401, trustedHosts: [] }
+check('#40 connection 拒绝的浏览器设置请求返回 401', (await callRoute('browser', { method: 'POST', body: { path: '' }, peer: null })).status === 401)
+legacy = { requestRejection: () => 0, trustedHosts: [] }
+check('#40 connection 准入后可以保存浏览器设置', (await callRoute('browser', { method: 'POST', body: { path: '' }, peer: null })).status === 200)
+legacy = null
 
 const brGuest = await callRoute('browser', { peer: { id: 'g', principal: { kind: 'guest' } } })
 check('#40 /api/browser 拒绝非主人访客（403）', brGuest.status === 403, String(brGuest.status))
@@ -153,45 +164,170 @@ check('#40 /api/browser POST 合法路径立即热生效并持久化（免重启
   studio.browser.bin() === fakeBin && savedSettings.browserPath === fakeBin,
   `${brSave.status} ${brSave.body}`)
 
+const malformed = await Promise.all([{}, { path: 1 }, { path: '', test: 'yes' }, { path: null, test: true }, { test: false }, 'null'].map((body) =>
+  callRoute('browser', { method: 'POST', body })))
+check('#40 无效请求返回 400，保留已保存路径', malformed.every((x) => x.status === 400) && studio.browser.bin() === fakeBin &&
+  JSON.parse(fs.readFileSync(path.join(home, '.dsh', 'cache', 'dsh-design-studio-settings.json'), 'utf8')).browserPath === fakeBin)
+const realTestBin = studio.browser.testBin
+studio.browser.testBin = async (candidate) => ({ ok: true, candidate })
+try {
+  const autoTest = await callRoute('browser', { method: 'POST', body: { test: true } })
+  check('#40 省略路径可测试自动探测，当前路径不会被清空', autoTest.status === 200 && JSON.parse(autoTest.body).candidate === '' && studio.browser.bin() === fakeBin)
+} finally { studio.browser.testBin = realTestBin }
+
 const brReset = await callRoute('browser', { method: 'POST', body: { path: '' } })
 const brResetData = JSON.parse(brReset.body)
 check('#40 /api/browser POST 空路径恢复自动探测并清空设置',
   brReset.status === 200 && brResetData.ok === true && brResetData.custom === '' && studio.browser.info().custom === '',
   brReset.body)
 
-// #41 /api/look：挂起 studio.look → GET /api/state 带 lookReq → POST /api/look 拒非法字节、收合法 JPEG 并唤醒
-const lookPending = studio.look('s-look', { screens: ['home.html'], full: true }, 5000)
-const stWithLook = await callRoute('state', { method: 'GET', query: '?session=s-look' })
-const lookReq = JSON.parse(stWithLook.body).lookReq
-check('#41 GET /api/state 暴露挂起的 lookReq', !!(lookReq && lookReq.id && lookReq.screens[0] === 'home.html' && lookReq.full === true), stWithLook.body)
+// 动效资产随插件安装，第二次请求走同一份清单和主题 Buffer。
+{
+  const read = fs.readFileSync
+  let reads = 0
+  fs.readFileSync = (file, ...args) => {
+    if (String(file).includes(path.join('assets', 'motion') + path.sep)) reads++
+    return read(file, ...args)
+  }
+  try {
+    const list = await callRoute('motion')
+    const first = JSON.parse(list.body).list[0]
+    const query = '?f=' + first.id + '.html'
+    const light = await callRoute('motion', { query })
+    const dark = await callRoute('motion', { query: query + '&theme=dark' })
+    const warmReads = reads
+    const again = await callRoute('motion')
+    const lightAgain = await callRoute('motion', { query })
+    const darkAgain = await callRoute('motion', { query: query + '&theme=dark' })
+    check('动效清单与两种主题预热后零读盘，复用原来的 Buffer', warmReads > 0 && reads === warmReads &&
+      first.rev.length === 10 && list.body === again.body && light.raw === lightAgain.raw && dark.raw === darkAgain.raw &&
+      /<html data-theme="dark"/.test(dark.body) && !/<html data-theme="dark"/.test(light.body))
+  } finally { fs.readFileSync = read }
+}
 
-const badImgRes = await callRoute('look', { method: 'POST', body: { session: 's-look', id: lookReq.id, shots: [{ key: 'home.html', w: 390, h: 844, data: Buffer.from('not-jpeg').toString('base64') }] } })
-check('#41 POST /api/look 过滤非 JPEG 字节并继续等待有效结果（held: true）', badImgRes.status === 200 && JSON.parse(badImgRes.body).held === true, badImgRes.body)
+const session = 's-look'
+const poll = async (sid = session) => JSON.parse((await callRoute('state', { query: '?session=' + sid })).body)
+const postLook = (lk, extra) => callRoute('look', { method: 'POST', body: { session, id: lk.id, targetKey: lk.targetKey, ...extra } })
+const openedDir = fs.mkdtempSync(path.join(home, 'look-design-'))
+fs.writeFileSync(path.join(openedDir, 'home.html'), '<h1>首页</h1>')
+const opened = await callRoute('open', { method: 'POST', body: { session, target: openedDir } })
+check('#41 预览打开成功并取得 targetKey', opened.status === 200 && !!JSON.parse(opened.body).targetKey, opened.body)
 
-const validJpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0xff, 0xd9])
-const goodImgRes = await callRoute('look', { method: 'POST', body: { session: 's-look', id: lookReq.id, shots: [{ key: 'home.html', label: '首页', w: 390, h: 844, data: validJpg.toString('base64') }] } })
-const resolvedLook = await lookPending
-check('#41 POST /api/look 回传合法 JPEG 唤醒 studio.look',
-  goodImgRes.status === 200 && JSON.parse(goodImgRes.body).ok === true &&
-  resolvedLook && resolvedLook.shots.length === 1 && Buffer.isBuffer(resolvedLook.shots[0].jpg) && resolvedLook.shots[0].jpg.equals(validJpg),
-  JSON.stringify({ good: goodImgRes.body, resolved: resolvedLook }))
+// 轮询的两个 JSON 文件各读一次。替换后要读新值，已知签名的标注只回 same。
+{
+  const tweakFile = path.join(openedDir, 'tweaks.json')
+  const annotationsFile = path.join(openedDir, 'annotations.json')
+  fs.writeFileSync(tweakFile, '[]')
+  fs.writeFileSync(annotationsFile, '[]')
+  studio.annotations++
+  const read = fs.readFileSync
+  let reads = 0
+  fs.readFileSync = (file, ...args) => {
+    if (file === tweakFile || file === annotationsFile) reads++
+    return read(file, ...args)
+  }
+  try {
+    const sid = 'state-cache'
+    await callRoute('open', { method: 'POST', body: { session: sid, target: openedDir } })
+    const first = await poll(sid)
+    const repeated = JSON.parse((await callRoute('state', { query: `?session=${sid}&an=${first.annotations.sig}` })).body)
+    const warmReads = reads
+    fs.writeFileSync(tweakFile, '{broken')
+    fs.writeFileSync(annotationsFile, '{broken')
+    const edited = await poll(sid)
+    check('轮询复用 JSON 结果，文件改写后读到新内容及签名', warmReads === 2 && repeated.annotations.same &&
+      repeated.tweaks?.list.length === 0 && reads === 4 && edited.tweaks.errors.length === 1 &&
+      edited.annotations.sig !== first.annotations.sig && edited.annotations.errors.length === 1)
+  } finally {
+    fs.readFileSync = read
+    studio.annotations--
+  }
+}
 
-// 审查回归：单屏报错立刻唤醒不挂死 + targetKey 不一致拒绝防串图
-const errPending = studio.look('s-look-err', { screens: ['home.html'], targetKey: 'dir-A' }, 5000)
-const errReq = JSON.parse((await callRoute('state', { method: 'GET', query: '?session=s-look-err' })).body).lookReq
-const errPost = await callRoute('look', { method: 'POST', body: { session: 's-look-err', id: errReq.id, targetKey: 'dir-A', shots: [{ key: 'home.html', error: 'capture failed' }] } })
+const realNow = Date.now
+const requestLook = studio.look
+const unpolled = await Promise.race([requestLook(session, {}, 1000), new Promise((resolve) => setTimeout(() => resolve('waiting'), 50))])
+check('#41 侧栏从未轮询时立即结束抓图降级', unpolled === null)
+const snap = await poll()
+try {
+  const now = realNow()
+  Date.now = () => now + 5100
+  check('#41 侧栏轮询超过 5 秒时立即结束抓图降级', await requestLook(session, {}, 50) === null)
+} finally { Date.now = realNow }
+
+const validJpg = fs.readFileSync(new URL('../assets/hero-sm.jpg', import.meta.url))
+const goodShot = { key: 'home.html', label: '首页', w: 390, h: 3200, actualH: 4860, capturedH: 3200, truncated: true, data: validJpg.toString('base64') }
+
+const lookPending = requestLook(session, { screens: ['home.html'], full: true }, 5000)
+const { lookReq } = await poll()
+check('#41 GET /api/state 暴露挂起的 lookReq', !!(lookReq?.id && lookReq.screens[0] === 'home.html' && lookReq.full && lookReq.targetKey === snap.targetKey))
+const held = await postLook(lookReq, { error: 'history preview is unavailable' })
+const stale = await postLook(lookReq, { targetKey: 'stale-history', shots: [goodShot] })
+const good = await postLook(lookReq, { shots: [goodShot] })
+const result = (await lookPending)?.shots?.[0]
+check('#41 历史窗口报错或目标过时后，当前预览仍可交回 JPEG 和截断尺寸', JSON.parse(held.body).held &&
+  JSON.parse(stale.body).reason === 'moved' && JSON.parse(good.body).ok && result?.jpg.equals(validJpg) &&
+  result.actualH === 4860 && result.capturedH === 3200 && result.truncated)
+
+const invalidPending = requestLook(session, {}, 5000)
+const invalidReq = (await poll()).lookReq
+const invalid = await postLook(invalidReq, { shots: [
+  { ...goodShot, data: validJpg.subarray(0, -2).toString('base64') },
+  { ...goodShot, data: '!' + goodShot.data.slice(1) },
+] })
+check('#41 无 EOI 或非法 base64 立即返回错误', JSON.parse(invalid.body).reason === 'invalid-images' && /JPEG/.test((await invalidPending)?.error))
+
+{
+  const pending = requestLook(session, {}, 5000)
+  const req = (await poll()).lookReq
+  const bytes = Buffer.alloc(6 * 1024 * 1024)
+  validJpg.copy(bytes, 0, 0, 2)
+  // Fill the size gap with well-formed JPEG application segments.
+  const padding = bytes.length - validJpg.length
+  const segments = Math.ceil(padding / 65536)
+  let at = 2
+  for (let i = 0; i < segments; i++) {
+    const len = Math.ceil((padding + 2 - at) / (segments - i))
+    bytes.writeUInt16BE(0xffef, at)
+    bytes.writeUInt16BE(len - 2, at + 2)
+    at += len
+  }
+  validJpg.copy(bytes, at, 2)
+  const data = bytes.toString('base64')
+  const sent = await postLook(req, { shots: Array.from({ length: 4 }, (_, i) => ({ key: 'page-' + i, data })) })
+  check('#41 四张达到单图上限的 JPEG 可装进同一次请求', JSON.parse(sent.body).ok && (await pending)?.shots.length === 4)
+}
+
+const errPending = requestLook(session, {}, 5000)
+const errReq = (await poll()).lookReq
+const errAt = performance.now()
+const err = await postLook(errReq, { shots: [{ key: 'home.html', error: 'capture failed' }] })
 const errResolved = await errPending
-check('#41 审查回归：单屏抓图报错立刻唤醒不挂起', errPost.status === 200 && JSON.parse(errPost.body).ok === true && errResolved?.shots?.[0]?.error === 'capture failed', JSON.stringify({ errPost: errPost.body, errResolved }))
+check('#41 单屏抓图失败只等待短暂的窗口竞争期', JSON.parse(err.body).held &&
+  errResolved?.shots[0].error === 'capture failed' && performance.now() - errAt < 3500)
 
-const movePending = studio.look('s-look-mv', { screens: ['home.html'], targetKey: 'dir-A' }, 5000)
-const moveReq = JSON.parse((await callRoute('state', { method: 'GET', query: '?session=s-look-mv' })).body).lookReq
-const movePost = await callRoute('look', { method: 'POST', body: { session: 's-look-mv', id: moveReq.id, targetKey: 'dir-B', shots: [{ key: 'home.html', data: validJpg.toString('base64') }] } })
-const moveResolved = await movePending
-check('#41 审查回归：targetKey 不匹配拒绝并作废，不把别的项目当这次截图',
-  movePost.status === 200 && JSON.parse(movePost.body).reason === 'moved' && moveResolved?.shots?.length === 0 && /切换/.test(moveResolved?.error || ''),
-  JSON.stringify({ movePost: movePost.body, moveResolved }))
+const slow = requestLook(session, { screens: ['home.html'] }, 400)
+const queued = requestLook(session, { screens: ['home.html'], dark: true }, 40)
+const slowReq = (await poll()).lookReq
+const timedOut = await queued
+check('#41 深浅色请求分别排队，从入队起计时', !slowReq.dark && timedOut === null && (await poll()).lookReq?.id === slowReq.id)
+const stillQueued = requestLook(session, { screens: ['home.html'], dark: true }, 5000)
+await callRoute('close', { method: 'POST', body: { session } })
+check('#41 关闭预览取消当前和排队的请求', await slow === null && await stillQueued === null && !(await poll()).lookReq)
 
+await callRoute('open', { method: 'POST', body: { session, target: openedDir } })
+await poll()
+const moved = requestLook(session, {}, 5000)
+const movedReq = (await poll()).lookReq
+studio.tracker.clear(session)
+const movedPost = await postLook(movedReq, { shots: [goodShot] })
+check('#41 即使当前 targetKey 为空，也作废旧图', JSON.parse(movedPost.body).reason === 'moved' && /切换/.test((await moved)?.error))
+
+await poll()
+const disposing = requestLook(session, {}, 5000)
+const afterDispose = requestLook(session, { dark: true }, 5000)
 for (const d of disposers) { try { d() } catch { /* 收尾 */ } }
+check('#41 卸载取消挂起图，旧引用不会再创建请求', await disposing === null && await afterDispose === null && await requestLook(session) === null)
 fs.rmSync(home, { recursive: true, force: true })
 
 console.log(`\n${pass} passed, ${fail} failed`)

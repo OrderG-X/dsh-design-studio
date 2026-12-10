@@ -380,7 +380,9 @@ for (const [index, expected] of [[0, shotJpg], [1, Buffer.from('menu.html')]]) {
   await routes.mthumb({ method: 'GET', url: '/x?id=' + tplEntry.id + '&r=' + tplEntry.rev + '&i=' + index }, res)
   check('模板逐屏预览：' + (index ? '缺图时用实际页面生成缩略图' : '优先读取已校验的截图'), res.code === 200 && res.data?.equals(expected))
 }
-let r = await call('muse', { session: 's1', id: 'alice__matcha' })
+let r = await call('mstage', { id: 'alice__matcha' })
+check('mstage 模板也返回本地解包目录 dir（新建参考可离线读取）', r.code === 200 && r.body.id === 'alice__matcha' && typeof r.body.dir === 'string' && fs.existsSync(path.join(r.body.dir, 'home.html')), JSON.stringify(r.body))
+r = await call('muse', { session: 's1', id: 'alice__matcha' })
 check('用这个开始：落到会话目录下新文件夹，画布打开第一屏', r.code === 200 && r.body.dir === path.join(work, '抹茶时光') && target && target.file === path.join(r.body.dir, 'home.html'), JSON.stringify(r.body).slice(0, 200))
 const w = library.get(r.body.dir)
 check('用这个开始：登记成「市场来的」，带上来源', w && w.trust === 'market' && w.from.id === 'alice__matcha' && /github\.com\/OrderG-X\/dsh-design-gallery/.test(w.from.url))

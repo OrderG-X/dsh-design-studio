@@ -1,12 +1,43 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.7.0`（2026-12-09）的全部 **62** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.0`（2026-12-10）的全部 **63** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**62** releases from `v0.3.0` to `v2.7.0`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**63** releases from `v0.3.0` to `v2.8.0`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（12 版）：跳至 [v2.7.0](#v270)
+- **v2.x 系列**（13 版）：跳至 [v2.8.0](#v280)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
+
+---
+
+<a id="v280"></a>
+## [v2.8.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.8.0) (2026-12-10)
+
+**新建设计纸页重构、浏览器配置（#40）、无浏览器预览抓图降级（#41）、300Hz 高刷屏 60fps 限帧（#42）与全工作台视觉精修 / Redesigned New Design Sheet, Browser Settings (#40), Sidebar Capture Fallback (#41), 300Hz 60fps Cap (#42) & Studio-Wide Polish**
+
+- **新建设计纸页重铸与统一收口**：
+  - 铺满侧栏的纸页布局，对齐正式术语（`类型 / 外观 / 参考 / 尺寸与位置`），`更多 9` 严格三列对齐，整块参考区支持图片拖放与跨平台粘贴（macOS `⌘V` / Windows `Ctrl+V`）。
+  - `外观`、`尺寸与位置`、`收藏`、`模板` 四个选择器统一为居中草稿弹层（`取消 / 确定`），跨页签切换单选外观时于弹窗正中央弹出高对比自动淡出 Toast；素材库「用这个开始」、设计规范「用它新建」统一带预填回流至新建纸页并打包为对话标签。
+- **浏览器探测与配置（#40）+ 无浏览器截图降级（#41）**：
+  - 浏览器探测新增系统 `PATH` 自动识别，并在「更多 → 无头浏览器」提供自定义路径设置与免重启热生效 + 真实 CDP 连通测试。
+  - 本机无无头浏览器或启动失败时，`look_design` 自动降级复用右侧栏已渲染预览抓图回传，支持多屏逐屏增量保底回传与缺失屏提示。
+- **300Hz 高刷屏 60fps 限帧（#42）**：
+  - 给 `SelBar`、`draft-page.js`、`picker.js` 及画布平移缩放 / 标注画笔 / 输入框监听全部补齐 60fps 上限（15ms 阈值兼顾 60Hz 屏不掉帧），并增加 `SelBar` 静止降频、`document.hidden` 后台暂停与卸载清理。
+- **静态红线检查与技能再瘦身 + 全工作台 15 面板排雷**：
+  - 新增 `lint-design` 机器化规则校验（外链/占位/PII/嵌入式行内与 CSS 单位/外框 CSS PII），将 `skills/ui-design` 冗余散文再精简 65% 并加装文档同步门禁。
+  - 统一 4 格顶栏同级 320ms 方向过场与窗框底色、单行 52px 详情页头、全仓等宽分段条（修复中文长短词歪斜裁字）、`整套主题` 变量识别（修 `--background/--foreground` 误判圆角、`--color-primary-ink` / `--color-line-subtle` 命名、隐藏 `diagram.css` 内部别名与字体行对齐）以及标注、规矩、数据、历史、引导与浏览器面板的布局修复。
+
+- **Redesigned New Design Paper Sheet & Unified Entry Funnel**:
+  - Full-pane paper sheet with crisp terminology (`Type / Appearance / References / Size and location`), aligned 3-column `9 more` grid, drag-and-drop & platform-aware paste (`⌘V` / `Ctrl+V`) reference zone, and four unified centered draft modals (`Cancel / OK`) with a dead-center single-choice swap toast.
+  - Template "Start with this" and Design Guideline "New design" now funnel cleanly through the New Design sheet with prefilled choices into a single chat chip.
+- **Browser Settings (#40) & Sidebar Preview Capture Fallback (#41)**:
+  - Added `PATH` browser auto-detection plus a live hot-reloadable Headless Browser settings dialog with real CDP connectivity testing.
+  - When headless Chrome/Edge is unavailable, `look_design` falls back to capturing the live rendered sidebar preview with incremental partial-shot preservation before timeout and explicit missing-screen reporting.
+- **High Refresh Rate (300Hz) 60fps Frame Cap (#42)**:
+  - Capped continuous/high-frequency `requestAnimationFrame` paths across `SelBar`, `draft-page.js`, `picker.js`, and canvas pan/zoom/markup to 60fps (15ms threshold so 60Hz displays never drop frames), adding idle backoff, `document.hidden` pausing, and unmount cleanup.
+- **Static Lint Enforcement, Leaner Skill Prose & Studio-Wide Panel Polish**:
+  - Added automated `lint-design` checks (external assets, placeholders, PII incl. frame CSS, embedded inline/CSS units) and pruned 65% redundant skill prose alongside CI doc-sync tests.
+  - Unified 4-tab top-bar transitions and chrome color, single-row 52px detail header, equal-width segmented controls across the app, `Design theme` token classification/alignment (`--background`/`--foreground`, `--color-primary-ink`, `--color-line-subtle`, `diagram.css` alias filtering, flush font/size rows), and layout fixes across Annot, Rules, Data, History, Guide, and Browser panels.
 
 ---
 

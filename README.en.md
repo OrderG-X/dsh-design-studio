@@ -73,14 +73,14 @@ Describe what you want and watch **web pages, mobile apps, WeChat mini programs,
 
 ---
 
-## ✨ What's New in v2.7
+## ✨ What's New in v2.8
 
-- **De-AI Studio Chrome & Sticky Back Navigation**: Replaced purple-blue gradients, four-point star icons, rainbow tabs, and cyan glows with a monochrome viewfinder logo and neutral floating segmented controls; sticky `< Back` / `×` controls stay clear of the bottom chat input bar, and trial mode keeps persistent `← Back to design` / `✓ Keep` actions in the top bar.
-- **True-Size Stage, Realistic Device Frame & One-Click Fullscreen**: Scales previews by true `size` without unwanted scrollbars, wraps mobile apps in realistic titanium Dynamic Island iPhone frames (plus iPhone 16 / 16 Pro / 16 Pro Max presets), and adds fullscreen preview with sidebar-width sync and keyboard focus trapping.
-- **Native iOS In-Frame Presentation Transitions**: Present mode keeps a stationary phone shell with iOS push/pop parallax slides, bottom-bar tab crossfades, and per-button press bounce; also pairs with the per-session `● Design Studio` composer toggle (v2.6.1).
-- **168 Interactive Components & Skill Upgrades**: Added 10 MIT `ui-moments` micro-interactions plus `ios-pill-tabbar` (157 → 168) and upgraded `app.md` / `craft.md` native iOS & anti-AI-slop rules; public gallery now spans **152 templates** (13 kinds), **54 styles**, and **14 design guidelines**.
+- **Redesigned New Design Sheet & Unified Funnel**: Full-pane paper sheet (`Type / Appearance / References / Size and location`) with drag-and-drop & paste (`⌘V` / `Ctrl+V`) references, four unified centered confirm/cancel modals, and a single-choice swap toast; templates and design guidelines funnel smoothly into one chat chip.
+- **Browser Settings (#40) & Sidebar Capture Fallback (#41)**: Auto-detects browsers on `PATH`, adds a hot-reloadable Headless Browser settings dialog with real CDP testing, and lets `look_design` fall back to capturing live rendered sidebar previews (with partial-shot preservation) when headless Chrome/Edge is unavailable.
+- **High Refresh Rate (300Hz) 60fps Cap (#42)**: Caps continuous `requestAnimationFrame` loops across `SelBar`, draft animations, picker tracking, and canvas pan/zoom/markup to 60fps with idle backoff and `document.hidden` pausing.
+- **Static Lint Enforcement & Studio-Wide Polish**: Enforces design rules via `lint-design` while pruning 65% redundant skill prose; unifies 4-tab top-bar transitions, single-row 52px detail headers, equal-width segmented controls, and `Design theme` token classification & panel alignments (168 components, 152 templates, 54 styles, 14 design guidelines).
 
-> Full 62-release history: [CHANGELOG.md](CHANGELOG.md) or [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+> Full 63-release history: [CHANGELOG.md](CHANGELOG.md) or [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
 ---
 
