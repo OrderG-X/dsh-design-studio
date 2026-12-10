@@ -120,6 +120,10 @@ const upstream = http.createServer((req, res) => {
     return
   }
   if (req.url === '/big') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end(BIG) }
+  if (req.url === '/strict.html') {
+    res.writeHead(200, { 'Content-Type': 'text/html', 'Content-Security-Policy': "script-src 'nonce-matching+/='; style-src 'nonce-other'" })
+    return res.end('<body>strict</body>')
+  }
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': '41' })
   res.end('<html><head></head><body>hi</body></html>')
 })
@@ -135,10 +139,10 @@ const upOrigin = `http://127.0.0.1:${upstream.address().port}`
 
 let clock = 1000
 const origins = { s1: upOrigin, s2: '' }
-const phone = createPhone({ upstream: (s) => origins[s] || '', address: () => '127.0.0.1', now: () => clock, idleMs: 200 })
+const phone = createPhone({ upstream: (s) => origins[s] || '', targetKey: (s) => s, address: () => '127.0.0.1', now: () => clock, idleMs: 200 })
 
 {
-  const off = createPhone({ upstream: () => upOrigin, address: () => '' })
+  const off = createPhone({ upstream: () => upOrigin, targetKey: () => 'design', address: () => '' })
   const r = await off.start('x', '/')
   check('没局域网地址：不开、说清楚', r.on === false && r.error === 'no-lan')
 }
@@ -184,6 +188,64 @@ let cookie = ''
   check('预览服务器的跳转地址改成相对的', go.status === 302 && go.headers.location === '/b.html', go.headers.location)
   const js = await get(base + PHONE + 'follow.js', { headers: { cookie } })
   check('跟随脚本能拿到', js.status === 200 && js.body.includes('EventSource'))
+  const strict = await get(base + '/strict.html', { headers: { cookie, accept: 'text/html' } })
+  check('CSP 保留，跟随脚本带上 script-src 的 nonce', strict.status === 200 &&
+    strict.headers['content-security-policy'] === "script-src 'nonce-matching+/='; style-src 'nonce-other'" &&
+    strict.body.includes(`<script nonce="matching+/=" src="${PHONE}follow.js"></script>`))
+}
+
+{
+  let targetKey = 'file-a'
+  const shared = createPhone({ upstream: () => upOrigin, targetKey: () => targetKey, address: () => '127.0.0.1' })
+  try {
+    const first = await shared.start('same-session', '/a.html')
+    const login = await get(first.url)
+    const auth = login.headers['set-cookie'][0].split(';')[0]
+    const before = seenHeaders.length
+    targetKey = 'file-b' // Same session and origin, but the phone only has permission for A.
+    const old = await get(`http://127.0.0.1:${first.port}/b.html`, { headers: { cookie: auth } })
+    check('设计切换后旧手机 Cookie 返回 403，未请求新设计且入口已撤销', old.status === 403 &&
+      seenHeaders.length === before && !shared.status('same-session').on && await get(first.url).then(() => false, () => true))
+    const next = await shared.start('same-session', '/b.html')
+    check('新设计主动分享时使用新口令', next.on && new URL(next.url).search !== new URL(first.url).search)
+  } finally { shared.stopAll() }
+}
+
+{
+  let server
+  const errors = []
+  const createServer = http.createServer
+  http.createServer = (...args) => (server = createServer(...args))
+  const shared = createPhone({ upstream: () => upOrigin, targetKey: () => 'design', address: () => '127.0.0.1', log: (e) => errors.push(e) })
+  let started
+  try { started = await shared.start('errors') } finally { http.createServer = createServer }
+  try {
+    const acceptErrors = [new Error('accept EMFILE'), new Error('accept EMFILE again')]
+    const handled = acceptErrors.map((e) => {
+      try { server.emit('error', e); return errors.at(-1) === e } catch { return false }
+    })
+    check('监听成功后可连续处理 accept 错误', handled.every(Boolean) && (await get(started.url)).status === 302)
+
+    let response
+    server.prependListener('request', (_req, res) => { response = res })
+    const auth = `ddp_phone_${started.port}=${new URL(started.url).searchParams.get('k')}`
+    const connect = () => new Promise((resolve, reject) => {
+      const req = http.get(`http://127.0.0.1:${started.port}${PHONE}events`, { headers: { cookie: auth } }, (res) => {
+        res.on('error', () => {})
+        res.once('data', () => resolve(req))
+      })
+      req.on('error', reject)
+    })
+    const req = await connect()
+    response.write = () => { throw new Error('broken pipe') }
+    let followed = false
+    try { followed = shared.follow('errors', '/next.html') } catch { /* a broadcast must survive this */ }
+    const removed = response.destroyed
+    req.destroy()
+    const again = await connect()
+    check('跟随推送写失败时清理连接，后续仍能跟随', followed && removed && shared.follow('errors', '/another.html'))
+    again.destroy()
+  } finally { shared.stopAll() }
 }
 
 {

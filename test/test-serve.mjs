@@ -11,6 +11,7 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
+import { EventEmitter } from 'node:events'
 import { createHub, hostOk, injectPicker, resolveInRoot, webOrigins, trustedOrigins } from '../lib/serve.js'
 import { findBrowser, createBrowser } from '../lib/browser.js'
 
@@ -45,6 +46,12 @@ fs.symlinkSync(path.join(tmp, 'secret.txt'), path.join(site, 'leak.txt'))
 fs.writeFileSync(path.join(tmp, 'secret.html'), '<p>SECRET</p>')
 fs.mkdirSync(path.join(site, 'sub'))
 fs.symlinkSync(path.join(tmp, 'secret.html'), path.join(site, 'sub', 'index.html'))
+for (const rel of ['.env', '.git/config', '.ssh/id_rsa', 'sub/.env']) {
+  const file = path.join(site, rel)
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, 'PRIVATE-FIXTURE')
+}
+fs.symlinkSync(path.join(site, '.env'), path.join(site, 'secret-alias.txt'))
 
 // 纯函数
 check('injectPicker：插在 </body> 前', injectPicker('<body>x</body>').endsWith('<script src="/__dsh_design__/picker.js"></script></body>'))
@@ -73,6 +80,11 @@ check('LVGL 截图以浏览器能显示的 image/bmp 返回', r.status === 200 &
 r = await get(a.origin + '/css/a.css')
 check('文件：根路径资源能拿到、类型对', r.status === 200 && r.body === 'h1{color:red}' && /text\/css/.test(r.headers['content-type']))
 check('文件：别的源拿不走子资源', r.headers['cross-origin-resource-policy'] === 'same-origin')
+for (const url of ['/.env', '/.git/config', '/.ssh/id_rsa', '/sub/.env', '/%2egit%2Fconfig', '/sub%2F%2eenv', '/secret-alias.txt']) {
+  const hidden = await get(a.origin + url)
+  check(`文件：拒绝隐藏文件 ${url}`, [403, 404].includes(hidden.status) && !hidden.body.includes('PRIVATE-FIXTURE'))
+}
+check('文件：正常相对路径仍可访问', (await get(a.origin + '/css/./a.css')).body === 'h1{color:red}')
 r = await get(a.origin + '/%2e%2e/secret.txt')
 check('文件：编码过的 ../ 也跳不出去', r.status !== 200 || !r.body.includes('nope'), r.status)
 r = await get(a.origin + '/leak.txt')
@@ -125,6 +137,116 @@ check('文件：选取脚本只认 DSH 的源（桌面版 dsh-app://app）', r.b
 }
 const again = await hub.open({ kind: 'file', root: site })
 check('同一个目录复用同一个服务器', again.origin === a.origin && hub.size() === 1)
+
+{
+  const large = path.join(site, 'download.bin')
+  fs.writeFileSync(large, '')
+  fs.truncateSync(large, 64 * 1024 * 1024)
+  const createReadStream = fs.createReadStream
+  let stream
+  let fileClosed
+  fs.createReadStream = (file, ...args) => {
+    const opened = createReadStream(file, ...args)
+    if (file === fs.realpathSync(large)) {
+      stream = opened
+      fileClosed = new Promise((resolve) => stream.once('close', () => resolve(true)))
+    }
+    return opened
+  }
+  try {
+    await new Promise((resolve, reject) => {
+      const req = http.get(a.origin + '/download.bin', (res) => {
+        res.on('error', () => {})
+        res.once('data', () => { req.destroy(); resolve() })
+      })
+      req.on('error', reject)
+      req.setTimeout(2000, () => req.destroy(new Error('missing download data')))
+    })
+    let timer
+    const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve(false), 1000) })
+    const closed = await Promise.race([fileClosed, timeout])
+    clearTimeout(timer)
+    check('文件：中止下载后立即关闭文件描述符', closed && stream?.destroyed && stream.fd === null && stream.bytesRead < 64 * 1024 * 1024)
+  } finally {
+    fs.createReadStream = createReadStream
+    stream?.destroy()
+    fs.rmSync(large)
+  }
+}
+
+{
+  const createWatcher = fs.watch
+  let watcher
+  let change
+  let watchesClosed = 0
+  let delivered = 0
+  const watchHub = createHub({ onChange: () => delivered++ })
+  fs.watch = (_root, _opts, callback) => {
+    change = callback
+    watcher = new EventEmitter()
+    watcher.close = () => { watchesClosed++ }
+    return watcher
+  }
+  try {
+    const first = await watchHub.open({ kind: 'file', root: site })
+    change('change', 'before-error.css')
+    watcher.emit('error', new Error('watch failed'))
+    await watchHub.open({ kind: 'file', root: site })
+    change('change', 'before-close.css')
+    watchHub.close(first.key)
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    check('监听失败或关闭后，丢弃尚未发送的文件变更批次', delivered === 0 && watchesClosed === 2, `${delivered} changes, ${watchesClosed} closes`)
+  } finally {
+    fs.watch = createWatcher
+    watchHub.closeAll()
+  }
+}
+
+{
+  const createServer = http.createServer
+  const setIntervalReal = globalThis.setInterval
+  let server
+  let heartbeat
+  let response
+  const eventsHub = createHub()
+  http.createServer = (...args) => (server = createServer(...args))
+  globalThis.setInterval = (callback, delay, ...args) => {
+    if (delay === 20000) heartbeat = callback
+    return setIntervalReal(callback, delay, ...args)
+  }
+  try {
+    const preview = await eventsHub.open({ kind: 'file', root: site })
+    server.prependListener('request', (_req, res) => { response = res })
+    const connect = () => new Promise((resolve, reject) => {
+      const req = http.get(preview.origin + '/__dsh_design__/events', (res) => {
+        res.on('error', () => {})
+        res.once('data', () => resolve(req))
+      })
+      req.on('error', reject)
+    })
+    const req = await connect()
+    response.write = () => { throw new Error('broken pipe') }
+    let survived = true
+    try { heartbeat() } catch { survived = false }
+    check('文件：SSE 心跳写入失败时立即移除连接', survived && response.destroyed && eventsHub.listeners() === 0)
+    req.destroy()
+    const connected = await connect()
+    const disconnected = new Promise((resolve) => response.once('close', resolve))
+    connected.destroy()
+    await disconnected
+    check('文件：SSE 客户端关闭后移除连接', eventsHub.listeners() === 0)
+    const stopping = await connect()
+    const stopped = new Promise((resolve) => response.once('close', resolve))
+    eventsHub.close(preview.key)
+    await stopped
+    check('文件：关闭预览时断开 SSE 连接', response.destroyed)
+    stopping.destroy()
+  } finally {
+    eventsHub.closeAll()
+    http.createServer = createServer
+    globalThis.setInterval = setIntervalReal
+  }
+}
 
 // SSE：改文件推 change
 const sse = await new Promise((resolve) => {
@@ -180,10 +302,17 @@ const devSse = { open: 0, closed: 0 }
 const devWs = { open: 0, closed: 0 }
 const BIG = '<html><body>' + 'x'.repeat(9 * 1024 * 1024) + '<p>THE-END</p></body></html>' // 超过 8MB 的 HTML
 const upstreamSeen = []
+let interruptedCss
 const dev = http.createServer((req, res) => {
   upstreamSeen.push({ url: req.url, host: req.headers.host, origin: req.headers.origin, ae: req.headers['accept-encoding'] })
   if (req.url === '/go') { res.writeHead(302, { Location: `http://localhost:${dev.address().port}/there` }); return res.end() }
   if (req.url === '/api') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end('{"ok":1}') }
+  if (req.url === '/restart.css') {
+    interruptedCss = res
+    res.writeHead(200, { 'Content-Type': 'text/css', 'Content-Length': 1024 })
+    res.write('h1{color:')
+    return
+  }
   if (req.url === '/sse') { // 开发服务器的 SSE 热更新：下游断了要跟着断
     res.writeHead(200, { 'Content-Type': 'text/event-stream' })
     res.write(': hi\n\n')
@@ -215,6 +344,20 @@ check('代理：Host / Origin 换成开发服务器自己的', seen.host === `lo
 check('代理：要 HTML 时让上游别压缩', seen.ae === 'identity')
 r = await get(b.origin + '/api')
 check('代理：非 HTML 原样转发、不注入', r.body === '{"ok":1}')
+const beforeHidden = upstreamSeen.length
+check('代理：隐藏路径不会转发给开发服务器', (await get(b.origin + '/%2egit/config')).status === 403 && upstreamSeen.length === beforeHidden)
+{
+  const aborted = await new Promise((resolve) => {
+    const req = http.get(b.origin + '/restart.css', (res) => {
+      res.on('error', () => {})
+      res.once('data', () => interruptedCss.destroy())
+      res.once('close', () => { clearTimeout(timeout); resolve(!res.complete && res.statusCode === 200) })
+    })
+    const timeout = setTimeout(() => { req.destroy(); interruptedCss?.destroy(); resolve(false) }, 1500)
+    req.on('error', () => { clearTimeout(timeout); resolve(false) })
+  })
+  check('代理：开发服务器中途断开 CSS，浏览器连接随即关闭', aborted)
+}
 r = await get(b.origin + '/go')
 check('代理：跳转地址改回预览服务器', r.status === 302 && r.headers.location === `${b.origin}/there`, r.headers.location)
 r = await get(b.origin + '/__dsh_design__/picker.js')

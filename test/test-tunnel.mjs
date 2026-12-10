@@ -12,9 +12,9 @@ import os from 'node:os'
 import path from 'node:path'
 import http from 'node:http'
 import zlib from 'node:zlib'
-import { spawn } from 'node:child_process'
+import childProcess, { spawn } from 'node:child_process'
+import { syncBuiltinESMExports } from 'node:module'
 import { fileURLToPath } from 'node:url'
-import { findCloudflared, createPublicShare, launchWatched, URL_RE, assetFor, downloadCloudflared } from '../lib/tunnel.js'
 import { MAX_TOTAL as PACK_FILE_MAX } from '../lib/bundle.js'
 
 let pass = 0
@@ -26,6 +26,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const here = path.dirname(fileURLToPath(import.meta.url))
 const FAKE = path.join(here, 'fixtures', 'fake-cloudflared.mjs')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ddp-tunnel-'))
+process.env.HOME = tmp
+process.env.USERPROFILE = tmp
+const { findCloudflared, createPublicShare, launchWatched, URL_RE, assetFor, downloadCloudflared, DATA_DIR } = await import('../lib/tunnel.js')
 const alive = (pid) => { if (!pid) return false; try { process.kill(pid, 0); return true } catch { return false } }
 const until = async (fn, ms = 5000) => {
   const end = Date.now() + ms
@@ -227,6 +230,95 @@ const make = (mode = 'ok', { env = {}, ...extra } = {}) => createPublicShare({
   check('换了设计马上有人打开：404，不给看', r.status === 404 && !/<title>x/.test(r.body.toString()))
   check('…并且顺手关掉了', await until(() => !pub._inspect('m2'), 2000) && pub.status('m2', { brief: true }).ended === 'moved')
   check('…通道进程也没了', await until(() => !alive(ins.pid), 4000))
+}
+
+{
+  const { apply, studio } = await import('../lib/index.js')
+  const fakeBin = path.join(DATA_DIR, 'bin', process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared')
+  fs.mkdirSync(path.dirname(fakeBin), { recursive: true })
+  fs.writeFileSync(fakeBin, '')
+  const originalSpawn = childProcess.spawn
+  const originalIfaces = os.networkInterfaces
+  let publicPort
+  const apiPid = path.join(tmp, 'api-cf.pid')
+  childProcess.spawn = (bin, args, opts) => {
+    const [exe, ...flags] = JSON.parse(args[2])
+    if (exe !== fakeBin) throw new Error('expected test cloudflared')
+    publicPort = Number(new URL(flags[flags.indexOf('--url') + 1]).port)
+    return originalSpawn(bin, ['-e', args[1], JSON.stringify([process.execPath, FAKE, ...flags])], {
+      ...opts, env: { ...opts.env, FAKE_CF_MODE: 'ok', FAKE_CF_PIDFILE: apiPid },
+    })
+  }
+  syncBuiltinESMExports()
+  os.networkInterfaces = () => ({ en0: [{ family: 'IPv4', address: '127.0.0.1', internal: false }] })
+  const routes = new Map()
+  const disposers = []
+  const server = http.createServer((req, res) => routes.get(req.url)(req, res, { principal: { kind: 'owner' } }))
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const origin = `http://127.0.0.1:${server.address().port}`
+  const session = 'same-directory'
+  const api = async (route, body) => {
+    const response = await fetch(`${origin}/dsh-design-studio/api/${route}`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ session, ...body }),
+    })
+    const result = await response.json()
+    if (!response.ok) throw new Error(`${route}: ${JSON.stringify(result)}`)
+    return result
+  }
+  try {
+    apply({ logger: { warn() {} }, get() {}, effect(fn) { disposers.push(fn()) }, webServer: {
+      getOrigin: () => origin,
+      register: ({ path: url, handler }) => { routes.set(url, handler) },
+    } })
+    const fileA = path.join(tmp, 'share-a.html')
+    const fileB = path.join(tmp, 'share-b.html')
+    fs.writeFileSync(fileA, '<h1>Shared design A</h1>')
+    fs.writeFileSync(fileB, '<h1>Private design B</h1>')
+    const first = await api('open', { target: fileA })
+    const lan = await api('phone', { on: true, targetKey: first.targetKey })
+    const phonePath = new URL(lan.url).pathname
+    const login = await get(lan.port, phonePath + new URL(lan.url).search)
+    const cookie = login.headers['set-cookie'][0].split(';')[0]
+    check('手机 API：分享链接可打开原来的设计', (await get(lan.port, phonePath, { cookie })).body.toString().includes('Shared design A'))
+    await api('pubshare', { on: true, targetKey: first.targetKey, screens: [{ key: path.basename(fileA) }] })
+    const ready = await until(async () => {
+      const status = await api('pubshare', { peek: true })
+      return status.state === 'ready' ? status : null
+    })
+    if (!ready) throw new Error('test tunnel did not start')
+    const oldPath = new URL(ready.url).pathname
+    const pid = Number(fs.readFileSync(apiPid, 'utf8'))
+    check('公网 API：旧链接可打开原来的设计', (await get(publicPort, oldPath)).body.toString().includes('Shared design A'))
+    const next = await api('open', { target: fileB })
+    check('同目录单文件切换：立即撤销两个链接', first.target.root === next.target.root && first.targetKey !== next.targetKey &&
+      next.phone?.on === false && next.pub.on === false && next.pub.ended === 'moved')
+    check('同目录单文件切换：公网端口关闭、通道进程退出', (await get(publicPort, oldPath)).status === 0 && await until(() => !alive(pid)))
+    check('同目录单文件切换：旧手机口令无法打开新设计', (await get(lan.port, '/share-b.html', { cookie })).status === 0)
+
+    await api('open', { target: fileA })
+    const reopened = await api('phone', { on: true, targetKey: first.targetKey })
+    await studio.tracker.setTarget(session, next.target, { source: 'user' })
+    await studio.tracker.setTarget(session, first.target, { source: 'user' })
+    check('两次连续切换即使回到原设计也不会恢复旧的手机链接', (await get(reopened.port, new URL(reopened.url).pathname)).status === 0)
+  } finally {
+    for (const dispose of disposers.reverse()) dispose?.()
+    server.close()
+    os.networkInterfaces = originalIfaces
+    childProcess.spawn = originalSpawn
+    syncBuiltinESMExports()
+  }
+}
+
+{
+  const pub = make()
+  const a = { root: tmp, targetKey: 'file-a', title: 'A' }
+  const b = { root: tmp, targetKey: 'file-b', title: 'B' }
+  try {
+    await pub.start('same-root', a)
+    const ins = pub._inspect('same-root')
+    check('公网更新：拒绝同目录里的另一个单文件设计', !pub.update('same-root', b) &&
+      (await get(ins.port, '/' + ins.token)).body.toString().includes('<title>A</title>'))
+  } finally { pub.stopAll() }
 }
 
 {
