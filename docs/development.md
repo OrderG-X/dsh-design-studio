@@ -4,7 +4,7 @@
 
 For development, enter the absolute path of a local checkout under **Add plugin**; it installs as a `link:`. Client changes still need a restart. `lib/picker.js` is served fresh on every request, so it doesn't.
 
-After a change run `npm test` (48 test files, see Tests below). CI (`.github/workflows/ci.yml`) runs `npm test` on macOS for pushes and PRs (a first failure is retried once automatically) and again on Windows, then packs the plugin and installs it in a fresh DSH (the stable and the preview build) to see that it boots without errors; a scheduled run does the same every day. Changes limited to the docs, the READMEs and llms.txt don't trigger it. The real-machine tests in `e2e/` are neither part of `npm test` nor of CI; run them by hand.
+After a change run `npm test` (49 test files, see Tests below). CI (`.github/workflows/ci.yml`) runs `npm test` on macOS for pushes and PRs (a first failure is retried once automatically) and again on Windows, then packs the plugin and installs it in a fresh DSH (the stable and the preview build) to see that it boots without errors; a scheduled run does the same every day. Changes limited to the docs, the READMEs and llms.txt don't trigger it. The real-machine tests in `e2e/` are neither part of `npm test` nor of CI; run them by hand.
 
 ## Architecture
 
@@ -115,7 +115,7 @@ The plugin has no third-party dependencies, and every file under `lib/` opens wi
 
 ## Tests
 
-48 `test-*.mjs` files under `test/` (including `test-lint-design.mjs`, `test-docs-sync.mjs`, and `test-template-trial.mjs`), all on Node's built-in `node:test`, no DSH needed:
+49 `test-*.mjs` files under `test/` (including `test-lint-design.mjs`, `test-docs-sync.mjs`, and `test-template-trial.mjs`), all on Node's built-in `node:test`, no DSH needed:
 
 ```sh
 npm test                    # run them all (node --test --test-concurrency=1 test/*.mjs, one after another)
@@ -167,6 +167,7 @@ node test/test-skill.mjs          # skill, the switchable rows, Design mode: eve
 # Client and page script
 node test/test-client.mjs         # sidebar smoke test: tab / header button registration, auto-open only for the current session, the text a pick is turned into, page meta, canvas layout, design token groups, prototype lines, multi-size layout, reference image colors, style cards and HMI styles identical to styles.js, the routing for Open existing project
 node test/test-picker-react19.mjs # source location in the picker: React 18 _debugSource as before; React 19 _debugStack / _debugOwner giving the first business source file, skipping runtime, bundles and browser frames
+node test/test-picker-touch.mjs  # mouse drag = finger swipe when presenting phone-class designs: takes over past 5px, 1:1 tracking, release inertia, snap scrollers land on a snap point with inline styles restored, no stray click after a drag, full cleanup when the demo ends
 node test/test-market-live.mjs    # Live preview in gallery details: after switching to a new version or another design, a late old reply never writes the old page back
 node test/test-motion.mjs         # home component library: every component in assets/motion follows the writing rules (meta, no network, reduced motion, size, source whitelist), and open-source rewrites are credited with source and license in THIRD_PARTY_NOTICES.md
 node test/test-copy.mjs           # separators in copy: "·" may appear in the source only in the registered places (conventions like "Screen · Product"), one exception matching one place

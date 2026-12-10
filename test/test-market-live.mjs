@@ -125,7 +125,7 @@ const fakeWin = { postMessage: (m, o) => posted.push([m, o]) }
 fr.props.ref({ contentWindow: fakeWin })
 fr.props.onLoad({ currentTarget: { contentWindow: fakeWin } })
 tree = render(base)
-check('实时页载好：给它发 demo（只发给预览端口自己的源）', posted.some(([m, o]) => m.dshDesign === 1 && m.type === 'demo' && m.on === true && o === 'http://127.0.0.1:9'), JSON.stringify(posted))
+check('实时页载好：给它发 demo（只发给预览端口自己的源）；App 带 touch:true（鼠标按住拖 = 手指划）', posted.some(([m, o]) => m.dshDesign === 1 && m.type === 'demo' && m.on === true && m.touch === true && o === 'http://127.0.0.1:9'), JSON.stringify(posted))
 
 // 3) 页面里点了「详情」链接：推进到第 2 屏，圆点跟着走；data-back：按走过的路退回来
 const send = (data, source = fakeWin, origin = 'http://127.0.0.1:9') => { for (const fn of winListeners.get('message') || []) fn({ data, source, origin }) }
@@ -227,6 +227,26 @@ reset()
 tree = render({ ...base, kind: 'poster', id: 'x__poster' })
 await tick()
 check('固定画幅的模板：不自动开实时页', pending.length === 0)
+
+// 10) 演示手机类（App / 小程序 / 平板）：demo 带 touch:true，鼠标按住拖当手指划；网页 / 桌面 touch:false（照常能选字）
+for (const [kind, want] of [['app', true], ['miniprogram', true], ['tablet', true], ['web', false], ['desktop', false]]) {
+  reset()
+  const e = { ...base, kind, id: 'x__' + kind }
+  tree = render(e)
+  await tick()
+  if (!pending.length) { const b = btn(render(e), 'mkLiveView'); if (b) b.props.onClick(); await tick() }
+  const req = pending.shift()
+  if (!req) { check(`${kind}：开得了实时页`, false); continue }
+  req.reply(okReply(e))
+  await tick()
+  tree = render(e)
+  const f = iframe(tree)
+  const got = []
+  const win = { postMessage: (m, o) => got.push([m, o]) }
+  if (f) { f.props.ref({ contentWindow: win }); f.props.onLoad({ currentTarget: { contentWindow: win } }) }
+  const demo = got.find(([m]) => m.type === 'demo')
+  check(`${kind}：实时页的 demo 消息 touch === ${want}`, !!demo && demo[0].on === true && demo[0].touch === want && demo[1] === 'http://127.0.0.1:9', JSON.stringify(got))
+}
 
 console.log(`\n${pass} 通过，${fail} 失败`)
 if (fail) process.exit(1)
