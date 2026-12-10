@@ -4606,8 +4606,9 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
       cls({ id: 1, dir: -1, shown: true }, { id: 2, dir: 1, shown: true }) === 'lay under out f' &&
       cls({ id: 3, dir: -1, shown: false }, { id: 3, dir: -1, shown: false }) === 'lay top wait b' && cls(under, { id: 3, dir: -1, shown: true }) === 'lay under out b' &&
       cls({ id: 4, dir: 1, tr: 'tab', shown: false }, { id: 4, dir: 1, tr: 'tab', shown: false }) === 'lay top wait t' && cls({ id: 1, dir: 0, shown: true }, { id: 1, dir: 0, shown: true }) === 'lay top f')
-    const demoAt = src.indexOf('      if (demo) {\n        const aside = rightOn')
-    const demoSrc = src.slice(demoAt, src.indexOf('      } else if (inStAll) {', demoAt))
+    const demoMatch = /      if \(demo\) \{\r?\n        const aside = rightOn/.exec(src)
+    const demoAt = demoMatch ? demoMatch.index : -1
+    const demoSrc = demoAt >= 0 ? src.slice(demoAt, src.indexOf('      } else if (inStAll) {', demoAt)) : ''
     check('演示：只渲染一台静止的设备外壳，各层屏放进它的视口（.ddp-demo-stage），不再每层各包一台设备', (demoSrc.match(/h\(Device,/g) || []).length === 1 &&
       demoSrc.indexOf("h('div', { className: 'ddp-demo-stage ' + motion }, ...layers)") > demoSrc.indexOf('h(Device, {') && T.DEMO_IOS.app && T.DEMO_IOS.miniprogram && T.DEMO_IOS.tablet && !T.DEMO_IOS.web && !T.DEMO_IOS.desktop)
     check('演示过场：iOS 推屏 380ms (.32,.72,0,1)、旧屏左移 28% 压暗 .18、返回旧屏在上层滑走、页签溶入 .986→1，减少动态效果淡出底层不遮挡',
@@ -5615,7 +5616,7 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     const sw = []
     findEl(tree, (el) => { if (el.type === 'button' && /\bdd-swc\b/.test(el.props?.className || '')) sw.push(el.props['aria-label']); return false })
     check('调样式：diagram.css 里转手的变量（--dg-ink、--fx-accent）不出色块 / 档位，自己的变量照常列', sw.length >= 2 && sw.some((x) => /主色|brand/.test(x)) && sw.some((x) => x === '正文字') && !sw.some((x) => /dg|ink|fx|accent|强调/i.test(x)) &&
-      /const shown = \(tokens \|\| \[\]\)\.filter\(\(tok\) => !\(tok\.alias && \/\(\^\|\\\/\)diagram\\\.css/.test(src) && src.includes('const names = tokenLabels(t, shown)\n      const nice'), sw.join())
+      /const shown = \(tokens \|\| \[\]\)\.filter\(\(tok\) => !\(tok\.alias && \/\(\^\|\\\/\)diagram\\\.css/.test(src) && /const names = tokenLabels\(t, shown\)\r?\n      const nice/.test(src), sw.join())
   }
   {
     // ⌘V 只在苹果上：换成 Linux 重新载一遍，快捷键前缀变 Ctrl+；拖放区提示按平台拼
