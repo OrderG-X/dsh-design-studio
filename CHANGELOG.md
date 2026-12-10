@@ -1,12 +1,35 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.0`（2026-12-10）的全部 **63** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.1`（2026-12-10）的全部 **64** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**63** releases from `v0.3.0` to `v2.8.0`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**64** releases from `v0.3.0` to `v2.8.1`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（13 版）：跳至 [v2.8.0](#v280)
+- **v2.x 系列**（14 版）：跳至 [v2.8.1](#v281)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
+
+---
+
+<a id="v281"></a>
+## [v2.8.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.8.1) (2026-12-10)
+
+**修复 `check_design` 降级超时误报（#44）与选择元素一键退出防误停对话（#45）/ Fix `check_design` Fallback Timeout Messaging (#44) & One-Click Select Exit Without Aborting Chat (#45)**
+
+- **修复 `check_design` 无浏览器降级误报「没开着」（#44）**：
+  - 服务端 `requestCheck` 结合 `lastPollAt` 与 `polled` 状态区分「侧栏确实未打开」和「侧栏开着但 30 秒超时未收到回传」，不再把后台/加载超时误报为「没开着」。
+  - 修复客户端收到 `checkReq` 后提前标已做导致的竞态漏报（改为真正开测再记录，并补异常兜底回传），窗口隐藏时保留 5 秒低频心跳轮询避免错过模型检查请求。
+- **优化「选择元素」退出交互，彻底防止连按 Esc 误停对话（#45）**：
+  - 选元素、改字、调样式底部的悬浮提示胶囊右侧新增可点击的 **「退出」** 按钮（不依赖 Esc 也能一键退出）。
+  - `Esc` 改为捕获阶段拦截并调用 `stopImmediatePropagation()`，按一次直接退出选择态（连同悬浮操作条一并收起），并在退出后 450ms 内吞掉习惯性连按的第 2 下 `Esc`，杜绝穿透触发 DSH 停止对话。
+- **Windows CI 兼容**：修复 `test-client.mjs` 中两处 `\n` 源码正则在 Windows CRLF 下的换行符匹配。
+
+- **Fix `check_design` Fallback Reporting "Not Open" on Timeout (#44)**:
+  - Distinguished truly closed sidebars from open sidebars that timed out after 30s (`polled` / `lastPollAt` + `{ timedOut: true }`), returning an accurate timeout message instead of claiming the sidebar is closed.
+  - Fixed the `checkReq` premature `doneReq` race (now marked only when measurement starts, with error reporting) and kept a lightweight 5s hidden-tab poll heartbeat so background windows still receive check requests.
+- **One-Click Exit & Safe Single-Esc for Element Selection (#45)**:
+  - Added a clickable **Exit** button right inside the floating selection / text / style hint pill so users never have to press `Esc`.
+  - Moved `Esc` handling to capture phase with `stopImmediatePropagation()`, made a single `Esc` exit selection cleanly, and added a 450ms follow-up `Esc` guard so rapid double-taps never leak into DSH's global stop-conversation shortcut.
+- **Windows CI**: Made CRLF-tolerant regexes in `test-client.mjs`.
 
 ---
 

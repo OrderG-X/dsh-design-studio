@@ -80,7 +80,7 @@
 - **300Hz 高刷屏 60fps 限帧（#42）**：全链路 `rAF`（选区工具条、草稿动效、画布平移缩放、画笔重绘、选区监听）统一限 60fps 并补齐静止降频、后台暂停与卸载清理，大幅降低高刷屏 CPU 与输入法卡顿。
 - **静态规范检查 + 全工作台视觉精修**：新增 `lint-design` 机器化红线检查并把 `ui-design` 技能散文再瘦身 65%；统一 4 格顶栏同级过场、单行 52px 详情页头、全仓等宽分段条、`整套主题` 变量识别与对齐（支持 168 个组件、152 套模板、54 套风格、14 套设计规范）。
 
-> 完整 63 个历史版本记录见 [CHANGELOG.md](CHANGELOG.md) 或 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+> 完整 64 个历史版本记录见 [CHANGELOG.md](CHANGELOG.md) 或 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
 ---
 
