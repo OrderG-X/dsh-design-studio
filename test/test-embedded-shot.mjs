@@ -308,6 +308,45 @@ else {
   }
 }
 
+// ── Wave 2B：没找到 PySide6 不一直记着：用户照提示装好后不用重启 DSH ──
+if (process.platform === 'win32') console.log('- 跳过 PySide6 探测缓存（替身 python 是 sh 脚本）')
+else {
+  const bin = path.join(tmp, 'fake-py-bin')
+  const log = path.join(tmp, 'fake-py.log')
+  const mark = path.join(tmp, 'fake-py.installed')
+  // 替身 python3 / python：每跑一次记一行；「装好了」（有标记文件）才像 import PySide6 成功那样打版本号
+  const fake = `#!/bin/sh\necho run >> "${log}"\nif [ -f "${mark}" ]; then echo 6.9.9; exit 0; fi\necho "No module named PySide6" >&2\nexit 1\n`
+  put(bin, { python3: fake, python: fake })
+  for (const n of ['python3', 'python']) fs.chmodSync(path.join(bin, n), 0o755)
+  const runs = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).length : 0)
+  const saved = { PATH: process.env.PATH, DSH_PYSIDE_PYTHON: process.env.DSH_PYSIDE_PYTHON }
+  process.env.PATH = bin
+  delete process.env.DSH_PYSIDE_PYTHON
+  try {
+    const miss = await findPySide()
+    const n1 = runs()
+    const again = await findPySide()
+    check('PySide6 探测：没装 → null；紧接着再问（短时间内）不重复跑 python', miss === null && again === null && n1 === 2 && runs() === n1, JSON.stringify({ miss, again, n1, n: runs() }))
+    fs.writeFileSync(mark, '')
+    const soon = await findPySide({ missMs: 0 })
+    check('PySide6 探测：装好后不用重启 DSH，没找到的结果过期了就重新探测、找到', soon && soon.bin === 'python3' && soon.version === '6.9.9', JSON.stringify(soon))
+    const n2 = runs()
+    fs.rmSync(mark)
+    const kept = await findPySide({ missMs: 0 })
+    check('PySide6 探测：找到的一直记着（不再每次跑 python）', kept === soon && runs() === n2, JSON.stringify({ kept, n2, n: runs() }))
+    const both = await Promise.all([findPySide({ missMs: 0 }), findPySide({ missMs: 0 })])
+    check('PySide6 探测：同时来的几次共用一次结果', both[0] === soon && both[1] === soon)
+    process.env.DSH_PYSIDE_PYTHON = path.join(bin, 'nope-python')
+    const n3 = runs()
+    const other = await findPySide({ missMs: 0 })
+    check('PySide6 探测：改了 DSH_PYSIDE_PYTHON 就重新探测（不沿用别的设置下找到的）', other === null && runs() === n3 + 2, JSON.stringify({ other, n3, n: runs() }))
+  } finally {
+    process.env.PATH = saved.PATH
+    if (saved.DSH_PYSIDE_PYTHON === undefined) delete process.env.DSH_PYSIDE_PYTHON
+    else process.env.DSH_PYSIDE_PYTHON = saved.DSH_PYSIDE_PYTHON
+  }
+}
+
 fs.rmSync(tmp, { recursive: true, force: true })
 console.log(`\n${pass} 通过，${fail} 失败`)
 process.exit(fail ? 1 : 0)

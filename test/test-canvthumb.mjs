@@ -342,6 +342,27 @@ try {
     hub.close(k1)
     check('预览服务器：目录没建报不在听、建好补上监听、关了报不在听', notYet && nowOn && ev.at(-1) === `u ${k1}`, ev.join(' | '))
   } finally { hub.closeAll() }
+
+  // ── Wave 2B：同一目录两份设计（预览服务器 key 带 |designId，监听按目录）：关掉一份，缩略图那边的目录记号照样算在听 ──
+  {
+    const dirs = createDirRevs()
+    const shared = path.join(tmp, 'shared-designs')
+    fs.mkdirSync(shared)
+    fs.writeFileSync(path.join(shared, 'a.html'), '<p>a</p>')
+    fs.writeFileSync(path.join(shared, 'b.html'), '<p>b</p>')
+    // 和 index.js 一样接：file:<目录> → 目录记号表
+    const sh = createHub({ log: () => {}, onWatch: (k) => { if (k.startsWith('file:')) dirs.watched(k.slice(5)) }, onUnwatch: (k) => { if (k.startsWith('file:')) dirs.unwatched(k.slice(5)) } })
+    try {
+      const a = await sh.open({ kind: 'file', root: shared, file: path.join(shared, 'a.html'), scope: 'file', designId: 'file-a' })
+      const b = await sh.open({ kind: 'file', root: shared, file: path.join(shared, 'b.html'), scope: 'file', designId: 'file-b' })
+      const live = dirs.token(shared)
+      sh.close(a.key)
+      const still = dirs.token(shared)
+      check('缩略图目录记号：同目录另一份设计还开着 → 关掉一份后照样算在听（不按带 designId 的 key 报，也不提前报不在听）', a.key !== b.key && !!live && still === live && dirs.tag(shared).startsWith('on.'), JSON.stringify({ live, still, tag: dirs.tag(shared) }))
+      sh.close(b.key)
+      check('缩略图目录记号：最后一份也关了 → 目录记号清空（不在听）', dirs.token(shared) === '' && dirs.tag(shared).startsWith('off.'), dirs.tag(shared))
+    } finally { sh.closeAll() }
+  }
 } finally {
   server.close()
   fs.rmSync(tmp, { recursive: true, force: true })

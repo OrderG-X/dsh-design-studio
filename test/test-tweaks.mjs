@@ -9,7 +9,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { parseTweaks, normValue, cssValue, shownValue, readTweaks, setVarDecl, setHtmlAttr, applyTweaks, lintTweaks, MAX_TWEAKS, hardColors } from '../lib/tweaks.js'
+import { parseTweaks, normValue, cssValue, shownValue, readTweaks, setVarDecl, setHtmlAttr, applyTweaks, syncFonts, lintTweaks, MAX_TWEAKS, hardColors } from '../lib/tweaks.js'
 import { createTracker, parseTarget } from '../lib/core.js'
 import { createHistory } from '../lib/history.js'
 import { createHub } from '../lib/serve.js'
@@ -202,6 +202,53 @@ if (process.platform !== 'win32') {
   check('读：tweaks.json 是软链接当没有（目录外的内容不会出现在报错里）', readTweaks(d3) === null)
 }
 
+{
+  const root = path.join(tmp, 'encodings')
+  fs.mkdirSync(root)
+  const tokens = path.join(root, 'tokens.css')
+  const html = path.join(root, 'bad.html')
+  const config = path.join(root, 'tweaks.json')
+  const settings = JSON.stringify(SAMPLE)
+  const valid = Buffer.from('\ufeff:root { --density: 1; --brand: red } /* 中文 */')
+  fs.writeFileSync(config, settings)
+  fs.writeFileSync(tokens, valid)
+  const legacyHtml = '<html><style>:root { --brand: red; --density: 1 }</style></html>'
+  const gbk = Buffer.concat([Buffer.from(legacyHtml), Buffer.from([0xd6, 0xd0])])
+  for (const bytes of [gbk, Buffer.from('\ufeff' + legacyHtml, 'utf16le'), Buffer.from(legacyHtml, 'utf16le')]) {
+    fs.writeFileSync(html, bytes)
+    let prepared = false
+    for (const [values, vars] of [[{ layout: 'list' }, {}], [{ density: 1.2 }, {}], [{}, { '--brand': 'blue' }]]) {
+      const r = applyTweaks(root, values, vars, { beforeWrite: () => { prepared = true } })
+      check('属性、滑块和直接改变量遇到非 UTF-8 页面时整批保留原字节',
+        r.reason === 'encoding' && /bad\.html.*UTF-8/.test(r.error) && !prepared && fs.readFileSync(html).equals(bytes) &&
+        fs.readFileSync(tokens).equals(valid) && fs.readFileSync(config, 'utf8') === settings)
+    }
+    let error
+    try { syncFonts(root, ['tokens.css', 'bad.html'], ['sample'], { fonts: [{ id: 'sample', family: 'Sample' }] }) } catch (e) { error = e }
+    check('同步字体整批提前检查编码，前面的有效文件也没有部分写入',
+      error?.code === 'encoding' && fs.readFileSync(tokens).equals(valid) && fs.readFileSync(html).equals(bytes))
+  }
+  fs.writeFileSync(html, '<html></html>')
+  const cp1252 = Buffer.from(JSON.stringify([{ id: 'density', label: 'café', var: '--density', min: 0, max: 2, value: 1 }]), 'latin1')
+  fs.writeFileSync(config, cp1252)
+  const invalid = applyTweaks(root, { density: 1.5 })
+  check('非 UTF-8 的 tweaks.json 报编码错误，滑块配置和样式保留原字节',
+    invalid.reason === 'encoding' && /tweaks\.json.*UTF-8/.test(invalid.error) &&
+    /UTF-8/.test(readTweaks(root).errors[0]) && fs.readFileSync(config).equals(cp1252) && fs.readFileSync(tokens).equals(valid))
+  fs.writeFileSync(config, settings)
+  const badCss = Buffer.concat([Buffer.from(':root{--brand:red}/*'), Buffer.from([0xd6, 0xd0]), Buffer.from('*/')])
+  fs.writeFileSync(tokens, badCss)
+  const r = applyTweaks(root, {}, { '--brand': 'blue' }, { where: { '--brand': 'tokens.css' } })
+  check('试穿风格的定向写入拒绝 GBK 样式表', r.reason === 'encoding' && /tokens\.css.*UTF-8/.test(r.error) && fs.readFileSync(tokens).equals(badCss))
+  fs.writeFileSync(tokens, valid)
+  const unrelated = Buffer.from('其他页面', 'utf16le')
+  fs.writeFileSync(html, unrelated)
+  check('无关的旧编码页面不影响 UTF-8 样式表中的变量', applyTweaks(root, {}, { '--brand': 'green' }).ok && fs.readFileSync(html).equals(unrelated))
+  fs.writeFileSync(tokens, valid)
+  check('带 BOM 的合法 UTF-8 仍可写回，保留 BOM 和中文',
+    applyTweaks(root, {}, { '--brand': 'blue' }).ok && fs.readFileSync(tokens, 'utf8') === valid.toString().replace('red', 'blue'))
+}
+
 // ── 写回走版本：editDir ──
 {
   const history = createHistory({ base: path.join(tmp, 'history'), log: () => {} })
@@ -216,6 +263,33 @@ if (process.platform !== 'win32') {
   check('editDir：模型在干活时不改', tracker.editDir('s1', (root) => applyTweaks(root, { density: 1 })).reason === 'busy' && /--density: 1\.3/.test(fs.readFileSync(path.join(dir, 'tokens.css'), 'utf8')))
   tracker.stateOf('s1').turn = false
   check('editDir：开发服务器的预览不改', tracker.editDir('nobody', () => ({ ok: true })).reason === 'not-file')
+}
+
+{
+  const root = path.join(tmp, 'concurrent-sliders')
+  fs.mkdirSync(root)
+  const file = name => path.join(root, name)
+  fs.writeFileSync(file('home.html'), '<html><body>x</body></html>')
+  fs.writeFileSync(file('tokens.css'), ':root { --density: 1; }')
+  fs.writeFileSync(file('tweaks.json'), JSON.stringify(SAMPLE))
+  const history = createHistory({ base: path.join(tmp, 'slider-history') })
+  const options = { transactionBase: path.join(tmp, 'slider-transactions'), open: async () => ({ origin: 'http://localhost:1234' }), history }
+  const second = createTracker(options)
+  let otherSave
+  // Commit the other slider after the first computes its patch, before backup verification.
+  const first = createTracker({ ...options, history: { ...history, verifyBackup(...args) {
+    otherSave ??= second.editDir('second', root => applyTweaks(root, { density: 1.3 }), 'density')
+    return history.verifyBackup(...args)
+  } } })
+  for (const [tracker, id] of [[first, 'first'], [second, 'second']]) await tracker.setTarget(id, parseTarget(root), { source: 'user' })
+  const saveLayout = () => first.editDir('first', root => applyTweaks(root, { layout: 'list' }), 'layout')
+  const stale = saveLayout()
+  const config = () => Object.fromEntries(readTweaks(root).list.map(k => [k.id, k.value]))
+  check('两个滑块交错保存时给出 changed，另一滑块的配置和样式都在',
+    otherSave?.ok && stale.reason === 'changed' && config().density === 1.3 && config().layout === 'grid' &&
+    fs.readFileSync(file('tokens.css'), 'utf8').includes('--density: 1.3') && !fs.readFileSync(file('home.html'), 'utf8').includes('data-layout'))
+  check('从现有配置重试后两个值都保存', saveLayout().ok && config().density === 1.3 && config().layout === 'list' &&
+    fs.readFileSync(file('home.html'), 'utf8').includes('data-layout="list"'))
 }
 
 // ── 真浏览器：页面收到 tweak ──

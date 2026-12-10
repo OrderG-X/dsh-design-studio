@@ -1,12 +1,47 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.2`（2026-12-10）的全部 **65** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.3`（2026-12-10）的全部 **66** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**65** releases from `v0.3.0` to `v2.8.2`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**66** releases from `v0.3.0` to `v2.8.3`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（15 版）：跳至 [v2.8.2](#v282)
+- **v2.x 系列**（16 版）：跳至 [v2.8.3](#v283)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
+
+---
+
+<a id="v283"></a>
+## [v2.8.3](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.8.3) (2026-12-10)
+
+**全仓 6 模型盲审稳定性大加固：分享隔离、跨进程事务安全、防句柄/轮询卡死、性能与跨平台精修 / Full-Repo 6-Model Blind Stability Hardening: Share Isolation, Cross-Process Transaction Safety, FD/Poller Resilience & Performance**
+
+- **安全与分享隔离**：
+  - 手机预览与公网隧道链接严格绑定具体设计身份（含同目录单文件作品），同会话切换设计或切换同目录另一单文件时旧链接立即吊销，杜绝串页泄露；手机跟随脚本自动继承上游 CSP `nonce`。
+  - 本地静态预览服务器拦截隐藏点文件（`.env`、`.git`、`.ssh` 等）及指向隐藏文件的软链接；开发服务器代理使用独立白名单规则放行 Vite `/node_modules/.vite/deps`、`.well-known`、`.bin`，同时阻断 `..` / `%2e%2e` 路径穿越与敏感仓库/密钥路径。
+  - 对比模式拦截 `target="_top"` / `"_parent"` 链接与表单提交（含 `<base target>` 与 `<base href>` 解析），防止预览页劫持 DSH 主窗口；关闭会话同步清理 `strictBy` 避免跨会话残留沙盒。
+- **防崩溃、防泄漏与防卡死**：
+  - 手机预览服务器补齐常驻 `error` 监听防止异常拉崩宿主进程，SSE 心跳与广播补全断链容错清理；大文件静态传输中断时立即销毁文件读取流防 FD 泄漏；开发服务器非 HTML 代理流补充上游断流错误处理；关闭预览时精准清理目录监听防缩略图假在线。
+  - 侧栏状态轮询新增 12 秒 `AbortController` 超时、读完 body 才清零失败计数以及「重新连」打断挂死请求，彻底解决睡眠唤醒或切网后轮询永久锁死。
+- **数据完整性与多进程并发**：
+  - 事务层补齐跨进程目录级文件锁（单文件与目录打开同文件共享同一锁，Windows 进程存活探测超时升至 5 秒）、损坏 `state.json` 自动隔离与恢复、200 条热记录裁剪 + `mtime` 缓存防长期编辑越用越卡，以及多次改名后归档撤销按各自改名路径精准定位。
+  - 多进程会话恢复存档改为唯一临时文件 + 按键原子合并，关闭的会话在切视图或新进程恢复时不再复活；自动清理已关闭的 `previewPorts`。
+  - 行内改字改为精确大小写优先匹配（修复 `SAVE` / `Save` 改错元素）；滑块、变量、字体同步与 `tweaks.json` 写回前均校验严格 UTF-8 往返防止写坏 GBK/UTF-16 文件，并发滑块冲突后支持直接重按保存。
+- **跨平台与交接体验**：
+  - macOS / Windows 大小写不敏感磁盘打开 `Index.html` 时保留真实文件名；单文件改名重定位刷新预览缓存不再报 404；混合画幅设计交接按每屏自身设置或 HTML 声明画幅截图；`PySide6` 缺失探测改为 5 秒短负缓存，安装后免重启生效。
+
+- **Security & Share Isolation**:
+  - Bound phone preview and public tunnel links to exact design identity (including same-folder single-file designs) so switching designs immediately revokes previous links; phone follow script now inherits upstream CSP script `nonce`.
+  - Blocked hidden dotfiles (`.env`, `.git`, `.ssh`) and hidden-target symlinks on static file previews while keeping dev-server proxy paths like Vite's `/node_modules/.vite/deps`, `/.well-known`, and `/node_modules/.bin` working (and blocking `..`/`%2e%2e`/secret paths on proxy & WS upgrade).
+  - Blocked `_top` / `_parent` link and form escapes in compare mode (honoring `<base target>` and `document.baseURI`) and cleaned up `strictBy` on session close.
+- **Anti-Crash, Leak & Deadlock Hardening**:
+  - Added permanent `server.on('error')` handling on the phone server, safe SSE writes/cleanup, immediate read-stream destruction on aborted large-file transfers (preventing FD leaks), upstream error handling on non-HTML dev-server proxy streams, and accurate multi-design `watchKey` unwatch cleanup.
+  - Added a 12s `AbortController` timeout and abort-on-reconnect to the sidebar state poller, resetting failure counts only after body completion.
+- **Data Integrity & Multi-Process Concurrency**:
+  - Added canonical directory-level cross-process transaction locking (5s Windows PID probe timeout), corrupt `state.json` quarantine + bounded GC, 200-entry hot pruning with `mtime` caching, and accurate per-file rename tracking for archived undos.
+  - Made session-restore saves process-safe with unique temp files and key-level merging, preventing view updates or other processes from resurrecting closed sessions; cleaned up closed `previewPorts`.
+  - Made inline text replacement match exact case first (`SAVE` vs `Save`), added strict UTF-8 round-trip guards across HTML/CSS/`tweaks.json` writes, and cleared stale `look-revision` on `changed` conflicts so concurrent slider retries succeed cleanly.
+- **Cross-Platform & Handoff Polish**:
+  - Preserved real on-disk `Index.html` casing on case-insensitive macOS/Windows volumes, refreshed single-file rename preview cache, captured mixed-size handoff screens at each screen's own size/HTML meta, and shortened missing `PySide6` negative caching to 5s.
 
 ---
 

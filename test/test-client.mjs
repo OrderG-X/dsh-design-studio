@@ -5808,6 +5808,49 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     globalThis.fetch = saved.fetch; globalThis.setTimeout = saved.st; globalThis.clearTimeout = saved.ct
   }
 
+  // 头先到（200）、身子一直不来：12 秒掐掉也算一次没问到；连着 4 次报「连不上」（头到了不能就把计数清零），身子整份到了才清零
+  {
+    const saved2 = { fetch: globalThis.fetch, st: globalThis.setTimeout, ct: globalThis.clearTimeout }
+    const tm2 = new Map()
+    let seq2 = 0
+    globalThis.setTimeout = (fn, ms) => { const id = ++seq2; tm2.set(id, { fn, ms }); return id }
+    globalThis.clearTimeout = (id) => { tm2.delete(id) }
+    const fire2 = (ms) => { for (const [id, x] of [...tm2]) if (x.ms === ms) { tm2.delete(id); x.fn() } }
+    let stall = true, heads = 0
+    globalThis.fetch = (_u, opts) => {
+      heads++
+      return Promise.resolve({ ok: true, status: 200, text: () => stall
+        ? new Promise((_r, reject) => opts?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))))
+        : Promise.resolve(JSON.stringify({ url: 'http://x/a.html', n: 7 })) })
+    }
+    try {
+      const P = T.poller('sStall_' + Date.now())
+      const downs = []
+      P.downSubs.add((d) => downs.push(d))
+      P.refs = 1
+      P.start()
+      await flush()
+      const fails = []
+      for (let k = 0; k < 4; k++) {
+        fire2(12000) // 头到了、身子卡着：12 秒掐掉
+        await flush()
+        fails.push(P.fails)
+        if (k < 3) { fire2(5000); await flush() }
+      }
+      check('轮询：头先到、身子卡到超时 → 每次都算没问到（不被头清零），连着 4 次报「连不上」',
+        heads === 4 && fails.join() === '1,2,3,4' && P.down === true && downs.join() === 'true', JSON.stringify({ heads, fails, down: P.down, downs }))
+      stall = false
+      fire2(5000)
+      await flush()
+      check('轮询：身子整份到了才清零，「连不上」自己消失', P.fails === 0 && P.down === false && P.state?.n === 7 && downs.join() === 'true,false',
+        JSON.stringify({ fails: P.fails, down: P.down, s: P.state, downs }))
+      P.refs = 0
+      P.stop()
+    } finally {
+      globalThis.fetch = saved2.fetch; globalThis.setTimeout = saved2.st; globalThis.clearTimeout = saved2.ct
+    }
+  }
+
   // 关掉的会话不把沙盒名单留给别的会话（同一个地址在另一个会话里没被标成别人做的）
   {
     const url = 'http://127.0.0.1:9/home.html'
@@ -5857,10 +5900,10 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     }
     const fnSrc = pk.slice(at, end)
     const O = 'http://127.0.0.1:5'
-    const run = ({ attrs, base = null, sync = {} }) => {
+    const run = ({ attrs, base = null, sync = {}, baseURI, page = '/home.html' }) => {
       const posts = [], assigned = []
-      const loc = { href: O + '/home.html', origin: O, assign: (u) => assigned.push(u) }
-      const doc = { querySelector: (sel) => (sel === 'base[target]' && base ? { getAttribute: (k) => (k === 'target' ? base : null) } : null) }
+      const loc = { href: O + page, origin: O, assign: (u) => assigned.push(u) }
+      const doc = { baseURI, querySelector: (sel) => (sel === 'base[target]' && base ? { getAttribute: (k) => (k === 'target' ? base : null) } : null) }
       const a = { getAttribute: (k) => (k in attrs ? attrs[k] : null), hasAttribute: (k) => k in attrs }
       const ev = { type: 'click', target: { closest: () => a }, prevented: false, stopped: false, preventDefault() { this.prevented = true }, stopImmediatePropagation() { this.stopped = true } }
       const onSyncGesture = new Function('sync', 'post', 'location', 'document', 'performance', 'sessionStorage', 'NAV_KEY', fnSrc + '\nreturn onSyncGesture')(
@@ -5892,6 +5935,15 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     check('对比框：其余照旧（javascript: 不拦、_blank 不管、_self 站外照拦、站内普通链接不动、写了空 target 不按 base 算、没开同步不管）',
       !js.prevented && !blankTg.prevented && self.prevented && self.blocked === 'https://evil.example/' && !plainIn.prevented && !explicitSelf.prevented && !off.prevented,
       JSON.stringify({ js, blankTg, self, plainIn, explicitSelf, off }))
+    // 页面写了 <base href="/shop/">：/index.html 里的相对链接按 document.baseURI 算（/shop/checkout.html），不是按页面地址（/checkout.html）
+    const baseParent = run({ attrs: { href: 'checkout.html', target: '_parent' }, page: '/index.html', baseURI: O + '/shop/' })
+    const baseTopQ = run({ attrs: { href: '../menu.html?x=1' }, base: '_top', page: '/index.html', baseURI: O + '/shop/deep/' })
+    const baseOff = run({ attrs: { href: 'x.html' }, page: '/index.html', baseURI: 'https://cdn.example/assets/' })
+    check('对比框：相对链接按 <base href>（document.baseURI）算：_parent → /shop/checkout.html、<base target=_top> → /shop/menu.html；base 指到站外的普通链接照拦',
+      baseParent.prevented && baseParent.assigned === O + '/shop/checkout.html' && !baseParent.blocked &&
+      baseTopQ.prevented && baseTopQ.assigned === O + '/shop/menu.html?x=1' && !baseTopQ.blocked &&
+      baseOff.prevented && baseOff.stopped && baseOff.blocked === 'https://cdn.example/assets/x.html' && !baseOff.assigned,
+      JSON.stringify({ baseParent, baseTopQ, baseOff }))
   }
 }
 
