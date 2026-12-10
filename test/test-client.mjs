@@ -3962,14 +3962,27 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     pk.includes("if (d.type === 'pick') start(d.hint !== false,d.context,d.select === true)") && pk.includes("else if (d.type === 'selAct') selAct(String(d.act || ''))") &&
     pk.includes("else if (d.type === 'cancel') { if (!styleOn) stop(true) }") && pk.includes("else if (d.type === 'edit') setTextEdit(!!d.on, d.hint !== false)") && pk.includes("else if (d.type === 'styleMode') setStyleMode(!!d.on)") &&
     /if \(act === 'text'\) \{\n\s*if \(!textEdit\) setTextEdit\(true, false\)[\s\S]{0,200}beginEdit\(n\)/.test(pk) && /\} else if \(act === 'style'\) \{\n\s*if \(!styleOn\) setStyleMode\(true\)\n\s*pickStyleEl\(el\)/.test(pk) &&
-    /e\.stopImmediatePropagation\(\)\n[\s\S]{0,120}stop\(true\)/.test(pk) && /post\(\{ type: 'picked', context:pickContext, \.\.\.\(sel \? \{ sel \} : \{\}\)/.test(pk))
-  check('#45 选择元素交互优化：提示胶囊带可点「退出」按钮、Esc 捕获阶段拦截一次即退并防 450ms 连按穿透误停对话',
+    /if \(e\.key === 'Escape' && picking && !e\.isComposing && e\.keyCode !== 229\) \{\n\s*e\.preventDefault\(\)[\s\S]{0,120}stop\(true\)/.test(pk) &&
+    pk.includes('down = null\n    dragging = false') && pk.includes("if (selectMode) { selectedEl = null; selNode = null; lastSelSig = '' }") &&
+    /post\(\{ type: 'picked', context:pickContext, \.\.\.\(sel \? \{ sel \} : \{\}\)/.test(pk))
+  check('#45 选择元素交互优化：提示胶囊带可点「退出」按钮（带 title、宽度不受 560px 写死截断）、Esc 捕获阶段礼让菜单/弹窗/输入框一次即退并防 450ms 连按穿透误停对话',
     t('exitMode') === '退出' && en('exitMode') === 'Exit' && !t('pickOne').includes('Esc 退出') &&
+    lf.includes("const escBlocked = (e) => overlayUp() || !escHere(e) ||") &&
+    lf.includes("[role=menu]:not([inert] *), dialog[open]") &&
     lf.includes("window.addEventListener('keydown', onKey, true)") && lf.includes('escGuard.current = Date.now() + 450') &&
-    lf.includes("className: 'ddp-hint dd-msg dd-tip2 dd-edbar mode'") && lf.includes("t('exitMode')"))
-  check('#44 checkReq 防提前标已做竞态 & 后台 5s 低频轮询防超时误报',
-    /const timer = setTimeout\(async \(\) => \{\n\s*doneReq\.current = reqId/.test(lf) &&
-    lf.includes("p.timer = setTimeout(tick, pageHidden() ? 5000 : pollGap(p))"))
+    lf.includes("className: 'ddp-hint dd-msg dd-tip2 dd-edbar mode'") && lf.includes("t('exitMode')") &&
+    /\.ddp \.dd-edbar\.mode\{max-width:min\(var\(--bar-w\),calc\(100% - 24px\)\)\}/.test(T.STYLE))
+  check('#44 checkReq 回传被正式接收（!r.held）才标已做（收起再展开含在途重展及 held 自动重测）& 切设计守卫 & POST 重试 & 按窗口 cid 上报 panelOpen（paneSeen）；新建重置中断在途下载 & sysFresh 比对配色',
+    lf.includes("if (r && r.ok !== false && !r.held) { running = false; doneReq.current = reqId; return }") &&
+    lf.includes("if (running) { reopenQueued = true; return }") &&
+    lf.includes("const alive = () => !dead && doneReq.current !== reqId && (!tk0 || designTarget(stRef.current) === tk0) && stRef.current?.checkReq === reqId") &&
+    lf.includes("if (attempt < 3 && alive())") &&
+    lf.includes("document.addEventListener('transitionend', onReopen, true)") &&
+    lf.includes("&panel=${panelOpen(p) ? '1' : '0'}&cid=${CLIENT_ID}") &&
+    lf.includes("poll.panes.add(seen)") &&
+    lf.includes("if (p.refs > 0 && (!pageHidden() || panelOpen(p))) p.timer = setTimeout(tick, pageHidden() ? 5000 : pollGap(p))") &&
+    /const reset = \(\) => \{\n\s*cancelSeq\.current\+\+\n\s*setSaving\(false\)/.test(lf) &&
+    lf.includes('JSON.stringify(x.colors || null) !== JSON.stringify(b.sys.colors || null)'))
   check('复审补齐：组件屏不标 0 扣费、fill 视口与 DOM 变动跟随、首页浮层翻卡滚回视口',
     pk.includes('comp: usesComps()') && pk.includes('new ResizeObserver(onSelMove)') && pk.includes('new MutationObserver(') && pk.includes("post({ type: 'selBox', box, vp })") &&
     lf.includes('free: fileTarget && !selBar.comp'))

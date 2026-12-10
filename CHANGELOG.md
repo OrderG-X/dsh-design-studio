@@ -1,12 +1,35 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.1`（2026-12-10）的全部 **64** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.2`（2026-12-10）的全部 **65** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**64** releases from `v0.3.0` to `v2.8.1`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**65** releases from `v0.3.0` to `v2.8.2`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（14 版）：跳至 [v2.8.1](#v281)
+- **v2.x 系列**（15 版）：跳至 [v2.8.2](#v282)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
+
+---
+
+<a id="v282"></a>
+## [v2.8.2](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.8.2) (2026-12-10)
+
+**多模型终审加固：侧栏精确在线判定、Esc 菜单礼让与新建重置竞态修复 / Hardened Sidebar Presence (#44/#41), Esc Menu Priority (#45) & New Design Reset Race**
+
+- **精确区分侧栏真展开与折叠（#44 / #41）**：
+  - 轮询按窗口独立带 `cid` 与真实展开态 `panel=1/0`（通过 `paneSeen` 实时判断侧栏是否被折叠滑出视口，不再被顶栏按钮或底部开关的轮询误判为「侧栏开着」）；侧栏折叠时立刻清除该窗口心跳，最后一个在线侧栏关闭后立即结算挂起的 `look_design` 请求（有中途图优先交中途图），不再空等 60 秒；`LOOK_POLL_TTL` 调整至 12 秒以稳定覆盖 5 秒后台心跳。
+  - `check_design` 侧栏回传补齐切设计守卫、POST 瞬断最多 3 次重试、仅正式接收（`!r.held`）才标记完成，并支持 `held` 轮询与侧栏收起后重展（含减少动效与在途重展）自动重测。
+- **完善选择/改字/演示 `Esc` 礼让与拖拽清理（#45）**：
+  - 统一 `escBlocked` 规则：捕获态 `Esc` 与 450ms 连按防穿透均礼让已展开的抽屉、下拉菜单（`[role=menu]`）、弹窗、输入框及分栏另一侧；点击提示胶囊「退出」同样武装 450ms 防连按保护；取消 `.dd-edbar.mode` 写死的 560px 上限并补全 `title` 悬停提示。
+  - `picker.js` 按 `Esc` 取消选择时清理进行中的框选拖拽状态与 `selectedEl / selNode` 引用，且不再拦截预览页内部其他 `Esc` 监听。
+- **新建设计纸页加固**：点击「重置」立即递增 `cancelSeq` 中断在途模板/参考图下载提交；`sysFresh` 同步比对规范配色变化。
+
+- **Exact Expanded-Sidebar Presence & Immediate Offline Settlement (#44 / #41)**:
+  - Polling now reports per-window `cid` and real visibility (`panel=1/0` via `paneSeen`), preventing header/composer polls or collapsed docked tabs from falsely reporting the sidebar as open; collapsing the last active sidebar immediately clears its heartbeat and settles queued `look_design` requests (preserving partial shots) instead of waiting 60s. Raised `LOOK_POLL_TTL` to 12s to cover the 5s hidden heartbeat cleanly.
+  - Added design-switch guards, 3× transient POST retries, `!r.held` completion checks, and automatic re-measurement on `held` or sidebar reopen (including reduced-motion and in-flight reopens) for `check_design`.
+- **Esc Menu/Input Priority & Picker Drag Cleanup (#45)**:
+  - Capture-phase `Esc` and the 450ms double-tap guard now yield cleanly to open sheets, menus (`[role=menu]`), dialogs, text inputs, and sibling split panes; clicking the Exit button also arms the 450ms guard; widened `.dd-edbar.mode` and added full `title` tooltips.
+  - `picker.js` now resets active region drag state and releases `selectedEl / selNode` on cancelled exit without calling `stopImmediatePropagation()` inside the preview document.
+- **New Design Sheet Hardening**: Reset now aborts any in-flight template/reference submission via `cancelSeq`, and `sysFresh` also detects guideline color edits.
 
 ---
 
