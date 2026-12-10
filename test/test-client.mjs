@@ -5736,5 +5736,164 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     lk.indexOf('batch.close()') < lk.indexOf('shots: batch.final() })') && lk.includes('if (!body.shots || body.partial) return') && lk.includes('batch?.close()'))
 }
 
+// ── Wave 1B：状态轮询卡住会超时掐掉、「重新连」掐掉卡住的那一问马上重问；对比框里 _top / _parent 链接跳不出去；关掉的会话不把沙盒名单留给别的会话 ──
+{
+  const T = mod._test
+  const flush = async () => { for (let k = 0; k < 8; k++) await new Promise((r) => setImmediate(r)) }
+  const saved = { fetch: globalThis.fetch, st: globalThis.setTimeout, ct: globalThis.clearTimeout }
+  const tms = new Map()
+  let tmSeq = 0
+  const reqs = []
+  let honor = true // 假 fetch 认不认 signal（老测试里的假 fetch 都不认）
+  globalThis.setTimeout = (fn, ms) => { const id = ++tmSeq; tms.set(id, { fn, ms }); return id }
+  globalThis.clearTimeout = (id) => { tms.delete(id) }
+  globalThis.fetch = (url, opts) => new Promise((resolve, reject) => {
+    const r = { url, opts, resolve, reject }
+    reqs.push(r)
+    if (honor && opts?.signal) opts.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })))
+  })
+  const fire = (ms) => { for (const [id, x] of [...tms]) if (x.ms === ms) { tms.delete(id); x.fn() } }
+  const msOf = () => [...tms.values()].map((x) => x.ms).sort((a, b) => a - b).join()
+  const okRes = (s) => { const raw = JSON.stringify(s); return { ok: true, status: 200, text: async () => raw } }
+  try {
+    const P = T.poller('sHang_' + Date.now())
+    P.refs = 1 // 当作有人在看
+    P.start()
+    await flush()
+    const r0 = reqs[0]
+    const armed = reqs.length === 1 && P.inflight === true && !!P.ac && r0.opts?.signal === P.ac?.signal && msOf() === '12000'
+    fire(12000) // 请求一直挂着：12 秒到了
+    await flush()
+    const timedOut = r0.opts?.signal?.aborted && P.inflight === false && P.ac === null && P.fails === 1 && msOf() === '5000'
+    check('轮询：请求挂着不回 → 12 秒掐掉、算一次没问到、放开 inflight、照常排下一轮', armed && timedOut, JSON.stringify({ armed, timedOut, fails: P.fails, ms: msOf() }))
+
+    fire(5000) // 下一轮又挂住
+    await flush()
+    const r1 = reqs[1]
+    const hung = reqs.length === 2 && P.inflight === true
+    P.kick() // 「重新连」
+    await flush()
+    const r2 = reqs[2]
+    check('「重新连」：卡着的那一问当场掐掉，马上重问；被掐的那一问不算连不上、不另排一轮',
+      hung && r1?.opts?.signal?.aborted && reqs.length === 3 && P.inflight === true && P.ac && r2?.opts?.signal === P.ac?.signal && !r2.opts.signal.aborted && P.fails === 1 && msOf() === '12000',
+      JSON.stringify({ hung, n: reqs.length, fails: P.fails, ms: msOf() }))
+    r2?.resolve(okRes({ url: 'http://x/a.html', n: 2 }))
+    await flush()
+    check('「重新连」：新的那一问回来照常用上、连不上的计数清零', P.state?.n === 2 && P.inflight === false && P.ac === null && P.fails === 0 && msOf() === '5000', JSON.stringify({ s: P.state, fails: P.fails, ms: msOf() }))
+
+    honor = false // 假 fetch 不认 signal：被换下的那一问晚到了
+    fire(5000)
+    await flush()
+    const r3 = reqs[3]
+    P.kick()
+    await flush()
+    const r4 = reqs[4]
+    r3?.resolve(okRes({ url: 'http://x/a.html', n: 3 }))
+    await flush()
+    const lateIgnored = P.state?.n === 2 && P.inflight === true && P.ac && r4?.opts?.signal === P.ac?.signal && msOf() === '12000'
+    r4?.resolve(okRes({ url: 'http://x/a.html', n: 4 }))
+    await flush()
+    check('「重新连」：被换下的旧回包晚到也不认（不改状态、不动新那一问的 inflight / ac、不多排一轮）',
+      lateIgnored && P.state?.n === 4 && P.inflight === false && P.ac === null && msOf() === '5000', JSON.stringify({ lateIgnored, s: P.state, ms: msOf() }))
+
+    honor = true
+    fire(5000)
+    await flush()
+    const r5 = reqs[5]
+    P.refs = 0
+    P.stop() // 会话关了
+    await flush()
+    check('会话关了：在途的那一问掐掉、不再排下一轮', !!r5?.opts?.signal?.aborted && P.inflight === false && P.ac === null && msOf() === '' && P.fails === 0, JSON.stringify({ ms: msOf(), fails: P.fails }))
+  } finally {
+    globalThis.fetch = saved.fetch; globalThis.setTimeout = saved.st; globalThis.clearTimeout = saved.ct
+  }
+
+  // 关掉的会话不把沙盒名单留给别的会话（同一个地址在另一个会话里没被标成别人做的）
+  {
+    const url = 'http://127.0.0.1:9/home.html'
+    const sa = 'sStrictA_' + Date.now(), sb = 'sStrictB_' + Date.now()
+    const states = { [sa]: { url, strict: [url] }, [sb]: { url, strict: [] } }
+    const realFetch = globalThis.fetch
+    globalThis.fetch = async (u) => okRes(states[decodeURIComponent(/session=([^&]+)/.exec(u)[1])])
+    const mount = (sid) => {
+      const box = { states: [], at: 0 }, fx = { deps: [], at: 0, queue: [] }
+      hookRun = box; fxRun = fx
+      try { T.usePreview(sid, true) } finally { hookRun = null; fxRun = null }
+      const cleanups = fx.queue.map((fn) => fn()).filter((f) => typeof f === 'function')
+      return () => cleanups.forEach((f) => f())
+    }
+    try {
+      const offA = mount(sa)
+      await flush()
+      const aOn = T.isStrict(url + '?x=1')
+      offA()
+      const aOff = !T.isStrict(url)
+      const offB = mount(sb)
+      await flush()
+      const bClean = !T.isStrict(url)
+      check('沙盒名单：会话 A 开着时它的地址按别人做的；A 关了、B 打开同一个地址 → 不再被沙盒住', aOn && aOff && bClean, JSON.stringify({ aOn, aOff, bClean }))
+      const offA2 = mount(sa)
+      const back = T.isStrict(url) // 不等回包：按记着的状态马上补上
+      await flush()
+      const still = T.isStrict(url) // 回包原文没变（不走 apply）也还在
+      offA2()
+      states[sa] = { url, strict: [url], n: 2 }
+      T.poller(sa).kick() // 关了以后的回包（「重新连」/ 迟到）
+      await flush()
+      const lateClean = !T.isStrict(url)
+      offB()
+      check('沙盒名单：A 重新打开立刻补上（不等回包）；关了以后迟到的回包不把名单写回去', back && still && lateClean, JSON.stringify({ back, still, lateClean }))
+    } finally { globalThis.fetch = realFetch }
+  }
+
+  // 对比框（sync）里的链接：_top / _parent 不能把外面整个 DSH 窗口跳走
+  {
+    const pk = fs.readFileSync(new URL('../lib/picker.js', import.meta.url), 'utf8')
+    const at = pk.indexOf('function onSyncGesture(e) {')
+    let end = -1
+    for (let i = pk.indexOf('{', at), d = 0; i < pk.length; i++) {
+      if (pk[i] === '{') d++
+      else if (pk[i] === '}' && --d === 0) { end = i + 1; break }
+    }
+    const fnSrc = pk.slice(at, end)
+    const O = 'http://127.0.0.1:5'
+    const run = ({ attrs, base = null, sync = {} }) => {
+      const posts = [], assigned = []
+      const loc = { href: O + '/home.html', origin: O, assign: (u) => assigned.push(u) }
+      const doc = { querySelector: (sel) => (sel === 'base[target]' && base ? { getAttribute: (k) => (k === 'target' ? base : null) } : null) }
+      const a = { getAttribute: (k) => (k in attrs ? attrs[k] : null), hasAttribute: (k) => k in attrs }
+      const ev = { type: 'click', target: { closest: () => a }, prevented: false, stopped: false, preventDefault() { this.prevented = true }, stopImmediatePropagation() { this.stopped = true } }
+      const onSyncGesture = new Function('sync', 'post', 'location', 'document', 'performance', 'sessionStorage', 'NAV_KEY', fnSrc + '\nreturn onSyncGesture')(
+        sync, (m) => posts.push(m), loc, doc, { now: () => 1 }, { setItem() {} }, 'k')
+      onSyncGesture(ev)
+      return { prevented: ev.prevented, stopped: ev.stopped, blocked: posts.filter((m) => m.type === 'blocked').map((m) => m.href).join(), assigned: assigned.join() }
+    }
+    const extTop = run({ attrs: { href: 'https://evil.example/x', target: '_top' } })
+    const extParent = run({ attrs: { href: 'https://evil.example/y', target: '_PARENT' } })
+    const blank = run({ attrs: { href: 'about:blank', target: '_top' } })
+    check('对比框：target=_top / _PARENT 的站外链接、about:blank → 拦下报一声，DSH 窗口不跳',
+      extTop.prevented && extTop.stopped && extTop.blocked === 'https://evil.example/x' && !extTop.assigned &&
+      extParent.prevented && extParent.blocked === 'https://evil.example/y' && blank.prevented && blank.blocked === 'about:blank',
+      JSON.stringify({ extTop, extParent, blank }))
+    const inTop = run({ attrs: { href: '/menu.html', target: '_top' } })
+    const inParent = run({ attrs: { href: 'menu.html?x=1', target: '_parent' } })
+    const baseTop = run({ attrs: { href: '/menu.html' }, base: '_top' })
+    const baseExt = run({ attrs: { href: 'https://evil.example/z' }, base: '_TOP' })
+    check('对比框：target=_top / _parent（含 <base target="_top">）的站内链接 → 留在框里跳，不报拦下',
+      inTop.prevented && inTop.assigned === O + '/menu.html' && !inTop.blocked && inParent.prevented && inParent.assigned === O + '/menu.html?x=1' &&
+      baseTop.prevented && baseTop.assigned === O + '/menu.html' && baseExt.prevented && baseExt.blocked === 'https://evil.example/z' && !baseExt.assigned,
+      JSON.stringify({ inTop, inParent, baseTop, baseExt }))
+    const js = run({ attrs: { href: 'javascript:void(0)', target: '_top' } })
+    const blankTg = run({ attrs: { href: 'https://evil.example/', target: '_blank' } })
+    const self = run({ attrs: { href: 'https://evil.example/', target: '_self' } })
+    const plainIn = run({ attrs: { href: '/menu.html' } })
+    const explicitSelf = run({ attrs: { href: '/menu.html', target: '' }, base: '_top' })
+    const off = run({ attrs: { href: 'https://evil.example/', target: '_top' }, sync: null })
+    check('对比框：其余照旧（javascript: 不拦、_blank 不管、_self 站外照拦、站内普通链接不动、写了空 target 不按 base 算、没开同步不管）',
+      !js.prevented && !blankTg.prevented && self.prevented && self.blocked === 'https://evil.example/' && !plainIn.prevented && !explicitSelf.prevented && !off.prevented,
+      JSON.stringify({ js, blankTg, self, plainIn, explicitSelf, off }))
+  }
+}
+
 console.log(`\n${pass} 通过，${fail} 失败`)
 process.exit(fail ? 1 : 0)
