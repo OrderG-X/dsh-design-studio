@@ -11,7 +11,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import http from 'node:http'
-import { IMAGE_FILE, imageDims, detectProject, projectFor, isCode, defaultFramework, routeOf, pagePathOf, sharedParts, slotHtml, isFramed, implUrl, implServe, handoffMd, handoffScreens, findHandoffScreen, buildHandoff, compareScreens, diffIn, blockAt, FRAMEWORKS, defaultDest, pickedDest, within, localOnly, collectEmbeddedFonts, embeddedAssetsMd, embeddedTextFonts } from '../lib/handoff.js'
+import { IMAGE_FILE, imageDims, detectProject, projectFor, isCode, defaultFramework, routeOf, pagePathOf, sharedParts, slotHtml, isFramed, implUrl, implServe, handoffMd, handoffScreens, findHandoffScreen, buildHandoff, screenShotSize, compareScreens, diffIn, blockAt, FRAMEWORKS, defaultDest, pickedDest, within, localOnly, collectEmbeddedFonts, embeddedAssetsMd, embeddedTextFonts } from '../lib/handoff.js'
 import { exportEmbeddedIcons, writeEmbeddedIcons, finishEmbeddedIcons, embeddedIconsMd } from '../lib/handoff-embedded.js'
 import zlib from 'node:zlib'
 import { compareTool, handoffTool, studio } from '../lib/index.js'
@@ -757,6 +757,76 @@ fs.writeFileSync(path.join(design, 'menu.html'), PAGE('菜单', '<header class="
   failure = ''
   const redone = await buildHandoff(browser, { root })
   check('重截全部成功：整套替换并清掉失败提示', bytes() === 'new-1,new-2,new-mobile' && redone.shots === 3 && !redone.pending.length)
+}
+
+// ── Wave 2B：几屏尺寸不一样的设计：每屏按自己的尺寸截，不是全按当前那屏的 ──
+{
+  const root = path.join(tmp, 'mixed-size')
+  fs.mkdirSync(root)
+  fs.writeFileSync(path.join(root, 'desk.html'), '<title>桌面</title>')
+  fs.writeFileSync(path.join(root, 'pad.html'), '<title>平板</title>')
+  fs.writeFileSync(path.join(root, 'follow.html'), '<!doctype html><html><head><meta name="dsh-design" content="app 390x844"></head><body>跟源</body></html>')
+  fs.writeFileSync(path.join(root, 'plain.html'), '<title>没单独设</title>')
+  const pageSettings = { screens: {
+    'desk.html': { original: { kind: 'web', size: '1280x800' }, current: { kind: 'web', size: '1280x800' } },
+    'pad.html': { original: { kind: 'web', size: '1280x800' }, current: { kind: 'tablet', size: '768x1024' } },
+    'follow.html': { original: { kind: 'app', size: '390x844' }, followSource: true },
+  } }
+  const opened = []
+  const browser = {
+    available: () => true,
+    withPage: ({ url, w, h }, run) => {
+      opened.push({ key: path.basename(decodeURIComponent(new URL(url).pathname)), w, h })
+      return run({
+        eval: async (code) => (code.includes('.links') ? [] : code.includes('.scroll') ? { of: 1 } : {}),
+        shot: async () => Buffer.from('x'),
+      })
+    },
+  }
+  // 当前那屏是 desk（1280×800）：整套 size 就是它的
+  const r = await buildHandoff(browser, { pageSettings, root, kind: 'web', size: [1280, 800] })
+  const main = (k) => opened.find((o) => o.key === k) // 每屏第一次开是按设计尺寸截；之后的 390 宽是手机宽补图
+  const sizeOf = (k) => (main(k) ? `${main(k).w}x${main(k).h}` : '')
+  check('混合尺寸交接：平板那屏按它自己的 768×1024 截（不是当前那屏的 1280×800）', sizeOf('pad.html') === '768x1024', JSON.stringify(opened))
+  check('混合尺寸交接：桌面那屏照 1280×800；跟着源文件走的按源文件声明的 390×844；没单独设的用整套的尺寸',
+    sizeOf('desk.html') === '1280x800' && sizeOf('follow.html') === '390x844' && sizeOf('plain.html') === '1280x800', JSON.stringify(opened))
+  check('混合尺寸交接：手机宽补图只给宽于 600 的屏（390 宽那屏不补）',
+    opened.filter((o) => o.key === 'pad.html').length === 2 && opened.filter((o) => o.key === 'follow.html').length === 1, JSON.stringify(opened))
+  check('混合尺寸交接：HANDOFF.md 里写的每屏尺寸和截图用的一致', r.md.includes('pad.html：tablet，768x1024') && r.md.includes('desk.html：web，1280x800'), r.md.slice(0, 800))
+  check('screenShotSize：没页面设置 / 尺寸写坏了 → 用整套的尺寸',
+    screenShotSize(undefined, root, 'pad.html', [1, 2]).join() === '1,2' && screenShotSize({ screens: { 'a.html': { current: { kind: 'web', size: '5x5' } } } }, root, 'a.html', [3, 4]).join() === '3,4')
+}
+
+// ── P2 回归：副屏没有页面设置那一行、但自己的 HTML 里声明了尺寸 → 按它自己声明的截，不跟着当前那屏的 1280×800 ──
+{
+  const root = path.join(tmp, 'declared-size')
+  fs.mkdirSync(root)
+  fs.writeFileSync(path.join(root, 'desk.html'), '<!doctype html><html><head><meta name="dsh-design" content="web 1280x800"></head><body>桌面</body></html>')
+  fs.writeFileSync(path.join(root, 'phone.html'), '<!doctype html><html><head><meta name="dsh-design" content="app 390x844"></head><body>手机</body></html>')
+  fs.writeFileSync(path.join(root, 'sizeonly.html'), '<!doctype html><html><head><meta name="dsh-design" content="768x1024"></head><body>只写尺寸</body></html>')
+  fs.writeFileSync(path.join(root, 'bad.html'), '<!doctype html><html><head><meta name="dsh-design" content="app 5x5"></head><body>写坏了</body></html>')
+  fs.writeFileSync(path.join(root, 'plain.html'), '<title>没声明</title>')
+  // 只有当前那屏（desk）有页面设置；其余几屏一行都没有
+  const pageSettings = { screens: { 'desk.html': { original: { kind: 'web', size: '1280x800' }, current: { kind: 'web', size: '1280x800' } } } }
+  const opened = []
+  const browser = {
+    available: () => true,
+    withPage: ({ url, w, h }, run) => {
+      opened.push({ key: path.basename(decodeURIComponent(new URL(url).pathname)), w, h })
+      return run({
+        eval: async (code) => (code.includes('.links') ? [] : code.includes('.scroll') ? { of: 1 } : {}),
+        shot: async () => Buffer.from('x'),
+      })
+    },
+  }
+  await buildHandoff(browser, { pageSettings, root, kind: 'web', size: [1280, 800] })
+  const first = (k) => { const o = opened.find((x) => x.key === k); return o ? `${o.w}x${o.h}` : '' }
+  check('交接：副屏没有页面设置、HTML 自己声明 app 390×844 → 按 390×844 截（不是当前那屏的 1280×800）', first('phone.html') === '390x844', JSON.stringify(opened))
+  check('交接：声明里只写了尺寸（没写类型）按整套的类型认；没声明 / 声明写坏了的照用整套的尺寸；有设置的那屏照旧',
+    first('sizeonly.html') === '768x1024' && first('plain.html') === '1280x800' && first('bad.html') === '1280x800' && first('desk.html') === '1280x800', JSON.stringify(opened))
+  check('screenShotSize：没页面设置那一行 → 先看这屏自己 HTML 的声明',
+    screenShotSize(undefined, root, 'phone.html', [1280, 800], 'web').join() === '390,844' && screenShotSize({ screens: {} }, root, 'plain.html', [1280, 800], 'web').join() === '1280,800' &&
+    screenShotSize({ screens: { 'phone.html': { original: { kind: 'app', size: '390x844' } } } }, root, 'phone.html', [1280, 800], 'web').join() === '390,844')
 }
 
 // ── 真浏览器 ──

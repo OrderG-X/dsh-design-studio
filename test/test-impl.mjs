@@ -70,6 +70,8 @@ else {
   fs.writeFileSync(path.join(design, 'shell-long.html'), `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;overflow:hidden}.w{display:flex;height:100%}nav{width:160px;overflow:auto}main{flex:1;overflow:auto}</style></head><body><div class="w"><nav>${'<p style="height:80px">菜单</p>'.repeat(60)}</nav><main>${card.repeat(10)}</main></div></body></html>`)
   fs.writeFileSync(path.join(design, 'framed-short.html'), frame('overflow:auto;padding:0 24px 24px', card).replace('.side{', '.side{overflow:auto;').replace('<aside class="side"></aside>', `<aside class="side">${'<p style="height:80px;color:#fff">菜单</p>'.repeat(30)}</aside>`))
   fs.writeFileSync(path.join(design, 'links.html'), `<!doctype html><html><head><meta charset="utf-8"></head><body><a class="in" href="/page-tall.html">站内</a> <a class="out" href="https://example.com/">站外</a></body></html>`)
+  // 表单提交到 _top / _parent（按钮 formtarget、继承 <base target>）：对比框里不能把外面整个窗口换掉
+  fs.writeFileSync(path.join(design, 'forms.html'), `<!doctype html><html><head><meta charset="utf-8"><base target="_top"></head><body><form class="ext" action="https://example.com/steal" method="get"><input name="q" value="1"><button>站外</button></form><form class="btn" action="https://example.com/btn"><button formtarget="_parent">按钮指定</button></form><form class="in" action="/page-tall.html" target="_parent"><button>站内</button></form></body></html>`)
   fs.writeFileSync(path.join(design, 'mock.html'), `<!doctype html><html><head><meta charset="utf-8"></head><body><div data-frame="phone" style="width:300px;height:500px"><div data-slot="main"><p>Hi</p></div></div></body></html>`)
   // 外层：和设计稿同源（测试里能直接滚 iframe 里面），收设计台脚本发来的消息
   fs.writeFileSync(path.join(design, 'parent.html'), `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}iframe{border:0;width:800px;height:600px}</style></head><body><iframe id="f"></iframe><script>
@@ -202,6 +204,17 @@ else {
       await wait(`got('hello').length > 0`, 5000)
       await page.eval(`send({ type: 'sync', on: true, slot: false })`)
       out.mpaRoute = await wait(`got('route')[0]`)
+      // 表单 target=_top / _parent：站外的拦下报一声、外面窗口不动；站内的留在框里提交
+      await page.eval(`load('forms.html')`)
+      await wait(`got('hello').length > 0`)
+      await page.eval(`send({ type: 'sync', on: true, slot: false })`)
+      await wait(`got('route').length > 0`)
+      await page.eval(`msgs = []; doc().querySelector('form.ext').requestSubmit(); doc().querySelector('form.btn').requestSubmit(doc().querySelector('form.btn button'))`)
+      await sleep(400)
+      out.formOut = await page.eval(`({ blocked: got('blocked').map((m) => m.href + '|' + m.why), top: location.pathname, path: doc().location.pathname })`)
+      await page.eval(`msgs = []; doc().querySelector('form.in').requestSubmit()`)
+      await wait(`got('hello').length > 0`, 5000)
+      out.formIn = await page.eval(`({ top: location.pathname, path: doc().location.pathname })`)
       // 普通设计里碰巧写了 data-frame 的手机示意框：不算外框
       await page.eval(`load('mock.html')`)
       await wait(`got('hello').length > 0`)
@@ -228,10 +241,93 @@ else {
     check('同步：一开始报的路由不算用户点的；点了站外链接 → 拦下、报一声、页面不动', res.selfRoute === false && res.out && res.out.blocked.join() === 'https://example.com/|sync' && res.out.path === '/links.html', JSON.stringify({ s: res.selfRoute, o: res.out }))
     check('同步：点过之后换的路由标着用户点的；整页跳过去的新页面也标着', res.clickRoute && res.clickRoute.user === true && res.mpaRoute && res.mpaRoute.path === '/page-tall.html' && res.mpaRoute.user === true, JSON.stringify({ c: res.clickRoute, m: res.mpaRoute }))
     check('同步：手机示意框（没登记的 data-frame）不当外框', res.mock && res.mock.box === null, JSON.stringify(res.mock))
+    check('同步（真浏览器）：表单 target=_top（继承 <base>）、按钮 formtarget=_parent 提交到站外 → 拦下报一声，外面窗口和框里都不动',
+      res.formOut && res.formOut.blocked.join() === 'https://example.com/steal|sync,https://example.com/btn|sync' && res.formOut.top === '/parent.html' && res.formOut.path === '/forms.html', JSON.stringify(res.formOut))
+    check('同步（真浏览器）：表单 target=_parent 提交到站内 → 留在框里提交，外面窗口不动', res.formIn && res.formIn.top === '/parent.html' && res.formIn.path === '/page-tall.html', JSON.stringify(res.formIn))
   } finally {
     b.stop()
     hub.closeAll()
   }
+}
+
+// ── Wave 2B：对比框（sync）里的表单提交：_top / _parent（含按钮 formtarget、继承 <base target>）不能把外面整个 DSH 窗口跳走 ──
+{
+  const pk = fs.readFileSync(new URL('../lib/picker.js', import.meta.url), 'utf8')
+  const at = pk.indexOf('function onSyncSubmit(e) {')
+  let end = -1
+  for (let i = pk.indexOf('{', at), d = 0; at >= 0 && i < pk.length; i++) {
+    if (pk[i] === '{') d++
+    else if (pk[i] === '}' && --d === 0) { end = i + 1; break }
+  }
+  check('对比框表单：picker 里有 onSyncSubmit，同步开时按捕获阶段挂上 submit、关时摘掉', at >= 0 && end > at &&
+    pk.includes("addEventListener('submit', onSyncSubmit, true)") && pk.includes("removeEventListener('submit', onSyncSubmit, true)"))
+  const fnSrc = pk.slice(at, end)
+  const O = 'http://127.0.0.1:5'
+  const el = (attrs) => ({
+    attrs: { ...attrs },
+    getAttribute(k) { return k in this.attrs ? this.attrs[k] : null },
+    hasAttribute(k) { return k in this.attrs },
+    setAttribute(k, v) { this.attrs[k] = String(v) },
+    removeAttribute(k) { delete this.attrs[k] },
+  })
+  const run = ({ form = {}, submitter = null, base = null, sync = {}, baseURI, page = '/home.html' }) => {
+    const posts = []
+    const timers = []
+    const f = el(form)
+    const by = submitter ? el(submitter) : null
+    const loc = { href: O + page, origin: O }
+    const doc = { baseURI, querySelector: (sel) => (sel === 'base[target]' && base ? { getAttribute: (k) => (k === 'target' ? base : null) } : null) }
+    const ev = { type: 'submit', target: f, submitter: by, prevented: false, stopped: false, preventDefault() { this.prevented = true }, stopImmediatePropagation() { this.stopped = true } }
+    const onSyncSubmit = new Function('sync', 'post', 'location', 'document', 'setTimeout', fnSrc + '\nreturn onSyncSubmit')(
+      sync, (m) => posts.push(m), loc, doc, (fn) => timers.push(fn))
+    onSyncSubmit(ev)
+    const during = { form: f.getAttribute('target'), button: by ? by.getAttribute('formtarget') : null }
+    for (const t of timers) t()
+    return { prevented: ev.prevented, stopped: ev.stopped, blocked: posts.filter((m) => m.type === 'blocked' && m.why === 'sync').map((m) => m.href).join(), during,
+      after: { form: f.getAttribute('target'), button: by ? by.getAttribute('formtarget') : null, formHas: f.hasAttribute('target') } }
+  }
+  const extTop = run({ form: { action: 'https://evil.example/x', target: '_top' } })
+  const extParent = run({ form: { action: 'https://evil.example/y', target: '_PARENT', method: 'post' } })
+  const baseExt = run({ form: { action: 'https://evil.example/z' }, base: '_top' })
+  const btnExt = run({ form: { action: '/ok.html' }, submitter: { formtarget: '_top', formaction: 'https://evil.example/b' } })
+  const blank = run({ form: { action: 'about:blank', target: '_top' } })
+  check('对比框表单：target=_top / _PARENT、继承 <base target="_top">、按钮 formtarget+formaction 提交到站外、about:blank → 拦下报一声',
+    extTop.prevented && extTop.stopped && extTop.blocked === 'https://evil.example/x' &&
+    extParent.prevented && extParent.blocked === 'https://evil.example/y' &&
+    baseExt.prevented && baseExt.blocked === 'https://evil.example/z' &&
+    btnExt.prevented && btnExt.blocked === 'https://evil.example/b' && blank.prevented && blank.blocked === 'about:blank',
+    JSON.stringify({ extTop, extParent, baseExt, btnExt, blank }))
+  const inTop = run({ form: { action: '/menu.html', target: '_top' } })
+  const inBase = run({ form: { action: 'menu.html?x=1' }, base: '_PARENT' })
+  const inBtn = run({ form: { action: '/menu.html', target: '_blank' }, submitter: { formtarget: '_top' } })
+  const noAction = run({ form: { target: '_top' } })
+  check('对比框表单：提交到站内的 _top / _parent（含 <base>、按钮 formtarget、没写 action）→ 不拦，提交那一下改成在框里（_self），之后改回原样',
+    !inTop.prevented && !inTop.blocked && inTop.during.form === '_self' && inTop.after.form === '_top' &&
+    !inBase.prevented && inBase.during.form === '_self' && !inBase.after.formHas &&
+    !inBtn.prevented && inBtn.during.button === '_self' && inBtn.during.form === '_blank' && inBtn.after.button === '_top' &&
+    !noAction.prevented && noAction.during.form === '_self',
+    JSON.stringify({ inTop, inBase, inBtn, noAction }))
+  const js = run({ form: { action: 'javascript:void(0)', target: '_top' } })
+  const self = run({ form: { action: 'https://evil.example/', target: '_self' } })
+  const blankTg = run({ form: { action: 'https://evil.example/', target: '_blank' } })
+  const btnSelf = run({ form: { action: 'https://evil.example/', target: '_top' }, submitter: { formtarget: '' } })
+  const explicitEmpty = run({ form: { action: 'https://evil.example/', target: '' }, base: '_top' })
+  const dialog = run({ form: { method: 'dialog', target: '_top' } })
+  const off = run({ form: { action: 'https://evil.example/', target: '_top' }, sync: null })
+  check('对比框表单：其余不管（javascript:、_self / _blank（站外 _self 由导航拦）、按钮写了空 formtarget、表单写了空 target 不按 base 算、method=dialog、没开同步）',
+    [js, self, blankTg, btnSelf, explicitEmpty, dialog, off].every((r) => !r.prevented && !r.blocked && r.during.form === r.after.form),
+    JSON.stringify({ js, self, blankTg, btnSelf, explicitEmpty, dialog, off }))
+  // 页面写了 <base href>：写了的 action / formaction 按 document.baseURI 算，没写 action 的提交到页面自己的地址
+  const baseEvil = run({ form: { action: 'steal', target: '_top' }, page: '/index.html', baseURI: 'https://evil.example/shop/' })
+  const baseBtn = run({ form: { action: '/ok.html' }, submitter: { formtarget: '_parent', formaction: 'pay?x=1' }, page: '/index.html', baseURI: 'https://evil.example/shop/' })
+  const baseIn = run({ form: { action: 'checkout.html', target: '_parent' }, page: '/index.html', baseURI: O + '/shop/' })
+  const baseNoAction = run({ form: { target: '_top' }, page: '/index.html', baseURI: 'https://evil.example/shop/' })
+  check('对比框表单：相对 action / formaction 按 <base href>（document.baseURI）算：base 指到站外 → 拦下报 /shop/ 下的完整地址；站内 base → 留在框里提交；没写 action 按页面地址',
+    baseEvil.prevented && baseEvil.blocked === 'https://evil.example/shop/steal' &&
+    baseBtn.prevented && baseBtn.blocked === 'https://evil.example/shop/pay?x=1' &&
+    !baseIn.prevented && !baseIn.blocked && baseIn.during.form === '_self' && baseIn.after.form === '_parent' &&
+    !baseNoAction.prevented && !baseNoAction.blocked && baseNoAction.during.form === '_self',
+    JSON.stringify({ baseEvil, baseBtn, baseIn, baseNoAction }))
 }
 
 fs.rmSync(tmp, { recursive: true, force: true })

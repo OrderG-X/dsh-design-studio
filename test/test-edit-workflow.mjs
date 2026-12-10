@@ -3,12 +3,14 @@ import test from 'node:test'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { spawnSync } from 'node:child_process'
+import { execFile, spawnSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { createLibrary } from '../lib/works.js'
 import { createLibraryRoutes } from '../lib/gallery/routes.js'
 import { createHub } from '../lib/serve.js'
-import { atomicWrite } from '../lib/design-transactions.js'
-import { createTracker, parseTarget } from '../lib/core.js'
+import { promisify } from 'node:util'
+import { atomicWrite, createTransactions, fingerprint } from '../lib/design-transactions.js'
+import { createSessionStore, createTracker, parseTarget } from '../lib/core.js'
 import { createHistory } from '../lib/history.js'
 import { applyTweaks } from '../lib/tweaks.js'
 import { savePages, patchPages, readPages } from '../lib/page-settings.js'
@@ -594,4 +596,290 @@ test('replayed versions identify undo and redo separately',async t => {
   assert.match(names[0],/重做.*移除屏幕/)
   assert.match(names[1],/撤销.*移除屏幕/)
   assert.doesNotMatch(names[2],/撤销|重做/)
+})
+
+const runNode = promisify(execFile)
+const transactionModule = new URL('../lib/design-transactions.js', import.meta.url).href
+const coreModule = new URL('../lib/core.js', import.meta.url).href
+
+// Rendezvous on disk so the second process enters while the first holds the lock.
+async function overlappingSaves(root, program) {
+  const script = `
+    import fs from 'node:fs'
+    import path from 'node:path'
+    import { createTransactions, atomicWrite, fingerprint } from ${JSON.stringify(transactionModule)}
+    import { createSessionStore } from ${JSON.stringify(coreModule)}
+    import { identifyTarget } from ${JSON.stringify(new URL('../lib/design-scope.js', import.meta.url).href)}
+    const [root, role] = process.argv.slice(1)
+    const base = path.join(root, 'transactions')
+    const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+    function meet(me, other) {
+      fs.writeFileSync(path.join(root, me), '')
+      const end = Date.now() + 8000
+      while (!fs.existsSync(path.join(root, other))) {
+        if (Date.now() >= end) throw Error('Second writer did not reach the rendezvous')
+        sleep(5)
+      }
+    }
+    if (role === 'b') meet('b-started', 'a-writing')
+    ${program}
+  `
+  await Promise.all(['a', 'b'].map(role => runNode(process.execPath, ['--input-type=module', '-e', script, root, role], { timeout: 15000 })))
+}
+
+test('two processes recover and commit different pages without rolling back a live writer', async t => {
+  const { root, write } = fixture(t)
+  write('a.html', 'first')
+  write('b.html', 'second')
+  await overlappingSaves(root, `
+    const tx = createTransactions({ base, write(file, data, mode) {
+      atomicWrite(file, data, mode)
+      if (role === 'a') {
+        fs.utimesSync(path.join(base, 'shared', 'write.lock'), new Date(0), new Date(0))
+        meet('a-writing', 'b-started')
+        sleep(200)
+      }
+    } })
+    const target = { root, designId: 'shared', scope: 'directory' }
+    tx.recover(target)
+    tx.update(target, { kind: 'text', rev: 0, writes: new Map([[role + '.html', role]]), requestId: role })
+  `)
+  for (const role of ['a', 'b']) assert.equal(fs.readFileSync(path.join(root, role + '.html'), 'utf8'), role)
+  const dir = path.join(root, 'transactions', 'shared')
+  const state = JSON.parse(fs.readFileSync(path.join(dir, 'state.json')))
+  assert.deepEqual(state.edits.map(edit => edit.files), [['a.html'], ['b.html']])
+  assert.deepEqual(state.edits.map(edit => edit.seq), [1, 2])
+  assert.equal(Object.keys(state.requests).length, 2)
+  assert.equal(fs.existsSync(path.join(dir, 'pending.json')), false)
+  assert.equal(fs.existsSync(path.join(dir, 'write.lock')), false)
+})
+
+test('direct and folder handles serialize writes to the same Index.html across processes', async t => {
+  const { root, write } = fixture(t)
+  write('Index.html', 'original')
+  await overlappingSaves(root, `
+    const alias = path.join(path.dirname(root), path.basename(root).toUpperCase())
+    const selected = role === 'b' && fs.existsSync(alias) ? alias : root
+    const target = identifyTarget({ kind: 'file', root: selected, file: path.join(selected, 'Index.html'), directory: role === 'b' })
+    const atLock = path.join(root, 'b-at-lock-or-done')
+    if (role === 'b') {
+      const open = fs.openSync
+      fs.openSync = (file, flags, ...args) => {
+        try { return open(file, flags, ...args) } catch (e) {
+          if (flags === 'wx' && e.code === 'EEXIST') fs.writeFileSync(atLock, '')
+          throw e
+        }
+      }
+    }
+    const tx = createTransactions({ base, write(file, bytes, mode) {
+      if (role === 'a') meet('a-writing', 'b-at-lock-or-done')
+      atomicWrite(file, bytes, mode)
+    } })
+    let outcome = 'saved'
+    try {
+      tx.update(target, { kind: 'text', rev: 0, writes: new Map([['Index.html', role]]),
+        expected: new Map([['Index.html', fingerprint('original')]]) })
+    } catch (e) { outcome = e.code || e.message }
+    if (role === 'b') fs.writeFileSync(atLock, '')
+    fs.writeFileSync(path.join(root, role + '-result'), outcome)
+  `)
+  const read = key => fs.readFileSync(path.join(root, key), 'utf8')
+  assert.equal(read('a-result'), 'saved')
+  assert.equal(read('b-result'), 'changed')
+  assert.equal(read('Index.html'), 'a')
+})
+
+test('a cold Windows PID probe can reclaim a reused PID after PowerShell takes over a second', async t => {
+  const { root } = fixture(t)
+  // Isolate the platform and process mocks from the rest of the test runner.
+  await runNode(process.execPath, ['--input-type=module', '-e', `
+    import assert from 'node:assert/strict'
+    import fs from 'node:fs'
+    import childProcess from 'node:child_process'
+    import { syncBuiltinESMExports } from 'node:module'
+    import { withFileLock } from ${JSON.stringify(transactionModule)}
+    const lock = process.argv[1]
+    fs.writeFileSync(lock, JSON.stringify({ pid: process.ppid, fd: 4, at: 1 }))
+    fs.utimesSync(lock, new Date(0), new Date(0))
+    Object.defineProperty(process, 'platform', { value: 'win32' })
+    let probes = 0
+    childProcess.execFileSync = (command, args, options) => {
+      assert.equal(command, 'powershell.exe')
+      probes++
+      if (options.timeout < 2000) throw Error('cold start timeout')
+      return String(Date.now())
+    }
+    syncBuiltinESMExports()
+    assert.equal(withFileLock(lock, () => 'acquired', Date.now() + 250), 'acquired')
+    assert.ok(probes > 0)
+    assert.equal(fs.existsSync(lock), false)
+  `, path.join(root, 'write.lock')])
+})
+
+test('polls reuse parsed state, observe external commits and quarantine damaged state byte-for-byte', t => {
+  const { root, tmp } = fixture(t)
+  const base = path.join(tmp, 'transactions')
+  const id = 'shared'
+  const target = { root, designId: id }
+  const file = path.join(base, id, 'state.json')
+  const lock = path.join(base, id, 'write.lock')
+  const edit = (tx, n) => tx.update(target, { kind: 'text', rev: n, writes: new Map([['a.html', String(n)]]) })
+  const writer = createTransactions({ base })
+  edit(writer, 1)
+  const reader = createTransactions({ base })
+  const read = fs.readFileSync
+  let reads = 0
+  t.mock.method(fs, 'readFileSync', function (path, ...args) {
+    if (path === file) reads++
+    return read.call(this, path, ...args)
+  })
+  const first = reader.load(id)
+  first.edits.length = 0
+  for (let i = 0; i < 5; i++) assert.equal(reader.load(id).edits.length, 1)
+  assert.equal(reads, 1)
+  edit(writer, 2)
+  assert.equal(reader.load(id).edits.length, 2)
+  for (const bytes of ['', '{truncated', 'null']) {
+    atomicWrite(file, bytes)
+    const existing = new Set(fs.readdirSync(path.dirname(file)))
+    assert.deepEqual(reader.load(id).edits, [])
+    const broken = fs.readdirSync(path.dirname(file)).filter(f => /^state\.json\.corrupt\.\d+$/.test(f) && !existing.has(f))
+    assert.equal(broken.length, 1)
+    assert.equal(fs.readFileSync(path.join(path.dirname(file), broken[0]), 'utf8'), bytes)
+    fs.writeFileSync(lock, bytes ? JSON.stringify({ pid: process.pid, at: 1, fd: 999999 }) : '')
+    fs.utimesSync(lock, new Date(0), new Date(0))
+    edit(writer, bytes.length + 10)
+    assert.equal(reader.load(id).edits[0].seq, 1)
+    assert.equal(fs.existsSync(lock), false)
+  }
+})
+
+test('retention bounds hot state, collects orphan blobs and preserves issued undo and redo IDs', async t => {
+  const { root, tmp, write } = fixture(t)
+  const id = 'shared'
+  const base = path.join(tmp, 'transactions')
+  const target = { root, designId: id, scope: 'directory' }
+  const tx = createTransactions({ base })
+  const change = (key, value, rev) => tx.update(target, {
+    kind: 'text', rev, requestId: 'save-' + rev, writes: new Map([[key, value]]),
+  }).change
+  write('older.html', 'original')
+  const older = change('older.html', 'saved', 0)
+  tx.replay(target, { changeId: older.id, direction: 'undo', rev: 1 })
+  const other = change('asset.css', 'unique bytes', 2)
+  const orphan = path.join(base, id, 'objects', fingerprint('orphan'))
+  fs.writeFileSync(orphan, 'orphan')
+  const quarantine = path.join(base, id, 'state.json.corrupt.1')
+  fs.writeFileSync(quarantine, 'old damaged state')
+  for (let n = 3; n <= 207; n++) change('screen.html', String(n), n)
+  const restarted = createTransactions({ base })
+  const db = restarted.load(id)
+  assert.equal(Object.keys(db.records).length, 200)
+  assert.equal(Object.keys(db.requests).length, 200)
+  assert.equal(db.edits.length, 200)
+  assert.ok(db.edits[0].seq > 1)
+  assert.ok(db.managed.includes('asset.css'))
+  assert.equal(fs.existsSync(orphan), false)
+  assert.equal(restarted.cached(target, 'text', 'save-0'), undefined)
+  assert.equal(restarted.cached(target, 'text', 'save-207').change.id, db.lastCommit)
+  assert.equal(restarted.replay(target, { changeId: older.id, direction: 'redo', rev: 208 }).ok, true)
+  assert.equal(fs.readFileSync(path.join(root, 'older.html'), 'utf8'), 'saved')
+  assert.equal(restarted.replay(target, { changeId: other.id, direction: 'undo', rev: 209 }).ok, true)
+  assert.equal(fs.existsSync(path.join(root, 'asset.css')), false)
+  const tracker = createTracker({ open, transactionBase: base })
+  await tracker.setTarget('reader', { ...parseTarget(root), designId: id }, { source: 'user' })
+  const { targetKey } = tracker.snapshot('reader')
+  const batch = tracker.readChanges('reader', { targetKey })
+  assert.ok(batch.entries[0].seq > 1)
+  tracker.observe('reader', { type: 'tool/call', data: { callId: 'ack', name: 'read_design_changes', arguments: { targetKey } } })
+  tracker.observe('reader', { type: 'tool/result', data: { callId: 'ack', message: { content: [{ type: 'text', text: JSON.stringify({ receipt: batch.receipt }) }] } } })
+  assert.equal(tracker.unreadEdits('reader')[0].seq, batch.entries.at(-1).seq + 1)
+})
+
+test('archived undo follows a→b after an unrelated c→d rename, even with identical current bytes', t => {
+  const { root, tmp, write } = fixture(t)
+  const base = path.join(tmp, 'transactions')
+  const tx = createTransactions({ base })
+  const designId = 'multi-rename'
+  const target = key => ({ root, designId, scope: 'file', file: path.join(root, key) })
+  function spill(key) {
+    write(key, key + ' original')
+    let first
+    for (let n = 0; n <= 200; n++) {
+      const value = n === 0 || n === 200 ? 'same bytes' : String(n)
+      const { change } = tx.update(target(key), { kind: 'text', pages: [key], rev: n, writes: new Map([[key, value]]) })
+      first ||= change.id
+    }
+    assert.ok(!Object.hasOwn(tx.load(designId).records, first))
+    return first
+  }
+  const rename = (from, to) => {
+    fs.renameSync(path.join(root, from), path.join(root, to))
+    tx.relocateFile(designId, from, to)
+  }
+  const a = spill('a.html')
+  rename('a.html', 'b.html')
+  const c = spill('c.html')
+  rename('c.html', 'd.html')
+  const reopened = createTransactions({ base })
+  const undo = (id, key) => reopened.replay(target(key), { changeId: id, direction: 'undo', rev: 402 })
+  assert.deepEqual(undo(a, 'b.html').change.pages, ['b.html'])
+  assert.equal(fs.readFileSync(path.join(root, 'b.html'), 'utf8'), 'a.html original')
+  assert.equal(fs.readFileSync(path.join(root, 'd.html'), 'utf8'), 'same bytes')
+  assert.deepEqual(undo(c, 'd.html').change.pages, ['d.html'])
+  assert.equal(fs.readFileSync(path.join(root, 'd.html'), 'utf8'), 'c.html original')
+  for (const old of ['a.html', 'c.html']) assert.equal(fs.existsSync(path.join(root, old)), false)
+})
+
+test('a legacy archived rename without a known destination cannot write either matching file', t => {
+  const { root, tmp, write } = fixture(t)
+  const base = path.join(tmp, 'transactions')
+  const target = { root, designId: 'legacy' }
+  const tx = createTransactions({ base })
+  write('a.html', 'original')
+  const { change } = tx.update(target, { rev: 0, kind: 'text', writes: new Map([['a.html', 'same']]) })
+  tx.modify(target, db => {
+    db.archive = randomUUID()
+    db.fileEntry = 'd.html'
+    const dir = path.join(base, target.designId, db.archive)
+    fs.mkdirSync(dir)
+    atomicWrite(path.join(dir, change.id), JSON.stringify({ entry: 'a.html', record: db.records[change.id] }))
+    delete db.records[change.id]
+  })
+  write('d.html', 'same')
+  assert.throws(() => tx.replay(target, { changeId: change.id, direction: 'undo', rev: 1 }), { code: 'changed' })
+  for (const file of ['a.html', 'd.html']) assert.equal(fs.readFileSync(path.join(root, file), 'utf8'), 'same')
+})
+
+test('independent trackers merge session writes and clears across restarts', async t => {
+  const { tmp } = fixture(t)
+  const file = path.join(tmp, 'sessions.json')
+  const tracker = () => createTracker({ open, store: createSessionStore(file) })
+  const put = (tk, id, port) => tk.setTarget(id, parseTarget(String(port)), { source: 'user' })
+  const first = tracker()
+  await put(first, 'a', 5101)
+  const second = tracker()
+  await put(second, 'b', 5102)
+  await put(first, 'a', 5103)
+  const restored = tracker()
+  assert.equal((await restored.readySnapshot('b')).target.port, 5102)
+  first.clear('a')
+  await put(second, 'b', 5104)
+  const disk = createSessionStore(file).load()
+  assert.deepEqual(Object.keys(disk), ['b'])
+  assert.equal(disk.b.target.port, 5104)
+  assert.equal((await tracker().readySnapshot('a')).target, null)
+})
+
+test('overlapping file-store merges see the last committed sessions', async t => {
+  const { root } = fixture(t)
+  await overlappingSaves(root, `
+    const store = createSessionStore(path.join(root, 'sessions.json'))
+    store.update(data => {
+      if (role === 'a') { meet('a-writing', 'b-started'); sleep(200) }
+      return { ...data, [role]: { at: 1 } }
+    })
+  `)
+  assert.deepEqual(createSessionStore(path.join(root, 'sessions.json')).load(), { a: { at: 1 }, b: { at: 1 } })
+  assert.deepEqual(fs.readdirSync(root).sort(), ['a-writing', 'b-started', 'sessions.json'])
 })
