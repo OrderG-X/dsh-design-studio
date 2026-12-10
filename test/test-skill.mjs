@@ -214,6 +214,34 @@ studio.tracker = saved
   })()
   check('check_design (#44)：侧栏开着但 30 秒超时没收到回传 → 明确提示开着但超时，不再误报「没开着」',
     /开着/.test(openTimeout.text) && /30 秒内没收到量测结果/.test(openTimeout.text) && !/没开着/.test(openTimeout.text), openTimeout.text)
+  const closedWithToolbarPoll = await (async () => {
+    const real = studio.check
+    studio.check = (sid) => real(sid, 80)
+    studio.tracker = { snapshot: () => ({ url: 'http://127.0.0.1:9/home.html' }) }
+    try {
+      const p = checkTool.execute({}, { agent: { session: { id: 'sClosedBar' } } })
+      const st = await call('state', 'GET', '/dsh-design-studio/api/state?session=sClosedBar&panel=0')
+      check('check_design (#44)：侧栏未开仅顶栏/开关轮询（panel=0）不下发 checkReq', st.body.checkReq === undefined)
+      return await p
+    } finally { studio.check = real; studio.tracker = realTracker }
+  })()
+  check('check_design (#44)：侧栏未开但顶栏/开关在轮询（panel=0）→ 仍准确提示「没开着」', /没开着/.test(closedWithToolbarPoll.text), closedWithToolbarPoll.text)
+  // 单侧栏收起立即清掉它的 cid 心跳（不等 12 秒 TTL），同会话另一个仍开着的侧栏不受影响
+  await call('state', 'GET', '/dsh-design-studio/api/state?session=sCid&panel=1&cid=winA')
+  await call('state', 'GET', '/dsh-design-studio/api/state?session=sCid&panel=1&cid=winB')
+  await call('state', 'GET', '/dsh-design-studio/api/state?session=sCid&panel=0&cid=winA')
+  const stillB = await studio.check('sCid', 50)
+  await call('state', 'GET', '/dsh-design-studio/api/state?session=sCid&panel=0&cid=winB')
+  const bothClosed = await studio.check('sCid', 50)
+  check('check_design (#44)：按 cid 独立维护心跳——关掉 A 窗口时 B 仍在线，两窗都关掉后立刻判离线（不等 12 秒）',
+    stillB?.timedOut === true && bothClosed === null, JSON.stringify({ stillB, bothClosed }))
+  // look_design 已排队但唯一在线侧栏收起（panel=0）时立即结算，不等 60 秒超时
+  await call('state', 'GET', '/dsh-design-studio/api/state?session=sLkClose&panel=1&cid=only1')
+  const tLk = Date.now()
+  const lkP = studio.look('sLkClose', { screens: ['a.html'] }, 10000)
+  await call('state', 'GET', '/dsh-design-studio/api/state?session=sLkClose&panel=0&cid=only1')
+  const lkRes = await lkP
+  check('look_design (#41/#44)：最后一个在线侧栏收起时立刻结算挂起截图，不等 60 秒超时', lkRes === null && Date.now() - tLk < 2000, JSON.stringify({ lkRes, dt: Date.now() - tLk }))
   // Current design and saved user settings travel with the next real model step.
   {
     const first = path.join(fakeHome, 'opened-a')
