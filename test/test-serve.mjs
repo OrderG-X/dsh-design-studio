@@ -38,6 +38,7 @@ const site = path.join(tmp, 'site')
 fs.mkdirSync(path.join(site, 'css'), { recursive: true })
 fs.writeFileSync(path.join(site, 'index.html'), '<!doctype html><html><head><link rel="stylesheet" href="/css/a.css"></head><body><h1>Hi</h1></body></html>')
 fs.writeFileSync(path.join(site, 'css', 'a.css'), 'h1{color:red}')
+fs.writeFileSync(path.join(site, 'css', 'cached.css'), 'h1{color:red}')
 fs.writeFileSync(path.join(tmp, 'secret.txt'), 'nope')
 fs.symlinkSync(path.join(tmp, 'secret.txt'), path.join(site, 'leak.txt'))
 // 子目录里的 index.html 是指到根外的软链接（访问 /sub/ 会补上 index.html）
@@ -87,6 +88,41 @@ check('文件：找不到 → 404 提示页', r.status === 404 && r.body.include
 r = await get(a.origin + '/__dsh_design__/picker.js')
 check('文件：选取脚本带上配置（live）', r.status === 200 && r.body.startsWith('window.__DSH_DESIGN__={"live":true,'))
 check('文件：选取脚本只认 DSH 的源（桌面版 dsh-app://app）', r.body.includes('"parents":["dsh-app://app"]'), r.body.slice(0, 120))
+{
+  const pickerUrl = a.origin + '/__dsh_design__/picker.js'
+  const assetUrl = a.origin + '/css/cached.css'
+  const read = fs.readFileSync
+  const readAsync = fs.readFile
+  const pickerPath = path.join('lib', 'picker.js')
+  let pickerReads = 0
+  fs.readFileSync = (file, ...args) => {
+    if (String(file).endsWith(pickerPath)) pickerReads++
+    return read(file, ...args)
+  }
+  fs.readFile = (file, ...args) => {
+    if (String(file).endsWith(pickerPath)) pickerReads++
+    return readAsync(file, ...args)
+  }
+  try {
+    const repeated = await Promise.all(Array.from({ length: 12 }, () => get(pickerUrl)))
+    const conditional = await get(pickerUrl, { headers: { 'If-None-Match': `"other", W/${r.headers.etag}` } })
+    check('文件：12 个 iframe 复用 picker，条件请求返回 304', pickerReads === 0 &&
+      repeated.every((x) => x.headers.etag === r.headers.etag && x.body === r.body) &&
+      conditional.status === 304 && !conditional.body && /private/.test(conditional.headers['cache-control']))
+  } finally {
+    fs.readFileSync = read
+    fs.readFile = readAsync
+  }
+  const css = await get(assetUrl)
+  const tag = css.headers.etag || '"missing"'
+  const same = await get(assetUrl, { method: 'HEAD', headers: { 'If-None-Match': tag.replace(/^W\//, '') } })
+  fs.writeFileSync(path.join(site, 'css', 'cached.css'), 'h1{color:tan}')
+  const changed = await get(assetUrl, { headers: { 'If-None-Match': tag } })
+  check('文件：CSS 未变时 304，等长修改后返回新内容', same.status === 304 && !same.body &&
+    changed.status === 200 && changed.headers.etag !== css.headers.etag && changed.body === 'h1{color:tan}')
+  const html = await get(a.origin + '/index.html', { headers: { 'If-None-Match': '*' } })
+  check('文件：HTML 始终重新渲染，保留 no-store', html.status === 200 && html.headers['cache-control'] === 'no-store' && html.body.includes('picker.js'))
+}
 const again = await hub.open({ kind: 'file', root: site })
 check('同一个目录复用同一个服务器', again.origin === a.origin && hub.size() === 1)
 
@@ -272,10 +308,14 @@ check('trustedOrigins：没写端口 → 默认端口 + 任意端口', JSON.stri
 check('trustedOrigins：乱的、不是数组的不认', trustedOrigins(['a/b', 'x y', '', 3]).length === 0 && trustedOrigins(undefined).length === 0)
 check('webOrigins：别的地址只认它自己、乱的不认',JSON.stringify(webOrigins('https://dsh.example.com/x')) === JSON.stringify(['https://dsh.example.com']) && webOrigins('').length === 0 && webOrigins('dsh-app://app').length === 0)
 {
-  const hp = createHub({ parents: () => ['http://127.0.0.1:9999'] })
+  let parents = ['http://127.0.0.1:9999']
+  const hp = createHub({ parents: () => parents })
   const p = await hp.open({ kind: 'file', root: site })
   const js = await get(p.origin + '/__dsh_design__/picker.js')
   check('选取脚本：DSH 网页端的源也带上', js.body.startsWith('window.__DSH_DESIGN__={"live":true,"parents":["dsh-app://app","http://127.0.0.1:9999"]}'), js.body.slice(0, 120))
+  parents = []
+  const updated = await get(p.origin + '/__dsh_design__/picker.js', { headers: { 'If-None-Match': js.headers.etag || '"missing"' } })
+  check('选取脚本：父源配置更新后返回新脚本和 ETag', updated.status === 200 && updated.headers.etag !== js.headers.etag && !updated.body.includes('127.0.0.1:9999'))
   hp.closeAll()
 }
 

@@ -15,6 +15,7 @@ import { lintAnnotations } from '../lib/annotations.js'
 import { createBrowser } from '../lib/browser.js'
 import { createHub } from '../lib/serve.js'
 import { detailOf } from '../lib/look.js'
+import { saveFrame } from '../lib/frames.js'
 
 function mk(t, files) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-lint-'))
@@ -123,6 +124,104 @@ test('mockExpr: explicit helpful errors for ?. and ??', () => {
   const X = mockExpr()
   assert.throws(() => X.lex('user?.name'), /不支持可选链/)
   assert.throws(() => X.lex('user.name ?? "匿名"'), /不支持空值合并/)
+})
+
+test('lintDesign detects contact links with innocuous labels', (t) => {
+  const dir = mk(t, {
+    'phone.html': '<meta name="dsh-design" content="resume"><a href="tel:%2B86-13912347788">Call</a>',
+    'mail.html': '<meta name="dsh-design" content="document"><a href="mailto:contact%40qq.com?subject=Hi">Email</a>',
+    'example.html': '<meta name="dsh-design" content="resume"><a href="mailto:name@example.com">Contact</a>',
+  })
+  const pii = lintDesign(dir).filter((x) => x.code === 'pii')
+  assert.deepEqual(pii.map((x) => [x.file, x.sev]), [['mail.html', 2], ['phone.html', 2]])
+})
+
+test('saveFrame rejects personal information in a contact link before rendering', async (t) => {
+  const src = mk(t, {
+    'frame.json': JSON.stringify({ id: 'test-popup', name: 'Popup', size: [400, 500], css: [], frames: [{ id: 'popup', file: 'popup.html', name: 'Popup', slots: { main: 'Main' } }] }),
+    'popup.html': '<!doctype html><html><head><title>Popup</title></head><body><main data-frame="test-popup/popup"><div data-slot="main"><a href="tel:13912347788">Call</a></div></main></body></html>',
+  })
+  const result = await saveFrame({ src, dir: path.join(src, 'library'), browser: null })
+  assert.equal(result.ok, false)
+  assert.match(result.text, /个人信息/)
+})
+
+test('frame scope splits only top-level selector commas', (t) => {
+  const dir = mk(t, {
+    'scoped.html': '<meta name="dsh-design" content="framed"><style>[data-slot="main"] :is(h1,h2), [data-slot="main"] [data-label="one,two"] {color:red}</style>',
+    'leak.html': '<meta name="dsh-design" content="framed"><style>[data-slot="main"] :is(h1,h2), body {color:red}</style>',
+  })
+  const r = lintDesign(dir).filter(({ code }) => code === 'frame-scope')
+  assert.deepEqual(r.map(({ file }) => file), ['leak.html'])
+})
+
+test('email lint finds desktop rules next to @media and bans scripts even with mock.json', (t) => {
+  const dir = mk(t, {
+    'mock.json': '{}',
+    'mixed.html': '<meta name="dsh-design" content="email"><style>p{margin:0}@media(max-width:600px){p{font-size:16px}}</style><script>void 0</script>',
+    'mobile.html': '<meta name="dsh-design" content="email"><style>@media(max-width:600px){p{font-size:16px}}</style>',
+  })
+  const r = lintDesign(dir).filter(({ code }) => code === 'email-style' || code === 'static-script')
+  assert.deepEqual(r.map(({ file, code }) => [file, code]), [['mixed.html', 'static-script'], ['mixed.html', 'email-style']])
+})
+
+test('CSS rule boundaries ignore comment braces and braces in quoted or escaped strings', (t) => {
+  const dir = mk(t, {
+    'mail.html': '<meta name="dsh-design" content="email"><style>@media(max-width:600px){.x::before{content:"{"}} .foo{color:red}</style>',
+    'frame.html': '<meta name="dsh-design" content="framed"><style>' + "@media (max-width:600px) { /* }}} */ [data-slot=\"main\"] [data-label=\"a\\\"{\"]::before {content:'\\'{'} } .foo{color:red}" + '</style>',
+    'scoped.html': '<meta name="dsh-design" content="framed"><style>' + "@media (max-width:600px) { /* {{{ */ [data-slot=\"main\"] [data-label=\"a\\\"{\"]::before {content:'\\'}'} } [data-slot=\"main\"] p::before{content:\"/*\"}" + '</style>',
+  })
+  const r = lintDesign(dir).filter(({ code }) => code === 'email-style' || code === 'frame-scope')
+  assert.deepEqual(r.map(({ file, code }) => [file, code]).sort(), [['frame.html', 'frame-scope'], ['mail.html', 'email-style']])
+  assert.match(formatDesignLint(r), /\.foo/)
+})
+
+test('embedded units are checked in single- and double-quoted style attributes', (t) => {
+  const meta = '<meta name="dsh-design" content="embedded">'
+  const dir = mk(t, {
+    'double.html': meta + '<div style="width:100vw;height:20rem"></div>',
+    'single.html': meta + "<div style='height:10vh'></div>",
+    'px.html': meta + '<div data-style="width:100vw" style="width:800px;height:480px;--label:\'20rem\';/* 99vh */"></div>',
+    'web.html': '<meta name="dsh-design" content="web"><div style="width:100vw"></div>',
+  })
+  assert.deepEqual(lintDesign(dir).filter(({ code }) => code === 'embedded-unit').map(({ file }) => file).sort(), ['double.html', 'single.html'])
+})
+
+test('embedded CSS lint follows links and local imports only from checked screens', (t) => {
+  const dir = mk(t, {
+    'main.html': '<meta name="dsh-design" content="embedded"><link href="styles/panel.css?v=1" rel="stylesheet"><style>@import "inline.css";</style>',
+    'other.html': '<meta name="dsh-design" content="embedded"><link rel="stylesheet" href="other.css">',
+    'styles/panel.css': '@import url("../shared.css"); .panel{height:10vh}',
+    'shared.css': '@import "./styles/panel.css"; .widget{width:1rem}',
+    'inline.css': '.other{width:1vw}',
+    'other.css': '.other{width:1vw}',
+    'unlinked.css': '.other{width:1vw;background:url(https://example.com/a.png)}',
+  })
+  const r = lintDesign(dir, { files: ['main.html'] })
+  assert.deepEqual(r.filter(({ code }) => code === 'embedded-unit').map(({ file }) => file).sort(), ['inline.css', 'shared.css', 'styles/panel.css'])
+  assert.ok(!r.some(({ file }) => file === 'unlinked.css' || file === 'other.css'))
+})
+
+test('Home Assistant nested cards require an exact class token', (t) => {
+  const dir = mk(t, {
+    'header.html': '<meta name="dsh-design" content="tablet"><div class="ha-card"><div class="ha-card-header"></div></div>',
+    'nested.html': '<meta name="dsh-design" content="tablet"><div class=ha-card><div class="extra ha-card small"></div></div>',
+  })
+  assert.deepEqual(lintDesign(dir).filter(({ code }) => code === 'ha-nested-card').map(({ file }) => file), ['nested.html'])
+})
+
+test('tweak color defaults compare equivalent CSS colors', (t) => {
+  const dir = mk(t, {
+    'tokens.css': ':root{--surface:#FfF;--ink:rgb(16 16 16);--overlay:#fff8}.card{background:var(--surface);color:var(--ink);border-color:var(--overlay)}',
+    'tweaks.json': JSON.stringify([
+      { id: 'surface', label: 'Surface', var: '--surface', type: 'color', value: '#ffffff' },
+      { id: 'ink', label: 'Ink', var: '--ink', type: 'color', value: '#101010' },
+      { id: 'overlay', label: 'Overlay', var: '--overlay', type: 'color', value: '#ffffff' },
+    ]),
+  })
+  const r = lintTweaks(dir)
+  assert.equal(r.length, 1)
+  assert.match(r[0], /Overlay.*默认值不一致/)
 })
 
 test('components: rejects ../ relative src/href paths', () => {

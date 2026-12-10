@@ -12,10 +12,11 @@ import os from 'node:os'
 import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { EventEmitter } from 'node:events'
+import { execFileSync } from 'node:child_process'
 import { PassThrough, Writable } from 'node:stream'
 import { autoSize, fitSize, parseMeta, sizeOf, designOf, metaOfFile, pickScreens, scaleFor, formatMeasure, issueSnapshot, formatShots, detailOf, measureAll, shootAll, pickCrops, cropIssues, MAX_SHOTS, MAX_CROPS } from '../lib/look.js'
 import { findBrowser, detectBrowser, resolveBrowserPath, frameReader, createBrowser } from '../lib/browser.js'
-import { previewTool, readDesignChangesTool, checkTool, lookTool, systemTool, handoffTool, compareTool, photoTool, findIconsTool, useIconsTool, fontTool, styleTool, frameTool, studio } from '../lib/index.js'
+import { apply, previewTool, readDesignChangesTool, checkTool, lookTool, systemTool, handoffTool, compareTool, photoTool, findIconsTool, useIconsTool, fontTool, styleTool, frameTool, studio } from '../lib/index.js'
 import { createHub } from '../lib/serve.js'
 import { findRule } from '../lib/core.js'
 
@@ -205,13 +206,26 @@ check('问题细节：缺样式表', /样式表 a\.css 载不出来/.test(detail
   check('找浏览器（#40）：支持 ~/ 展开与 .app 包名回退', macHome === '/Users/alice/Applications/Chromium.app/Contents/MacOS/Chromium', String(macHome))
   const relApp = resolveBrowserPath('Relative.app', { platform: 'darwin' })
   check('找浏览器（#40 审查回归）：拒绝相对路径 .app', relApp === null, String(relApp))
+  const shortcut = resolveBrowserPath('C:\\Programs\\Chrome.LNK', { platform: 'win32', exists: () => true })
+  check('找浏览器（#40）：Windows 拒绝 .lnk 快捷方式', shortcut === null)
+  if (process.platform === 'darwin') {
+    const app = path.join(tmp, 'Named App.app')
+    const bin = path.join(app, 'Contents', 'MacOS', 'OtherExecutable')
+    const plist = path.join(app, 'Contents', 'Info.plist')
+    fs.mkdirSync(path.dirname(bin), { recursive: true })
+    fs.writeFileSync(bin, '', { mode: 0o700 })
+    fs.writeFileSync(plist, '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>OtherExecutable</string></dict></plist>')
+    execFileSync('plutil', ['-convert', 'binary1', plist])
+    check('找浏览器（#40）：二进制 plist 解析包名不同的可执行文件', resolveBrowserPath(app) === bin)
+  }
 }
 // #40：setBin 热切换免重启 + testBin 连通测试
 {
   const launched = []
+  const log = []
   const fake = (bin, args) => {
     launched.push(bin)
-    const p = fakeLaunch([], () => ({}))(bin, args)
+    const p = fakeLaunch(log, () => ({}))(bin, args)
     return p
   }
   const has = (set) => (p) => set.includes(p)
@@ -227,6 +241,27 @@ check('问题细节：缺样式表', /样式表 a\.css 载不出来/.test(detail
   const tOk = await b.testBin('/opt/chrome-b')
   const tBad = await b.testBin('/no/such/chrome')
   check('热切换（#40）：testBin 验证合法路径成功、无效路径返回清晰报错', tOk.ok === true && tOk.bin === '/opt/chrome-b' && tBad.ok === false && /路径不存在/.test(tBad.error), JSON.stringify({ tOk, tBad }))
+  let finishHandshake, release, started
+  const pageStarted = new Promise((r) => { started = r })
+  const gate = new Promise((r) => { release = r })
+  log.replyVersion = (reply) => { finishHandshake = reply }
+  const active = b.withPage({ url: 'http://x', w: 100, h: 100 }, async (page) => {
+    started()
+    await gate
+    return page.eval('still running')
+  })
+  b.setBin('/opt/chrome-a')
+  const queued = b.withPage({ url: 'http://x', w: 100, h: 100 }, async () => b.info().version)
+  delete log.replyVersion
+  const before = log.filter((m) => m.method === 'Browser.close').length
+  finishHandshake({ product: 'old browser' })
+  await pageStarted
+  check('热切换（#40）：握手中改路径，已有页面继续用旧进程，新页面排队',
+    log.filter((m) => m.method === 'Browser.close').length === before && launched.at(-1) === '/opt/chrome-b')
+  release()
+  await Promise.all([active, queued])
+  check('热切换（#40）：旧页面结束后浏览器自动切到新路径',
+    log.filter((m) => m.method === 'Browser.close').length === before + 1 && launched.at(-1) === '/opt/chrome-a')
   b.destroy()
 }
 {
@@ -239,9 +274,32 @@ check('问题细节：缺样式表', /样式表 a\.css 载不出来/.test(detail
 }
 {
   const b = createBrowser({ bin: null })
-  let err = ''
-  try { await b.withPage({ url: 'http://x', w: 100, h: 100 }, async () => {}) } catch (e) { err = e.message }
-  check('没有浏览器：available() 是 false，开页面报 no-browser', b.available() === false && err === 'no-browser', err)
+  const err = await b.withPage({ url: 'http://x', w: 100, h: 100 }, async () => {}).catch((e) => e)
+  check('没有浏览器：available() 是 false，开页面报 no-browser', b.available() === false && err?.message === 'no-browser' && err.code === 'browser-launch', err?.message)
+}
+{
+  const fake = fakeLaunch(Object.assign([], { replyVersion() {} }), () => null)
+  const b = createBrowser({ bin: '/fake/chrome', platform: 'fake', launch: fake })
+  const timeout = globalThis.setTimeout
+  globalThis.setTimeout = (fn, ms, ...args) => timeout(fn, ms === 30000 ? 20 : ms, ...args)
+  try {
+    const err = await b.withPage({ url: 'http://x', w: 100, h: 100 }, async () => {}).catch((e) => e)
+    check('CDP：握手超时带 browser-launch 错误码', err?.message === 'Browser.getVersion timeout' && err.code === 'browser-launch', err?.message)
+  } finally {
+    globalThis.setTimeout = timeout
+    b.destroy()
+  }
+}
+{
+  let proc
+  const launch = (...args) => (proc = fakeLaunch([], () => null)(...args))
+  const b = createBrowser({ bin: '/fake/chrome', platform: 'fake', launch })
+  const err = await b.withPage({ url: 'http://x', w: 100, h: 100 }, async (page) => {
+    proc.stdio[4].emit('error', new Error('EPIPE'))
+    return page.eval('true')
+  }).catch((e) => e)
+  check('CDP：管道中断带 browser-transport 错误码', err?.message === 'EPIPE' && err.code === 'browser-transport', err?.message)
+  b.destroy()
 }
 
 /** 假的浏览器进程：按 CDP 回话（navigate 后发 loadEventFired），记下收到的指令 */
@@ -253,6 +311,7 @@ function fakeLaunch(log, evalOf) {
     const reply = (msg) => {
       const r = (x) => out.write(`${JSON.stringify({ id: msg.id, ...(msg.sessionId ? { sessionId: msg.sessionId } : {}), result: x })}\0`)
       switch (msg.method) {
+        case 'Browser.getVersion': return log.replyVersion ? log.replyVersion(r) : r({})
         case 'Target.createTarget': return r({ targetId: 'T1' })
         case 'Target.attachToTarget': return r({ sessionId: 'S1' })
         case 'Page.navigate': r({ frameId: 'F' }); return setTimeout(() => out.write(`${JSON.stringify({ method: 'Page.loadEventFired', sessionId: 'S1', params: {} })}\0`), 5)
@@ -515,6 +574,22 @@ const pageEval = (opts = {}) => (expr) => {
     studio.look = async () => ({ shots: [{ key: 'home.html', label: '首页', error: 'iframe blocked' }], error: '' })
     const shotErrRes = await lookTool.execute({ screens: ['home'] }, exec, fbCtx)
     check('look_design（#41 审查回归）：侧栏单屏抓图失败时透出具体错误而非「预览未就绪」', /iframe blocked/.test(shotErrRes.text), shotErrRes.text)
+    let sideCalls = 0
+    studio.look = async () => {
+      sideCalls++
+      return { shots: [{ key: 'home.html', w: 390, h: 3200, capturedH: 3200, actualH: 4860, truncated: true, jpg: Buffer.from([0xff, 0xd8, 0xff, 0xd9]) }] }
+    }
+    studio.browser = { available: () => true, withPage: async () => { throw Object.assign(new Error('Browser.getVersion timeout'), { code: 'browser-launch' }) } }
+    const full = await lookTool.execute({ at: 'full' }, exec, fbCtx)
+    check('look_design：握手超时降级，整页截图说明实际和已截高度', sideCalls === 1 && /已截断（3200 \/ 4860 px）/.test(full.text), full.text)
+    studio.browser = {
+      available: () => true,
+      withPage: async (_, fn) => fn({ eval: async (expr) => pageEval({ rect: null })(expr), shot: async () => { throw new Error('Page.captureScreenshot timeout') } }),
+    }
+    const missed = await lookTool.execute({ selector: '.spawn' }, exec, fbCtx)
+    const pageTimeout = await lookTool.execute({}, exec, fbCtx)
+    check('look_design：选择器 .spawn 和单页截图超时直接报原错误', sideCalls === 1 && /没找到「\.spawn」/.test(missed.text) && /Page\.captureScreenshot timeout/.test(pageTimeout.text))
+    studio.browser = createBrowser({ bin: null })
   }
   studio.look = prevLook
   studio.check = null
@@ -522,6 +597,126 @@ const pageEval = (opts = {}) => (expr) => {
   check('check_design：没有浏览器、右侧栏也没开 → 照自查清单', /没找到能用的 Chrome/.test(nock.text) && /自查/.test(nock.text), nock.text)
   studio.tracker = realTracker
   studio.browser = realBrowser
+}
+
+// 让真实 /api/look 给工具回图，使用短总时限模拟侧栏超时。
+{
+  const original = { tracker: studio.tracker, browser: studio.browser, look: studio.look }
+  const session = path.basename(tmp)
+  const routes = new Map()
+  let dispose
+  apply({
+    logger: { warn() {} },
+    get: () => null,
+    effect(fn, label) {
+      if (label === 'dsh-design-studio: look fallback') dispose = fn()
+      if (label === 'dsh-design-studio: state route' || label === 'dsh-design-studio: look route') fn()
+    },
+    webServer: {
+      getOrigin: () => 'http://127.0.0.1:3080',
+      register: ({ path, handler }) => routes.set(path, handler),
+    },
+  })
+  const call = (route, body) => new Promise((resolve) => {
+    const url = `/dsh-design-studio/api/${route}`
+    const req = Object.assign(new EventEmitter(), { url: `${url}?session=${session}`, method: body ? 'POST' : 'GET' })
+    const res = {
+      writeHead(status) { this.status = status; this.headersSent = true },
+      end(data) { resolve({ status: this.status, ...JSON.parse(data) }) },
+    }
+    routes.get(url)(req, res, { principal: { kind: 'owner' } })
+    if (body) {
+      req.emit('data', Buffer.from(JSON.stringify({ session, ...body })))
+      req.emit('end')
+    }
+  })
+  const poll = () => call('state')
+  const postLook = ({ id, targetKey }, result) => call('look', { id, targetKey, ...result })
+  const data = fs.readFileSync(new URL('../assets/hero-sm.jpg', import.meta.url)).toString('base64')
+  const shot = (key) => ({ key, data, w: 390, h: 844 })
+  const exec = { agent: { session: { id: session } } }
+  const ctx = { get: (k) => k === 'attachments' ? { saveImages: async (images) => images.map(({ name }) => ({ id: name })) } : null }
+  const requestLook = studio.look
+  try {
+    studio.tracker = { snapshot: () => ({ ...snap, screens: [...snap.screens, { key: 'settings.html', url: `${snap.url}/settings` }] }) }
+    studio.browser = null
+    studio.look = (id, opts) => requestLook(id, opts, 400)
+    await poll()
+    const pending = lookTool.execute({ screens: ['home', 'detail', 'cart', 'settings', 'absent'] }, exec, ctx)
+    const { lookReq } = await poll()
+    const history = await postLook(lookReq, { error: 'history preview failed' })
+    const first = await postLook(lookReq, { partial: true, shots: [shot('home.html')] })
+    const stale = await postLook(lookReq, { partial: true, targetKey: 'stale', shots: [shot('settings.html')] })
+    const invalid = await postLook(lookReq, { partial: true, shots: [{ ...shot('settings.html'), data: 'bm90LWpwZWc=' }] })
+    const second = await postLook(lookReq, { partial: true, shots: [
+      shot('detail.html'), { key: 'cart.html', error: '当前未在右侧栏加载' },
+    ] })
+    check('look_design：增量回传只确认接收，拒绝过时目标，仍继续轮询',
+      history.held && first.status === 200 && first.ok && stale.reason === 'moved' && invalid.ok && second.ok &&
+      (await poll()).lookReq?.id === lookReq.id)
+    const timedOut = await pending
+    check('look_design：超时保留两张有效附件，并标出未加载、超时及找不到的屏',
+      timedOut.images?.length === 2 && /图 1：home\.html/.test(timedOut.text) && /图 2：detail\.html/.test(timedOut.text) &&
+      /cart\.html（当前未在右侧栏加载）/.test(timedOut.text) &&
+      /settings\.html（截图超时，未在时限内完成）/.test(timedOut.text) && /没找到的屏：absent/.test(timedOut.text), timedOut.text)
+    check('look_design：超时后的回传不能再改结果', !(await postLook(lookReq, { shots: [shot('settings.html')] })).ok)
+
+    const complete = lookTool.execute({ screens: ['home', 'detail', 'cart'] }, exec, ctx)
+    const finalReq = (await poll()).lookReq
+    await postLook(finalReq, { partial: true, shots: [shot('home.html')] })
+    const sent = await postLook(finalReq, { shots: [shot('detail.html'), { key: 'home.html', error: '重试失败' }] })
+    check('look_design：收到最终结果立即结束轮询', sent.ok && !(await poll()).lookReq)
+    const finished = await complete
+    check('look_design：最终回传保留已有 JPEG，并指出未回传的屏',
+      finished.images?.length === 2 && /图 \d：home\.html/.test(finished.text) &&
+      /未截成：cart\.html（右侧栏未回传截图）/.test(finished.text), finished.text)
+  } finally {
+    dispose()
+    Object.assign(studio, original)
+  }
+}
+
+{
+  const real = { tracker: studio.tracker, browser: studio.browser, check: studio.check }
+  const root = path.join(tmp, 'check-scope')
+  const nextRoot = path.join(tmp, 'check-next')
+  for (const d of [root, nextRoot]) fs.mkdirSync(d)
+  fs.writeFileSync(path.join(root, 'home.html'), '<meta name="dsh-design" content="web"><p>Lorem ipsum</p>')
+  fs.writeFileSync(path.join(root, 'sibling.html'), '<meta name="dsh-design" content="web"><p>Powered by AI</p>')
+  fs.writeFileSync(path.join(nextRoot, 'home.html'), '<meta name="dsh-design" content="web"><p>一站式服务</p>')
+  const makeSnap = (dir, targetKey, turns) => ({
+    ...snap, targetKey, turns, target: { kind: 'file', root: dir, file: path.join(dir, 'home.html'), scope: 'file' }, screens: snap.screens.slice(0, 1),
+  })
+  let current = makeSnap(root, 'old', 1)
+  studio.tracker = { snapshot: () => current, stateOf: () => current }
+  studio.check = async () => ({ measured: 1, text: '侧栏结果' })
+  const exec = { agent: { session: { id: 'scope-check' } } }
+  const args = { sizes: ['390'], images: false }
+  try {
+    studio.browser = null
+    const fallback = await checkTool.execute(args, exec)
+    check('check_design：侧栏单文件体检只 lint 当前 HTML', /Lorem ipsum/.test(fallback.text) && !/Powered by AI/.test(fallback.text), fallback.text)
+    const issue = { type: 'covered', sev: 2, sel: 'nav' }
+    studio.browser = {
+      available: () => true,
+      withPage: async (_, fn) => {
+        const result = await fn({ eval: async (expr) => pageEval({ issues: [issue] })(expr) })
+        current = makeSnap(nextRoot, 'new', 1)
+        return result
+      },
+    }
+    const switched = await checkTool.execute(args, exec)
+    check('check_design：量到一半换设计，lint 仍读取开头的设计目录', /Lorem ipsum/.test(switched.text) && !/一站式服务/.test(switched.text), switched.text)
+    current = makeSnap(root, 'old', 2)
+    studio.browser.withPage = async (_, fn) => fn({ eval: async (expr) => pageEval({ issues: [issue] })(expr) })
+    let repeated
+    for (let i = 0; i < 4; i++) repeated = await checkTool.execute(args, exec)
+    current = makeSnap(root, 'old', 3)
+    const nextTurn = await checkTool.execute(args, exec)
+    check('check_design：进入新一轮工作后重新计算连续体检次数', /连续检查 4 轮/.test(repeated.text) && !/连续检查/.test(nextTurn.text))
+  } finally {
+    Object.assign(studio, real)
+  }
 }
 
 // ── 真浏览器（本机装着 Chrome / Edge 才跑） ──

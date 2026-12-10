@@ -92,6 +92,26 @@ check('frame.json：id「dsh」留给自带的', /留给自带/.test(readManifes
   check('指纹那段：写进去、再写换掉旧的，里面的 < > & 都转掉（不会把标签提前关上），用 <template> 不用 <script>', (d2.match(/id="dsh-frame"/g) || []).length === 1 && d2.includes('87654321') && !d2.includes('12345678') && d1.includes('\\u003c/script\\u003e') && d1.includes('<template id="dsh-frame">') && !/<script/i.test(d1))
 }
 
+// CSS 里的隐私检查应在打开浏览器前完成。
+{
+  const inline = stageSrc('pii-inline', { html: popup().replace('</head>', '<style>.x::before{content:"13912345678"}</style></head>') })
+  const external = stageSrc('pii-external')
+  fs.appendFileSync(path.join(external, 'frame.css'), '\n.x::before{content:"contact@qq.com"}.x::after{content:"13912345678"}')
+  const imported = stageSrc('pii-imported')
+  fs.appendFileSync(path.join(imported, 'frame.css'), '\n@import "assets/label.css";')
+  fs.writeFileSync(path.join(imported, 'assets', 'label.css'), '.x::before{content:"139" "1234" "5678"}')
+  const clean = stageSrc('pii-clean', { html: popup().replace('</head>', '<style>.x{width:139px;color:#13912345;opacity:.13912345678;z-index:13912345678}</style></head>') })
+  fs.appendFileSync(path.join(clean, 'frame.css'), '\n.x::before{content:"Section 01";font-family:"Segoe UI";transform:translate(139px,1234px)}')
+  const dir = path.join(tmp, 'pii-library')
+  const [a, b, c, d] = await Promise.all([inline, external, imported, clean].map((src) => saveFrame({ src, dir, browser: null })))
+  check('存外框：拒绝 <style> 的 content 手机号', !a.ok && a.text.includes('popup.html(phone)') && !a.text.includes('13912345678'), a.text)
+  check('存外框：拒绝链接样式表里的手机号和个人邮箱',
+    !b.ok && b.text.includes('frame.css(phone)') && b.text.includes('frame.css(email)') &&
+    !/13912345678|contact@qq\.com/.test(b.text), b.text)
+  check('存外框：拒绝导入的 CSS 里由相邻字符串拼成的手机号', !c.ok && /assets[\\/]label\.css\(phone\)/.test(c.text), c.text)
+  check('存外框：正常的 CSS 属性、颜色和数字通过隐私检查', !d.ok && /没找到能用的 Chrome/.test(d.text) && !fs.existsSync(dir), d.text)
+}
+
 // ── 真浏览器 ──
 // 我的作品 › 外框 ⋯：改名、删除（不用浏览器，直接摆一个库）
 {

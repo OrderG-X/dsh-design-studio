@@ -17,7 +17,7 @@
 3. Click "Enable now", create a session, and select the bundled "Design Mode" preset.
 4. Supports macOS and Windows (DSH Desktop and Web).
 
-## Key Numbers (v2.7.0)
+## Key Numbers (v2.8.0)
 
 - 152 templates across 13 design kinds (web, app, WeChat mini program, tablet, desktop, poster, slides, email, resume, forms & certificates, dashboard, diagram, embedded HMI), including embedded HMI benchmarks and Home Assistant dashboards
 - 54 style cards across 5 mood groups (Minimal, Tactile, Trendy, Business, Eastern) with live try-on (50 ship in the offline seed; 20 core styles are built into `pick_style`), plus 5 LVGL-safe embedded HMI styles built into the plugin for `pick_style`
@@ -34,6 +34,7 @@
 - Automated design checks (`check_design` / `look_design`): headless Chrome/Edge inspection for text overflow, contrast ratio (WCAG), tap target size, clipping, notch/Dynamic Island, and WeChat capsule overlap.
 - Export & sharing: PNG showcase (up to 1,000 screens), PDF with clickable links, clickable PPTX, standalone offline HTML demo, temporary 2-hour share URL, and mobile QR view.
 - Code handoff (`handoff_design` / `compare_design`): converts approved designs to React, Vue, Next.js, Flutter (Dart), plain HTML, uni-app, native WeChat Mini Program, LVGL (C), or Qt Quick / QML, with automated screenshot diffing.
+- New Design paper sheet, browser settings, sidebar capture fallback & 60fps cap (v2.8): full-pane New Design sheet (`Type / Appearance / References / Size and location`) with 4 centered confirm/cancel modals, unified template/guideline funnel, `PATH` + hot-reloadable browser settings (`#40`), sidebar preview capture fallback for `look_design` (`#41`), 60fps frame capping with idle/hidden pause for high-refresh-rate displays (`#42`), and static `lint-design` rule enforcement with 65% leaner skill prose.
 - De-AI chrome, true-size fullscreen & native iOS transitions (v2.7): monochrome studio chrome, sticky `< Back` / `×` and trial-mode `← Back to design` / `✓ Keep` controls, true-size auto-fit stage with realistic Dynamic Island iPhone frames and fullscreen focus trap, stationary-frame iOS push/pop/tab presentation motion, and per-session `● Design Studio` composer toggle (v2.6.1).
 - Unified top bar & 3-step template trial flow (v2.6): persistent flat 52px top bar (`[Current Project] | [Home / Library / Mine]`), two-level filter popover, transparent per-template save-folder control, sandboxed trial mode that stays out of Home Recent until edited or kept, and unified card tag chips.
 - Typography-grade StylePanel (v2.6): 27 properties across 5 collapsible groups with in-page `<style>` rule write-back and single-row restore.
@@ -65,4 +66,4 @@ All 13 tools are registered together (at the top level for every mode, and once 
 - Full Features (EN): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/features.md
 - Development Guide (ZH): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/开发.md
 - Development Guide (EN): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/development.md
-- Full Changelog (62 releases): https://github.com/OrderG-X/dsh-design-studio/blob/main/CHANGELOG.md
+- Full Changelog (63 releases): https://github.com/OrderG-X/dsh-design-studio/blob/main/CHANGELOG.md
