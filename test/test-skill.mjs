@@ -201,6 +201,19 @@ studio.tracker = saved
     } finally { studio.check = real; studio.tracker = realTracker }
   })()
   check('check_design：右侧栏开着但预览没回应 → 到点说清楚没量成', /没回应/.test(noReply.text), noReply.text)
+  const openTimeout = await (async () => {
+    const real = studio.check
+    studio.check = (sid) => real(sid, 80)
+    studio.tracker = { snapshot: () => ({ url: 'http://127.0.0.1:9/home.html' }) }
+    try {
+      const p = checkTool.execute({}, { agent: { session: { id: 'sOpenTo' } } })
+      const st = await call('state', 'GET', '/dsh-design-studio/api/state?session=sOpenTo')
+      check('check_design (#44)：侧栏轮询已拿到 checkReq', typeof st.body.checkReq === 'string' && st.body.checkReq.length > 0)
+      return await p
+    } finally { studio.check = real; studio.tracker = realTracker }
+  })()
+  check('check_design (#44)：侧栏开着但 30 秒超时没收到回传 → 明确提示开着但超时，不再误报「没开着」',
+    /开着/.test(openTimeout.text) && /30 秒内没收到量测结果/.test(openTimeout.text) && !/没开着/.test(openTimeout.text), openTimeout.text)
   // Current design and saved user settings travel with the next real model step.
   {
     const first = path.join(fakeHome, 'opened-a')

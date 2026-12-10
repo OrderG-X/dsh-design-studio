@@ -3936,7 +3936,7 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
   check('不是本地文件（开发服务器）：不标 0 扣费，说明改好交给 AI 写回', !text(remote).includes('0 扣费') && btns(remote)[0].props['data-tip-d'].includes('交给 AI'))
   const esc = []
   T.SelBar({ t, sel, stage: { current: null }, dock: { current: null }, busy: false, free: true, styleOk: true, onAct: a => esc.push(a) }).props.onKeyDown({ key: 'Escape', keyCode: 27, preventDefault: () => {}, stopPropagation: () => {} })
-  check('焦点在操作条上按 Esc：收起操作条', esc.join() === 'clear')
+  check('焦点在操作条上按 Esc：直接退出选择模式（不需连按两次，防误停对话 #45）', esc.join() === 'exit')
   const eb = T.SelBar({ t: en, sel, stage: { current: null }, dock: { current: null }, busy: false, free: true, styleOk: true, onAct: () => {} })
   check('英文：Edit text、Style、Ask AI、Free', btns(eb).map(text).join('|') === 'Edit text|Style|Ask AI' && text(eb).includes('Free'))
   // 源码层：底栏只剩一个「选择」，命令面板和快捷键照旧；pick 消息带 select；调样式开关先于选取开关发
@@ -3962,7 +3962,14 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     pk.includes("if (d.type === 'pick') start(d.hint !== false,d.context,d.select === true)") && pk.includes("else if (d.type === 'selAct') selAct(String(d.act || ''))") &&
     pk.includes("else if (d.type === 'cancel') { if (!styleOn) stop(true) }") && pk.includes("else if (d.type === 'edit') setTextEdit(!!d.on, d.hint !== false)") && pk.includes("else if (d.type === 'styleMode') setStyleMode(!!d.on)") &&
     /if \(act === 'text'\) \{\n\s*if \(!textEdit\) setTextEdit\(true, false\)[\s\S]{0,200}beginEdit\(n\)/.test(pk) && /\} else if \(act === 'style'\) \{\n\s*if \(!styleOn\) setStyleMode\(true\)\n\s*pickStyleEl\(el\)/.test(pk) &&
-    /if \(selectMode && selectedEl\) clearSel\(true\)\n\s*else stop\(true\)/.test(pk) && /post\(\{ type: 'picked', context:pickContext, \.\.\.\(sel \? \{ sel \} : \{\}\)/.test(pk))
+    /e\.stopImmediatePropagation\(\)\n[\s\S]{0,120}stop\(true\)/.test(pk) && /post\(\{ type: 'picked', context:pickContext, \.\.\.\(sel \? \{ sel \} : \{\}\)/.test(pk))
+  check('#45 选择元素交互优化：提示胶囊带可点「退出」按钮、Esc 捕获阶段拦截一次即退并防 450ms 连按穿透误停对话',
+    t('exitMode') === '退出' && en('exitMode') === 'Exit' && !t('pickOne').includes('Esc 退出') &&
+    lf.includes("window.addEventListener('keydown', onKey, true)") && lf.includes('escGuard.current = Date.now() + 450') &&
+    lf.includes("className: 'ddp-hint dd-msg dd-tip2 dd-edbar mode'") && lf.includes("t('exitMode')"))
+  check('#44 checkReq 防提前标已做竞态 & 后台 5s 低频轮询防超时误报',
+    /const timer = setTimeout\(async \(\) => \{\n\s*doneReq\.current = reqId/.test(lf) &&
+    lf.includes("p.timer = setTimeout(tick, pageHidden() ? 5000 : pollGap(p))"))
   check('复审补齐：组件屏不标 0 扣费、fill 视口与 DOM 变动跟随、首页浮层翻卡滚回视口',
     pk.includes('comp: usesComps()') && pk.includes('new ResizeObserver(onSelMove)') && pk.includes('new MutationObserver(') && pk.includes("post({ type: 'selBox', box, vp })") &&
     lf.includes('free: fileTarget && !selBar.comp'))
