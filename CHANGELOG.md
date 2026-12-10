@@ -1,12 +1,33 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.3`（2026-12-10）的全部 **66** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.4`（2026-12-11）的全部 **67** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**66** releases from `v0.3.0` to `v2.8.3`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**67** releases from `v0.3.0` to `v2.8.4`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（16 版）：跳至 [v2.8.3](#v283)
+- **v2.x 系列**（17 版）：跳至 [v2.8.4](#v284)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
+
+---
+
+<a id="v284"></a>
+## [v2.8.4](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.8.4) (2026-12-11)
+
+**移动端实时预览与演示模式鼠标拖拽触控滚动 / Mouse-Drag Touch Scrolling with Inertia & Snap for Mobile Live Preview & Demo Mode**
+
+- **像真机一样拖拽滑动手机预览**：
+  - 素材库实时预览与画布演示模式里的 App、小程序、平板设备壳全面支持鼠标按住 1:1 跟手拖拽滚动，不再只能用滚轮滑动；松手后自然惯性滑行，带 `scroll-snap` 的列表/卡片流自动吸附并缓出落位。
+  - 区分轻点与拖拽（5px 门槛），拖拽松手或点停惯性时防误触卡片，且只拦截当前滑行容器，不影响点击旁边其他按钮；滚轮或滚动键介入时立刻平滑交还控制。
+- **全边界打磨与回归守护**：
+  - 完整覆盖单帧快甩、方向性 `touch-action`（不抢页内横向手势轮播）、RTL 与反向 Flex 负坐标滚动、同轴嵌套滚动链及 `overscroll-behavior: contain / none` 边界拦截（不误滚 `overflow: hidden` 裁切区）、`prefers-reduced-motion` 降级、Shadow DOM、输入框/可拖拽元素放行以及失焦/取消/切后台同步还原样式。
+  - 新增 `test/test-picker-touch.mjs` 32 条触控拖拽自动化回归用例。
+
+- **Native-Style Mouse-Drag Touch Scrolling in Mobile Previews**:
+  - Live templates in the Library and Canvas Present mode for App, Mini Program, and Tablet device frames now support 1:1 mouse-drag scrolling with momentum inertia and `scroll-snap` ease-out settling, instead of relying only on mouse wheel scrolling.
+  - Preserves normal `< 5px` taps while suppressing accidental clicks after drags or tap-to-stop gestures (scoped strictly to the gliding container), and hands control back immediately when wheel or keyboard scrolling takes over.
+- **Full Edge-Case Hardening & Regression Suite**:
+  - Handles fast single-frame flicks, directional `touch-action` (yielding cleanly to in-page horizontal carousels), signed RTL / reverse-flex negative scroll ranges, nested same-axis scroll chaining with `overscroll-behavior: contain / none` boundaries (never scrolling `overflow: hidden` clipped areas), `prefers-reduced-motion`, Shadow DOM, inputs/`[draggable="true"]` preservation, and synchronous cleanup on `pointercancel` / `blur` / `visibilitychange`.
+  - Added 32 automated touch-drag regression tests in `test/test-picker-touch.mjs`.
 
 ---
 

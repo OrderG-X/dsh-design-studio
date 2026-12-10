@@ -4638,12 +4638,18 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
       /\.ddp-demo-stage \.lay\.top\.t\.wait\{opacity:0;transform:scale\(\.986\)\}/.test(S) &&
       /@media \(prefers-reduced-motion:reduce\)\{\s*\.ddp \.ddp-demo-stage \.lay\{transform:none!important[\s\S]*?\.ddp \.ddp-demo-stage \.lay\.top\.wait,\.ddp \.ddp-demo-stage \.lay\.under\.out\{opacity:0\}/.test(S) &&
       !/\.ddp-demo \.lay\.wait\.f\{transform:translateX\(var\(--dd-x3\)\)\}/.test(S))
+    check('演示手机类：画布演示层把 demoTouch（DEMO_IOS：app / miniprogram / tablet）交给 Screen，网页 / 桌面不给；Screen 换帧、载好、开关时 demo 消息都带 touch',
+      demoSrc.includes('demoTouch: !!DEMO_IOS[kind]') && demoSrc.indexOf('demoTouch: !!DEMO_IOS[kind]') > demoSrc.indexOf('demo: isTop,') &&
+      (src.match(/if \(p\.demo\) postTo\(id, \{ type: 'demo', on: true, touch: !!p\.demoTouch \}\)/g) || []).length === 2 &&
+      src.includes("useEffect(() => { if (cur) postTo(cur, { type: 'demo', on: !!props.demo, touch: !!props.demoTouch }) }, [!!props.demo, !!props.demoTouch])") &&
+      !/type: 'demo', on: (true|!!props\.demo) \}/.test(src) &&
+      ['app', 'miniprogram', 'tablet'].every((k) => !!T.DEMO_IOS[k]) && ['web', 'desktop', 'poster', 'slides'].every((k) => !T.DEMO_IOS[k]))
     check('Screen 把页面报的 tab 透传给 onNav（第 5 个参数），拉取失败也触发 onShown 防演示冻死', src.includes("d.hash : '', d.tab === true)") && src.includes('if (!curRef.current) { setFailed(true); if (P.current.onShown) P.current.onShown() }'))
     const pk = fs.readFileSync(new URL('../lib/picker.js', import.meta.url), 'utf8')
     check('picker：仅显式底栏 / 页签或底部 2–6 项导航条才带 tab:true（不误伤顶部导航与页脚）；试用时挂 data-dsh-demo，按压用独立 scale .968',
       pk.includes(`const DEMO_TAB_SEL = '[role="tablist"], [role="tab"], .tabbar, .tab-bar, .tabs, .dock, .bottom-bar, .bottom-nav, .tab-nav, .pill-bar'`) &&
       pk.includes('function isDemoTab(el)') && pk.includes('const tab = !l.back && isDemoTab(el)') && pk.includes('...(tab ? { tab: true } : null)') &&
-      pk.includes("else if (d.type === 'demo') setDemoMode(!!d.on)") && pk.includes("root.setAttribute('data-dsh-demo', '1')") && pk.includes("root.removeAttribute('data-dsh-demo')") &&
+      pk.includes("else if (d.type === 'demo') setDemoMode(!!d.on, !!d.touch)") && pk.includes("root.setAttribute('data-dsh-demo', '1')") && pk.includes("root.removeAttribute('data-dsh-demo')") &&
       pk.includes("':where(:active){scale:.968;opacity:.86}'") && pk.includes('@media (prefers-reduced-motion:reduce){') && !/:active\{[^}]*transform:/.test(pk.slice(pk.indexOf('const DEMO_TOUCH'), pk.indexOf('let demoStyle'))))
   }
   // 5. iPhone 16 / 17 画幅预设（默认 App 画幅不变）
