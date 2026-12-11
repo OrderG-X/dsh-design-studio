@@ -5953,5 +5953,425 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
   }
 }
 
+// ── issue #43：手机（iOS WebContent ~1.5GB）上画布不被系统杀掉：省显存的样式、骨架用完卸掉、手机判断、默认单看、远程「在浏览器打开」、画布挂几屏 ──
+{
+  const T = mod._test
+  const css = T.STYLE
+  const ruleOf = (re) => (css.match(re) || [''])[0]
+  // 1. 骨架：显示出来后不再扫光，淡出完就卸掉
+  check('#43 骨架：淡出时停掉扫光', css.includes('.ddp-skel.gone b::after{animation:none}'))
+  // 2. 格子光晕：没选中的格子没有糊的 ::after；选中那格用径向渐变，不用 filter:blur
+  const selGlow = ruleOf(/\.ddp \.ddp-cell\.sel::after,[^{]*\{[^}]*\}/)
+  check('#43 格子光晕：没选中的格子不再挂糊的 ::after、选中的用径向渐变不糊',
+    !/\.ddp \.ddp-cell::after\{/.test(css) && !css.includes('blur(calc(34px') && /radial-gradient\(closest-side/.test(selGlow) && !/filter:\s*blur/.test(selGlow) && /ddp-single>\.ddp-fit\.au:not\(\.fill\)::after/.test(selGlow), selGlow.slice(0, 200))
+  check('#43 生成中那团光：模糊半径封顶 48px（缩小画布时不再糊出几千 px 的层）', /\.ddp \.dd-glow\{[^}]*filter:blur\(min\(calc\(40px \/ var\(--z, 1\)\), 48px\)\)/.test(css))
+  // 4. 新手引导：暗幕铺在 tour-dim 上，高亮框不用 9999px 的阴影
+  const ring = ruleOf(/\.dd-tour \.tour-ring\{[^}]*\}/)
+  check('#43 新手引导：暗幕由 tour-dim 铺、高亮框只留 2px 描边（不再有 9999px 阴影），圆角外的四角照样压暗',
+    /\.dd-tour \.tour-dim\{[^}]*background:var\(--dd-scrim-color\)[^}]*clip-path/.test(css) && ring && !ring.includes('9999px') && ring.includes('box-shadow:0 0 0 2px var(--dd-acc)') && (ring.match(/radial-gradient\(circle at/g) || []).length === 4, ring.slice(0, 300))
+  // 5. 触屏：浮层不用毛玻璃、骨架和格子不动、生成光不糊；电脑上的毛玻璃一点没动
+  const COARSE = '@media (pointer:coarse) and (hover:none) and (max-width:1023px){'
+  const at = css.indexOf(COARSE)
+  check('#43 触屏省显存的样式和 isMobileTouch 同一个判断：手指 + 不能悬停 + 窗口 ≤1023（Windows 触屏笔记本、横着的平板不算）；只有这一处 pointer:coarse',
+    at > 0 && (css.match(/@media \(pointer:coarse\)/g) || []).length === 1 &&
+    src.includes("window.matchMedia('(pointer: coarse) and (hover: none)').matches && window.innerWidth <= 1023"))
+  const coarse = at < 0 ? '' : css.slice(at, css.indexOf('\n}', at) + 2)
+  check('#43 触屏：浮岛 / 菜单 / 提示不用毛玻璃、底换成几乎不透明的实色',
+    /\.ddp\{--dd-blur:none;--dd-glass:rgba\(255,255,255,\.97\)\}/.test(coarse) && /body\[data-ds-dark-theme\] \.ddp\{--dd-glass:rgba\(28,28,31,\.97\)\}/.test(coarse) &&
+    /\.dd-top\.glass,\.ddp-isl,\.ddp-zoom[^{]*\{-webkit-backdrop-filter:none;backdrop-filter:none\}/.test(coarse), coarse.slice(0, 300))
+  check('#43 触屏：骨架不扫光、格子不做进场动画、生成光换成不糊的渐变',
+    /\.ddp \.ddp-skel b::after[^{]*\{animation:none\}/.test(coarse) && /\.ddp \.ddp-cell,\.ddp \.ddp-cell\.dd-returned\{animation:none\}/.test(coarse) &&
+    /\.ddp \.dd-glow\{filter:none;background:radial-gradient/.test(coarse) && /\.ddp \.dd-glow>b\{display:none\}/.test(coarse))
+  check('#43 电脑上的毛玻璃照旧（--dd-blur 还是 blur(22px)，菜单、提示还用它）',
+    css.includes('--dd-glass:rgba(255,255,255,.86);--dd-blur:blur(22px) saturate(1.4)') && /\.ddp \.ddp-menu\{[^}]*backdrop-filter:var\(--dd-blur\)/.test(css) && /\.ddp \.ddp-tipbox\{[^}]*backdrop-filter:var\(--dd-blur\)/.test(css) && css.indexOf('--dd-blur:none') > at)
+
+  // 1. 骨架组件：一开始就有内容不挂；有了内容先淡出（带 gone），淡出完卸掉；又没内容了再挂回来
+  {
+    const box = { states: [], at: 0 }, refs = [], fx = { deps: [], at: 0, queue: [] }
+    const draw = (props) => {
+      const prev = [keptRefs, keptAt]
+      box.at = 0; hookRun = box; keptRefs = refs; keptAt = 0; fx.at = 0; fxRun = fx
+      let out
+      try { out = T.Skeleton(props) } finally { hookRun = null; fxRun = null; [keptRefs, keptAt] = prev }
+      for (const fn of fx.queue.splice(0)) fn()
+      return out
+    }
+    const fresh = (() => { const b = { states: [], at: 0 }; hookRun = b; try { return T.Skeleton({ gone: true }) } finally { hookRun = null } })()
+    const s0 = draw({ gone: false })
+    const s1 = draw({ gone: true })
+    const s1b = draw({ gone: true })
+    await new Promise((r) => setTimeout(r, 380))
+    const s2 = draw({ gone: true })
+    const s3 = draw({ gone: false })
+    const s4 = draw({ gone: false })
+    check('#43 骨架：一挂上就有内容不渲染；有了内容先淡出、淡出完卸掉；又没内容了重新挂回来',
+      fresh === null && s0?.props.className === 'ddp-skel' && s1?.props.className === 'ddp-skel gone' && s1b?.props.className === 'ddp-skel gone' && s2 === null &&
+      s3?.props.className === 'ddp-skel' && s4?.props.className === 'ddp-skel',
+      JSON.stringify([fresh, s0?.props.className, s1?.props.className, s2, s3?.props.className]))
+  }
+
+  // Part 2：手机判断（手指 + 窄窗口）、画布同时挂几屏
+  {
+    const had = Object.getOwnPropertyDescriptor(globalThis, 'location')
+    // matchMedia 按查询里的每一条算：pointer（coarse / fine）、hover（none / hover）都要对上才 matches
+    const env = (coarse, w, loc, hover = !coarse) => {
+      if (coarse === null) delete window.matchMedia
+      else if (coarse === 'throw') window.matchMedia = () => { throw new Error('x') }
+      else window.matchMedia = (q) => ({ matches: [...q.matchAll(/\((pointer|hover):\s*(\w+)\)/g)].every(([, f, v]) => (f === 'pointer' ? v === (coarse ? 'coarse' : 'fine') : v === (hover ? 'hover' : 'none'))) })
+      window.innerWidth = w
+      if (loc) Object.defineProperty(globalThis, 'location', { configurable: true, writable: true, value: new URL(loc) })
+      else delete globalThis.location
+    }
+    try {
+      env(true, 402); const phone = T.isMobileTouch()
+      env(true, 820); const padPortrait = T.isMobileTouch()
+      env(true, 1180); const padLand = T.isMobileTouch()
+      env(false, 400); const narrowDesk = T.isMobileTouch()
+      env(null, 402); const noMM = T.isMobileTouch()
+      env('throw', 402); const thrown = T.isMobileTouch()
+      env(true, 900, undefined, true); const touchLaptop = T.isMobileTouch() // Windows 触屏笔记本缩窄了：手指能点，但能悬停
+      check('#43 isMobileTouch：手指 + 不能悬停 + 窗口 ≤1023 才算（手机、竖着的平板）；电脑窄窗口、横着的 iPad、能悬停的触屏笔记本、没 matchMedia、出错都不算',
+        phone === true && padPortrait === true && padLand === false && narrowDesk === false && noMM === false && thrown === false && touchLaptop === false,
+        JSON.stringify({ phone, padPortrait, padLand, narrowDesk, noMM, thrown, touchLaptop }))
+      env(false, 1280, 'http://127.0.0.1:52680'); const deskLocal = T.liveMaxOf()
+      env(false, 1280); const deskNoLoc = T.liveMaxOf()
+      env(false, 1280, 'https://dsh.example'); const deskAway = T.liveMaxOf()
+      env(true, 402, 'https://dsh.example'); const phoneAway = T.liveMaxOf()
+      env(true, 402, 'http://localhost:52680'); const phoneLocal = T.liveMaxOf()
+      check('#43 画布同时挂几屏：手机 2（WebKit 每多一个 ~90MB）、别的设备打开 8、电脑本机照旧 24',
+        T.MOBILE_LIVE_MAX === 2 && T.REMOTE_LIVE_MAX === 8 && T.LIVE_MAX === 24 && deskLocal === 24 && deskNoLoc === 24 && deskAway === 8 && phoneAway === 2 && phoneLocal === 2,
+        JSON.stringify({ deskLocal, deskNoLoc, deskAway, phoneAway, phoneLocal }))
+
+      // 远程「在浏览器打开」：预览地址是电脑的 127.0.0.1，手机上打不开 → 打包接口的独立页面（raw=1，不带 parent）
+      const remote = { sid: 'sess-1', root: '/design/A' }
+      env(false, 1280, 'http://127.0.0.1:52680')
+      const atHome = T.remoteOpenUrl('http://127.0.0.1:41001/pages/a.html', remote)
+      env(true, 402, 'https://dsh.example')
+      const page = T.remoteOpenUrl('http://127.0.0.1:41001/pages/a%20b.html?state=open', remote)
+      const old = T.remoteOpenUrl('http://127.0.0.1:41001/__dsh_design__/v/3/index.html', remote)
+      const dir = T.remoteOpenUrl('http://localhost:41001/', remote)
+      const q = new URL(page, 'https://dsh.example')
+      const qo = new URL(old, 'https://dsh.example')
+      const qd = new URL(dir, 'https://dsh.example')
+      check('#43 远程「在浏览器打开」：电脑本机原样；别的设备打开换成 /bundle?raw=1（不带 parent），哪屏、哪个状态、哪一版都带上',
+        atHome === 'http://127.0.0.1:41001/pages/a.html' &&
+        q.pathname === '/dsh-design-studio/api/bundle' && q.searchParams.get('session') === 'sess-1' && q.searchParams.get('key') === 'pages/a b.html' && q.searchParams.get('raw') === '1' &&
+        q.searchParams.get('state') === 'open' && !q.searchParams.has('parent') && !q.searchParams.has('fresh') &&
+        qo.searchParams.get('v') === '3' && qo.searchParams.get('key') === 'index.html' && qo.searchParams.get('raw') === '1' && qd.searchParams.get('key') === 'index.html',
+        JSON.stringify({ atHome, page, old, dir }))
+      check('#43 远程「在浏览器打开」：开发服务器的预览（没 remote）、没会话给空（按钮藏起来，不给打不开的 127.0.0.1）；不是电脑本机的地址原样；没地址给空',
+        T.remoteOpenUrl('http://127.0.0.1:41001/a.html', null) === '' && T.remoteOpenUrl('http://127.0.0.1:41001/a.html', { sid: '' }) === '' &&
+        T.remoteOpenUrl('https://cdn.example/a.html', remote) === 'https://cdn.example/a.html' && T.remoteOpenUrl('', remote) === '' && T.remoteOpenUrl('', null) === '')
+      // 带上哪套设计（targetKey）；旧版本再带上那一版的 at（当前版不带）
+      const tk = 'file|/design/A'
+      const cur = new URL(T.remoteOpenUrl('http://127.0.0.1:41001/pages/a.html?state=paid', remote, { targetKey: tk, at: 1700 }), 'https://dsh.example')
+      const past = new URL(T.remoteOpenUrl('http://127.0.0.1:41001/__dsh_design__/v/3/pages%2Fa.html', remote, { targetKey: tk, at: 1700 }), 'https://dsh.example')
+      const pastNoAt = new URL(T.remoteOpenUrl('http://127.0.0.1:41001/__dsh_design__/v/3/index.html', remote, { targetKey: tk }), 'https://dsh.example')
+      check('#43 远程「在浏览器打开」：带 targetKey；看旧版本带那一版的 v 和 at，当前版不带 at；状态照带',
+        cur.searchParams.get('targetKey') === tk && !cur.searchParams.has('at') && cur.searchParams.get('state') === 'paid' && cur.searchParams.get('key') === 'pages/a.html' &&
+        past.searchParams.get('targetKey') === tk && past.searchParams.get('v') === '3' && past.searchParams.get('at') === '1700' && past.searchParams.get('key') === 'pages/a.html' && !past.searchParams.has('parent') &&
+        !pastNoAt.searchParams.has('at') && pastNoAt.searchParams.get('v') === '3',
+        JSON.stringify({ cur: cur.search, past: past.search, pastNoAt: pastNoAt.search }))
+      env(false, 1280, 'http://127.0.0.1:52680')
+      check('#43 电脑本机「在浏览器打开」：正在看的那屏原样（状态、旧版本路径都在），开发服务器的也原样',
+        T.remoteOpenUrl('http://127.0.0.1:41001/b.html?state=paid', remote, { targetKey: tk }) === 'http://127.0.0.1:41001/b.html?state=paid' &&
+        T.remoteOpenUrl('http://127.0.0.1:41001/__dsh_design__/v/2/b.html', null, { targetKey: tk, at: 9 }) === 'http://127.0.0.1:41001/__dsh_design__/v/2/b.html')
+    } finally {
+      delete window.matchMedia; delete window.innerWidth
+      if (had) Object.defineProperty(globalThis, 'location', had)
+      else delete globalThis.location
+    }
+  }
+
+  // 手机默认单看：只在这边显示，不回写服务端；用户自己点了「画布」才去画布
+  check('#43 手机默认单看：画布（电脑存的 / 默认）→ 单看；点过画布、看版本选了画布、不是手机、本来就单看都照旧',
+    T.mobileSingleView('canvas', true, undefined, false) === 'single' && T.mobileSingleView('canvas', true, undefined, true) === 'canvas' &&
+    T.mobileSingleView('canvas', true, 'canvas', false) === 'canvas' && T.mobileSingleView('canvas', false, undefined, false) === 'canvas' &&
+    T.mobileSingleView('single', true, undefined, false) === 'single' && T.mobileSingleView('single', false, 'single', true) === 'single')
+  check('#43 手机默认单看：右侧栏按 mobileSingleView 算 view、不 change / postDesign 回写；点「画布」记下这个设计',
+    src.includes('const view = mobileSingleView(wantView, mobileTouch, ver?.browseView, mobileCanvasFor === draftSite)') &&
+    !/mobile(?:Touch|CanvasFor|SingleView)[^\n]*(?:change\(\{|postDesign\()/.test(src.replace(/const toCanvas = [^\n]*/, '')) &&
+    /const toCanvas = \(\) => \{[^\n]*setMobileCanvasFor\(draftSite\)[^\n]*change\(\{ view: 'canvas' \}\)/.test(src))
+  check('#43 手机：单看 ↔ 画布不做放大缩小的过渡（两边都挂着 iframe）', /!reduced\(\) && !isMobileTouch\(\)/.test(src))
+  {
+    // openUrl 在算出正在看的那屏（shown / curScreen）之后才算，按那屏的地址（带状态、旧版本路径），带 targetKey 和旧版本的 at
+    const def = src.indexOf("const openUrl = url ? remoteOpenUrl(activeHref, remote, { targetKey, at: ver?.at }) : ''")
+    check('#43 「在浏览器里打开」：按正在看的那屏（画布选中的、单看的、试用翻到的、旧版本那一版）算，带 targetKey / at；不再按 st.url',
+      def > 0 && !src.includes('remoteOpenUrl(url, remote)') && src.indexOf('const curScreen = demo ?') < def && src.indexOf('const shown = ver') < def &&
+      src.includes('const activeKey = canvas ? sel || focus : focus') && src.includes('const activeSc = demo ? curScreen : shown.find((x) => x.key === activeKey) || shown[0]') &&
+      src.includes('const activeHref = frameOpenHref(activeSc?.url || (ver && focus ? vbase + encodeURIComponent(focus) : url), frameHref, singleId)') &&
+      src.indexOf('const singleId = ') > 0 && src.indexOf('const singleId = ') < def)
+    check('#43 「在浏览器里打开」：给空时右上菜单不出、手机按钮不出、命令面板变灰（点了也不开）',
+      /ext && h\('a', \{ key: 'ext', role: 'menuitem', href: ext/.test(src) && src.includes("{ if (!openUrl) return; const a = document.createElement('a'); a.href = openUrl") && src.includes("{ off: !openUrl, kw: kwOf('external') }"))
+  }
+  check('#43 远程「在浏览器打开」：右上菜单、命令面板都用 remoteOpenUrl；手机上画布工具条多一个一点就开的按钮',
+    src.includes('ext: openUrl,') && src.includes('a.href = openUrl') &&
+    /mobileTouch && openUrl && !editing \? h\('a', \{ key: 'ext', className: 'ddp-btn dd-ext', href: openUrl, target: '_blank', rel: 'noopener noreferrer'/.test(src) &&
+    /\.ddp a\.ddp-btn\.dd-ext\{text-decoration:none/.test(css))
+  check('#43 「全部状态」「多尺寸」两块画布也按 liveCap 挂、挂不下的放占位（sleep）',
+    /sel: '',\n\s*labelOf: \(sc\) => sc\.label,\n\s*sleep: restScreen\(\(\) => \(\{ kind, size \}\), \(\) => labelOf\(base\)\),[^\n]*\n\s*liveMax: liveCap,/.test(src) &&
+    /key: 'multi',[\s\S]{0,800}sleep: restScreen\(\(sc\) => sc, \(sc\) => labelOf\(sc\)\),[^\n]*\n\s*liveMax: liveCap,/.test(src))
+  check('#43 背后挂的那层按开始时记下的批大小切（转 iPad 途中不漏屏）',
+    src.includes('(backFrames.at || 0) + (backFrames.batchSize || liveCap)') && src.includes('setBackFrames({ list, size, at, batchSize, dark, perPage,') && src.includes('(i < at || i >= at + batchSize)'))
+  check('#43 画布 / 预检 / 导出都按 liveMaxOf 的数挂（不再写死 LIVE_MAX）；远程取包时正在看 / 选中的那屏先取',
+    (src.match(/liveMax: liveCap/g) || []).length >= 5 && src.includes('const liveCap = props.liveMax || LIVE_MAX') && (src.match(/const liveCap = x\.liveMax \|\| LIVE_MAX/g) || []).length === 2 &&
+    src.includes('const liveCap = liveMaxOf()') && src.includes('front: !canvas || sc.key === sel'))
+
+  // makeExporter：屏数超过 liveMax 就在背后分批挂（不拿画布上的）；默认 24 屏内直接用画布上挂着的。
+  // 一批几屏开始时定下来记在 backFrames.batchSize 上（转 iPad 途中不变）；手机上一批只挂 1 屏（前台画布还挂着）
+  {
+    const pages = ['a', 'b', 'c', 'd', 'e'].map((key) => ({ key }))
+    const mk = (liveMax) => {
+      const backs = []
+      const apis = new Map(pages.map((p) => [p.key, { from: 'canvas', key: p.key }]))
+      const ghost = new Map(pages.map((p) => [p.key, { from: 'ghost', key: p.key }]))
+      const ex = T.makeExporter({
+        shown: pages, canvas: true, focus: 'a', kind: 'app', size: [390, 844], t: (k) => k, say: () => {}, ik: (sc) => sc.key, apis: { current: apis },
+        designSeq: { current: 1 }, designNow: { current: 'd' }, ghostApis: { current: ghost }, ghostBatch: { current: 0 }, ghostQueue: { current: Promise.resolve() },
+        setBackFrames: (f) => { backs.push(typeof f === 'function' ? f(backs.filter((b) => b && typeof b === 'object').at(-1)) : f) }, liveMax,
+      })
+      return { ex, backs, ghost }
+    }
+    const phone = (on) => {
+      if (on) { window.matchMedia = (q) => ({ matches: /pointer:\s*coarse/.test(q) }); window.innerWidth = 402 } else { delete window.matchMedia; delete window.innerWidth }
+    }
+    const ats = (backs) => backs.filter(Boolean).map((b) => b.at)
+    try {
+      const d = mk(undefined)
+      const dr = await d.ex.withFrames((m) => pages.map((p) => m.get(p.key).from))
+      const m4 = mk(4)
+      m4.ghost.clear()
+      const mr = await m4.ex.withFrames((m) => { for (const p of pages) m4.ghost.set(p.key, { from: 'ghost' }); return pages.map((p) => m.get(p.key).from) })
+      const first = m4.backs[0]
+      check('#43 导出 / 预检：默认 5 屏都在画布上直接用；远程（liveMax 4）5 屏 > 4 改在背后挂、按 4 屏一批挪、用完撤',
+        dr.every((x) => x === 'canvas') && !d.backs.length &&
+        mr.every((x) => x === 'ghost') && first?.list?.length === 5 && first.at === 0 && first.batchSize === 4 && JSON.stringify(ats(m4.backs)) === '[0,4]' && m4.backs.at(-1) === null,
+        JSON.stringify({ dr, mr, backs: m4.backs.map((b) => b && { n: b.list?.length, at: b.at, bs: b.batchSize }) }))
+
+      // 途中转了 iPad（竖 → 横 / 手机判断变了）：批大小还是开始时那个数，不会按新数挪批、漏掉 5–8 屏
+      const pages8 = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((key) => ({ key }))
+      const rot = (() => {
+        const backs = []
+        const ghost = new Map(pages8.map((p) => [p.key, { from: 'ghost' }]))
+        const ex = T.makeExporter({
+          shown: pages8, canvas: true, focus: 'a', kind: 'app', size: [390, 844], t: (k) => k, say: () => {}, ik: (sc) => sc.key, apis: { current: new Map() },
+          designSeq: { current: 1 }, designNow: { current: 'd' }, ghostApis: { current: ghost }, ghostBatch: { current: 0 }, ghostQueue: { current: Promise.resolve() },
+          setBackFrames: (f) => { backs.push(typeof f === 'function' ? f(backs.filter((b) => b && typeof b === 'object').at(-1)) : f) }, liveMax: 4,
+        })
+        return { ex, backs }
+      })()
+      await rot.ex.withFrames((m) => pages8.map((p, i) => { if (i === 2) phone(true); return m.get(p.key) }))
+      phone(false)
+      check('#43 导出途中转了 iPad：批大小按开始时记下的（4），挪批只在 0、4，背后那层按 batchSize 切不漏屏',
+        rot.backs[0]?.batchSize === 4 && JSON.stringify(ats(rot.backs)) === '[0,4]' && rot.backs.filter(Boolean).every((b) => b.batchSize === 4),
+        JSON.stringify(rot.backs.map((b) => b && { at: b.at, bs: b.batchSize })))
+
+      // 手机：前台画布还挂着 2 屏，背后一批只挂 1 屏（总帧数不翻倍）
+      phone(true)
+      const mp = mk(2)
+      const pr = await mp.ex.withFrames((m) => { for (const p of pages) mp.ghost.set(p.key, { from: 'ghost' }); return pages.map((p) => m.get(p.key).from) })
+      phone(false)
+      check('#43 手机导出：背后一批只挂 1 屏，一屏一屏挪，用完撤',
+        pr.every((x) => x === 'ghost') && mp.backs[0]?.batchSize === 1 && JSON.stringify(ats(mp.backs)) === '[0,1,2,3,4]' && mp.backs.at(-1) === null,
+        JSON.stringify(mp.backs.map((b) => b && { at: b.at, bs: b.batchSize })))
+    } finally {
+      phone(false)
+    }
+  }
+}
+
+// ── 交叉审查（Astra signoff-43 P2 ×3）：单看框里跳页后「在浏览器里打开」跟着走；手机「查全部」不抢背后那一个位置；多尺寸睡着的尺寸也导得出、量得到 ──
+{
+  const T = mod._test
+  const phone = (on) => {
+    if (on) { window.matchMedia = (q) => ({ matches: /pointer:\s*coarse/.test(q) }); window.innerWidth = 402 } else { delete window.matchMedia; delete window.innerWidth }
+  }
+  // 假的背后那层（和 ghostLayer 一样）：只挂 setBackFrames 记下的这一批（at .. at + batchSize），挪批就撤掉别的；
+  // 新挂上的过一会儿才就绪（真的 iframe 要载），撤掉再挂回来的是新的一帧，又得从头等
+  const READY_MS = 12
+  const mkEnv = ({ liveMax, live = [] }) => {
+    const apis = new Map(), ghost = new Map(), mounts = [], backs = [], calls = []
+    let cur = null
+    const mkApi = (key, from, born = Date.now()) => {
+      const api = {
+        from, key,
+        ready: () => Date.now() - born >= READY_MS,
+        // 帧没就绪、或者已经被撤掉（换批）：页面不会回话，和真的一样报错
+        gone: () => !api.ready() || (from === 'ghost' && ghost.get(key) !== api),
+        measure: async () => { if (api.gone()) throw new Error('not loaded'); calls.push('measure:' + key + ':' + from); return { w: 390, h: 844, pageW: 390, pageH: 844, key } },
+        check: async () => { if (api.gone()) throw new Error('not loaded'); calls.push('check:' + key + ':' + from); return { issues: [] } },
+        capture: async () => { if (api.gone()) throw new Error('not loaded'); calls.push('capture:' + key + ':' + from); return { png: null, w: 1, h: 1, links: [] } },
+      }
+      return api
+    }
+    for (const sc of live) apis.set(sc.key, mkApi(sc.key, 'live', 0))
+    const setBackFrames = (f) => {
+      cur = typeof f === 'function' ? f(cur) : f
+      backs.push(cur && { at: cur.at, batchSize: cur.batchSize, perPage: cur.perPage, n: cur.list.length })
+      if (!cur) { ghost.clear(); return }
+      const want = cur.list.slice(cur.at || 0, (cur.at || 0) + (cur.batchSize || liveMax))
+      const keep = new Set(want.map((sc) => sc.key))
+      for (const k of [...ghost.keys()]) if (!keep.has(k)) ghost.delete(k)
+      for (const sc of want) if (!ghost.has(sc.key)) { ghost.set(sc.key, mkApi(sc.key, 'ghost')); mounts.push({ key: sc.key, size: sc.size || null }) }
+    }
+    // 和 PreviewTab 的 apiOf 一样：挂着的等它就绪，背后现挂的多等一会儿
+    const apiOf = async (sc, map = apis) => {
+      const tries = map === apis ? 10 : 30
+      let api = map.get(sc.key)
+      for (let i = 0; i < tries && !(api && api.ready()); i++) { await new Promise((r) => setTimeout(r, 4)); api = map.get(sc.key) }
+      if (!api) throw new Error('not loaded')
+      return api
+    }
+    const ctx = {
+      t: (k) => k, say: () => {}, ik: (sc) => sc.key, apis: { current: apis }, designSeq: { current: 1 }, designNow: { current: 'd' },
+      ghostApis: { current: ghost }, ghostBatch: { current: 0 }, ghostQueue: { current: Promise.resolve() }, setBackFrames, liveMax, apiOf,
+      kind: 'app', size: [390, 844], dark: false, meta: {}, tokens: [],
+    }
+    return { apis, ghost, mounts, backs, calls, apiOf, ctx }
+  }
+  const quiet = async (fn) => { const w = console.warn, logs = []; console.warn = (...a) => logs.push(a.map((x) => String((x && x.message) || x)).join(' ')); try { return { r: await fn(), logs } } finally { console.warn = w } }
+
+  // 1. 单看时框里 A → B（带状态）：「在浏览器里打开」开 B；换屏、换设计、回画布都回到正在看的那屏
+  {
+    const had = Object.getOwnPropertyDescriptor(globalThis, 'location')
+    try {
+      Object.defineProperty(globalThis, 'location', { configurable: true, writable: true, value: new URL('https://dsh.example') })
+      const remote = { sid: 'sess-1', root: '/design/A' }, tk = 'file|/design/A'
+      const A = 'http://127.0.0.1:41001/a.html', B = 'http://127.0.0.1:41001/b.html?state=paid#receipt'
+      const idA = JSON.stringify(['file:d1', tk, '', 'a.html', A]), idC = JSON.stringify(['file:d1', tk, '', 'c.html', 'http://127.0.0.1:41001/c.html'])
+      const idOther = JSON.stringify(['file:d2', 'file|/design/B', '', 'a.html', A])
+      const tracked = { id: idA, href: B }
+      const openUrl = (href, tr, id) => new URL(T.remoteOpenUrl(T.frameOpenHref(href, tr, id), remote, { targetKey: tk }), 'https://dsh.example')
+      const open = (href, tr, id) => openUrl(href, tr, id).searchParams
+      const navUrl = openUrl(A, tracked, idA)
+      const nav = navUrl.searchParams
+      const swapped = open('http://127.0.0.1:41001/c.html', tracked, idC)
+      const design = open(A, tracked, idOther)
+      const grid = open(A, tracked, '')
+      check('signoff-43 #1 单看时框里 A → B（带状态和锚点）：「在浏览器里打开」开 B、状态和 #receipt；换屏、换设计、不是单看（画布）都回到正在看的那屏',
+        nav.get('key') === 'b.html' && nav.get('state') === 'paid' && nav.get('targetKey') === tk && navUrl.hash === '#receipt' &&
+        swapped.get('key') === 'c.html' && !swapped.has('state') && design.get('key') === 'a.html' && grid.get('key') === 'a.html' &&
+        T.frameOpenHref(A, null, idA) === A && T.frameOpenHref(A, { id: idA, href: '' }, idA) === A,
+        JSON.stringify({ nav: navUrl.href, swapped: String(swapped), design: String(design), grid: String(grid) }))
+    } finally {
+      if (had) Object.defineProperty(globalThis, 'location', had)
+      else delete globalThis.location
+    }
+    check('signoff-43 #1 接线：单看那屏把 singleId 交给 Screen（onActiveHref 只在单看那屏上），换屏 / 换设计 / 回画布清掉；PageMenu、手机按钮、命令面板都用同一个 openUrl',
+      src.includes("const singleOne = demo || canvas || inSide || (ver && cmp) || implSc ? null : singleOf()") &&
+      src.includes("const singleId = singleOne ? JSON.stringify([site, targetKey, ver ? `${ver.n}:${ver.at || ''}` : '', singleOne.key, singleOne.url]) : ''") &&
+      src.includes('useEffect(() => { setFrameHref(null) }, [singleId])') &&
+      src.includes('const one = singleOne || singleOf()') && src.includes('renderScreen(one, z, fill, flipR.current.dir, singleId)') &&
+      src.includes('onActiveHref: track ? (href) => setFrameHref((o) => (o && o.id === track && o.href === href ? o : { id: track, href })) : undefined') &&
+      (src.match(/renderScreen\(sc, z, false\)/g) || []).length === 2 &&
+      src.indexOf('const openUrl = url ? remoteOpenUrl(activeHref, remote') < src.indexOf("ext: openUrl,") && src.includes('a.href = openUrl'))
+  }
+
+  // 2. 手机「查全部」：背后一批只挂 1 屏，2 屏不能同时量（会抢同一个位置，两屏轮流被撤）
+  {
+    const pages = ['a.html', 'b.html'].map((key) => ({ key, url: 'http://127.0.0.1:41001/' + key, label: key }))
+    const runAll = async (liveMax) => {
+      const e = mkEnv({ liveMax })
+      const ex = T.makeExporter({ ...e.ctx, shown: pages, every: pages, canvas: false, focus: 'a.html', sel: '' })
+      const cks = []
+      const ck = T.makeCheck({ sid: '', fileTarget: false, kind: 'app', kindOf: () => 'app', url: pages[0].url, st: { label: 'A' }, stRef: { current: {} }, canvas: false, shown: pages, focus: 'a.html',
+        ik: (sc) => sc.key, labelOf: (sc) => sc.label, apis: e.ctx.apis, apiOf: e.apiOf, ck: null, setCk: (v) => cks.push(v), ckGen: { current: 0 }, ckOpen: { current: false },
+        setCkCount: () => {}, setReveal: () => {}, setSel: () => {}, onOpen: () => {}, insert: () => {}, say: () => {}, t: (k) => k,
+        withFrames: ex.withFrames, load: async () => pages, count: pages.length, liveMax })
+      const out = await ck.runCheck(true)
+      return { e, out, final: cks.at(-1) }
+    }
+    phone(true)
+    let mob
+    try { mob = await runAll(T.MOBILE_LIVE_MAX) } finally { phone(false) }
+    check('signoff-43 #2 手机「查全部」2 屏：背后一批 1 屏、一屏一屏量，2 屏都量到（0 失败）',
+      mob.final?.coverage?.ok === 2 && mob.final.coverage.fail === 0 && mob.out.every((r) => !r.error) &&
+      mob.e.backs[0]?.batchSize === 1 && JSON.stringify(mob.e.mounts.map((m) => m.key)) === '["a.html","b.html"]' && mob.e.backs.at(-1) === null,
+      JSON.stringify({ cov: mob.final?.coverage, out: mob.out.map((r) => r.error || 'ok'), mounts: mob.e.mounts.map((m) => m.key), backs: mob.e.backs }))
+    // 电脑上照旧一批几屏一起量（批大小 2：两屏一起挂、一起量）
+    const desk = await runAll(2)
+    check('signoff-43 #2 电脑「查全部」：一批几屏照旧一起挂、一起量，都量到',
+      desk.final?.coverage?.ok === 2 && desk.final.coverage.fail === 0 && desk.e.backs[0]?.batchSize === 2 && desk.e.mounts.length === 2,
+      JSON.stringify({ cov: desk.final?.coverage, backs: desk.e.backs }))
+    // withFrames 把一批几屏交给回调：背后挂是那一批的数，都挂着（直接用画布上的）是 liveMax
+    const e2 = mkEnv({ liveMax: 2 })
+    phone(true)
+    let backBatch, liveBatch
+    try {
+      const ex = T.makeExporter({ ...e2.ctx, shown: pages, every: pages, canvas: false, focus: 'a.html', sel: '' })
+      backBatch = await ex.withFrames((map, batch) => [batch, map.batchSize], pages, pages, true)
+      const e3 = mkEnv({ liveMax: 2, live: pages })
+      liveBatch = await T.makeExporter({ ...e3.ctx, shown: pages, every: pages, canvas: true, focus: 'a.html', sel: '' }).withFrames((map, batch) => batch)
+    } finally { phone(false) }
+    check('signoff-43 #2 withFrames 把一批几屏交给回调（手机背后 1、都挂着时 liveMax）；查全部按它切，所有调用方都不多于这一批',
+      JSON.stringify(backBatch) === '[1,1]' && liveBatch === 2 &&
+      src.includes('const step = Math.max(1, Math.min(liveCap, Number(batch) || liveCap))') && src.includes('out.push(...await measure(pages.slice(at, at + step), true, map))') &&
+      src.includes('try { return await fn({ get, batchSize }, batchSize) } finally { setBackFrames(null) }'),
+      JSON.stringify({ backBatch, liveBatch }))
+  }
+
+  // 3. 手机多尺寸 3 个尺寸（前台只挂 2 个，第 3 个睡着）：导出、预检都在背后按它自己的尺寸挂上，3 个都量到、截到，没有 not loaded
+  {
+    const base = { key: 'a.html', url: 'http://127.0.0.1:41001/a.html', label: 'A' }
+    const devs = [[390, 844, 'app'], [820, 1180, 'tablet'], [1440, 900, 'web']].map(([w, h, kind]) => {
+      const id = w + 'x' + h, key = 'a.html@' + id
+      return { ...base, key, baseKey: 'a.html', id: key, device: id, kind, size: [w, h], label: kind + ' ' + w }
+    })
+    const mk = () => {
+      const e = mkEnv({ liveMax: T.MOBILE_LIVE_MAX, live: devs.slice(0, T.MOBILE_LIVE_MAX) })
+      const main = T.makeExporter({ ...e.ctx, shown: [base], every: [base], canvas: true, focus: 'a.html', sel: 'a.html' })
+      const live = (sc) => e.apis.has(sc.key)
+      // 和 PreviewTab 的 deviceExporter 一样：每个尺寸一个导出器，有外面那次背后挂的 map 就从它取
+      const devEx = (sc, frames) => T.makeExporter({ ...e.ctx, collectResult: true, kind: sc.kind, size: sc.size, canvas: true, focus: base.key, sel: base.key, frames,
+        shown: [{ ...base, device: sc.device }], every: [{ ...base, device: sc.device }], loadHidden: null, ik: () => sc.key, apiOf: (_page, map) => e.apiOf(sc, map || frames || undefined), suffix: '-' + sc.device })
+      return { e, main, live, devEx }
+    }
+    phone(true)
+    let pre, exp, old
+    try {
+      const a = mk()
+      pre = await quiet(() => T.viaDevices(devs, a.live, a.main.withFrames, (map) => T.measureDevices(devs, (sc) => a.e.apiOf(sc, map || undefined), null)))
+      pre.e = a.e
+      const b = mk()
+      exp = await quiet(() => T.viaDevices(devs, b.live, b.main.withFrames, async (frames) => {
+        const out = []
+        for (const sc of devs) out.push(await b.devEx(sc, frames).exportShots('pdf', base.key, { fit: '', scope: 'all', pick: [], keys: null, states: false }))
+        return out
+      }))
+      exp.e = b.e
+      // 修之前：直接问睡着的那个尺寸要接口
+      const c = mk()
+      old = await quiet(() => T.measureDevices(devs, (sc) => c.e.apiOf(sc), null))
+    } finally { phone(false) }
+    const sleeper = devs[2]
+    check('signoff-43 #3 手机多尺寸预检：第 3 个尺寸睡着也在背后按它的尺寸挂上量到（3/3，没有 not loaded）；挂着的 2 个照用前台的',
+      pre.r.length === 3 && pre.r.every((m) => !m.failed) && !pre.logs.some((l) => /not loaded/.test(l)) &&
+      JSON.stringify(pre.e.mounts) === JSON.stringify([{ key: sleeper.key, size: sleeper.size }]) && pre.e.backs[0]?.batchSize === 1 && pre.e.backs[0]?.perPage === true && pre.e.backs.at(-1) === null &&
+      JSON.stringify(pre.e.calls) === JSON.stringify(['measure:a.html@390x844:live', 'measure:a.html@820x1180:live', 'measure:a.html@1440x900:ghost']),
+      JSON.stringify({ r: pre.r, logs: pre.logs, mounts: pre.e.mounts, calls: pre.e.calls }))
+    check('signoff-43 #3 手机多尺寸导出：3 个尺寸都截到（睡着的在背后挂，导出器里不再另排一次背后挂、不死锁），没有 not loaded',
+      exp.r.length === 3 && JSON.stringify(exp.e.calls) === JSON.stringify(['capture:a.html@390x844:live', 'capture:a.html@820x1180:live', 'capture:a.html@1440x900:ghost']) &&
+      !exp.logs.some((l) => /not loaded/.test(l)) && exp.e.backs.filter(Boolean).every((b) => b.n === 1 && b.batchSize === 1) && exp.e.backs.at(-1) === null,
+      JSON.stringify({ calls: exp.e.calls, logs: exp.logs, backs: exp.e.backs }))
+    check('signoff-43 #3 修之前的走法（直接问睡着的尺寸）确实 not loaded：测试能抓到这个回归',
+      old.r.filter((m) => m.failed).length === 1 && old.logs.some((l) => /not loaded/.test(l)))
+    // 都挂着：不在背后挂，map 给 null（用前台的）
+    let allLive = null
+    const e4 = mkEnv({ liveMax: 24, live: devs })
+    await T.viaDevices(devs, (sc) => e4.apis.has(sc.key), T.makeExporter({ ...e4.ctx, shown: [base], every: [base], canvas: true, focus: 'a.html', sel: 'a.html' }).withFrames, (map) => { allLive = map; return null })
+    check('signoff-43 #3 多尺寸都挂着（电脑上）：照旧直接用前台的，不在背后另挂',
+      allLive === null && e4.backs.length === 0 && e4.mounts.length === 0)
+    check('signoff-43 #3 接线：deviceExporter 带上外面那次的 map；导出（PDF/PPT 和图片）、导出面板预检都走 deviceFrames；背后那层按尺寸自己的 size 挂',
+      src.includes('function deviceExporter(sc, collectResult = false, frames = null)') && src.includes("apiOf: (_page, map) => apiOf(sc, map || frames || undefined), suffix: '-' + sc.device") &&
+      src.includes('const deviceFrames = (fn) => viaDevices(operationScreens, (sc) => apis.current.has(ik(sc)), withFrames, fn)') &&
+      src.includes('await deviceFrames(async (frames) => { for (const sc of operationScreens) if ((await run(sc, frames))?.path) ok++ })') &&
+      src.includes('await deviceExporter(sc, false, frames).exportShots(mode, curScreen.key,') &&
+      src.includes('if (inMulti) return deviceFrames((map) => measureDevices(operationScreens, (sc) => apiOf(sc, map || undefined), tok))') &&
+      !src.includes('Promise.all(operationScreens.map(async sc => (await apiOf(sc)).measure()))') &&
+      src.includes('const [width, height] = sc.device && Array.isArray(sc.size) ? sc.size : backFrames.perPage ?') &&
+      src.includes('if (x.frames) return fn(x.frames, 1)'))
+  }
+}
+
 console.log(`\n${pass} 通过，${fail} 失败`)
 process.exit(fail ? 1 : 0)
