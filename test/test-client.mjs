@@ -6109,8 +6109,8 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     /mobileTouch && openUrl && !editing \? h\('a', \{ key: 'ext', className: 'ddp-btn dd-ext', href: openUrl, target: '_blank', rel: 'noopener noreferrer'/.test(src) &&
     /\.ddp a\.ddp-btn\.dd-ext\{text-decoration:none/.test(css))
   check('#43 「全部状态」「多尺寸」两块画布也按 liveCap 挂、挂不下的放占位（sleep）',
-    /sel: '',\n\s*labelOf: \(sc\) => sc\.label,\n\s*sleep: restScreen\(\(\) => \(\{ kind, size \}\), \(\) => labelOf\(base\)\),[^\n]*\n\s*liveMax: liveCap,/.test(src) &&
-    /key: 'multi',[\s\S]{0,800}sleep: restScreen\(\(sc\) => sc, \(sc\) => labelOf\(sc\)\),[^\n]*\n\s*liveMax: liveCap,/.test(src))
+    /sel: '',\r?\n\s*labelOf: \(sc\) => sc\.label,\r?\n\s*sleep: restScreen\(\(\) => \(\{ kind, size \}\), \(\) => labelOf\(base\)\),[^\r\n]*\r?\n\s*liveMax: liveCap,/.test(src) &&
+    /key: 'multi',[\s\S]{0,800}sleep: restScreen\(\(sc\) => sc, \(sc\) => labelOf\(sc\)\),[^\r\n]*\r?\n\s*liveMax: liveCap,/.test(src))
   check('#43 背后挂的那层按开始时记下的批大小切（转 iPad 途中不漏屏）',
     src.includes('(backFrames.at || 0) + (backFrames.batchSize || liveCap)') && src.includes('setBackFrames({ list, size, at, batchSize, dark, perPage,') && src.includes('(i < at || i >= at + batchSize)'))
   check('#43 画布 / 预检 / 导出都按 liveMaxOf 的数挂（不再写死 LIVE_MAX）；远程取包时正在看 / 选中的那屏先取',

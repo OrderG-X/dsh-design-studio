@@ -29,7 +29,9 @@ function check(name, ok, extra = '') {
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsp-cache-home-'))
 const design = fs.mkdtempSync(path.join(os.tmpdir(), 'dsp-cache-design-'))
 // 插件把「每个会话预览什么」写在 ~/.dsh 下：先挪开，别碰真实目录（STORE_FILE 在模块加载时算出来）
-// Windows 上 os.homedir() 认的是 USERPROFILE，两个都指过去
+// Windows 上 os.homedir() 认的是 USERPROFILE，两个都指过去；起真 Chrome 时再还原真实 HOME / USERPROFILE
+const realHome = process.env.HOME
+const realProfile = process.env.USERPROFILE
 process.env.HOME = home
 process.env.USERPROFILE = home
 
@@ -433,8 +435,8 @@ check('信任变了、文件没动：重新打包成加规矩的那份，不回 
 {
   let chromeClosed
   const browser = createBrowser({
-    launch(...args) {
-      const child = spawn(...args)
+    launch(cmd, args, opts) {
+      const child = spawn(cmd, args, { ...opts, env: { ...process.env, ...(realHome ? { HOME: realHome } : {}), ...(realProfile ? { USERPROFILE: realProfile } : {}) } })
       chromeClosed = new Promise(resolve => child.once('close', resolve))
       console.log(`  Chrome PID ${child.pid}`)
       return child
