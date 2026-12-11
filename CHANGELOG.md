@@ -1,12 +1,37 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.4`（2026-12-11）的全部 **67** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.5`（2026-12-11）的全部 **68** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**67** releases from `v0.3.0` to `v2.8.4`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**68** releases from `v0.3.0` to `v2.8.5`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（17 版）：跳至 [v2.8.4](#v284)
+- **v2.x 系列**（18 版）：跳至 [v2.8.5](#v285)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
+
+---
+
+<a id="v285"></a>
+## [v2.8.5](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.8.5) (2026-12-11)
+
+**彻底修复 iPhone Safari 远程打开侧栏闪退与移动端内存暴涨（#43）/ Fix iOS Safari Remote WebContent Crash & Mobile Memory Spike (#43)**
+
+- **根治 WebKit 合成层内存暴涨（实测 WebKit 27 @3× 峰值从 1,928 MB 降至 577 MB，降幅 70%，电脑端合成层同步降 39% 且视觉不变）**：
+  - 修复骨架屏退场后仍残留隐形无限动画、每屏画布卡片在反缩放光晕上挂载大半径 `filter: blur()` 合成层，以及引导高亮超大阴影层的问题，避免高倍屏（@3×）一次性吃爆 iOS Safari 内存预算触发 Jetsam 杀进程。
+  - 仅在真触控手机视口（`(pointer: coarse) and (hover: none) and (max-width: 1023px)`，不影响电脑端窄侧栏与触屏笔记本）自动关闭高耗电多层毛玻璃模糊，多屏设计默认进入单屏预览（不改动电脑端视图偏好），可按需切换画布。
+- **远程打包排队、手机串行挂帧与可靠导出检查**：
+  - 远程 `/bundle` 拉取改为带并发上限（手机 1、电脑 3）、卸载/换页即时取消、切当前屏插队优先与防旧回包串写缓存的串行队列；手机端首屏及缓存/拉回的 `srcdoc` 帧逐个排队挂载，画布在线上限收紧至 2 屏。
+  - 「全部状态」「多尺寸」画布同步接入休眠与上限控制；手机端「查全部」与多尺寸导出/预检自动逐批后台挂帧，不再漏屏或报未加载。
+- **远程「在浏览器里打开」改为同源沙盒独立页**：
+  - 新增 `bundle?raw=1` 同源外壳 + `raw=doc` + 沙盒接收帧（`raw=frame`）架构，iPhone 经 Tailscale / 局域网点击「在浏览器里打开」可直接打开当前屏（同步框内跳屏、状态与 `#` 锚点，支持前进/后退、目录首页与非严格外链新标签打开；严格模式保持零跨源、零外链隔离），同时对远程开发服务器代理隐藏打不开的 `127.0.0.1` 入口。
+
+- **Eliminated WebKit Compositing Memory Spike (WebKit 27 @3× Peak 1,928 MB → 577 MB, -70%; Desktop Layers -39% with Zero Visual Change)**:
+  - Fixed hidden `<Skeleton>` shimmer animations staying mounted at `opacity: 0`, inverse-zoom `filter: blur()` aura layers inflating every canvas cell, and oversized tour spotlight shadow layers that exhausted iOS Safari's Jetsam memory budget on @3× screens.
+  - Scoped mobile optimizations strictly to touch phones (`(pointer: coarse) and (hover: none) and (max-width: 1023px)`, leaving desktop sidebars and touch laptops untouched): replaces heavy stacked `backdrop-filter` surfaces with clean solid fills and defaults multi-screen designs to single-screen view on phones without altering desktop `view` preferences.
+- **Queued Remote Bundling, Serialized Mobile Frame Mounting & Complete Mobile Check/Export**:
+  - Added concurrency-limited, abortable, priority-promoted remote `/bundle` fetching (1 concurrent on phones, 3 on desktop) with composite cache-epoch deduplication and serialized mobile iframe/`srcdoc` mounting (mobile live canvas cap lowered to 2).
+  - Applied live-frame caps to All States and Multi-Device canvases, and routed mobile `checkAll` and multi-device export/precheck through batched background mounting so sleeping screens never fail with `not loaded`.
+- **Working Remote "Open in Browser" via Sandboxed Same-Origin Standalone Preview**:
+  - Added a same-origin outer shell (`bundle?raw=1`) + `raw=doc` + sandboxed HTTP receiver (`raw=frame`) so iPhone users over Tailscale/LAN can open the exact active screen (tracking in-frame navigation, `?state=`, `#hash` anchors across reloads, Back/Forward history, directory index links, and `noopener` external tabs in non-strict mode while keeping strict mode fully isolated), and hides unreachable `127.0.0.1` links for remote dev-server proxies.
 
 ---
 

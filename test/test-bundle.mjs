@@ -81,6 +81,9 @@ check('读过的文件都记着（含没找到的）', ['css/app.css', 'tokens.c
   check('子目录：../ 相对这一屏', o.includes(':root{--brand:#e60}'))
   check('子目录：/ 开头从根算', o.includes(`data:image/png;base64,${b64}`))
   check('没有 <head> / </body>：<base> 放最前、picker 放最后', bundle('<p>hi</p>', { key: 'a.html', read, base: 'http://x/a.html', tail: 'T' }) === '<base href="http://x/a.html"><p>hi</p>T')
+  const standalone = bundle(files['sub/page.html'], { key: 'sub/page.html', read, base: 'http://x/sub/page.html', injectBase: false, lead: '<!--LEAD-->' })
+  check('不加 <base>：仍内联相对样式表和图片，保留 lead', standalone.startsWith('<!--LEAD-->')
+    && !standalone.includes('<base') && standalone.includes(':root{--brand:#e60}') && standalone.includes(`src="data:image/png;base64,${b64}"`), standalone)
 }
 
 // Astra 审查的几种：同一张图引用很多次、defer、模块、单引号 style、SVG 精灵图
@@ -95,6 +98,11 @@ check('读过的文件都记着（含没找到的）', ['css/app.css', 'tokens.c
   const mo = bundle('<head><meta charset="utf-8"></head><script type="module" src="js/app.js"></script><script type="module">import { i } from "./js/inline.js"</script>', { key: 'menu.html', read: mread, base: 'http://127.0.0.1:5000/menu.html' })
   const map = JSON.parse(/<script type="importmap">(.*?)<\/script>/.exec(mo)?.[1] || '{}').imports || {}
   const dec = (u) => Buffer.from(String(u).split(',')[1] || '', 'base64').toString()
+  const rawModule = bundle('<script type="module">import { i } from "./js/inline.js"</script>', { key: 'menu.html', read: mread, base: 'http://127.0.0.1:5000/menu.html', injectBase: false })
+  const rawImport = 'http://127.0.0.1:5000/js/inline.js'
+  const rawMap = JSON.parse(/<script type="importmap">(.*?)<\/script>/.exec(rawModule)?.[1] || '{}').imports || {}
+  check('不加 <base>：行内模块仍能通过 importmap 找到内联依赖', !rawModule.includes('<base')
+    && rawModule.includes(`import { i } from "${rawImport}"`) && dec(rawMap[rawImport]).includes('export const i = 4'), rawModule)
   const entry = /<script type="module" src="(data:[^"]+)"><\/script>/.exec(mo)?.[1]
   check('模块：importmap 放在 <head> 最前（<base> 后面），依赖都映射到 data:', mo.indexOf('<script type="importmap">') < mo.indexOf('<script type="module"') && ['js/dep.js', 'lib/util.js', 'js/lazy.js', 'js/inline.js'].every((f) => String(map['http://127.0.0.1:5000/' + f]).startsWith('data:text/javascript')), JSON.stringify(Object.keys(map)))
   check('模块：入口换成 data:，里面的相对 import 改成原预览地址', !!entry && dec(entry).includes('from "http://127.0.0.1:5000/js/dep.js"') && dec(entry).includes("from 'http://127.0.0.1:5000/lib/util.js'") && dec(entry).includes('import("http://127.0.0.1:5000/js/lazy.js")'), entry && dec(entry))

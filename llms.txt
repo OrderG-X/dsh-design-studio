@@ -17,7 +17,7 @@
 3. Click "Enable now", create a session, and select the bundled "Design Mode" preset.
 4. Supports macOS and Windows (DSH Desktop and Web).
 
-## Key Numbers (v2.8.4)
+## Key Numbers (v2.8.5)
 
 - 152 templates across 13 design kinds (web, app, WeChat mini program, tablet, desktop, poster, slides, email, resume, forms & certificates, dashboard, diagram, embedded HMI), including embedded HMI benchmarks and Home Assistant dashboards
 - 54 style cards across 5 mood groups (Minimal, Tactile, Trendy, Business, Eastern) with live try-on (50 ship in the offline seed; 20 core styles are built into `pick_style`), plus 5 LVGL-safe embedded HMI styles built into the plugin for `pick_style`
@@ -66,4 +66,4 @@ All 13 tools are registered together (at the top level for every mode, and once 
 - Full Features (EN): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/features.md
 - Development Guide (ZH): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/开发.md
 - Development Guide (EN): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/development.md
-- Full Changelog (67 releases): https://github.com/OrderG-X/dsh-design-studio/blob/main/CHANGELOG.md
+- Full Changelog (68 releases): https://github.com/OrderG-X/dsh-design-studio/blob/main/CHANGELOG.md
