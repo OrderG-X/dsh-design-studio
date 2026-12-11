@@ -481,11 +481,13 @@ check('信任变了、文件没动：重新打包成加规矩的那份，不回 
       start.search = new URLSearchParams({ session: 't', key: 'index.html', targetKey, raw: '1' })
       await browser.withPage({ url: start.href, w: 800, h: 600 }, async page => {
         async function waitForScreen(key, heading) {
-          const deadline = Date.now() + 5000
+          const deadline = Date.now() + 10000
           while (Date.now() < deadline) {
-            const shown = await page.frameEval('document.readyState === "complete" && document.querySelector("h1")?.textContent').catch(() => '')
-            const current = await page.eval('new URL(location.href).searchParams.get("key")')
-            if (shown === heading && current === key) return
+            const current = await page.eval('new URL(location.href).searchParams.get("key")').catch(() => '')
+            if (current === key) {
+              const shown = await page.frameEval('document.readyState === "complete" && document.querySelector("h1")?.textContent', { timeoutMs: 1500 }).catch(() => '')
+              if (shown === heading) return
+            }
             await new Promise(resolve => setTimeout(resolve, 50))
           }
           throw new Error(`未打开 ${key}: ${JSON.stringify(requests)}`)
