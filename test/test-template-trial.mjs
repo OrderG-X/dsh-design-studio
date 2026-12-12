@@ -180,4 +180,69 @@ test('template trial and session save location through the studio routes', async
     await send('改首页的文案')
     assert.equal(state(session).trial, false)
   })
+
+  await t.test('works GET sync and POST cannot replace an unreadable index, even after a cache hit', async t => {
+    const get = () => new Promise(resolve => request('works', {}, resolve))
+    const active = await trial('works')
+    const file = library.file
+    const saved = path.join(home, '.dsh', 'cache', 'dsh-design-studio.json')
+    const original = fs.readFileSync(file)
+    const fresh = path.join(project, 'not-yet-listed')
+    fs.mkdirSync(fresh)
+    const addSession = () => fs.writeFileSync(saved, JSON.stringify({
+      next: { source: 'user', at: Date.now(), target: { kind: 'file', root: fresh, directory: true } },
+    }))
+    const blocked = { code: 503, body: { error: 'worksUnavailable' } }
+    const pin = () => post('works', { op: 'pin', dir: active.root })
+    const { readFileSync, statSync } = fs
+    for (const [method, code] of [['readFileSync', 'EACCES'], ['statSync', 'EIO'], ['readFileSync', 'ENOENT']]) {
+      fs.writeFileSync(saved, '{}')
+      assert.equal((await get()).code, 200) // warm, with unchanged metadata
+      addSession()
+      const fn = fs[method]
+      t.mock.method(fs, method, (name, ...args) => {
+        if (name === file) throw Object.assign(Error('private: ' + file), { code })
+        return fn(name, ...args)
+      })
+      assert.deepEqual(await get(), blocked)
+      assert.deepEqual(await pin(), blocked)
+      for (const write of [() => library.put(fresh, {}), () => library.hide(active.root),
+        () => library.promote(active.root), () => library.move(active.root, fresh)]) {
+        assert.throws(write, { code: 'worksUnavailable' })
+      }
+      assert.deepEqual(readFileSync(file), original)
+      t.mock.restoreAll()
+    }
+    for (const bad of ['{', '{"works":{}}', '{"format":2,"works":[]}',
+      JSON.stringify({ works: [{ dir: active.root }, null] }),
+      JSON.stringify({ works: [{ dir: active.root, trust: 'market', hashes: [] }] }),
+      Buffer.concat([Buffer.from('{"works":[{"dir":"'), Buffer.from([0xff]), Buffer.from('"}]}')])]) {
+      fs.writeFileSync(file, bad)
+      const before = statSync(file)
+      assert.deepEqual(await get(), blocked)
+      assert.deepEqual(await pin(), blocked)
+      assert.deepEqual(readFileSync(file), Buffer.from(bad))
+      assert.equal(statSync(file).ino, before.ino)
+      assert.deepEqual(state(active.session).strict, [active.origin + '/home.html'])
+    }
+    fs.writeFileSync(file, original)
+    const rename = fs.renameSync
+    t.mock.method(fs, 'renameSync', (src, dst) => {
+      if (dst === file) throw Object.assign(Error('rename failed'), { code: 'EIO' })
+      return rename(src, dst)
+    })
+    const previous = await get()
+    assert.equal(previous.code, 200)
+    assert.ok(previous.body.works.some(w => w.dir === active.root))
+    assert.ok(!previous.body.works.some(w => w.dir === fresh))
+    assert.deepEqual(readFileSync(file), original)
+    t.mock.restoreAll()
+    assert.ok((await get()).body.works.some(w => w.dir === fresh))
+    assert.ok(library.get(fresh))
+    assert.equal((await pin()).code, 200)
+    assert.equal(library.get(active.root).pinned, true)
+    fs.unlinkSync(file)
+    assert.equal((await get()).code, 200)
+    assert.deepEqual(library.list().map(w => w.dir), [fresh])
+  })
 })

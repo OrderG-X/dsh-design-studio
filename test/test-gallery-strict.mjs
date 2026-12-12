@@ -3,6 +3,7 @@
  * 有 Chrome / Edge 时用真浏览器打开恶意样例：脚本不跑、不联网、不跳走，体检照常。
  *   node test/test-gallery-strict.mjs
  */
+import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
@@ -62,7 +63,11 @@ lib.put(d1, { pinned: true })
 check('作品库：合并改字段，不丢信任记号', lib.get(d1).pinned === true && lib.get(d1).trust === 'zip')
 fs.writeFileSync(path.join(libDir, 'works.json'), '{oops')
 const lib3 = createLibrary({ dir: libDir, log: () => {} })
-check('作品库：文件写坏了不报错、留一份备份', lib3.list().length === 0 && fs.readdirSync(libDir).some((f) => f.startsWith('works.json.bad-')))
+for (const read of [lib3.list, lib3.trustRev, () => lib.strictHtml(evilHtml), () => lib3.put(d1, {})]) {
+  assert.throws(read, { code: 'worksUnavailable' })
+}
+check('作品库：不能将坏索引当成空库，原件不动', fs.readFileSync(lib3.file, 'utf8') === '{oops' && fs.readdirSync(libDir).length === 1)
+fs.writeFileSync(lib3.file, JSON.stringify({ format: 1, works: [] })) // 修好后不必重启
 lib3.put(d1, { trust: 'market', hashes: { 'a.html': sha256(evilHtml) } })
 check('作品库：移出列表只藏起来，信任记号还在（藏起来的照样按别人做的预览）', lib3.hide(d1) && lib3.get(d1).hidden === true && lib3.strictHtml(evilHtml))
 lib3.sync({ s1: { target: { kind: 'file', root: d1, file: path.join(d1, 'a.html') }, source: 'tool', at: Date.now() + 1000 } })
