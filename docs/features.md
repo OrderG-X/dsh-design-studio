@@ -1,6 +1,6 @@
 # Design Studio: all features
 
-The repo front page shows only the highlights. This page lists every feature, the tool parameters and the security design, checked against the v2.8.6 code. For install and quick start, see the [front page](../README.en.md).
+The repo front page shows only the highlights. This page lists every feature, the tool parameters and the security design, checked against the v2.8.7 code. For install and quick start, see the [front page](../README.en.md).
 
 ## Finding things (2.0)
 
@@ -101,7 +101,9 @@ The rest: `read_design_changes` (reads your hand edits from the sidebar: `target
 
 ## Design mode and switches
 
-New sessions get a **Design** mode (shown as 设计模式) in the mode menu: all of Standard mode's tools plus the design skill and sidebar previews, with a design-focused persona. Pick it for design work; Standard, Creator and other modes keep these features too.
+Design Studio starts off in new regular chats. Click **Studio** at the bottom left of the composer to enable it. Adding a design, annotation or picked element to the chat also turns it on. Browsing the library, opening HTML or cancelling a new design leaves the switch alone.
+
+Design mode includes all the Standard tools, the design skill, sidebar previews and a design-focused persona. It starts with Studio on. Before your first message, the switch follows the selected mode unless you have already set it yourself.
 
 The plugin is split into parts, each with its own switch under DSH Plugins → Design Studio. Changes apply right away, no restart:
 
@@ -109,6 +111,7 @@ The plugin is split into parts, each with its own switch under DSH Plugins → D
 | --- | --- | --- |
 | Design Studio | The sidebar and preview servers (turning it off means not using the plugin) | On |
 | Open previews automatically | While designing, a written HTML file or a started dev server opens in the sidebar; off, the sidebar only offers a "Preview …" button | On |
+| Enable Design Studio in new chats | Start all new chats with Studio on. Blank new chats follow this setting until you send a message or set the switch yourself. | Off |
 | Preview and check tools (other modes) | Standard, Creator and other modes can use all 13 tools: `preview_page`, `read_design_changes`, `check_design`, `look_design`, `extract_design_system`, `handoff_design`, `compare_design`, `find_icons`, `use_icons`, `use_fonts`, `find_photos`, `pick_style`, `save_frame` | On |
 | Design skill (other modes) | Standard, Creator and other modes can load the `ui-design` skill | On |
 | Design mode | The Design entry in the mode menu | On |

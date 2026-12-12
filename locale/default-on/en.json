@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Enable Design Studio in new chats",
+    "description": "Turn this on to enable Studio in all new chats, including blank chats you already have open. Design mode starts with Studio on. Existing chats with messages keep their settings. Clicking Studio below the input or adding a design overrides the default for that chat."
+  }
+}

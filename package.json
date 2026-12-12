@@ -1,6 +1,6 @@
 {
   "name": "dsh-design-studio",
-  "version": "2.8.6",
+  "version": "2.8.7",
   "type": "module",
   "scripts": {
     "test": "node --test --test-concurrency=1 test/*.mjs"
@@ -25,6 +25,9 @@
     "./auto": "./lib/auto.js",
     "./auto/locale/*.json": "./locale/auto/*.json",
     "./auto/icon": "./icon.svg",
+    "./default-on": "./lib/default-on.js",
+    "./default-on/locale/*.json": "./locale/default-on/*.json",
+    "./default-on/icon": "./icon.svg",
     "./offline": "./lib/offline.js",
     "./offline/locale/*.json": "./locale/offline/*.json",
     "./offline/icon": "./icon.svg",

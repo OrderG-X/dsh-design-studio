@@ -1,12 +1,31 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.6`（2026-12-12）的全部 **69** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.7`（2026-12-12）的全部 **70** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**69** releases from `v0.3.0` to `v2.8.6`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**70** releases from `v0.3.0` to `v2.8.7`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（19 版）：跳至 [v2.8.6](#v286)
+- **v2.x 系列**（20 版）：跳至 [v2.8.7](#v287)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
+
+---
+
+<a id="v287"></a>
+## [v2.8.7](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.8.7) (2026-12-12)
+
+**普通新会话默认关闭设计台 + 插件页一键切回默认开启 / Default-Off for New Normal Chats + Opt-In Default-On Switch in Plugins (#46)**
+
+- **普通新会话默认关闭，需要做设计再开（#46）**：
+  - 标准、创造等普通模式新建的空白会话默认关闭设计台（不加载 13 个设计工具和 `ui-design` 技能），避免日常问答与开发任务触发设计稿；需要画图时点输入框左下角「设计台」或在工作台里点「加入对话」即自动开启。
+  - **设计模式照常默认开启**：选择「设计模式」新建会话或在空白会话切换到设计模式时自动启用，从设计模式切回普通模式也会自动关闭；一旦手动点过开关，永远保留你的手动选择。
+  - **插件页新增「新会话默认启用设计台」开关**：位于 DSH 插件页（默认关闭），打开后无需重启即可让所有新会话（含当前已打开或重启复用的空白会话）恢复默认启用，左下角开关同步即时刷新并显示来源提示。
+  - **老会话、归档与子代理完整保护**：已有对话、归档恢复的会话与独立分叉均保留原开关状态；子代理自动继承父会话开关；跨实例切换开关自动刷新技能目录缓存；单文件原子锁写入并在标记目录不可访问或文件损坏时安全降级。
+
+- **Default-Off for New Normal Chats (#46)**:
+  - Newly created blank chats in normal presets (Standard, Creative, custom) now start with Design Studio off (13 tools and `ui-design` skill paused) so everyday coding and Q&A stay uncluttered; click the bottom-left **Studio** toggle or **Add to chat** in Design Studio whenever you want to design.
+  - **Design Mode Stays Default-On**: New sessions in Design mode (and blank chats switched to Design mode before the first turn) start enabled, while switching back to a normal preset follows the default; manual toggle clicks always win.
+  - **Opt-In Plugins Toggle (`Enable Design Studio in new chats`)**: Added a live Cordis row (`dsh-design-studio/default-on`, off by default) in DSH Plugins so users who prefer every new chat enabled can opt back in with zero restart, immediately updating open or reused blank chats and composer tooltips.
+  - **Existing Chats, Archive & Subagents Protected**: Existing chats with turns, restored/unarchived chats, and independent forks retain their states; subagents inherit their parent session's toggle; cross-instance toggles invalidate skill caches before the next agent step with atomic single-file persistence.
 
 ---
 
