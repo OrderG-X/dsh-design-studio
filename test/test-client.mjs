@@ -1107,6 +1107,46 @@ check('首页顶栏「＋」去掉重复的新建，分「打开」「其他」�
       check('「收藏」小弹层：勾选只记进草稿（取消 / 蒙层 / Esc 一张图也不取、纸页参考不变）；全选 / 全部取消也只改草稿；确定才取新勾的、去掉取消勾的，已取好的图不重取；剩几格按本地图 + 模板 + 草稿算',
         favDraft && favCancel && fresh && allOn && favOk && favInit && favScrim && favEsc && favSwap && five && sixFull && refs.length === 5,
         JSON.stringify({ favDraft, favCancel, fresh, allOn, favOk, favInit, favScrim, favEsc, favSwap, five, sixFull, names: names(), fetched }))
+      const local = Array.from({ length: 5 }, (_, i) => new File(['x'], 'local' + i + '.png', { type: 'image/png' }))
+      const pasted = new File(['x'], 'pasted.png', { type: 'image/png' })
+      const paste = (...files) => {
+        v.props.onPaste({ clipboardData: { files }, target: {}, preventDefault() {}, stopPropagation() {} })
+        gr()
+      }
+      const original = [...local, cFile]
+      refs = original
+      gr(); openFav(); tap(2); paste(pasted)
+      const staged = refs === original && mfText().includes('6/6') && favPk(2).props.disabled && findEl(sheetOf(v), el => cls(el, 'np-rf'))?.props.title === pasted.name
+      await away('esc')
+      check('5 张本地图和 1 张收藏图已满，取消勾选后粘贴只进弹窗，Esc 后原 6 张原样保留',
+        staged && !isOpen(v) && refs === original && refs.length === 6 && refs[5] === cFile && !refs.includes(pasted))
+      openFav(); tap(2)
+      const drop = { dataTransfer: { types: ['Files'], items: [], files: [pasted] }, preventDefault() { this.pd = true }, stopPropagation() { this.sp = true } }
+      sheetOf(v).props.onDrop(drop); gr()
+      const draftDrop = drop.pd && drop.sp && refs === original && mfText().includes('6/6')
+      await done('取消')
+      check('收藏弹窗拖入的图也只进草稿，取消后不改变已确认的图片', draftDrop && refs === original && !isOpen(v))
+      openFav(); tap(2); paste(pasted)
+      paste(local[0])
+      await done('确定')
+      check('确定后只替换取消勾选的收藏图，再粘贴也不超过 6 项', !isOpen(v) && refs.length === 6 &&
+        local.every((file, i) => refs[i] === file) && refs[5] === pasted && fetched.length === 3)
+      // 打开时有两格，提交前外层多收到一张图。即使直接触发确定，也不能部分提交草稿。
+      refs = [...local.slice(0, 4), cFile]
+      gr(); openFav(); tap(2); paste(pasted, local[0])
+      refs = original
+      gr()
+      const blocked = mBtn('确定').props.disabled === true
+      await done('确定')
+      check('提交前重新核对上限，超额时禁止确定且不撤销外层收藏', blocked && isOpen(v) && refs === original && refs.length === 6 && fetched.length === 3)
+      await away('esc')
+      refs = [...local]
+      gr()
+      findEl(v, el => cls(el, 'np-ac') && text(el) === '模板').props.onClick({ currentTarget: btnEl('tpl') })
+      gr(); paste(pasted)
+      const tplStaged = refs.length === 5 && mfText().includes('6/6')
+      await away('esc')
+      check('模板弹窗复用粘贴逻辑，Esc 同样丢弃草稿图片', tplStaged && refs.length === 5 && !refs.includes(pasted))
       check('「外观」单选提示：弹窗正中央悬浮高对比胶囊 Toast（弹出 → 停留 → 淡出消失，不撑开布局不挡点击），role=status；全仓分段条 .np-seg / .dd-seg 用等宽 inline-grid 防长短词歪斜裁字（.dd-tabs 保留 flex）',
         /\.ddp \.ddp-newpaper \.np-swap\{position:absolute;inset:0;[^}]*display:grid;place-items:center;[^}]*pointer-events:none\}/.test(T.STYLE) &&
         /\.ddp \.ddp-newpaper \.np-swap>p\{[^}]*border-radius:999px;background:color-mix\(in srgb,var\(--dd-t1\) 94%,transparent\);color:var\(--dd-on-au\);[^}]*white-space:nowrap;[^}]*animation:np-swap /.test(T.STYLE) &&
@@ -4839,8 +4879,8 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
       nv(['子 页.html'], { path: '/%E5%AD%90%20%E9%A1%B5.html' }, 1, [])?.k === 0)
     const md = T.MarketDetail.toString()
     check('实时预览：iframe 只给 allow-scripts allow-same-origin（模板脚本被 CSP 拦、只有带 nonce 的 picker 跑），载好发 demo 开试用模式，只认正在看那一帧的 nav',
-      (md.match(/sandbox: 'allow-scripts allow-same-origin'/g) || []).length === 2 && !/sandbox: 'allow-same-origin'/.test(md) &&
-      md.includes("type: 'demo', on: true") && md.includes("d.type !== 'nav'") && md.includes('if (!f || ev.source !== f.contentWindow) return') && md.includes('ev.origin !== x.live.origin') &&
+      (md.match(/sandbox: 'allow-scripts allow-same-origin'/g) || []).length === 1 && !/sandbox: 'allow-same-origin'/.test(md) &&
+      md.includes("type: 'demo', on: true") && md.includes('key !== curKey') && src.includes('ev.source !== f.contentWindow') && src.includes('ev.origin !== live.origin') &&
       T.ZH.mkLiveTip.includes('脚本一律拦下') && T.EN.mkLiveTip.includes('scripts are blocked'))
     check('实时预览过场：手机类照 iOS 推进 / 返回 / 页签溶入，旧屏等新屏载好（go）才动，减少动效时全关',
       /\.ddp-stscr\.cur\.ready\.push\{animation:dd-stpush-in 380ms/.test(S) && /\.ddp-stscr\.old\.pop\{z-index:3/.test(S) && /\.ddp-stscr\.old\.pop\.go\{animation:dd-stpop-out/.test(S) &&
@@ -5335,8 +5375,20 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     !/\.motion[^{}]*\{[^}]*rotate\(calc/.test(S) && /\.ddp \.ddp-paperstack\.phone\.motion>i::after,\.ddp \.ddp-paperstack\.phone>\.front::after/.test(S) &&
     /\.ddp \.ddp-paperstack \.lv>iframe\{[^}]*left:var\(--x,0px\);top:0;[^}]*transform-origin:0 0;transform:scale\(var\(--k,0\)\);opacity:0;[^}]*pointer-events:none\}/.test(S) && /\.ddp \.ddp-paperstack \.lv>iframe\.ready\{opacity:1\}/.test(S) &&
     /\.ddp \.ddp-paperstack \.lv\{[^}]*pointer-events:none\}/.test(S) && /\.ddp \.ddp-assetcard \.cover\{pointer-events:none\}/.test(S))
-  // 7. LiveSplitPreview：停 180ms 才要实时页（划过不发）、缓存再悬停不再请求、iframe 沙箱 + 载好淡入、离开 120ms 后收拢卸掉、卸载清干净；减少动态只并排静态图
+  // 7. LiveSplitPreview 和详情共用实时页握手。只合并在途请求，再次悬停重新取地址。
   const saved = { st: globalThis.setTimeout, ct: globalThis.clearTimeout, fetch: globalThis.fetch, RO: globalThis.ResizeObserver, mm: globalThis.matchMedia }
+  const oldLocation = globalThis.location, oldAdd = window.addEventListener, oldRemove = window.removeEventListener
+  const listeners = new Set()
+  const origin = 'http://127.0.0.1:61001'
+  const attach = (node) => {
+    const messages = []
+    const frame = { contentWindow: { postMessage: (d, to) => messages.push({ ...d, to }) } }
+    node.props.ref?.(frame)
+    const send = (type, extra = {}, from = origin, source = frame.contentWindow) => {
+      for (const fn of listeners) fn({ origin: from, source, data: { dshDesign: 1, type, ...extra } })
+    }
+    return { messages, send, frame }
+  }
   const realTimeout = saved.st
   const tick = () => new Promise((r) => realTimeout(r, 0))
   const timers = new Map()
@@ -5347,12 +5399,16 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     globalThis.setTimeout = (fn, ms) => { timers.set(++tid, { fn, ms }); return tid }
     globalThis.clearTimeout = (id) => { timers.delete(id) }
     globalThis.ResizeObserver = class { constructor(cb) { this.cb = cb } observe() {} disconnect() {} }
+    window.addEventListener = (type, fn) => { if (type === 'message') listeners.add(fn) }
+    window.removeEventListener = (type, fn) => { if (type === 'message') listeners.delete(fn) }
+    globalThis.location = new URL('http://localhost:8000')
+    let port = 61001
     globalThis.fetch = async (url, opt) => {
       const b = JSON.parse(opt.body)
       calls.push(url.replace(/^.*\/api\//, '') + ':' + b.id + '@' + b.rev)
-      return { ok: true, status: 200, json: async () => ({ origin: 'http://127.0.0.1:61001', screens: ['s1.html', 's2.html', 's3.html', 's4.html'], id: b.id, rev: b.rev }) }
+      return { ok: true, status: 200, json: async () => url.endsWith('mstage') ? { shots: ['1.jpg', '2.jpg', '3.jpg', '4.jpg'] }
+        : { origin: 'http://127.0.0.1:' + port, screens: ['s1.html', 's2.html', 's3.html', 's4.html'], id: b.id, rev: b.rev } }
     }
-    T.cardLiveCache.clear()
     const mount = (e) => {
       const listeners = {}, lvs = [0, 1, 2].map(() => ({ clientWidth: 97.5, style: { props: {}, setProperty(k, v) { this.props[k] = v } } }))
       const card = { addEventListener: (k, fn) => { listeners[k] = fn }, removeEventListener: (k, fn) => { if (listeners[k] === fn) delete listeners[k] }, contains: () => false }
@@ -5394,10 +5450,17 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     check('停够 180ms：发一次 mlive（带 id、rev），三台各挂一个实时 iframe（按屏序 s1/s2/s3），沙箱 allow-scripts allow-same-origin、不带 referrer、不进 Tab、读屏跳过，按设备原尺寸 390×844 排',
       calls.join() === `mlive:${MOCHI}@r7` && out.props.split.on === true && fr.every(Boolean) && fr.map((f) => f.props.src).join() === 'http://127.0.0.1:61001/s1.html,http://127.0.0.1:61001/s2.html,http://127.0.0.1:61001/s3.html' &&
       fr.every((f) => f.type === 'iframe' && f.props.sandbox === 'allow-scripts allow-same-origin' && f.props.referrerPolicy === 'no-referrer' && f.props.tabIndex === -1 && f.props['aria-hidden'] === true &&
-        f.props.style.width === '390px' && f.props.style.height === '844px' && f.props.className === '') && lay.every((x) => x.props.className === 'lv') &&
-      T.cardLiveCache.has(`${MOCHI}@r7`), JSON.stringify(calls))
+        f.props.style.width === '390px' && f.props.style.height === '844px' && f.props.className === '') && lay.every((x) => x.props.className === 'lv'), JSON.stringify(calls))
     check('实时页按屏宽缩：--k = 屏内宽 / 设备宽（97.5 / 390 = 0.25）', c.lvs.every((x) => x.style.props['--k'] === '0.25'))
-    fr[1].props.onLoad()
+    const cardFrame = attach(fr[1])
+    cardFrame.send('hello')
+    fr[1].props.onLoad?.({ currentTarget: cardFrame.frame })
+    cardFrame.send('ready', { err: 'missing' })
+    cardFrame.send('ready', {}, 'http://localhost:9999')
+    cardFrame.send('ready', {}, origin, {})
+    check('卡片只认自己那一帧的握手，浏览器 load、出错页和别处的 ready 都不撤截图',
+      cardFrame.messages[0]?.type === 'init' && cardFrame.messages[0]?.to === origin && kidsOf(c.render().props.layer(1))[0].props.className === '')
+    cardFrame.send('ready')
     out = c.render()
     const fr2 = [0, 1, 2].map((i) => kidsOf(out.props.layer(i))[0])
     check('哪台载好哪台才淡入（.ready），截图一直垫在底下', fr2.map((f) => f.props.className).join() === ',ready,')
@@ -5407,11 +5470,18 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     fire(120)
     out = c.render()
     check('离开：120ms 宽限内还展开着（不闪），之后收拢并卸掉 iframe', stillUp && out.props.split.on === false && out.props.layer === null)
+    // 连续看满另外八套，模拟服务池已回收第一套的端口
+    for (let i = 1; i <= 8; i++) {
+      const other = mount(D('other-' + i))
+      other.render(); other.listeners.pointerenter(); fire(180); await tick(); other.render(); other.unmount()
+    }
+    port = 61099
     c.listeners.pointerenter()
     fire(180)
     await tick(); await tick()
     out = c.render()
-    check('再悬停：缓存命中，不再请求，iframe 照样挂上', calls.length === 1 && !!out.props.layer && !!out.props.layer(0))
+    check('连续悬停 9 套后再看第一套，重新请求并挂到新端口', calls.length === 10 && calls[0] === calls.at(-1) && kidsOf(out.props.layer(0))[0].props.src === 'http://127.0.0.1:61099/s1.html')
+    port = 61001
     c.listeners.focusout({ relatedTarget: null })
     fire(120)
     out = c.render()
@@ -5419,7 +5489,7 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     c.listeners.pointerenter()
     c.unmount()
     check('卸载：监听全摘掉、计时器清空（不留请求和 iframe）', Object.keys(c.listeners).length === 0 && timers.size === 0)
-    // 防首次悬停闪屏：动态纸堆底图立刻预解码（eager + sync），真浏览器下 iframe onLoad 后等双帧 rAF + 180ms 冷载缓冲再淡入，提前离开会清掉
+    // 防首次悬停闪屏：动态纸堆底图立刻预解码，握手后等双帧 rAF + 32ms 再淡入，提前离开会清掉
     {
       const savedRaf = globalThis.requestAnimationFrame, savedCaf = globalThis.cancelAnimationFrame
       const rafs = new Map(); let rid = 0
@@ -5456,7 +5526,7 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
           Math.abs(Number(inner.style.props['--k']) - expK) < 1e-9 && Math.abs(parseFloat(inner.style.props['--x']) - expX) < 1e-9,
           JSON.stringify(inner.style.props))
         const wf = kidsOf(wo.props.layer(0))[0]
-        wf.props.onLoad()
+        attach(wf).send('ready')
         wo = w.render()
         const early = kidsOf(wo.props.layer(0))[0].props.className === ''
         stepRaf(); stepRaf()
@@ -5466,12 +5536,12 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
         const painted = kidsOf(wo.props.layer(0))[0].props.className === 'ready'
         w.listeners.pointerleave(); fire(120); w.render()
         w.listeners.pointerenter(); fire(180); await tick(); await tick(); wo = w.render()
-        kidsOf(wo.props.layer(0))[0].props.onLoad()
+        attach(kidsOf(wo.props.layer(0))[0]).send('ready')
         stepRaf(); stepRaf()
         w.listeners.pointerleave(); fire(120); w.render()
         const cleaned = rafs.size === 0 && timers.size === 0
         w.unmount()
-        check('实时页 onLoad 后等双帧 rAF + 32ms 再淡入，提前离开清干净', early && queuedPaint && painted && cleaned)
+        check('实时页 ready 后等双帧 rAF + 32ms 再淡入，提前离开清干净', early && queuedPaint && painted && cleaned)
       } finally {
         if (savedRaf === undefined) delete globalThis.requestAnimationFrame; else globalThis.requestAnimationFrame = savedRaf
         if (savedCaf === undefined) delete globalThis.cancelAnimationFrame; else globalThis.cancelAnimationFrame = savedCaf
@@ -5489,22 +5559,96 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     check('减少动态：悬停照样展开成并排静态屏，但不发 mlive、不挂 iframe', out.props.split.on === true && out.props.layer === null && calls.length === callsBeforeReduced && timers.size === 0)
     r.unmount()
     delete globalThis.matchMedia
-    // 缓存：最多 12 套，旧的先丢；目录换了新版（回包 rev 对不上）不进缓存
-    T.cardLiveCache.clear()
-    for (let i = 0; i < 14; i++) T.cardLive({ id: 'c' + i, rev: 'r' })
-    await tick()
-    const keys = [...T.cardLiveCache.keys()]
+    const before = calls.length
+    const pending = T.cardLive(e)
+    const duplicate = T.cardLive({ ...e })
+    const first = await pending
+    port = 61002
+    const current = await T.cardLive(e)
+    check('同版本同时悬停合并为一个请求，完成后再请求得到最新地址', pending === duplicate && calls.length === before + 2 && first.origin === origin && current.origin === 'http://127.0.0.1:61002')
+    port = 61001
+    globalThis.location = new URL('https://studio.example')
+    const remoteCallsBefore = calls.length
+    const remoteLive = await T.cardLive(e)
+    const far = mount(e)
+    far.render(); far.listeners.pointerenter(); fire(180); await tick()
+    const remoteCard = far.render()
+    check('远程悬停本机模板只展开截图，不发 mlive 也不挂 127.0.0.1 的 iframe', remoteLive === null && calls.length === remoteCallsBefore && remoteCard.props.split.on && !remoteCard.props.layer && remoteCard.props.srcs.length === 3)
+    far.unmount()
+    const detail = (id) => {
+      const box = { states: [], at: 0 }, refs = [], fx = { deps: [], queue: [] }, cleanups = []
+      const props = { t, e: D(id), favorite: {}, onSay: () => {}, peek: { current: null } }
+      const render = () => {
+        const prev = [keptRefs, keptAt]
+        box.at = 0; hookRun = box; keptRefs = refs; keptAt = 0; fx.at = 0; fxRun = fx
+        let tree
+        try { tree = T.MarketDetail(props) } finally { hookRun = null; fxRun = null; [keptRefs, keptAt] = prev }
+        for (const fn of fx.queue.splice(0)) { const up = fn(); if (typeof up === 'function') cleanups.push(up) }
+        const stage = rawFind(tree, (x) => x.type === T.FitStage)
+        const cur = rawFind(stage, (x) => x.props?.className?.startsWith('ddp-stscr cur'))
+        return { tree, shot: rawFind(stage, (x) => x.type === 'img' && x.props.src.includes('mshot?')),
+          frame: rawFind(cur, (x) => x.type === 'iframe'), ready: cur?.props.className.includes('ready') }
+      }
+      return { render, unmount: () => cleanups.forEach((fn) => fn()) }
+    }
+    const remote = detail('remote-detail')
+    remote.render(); await tick()
+    let stage = remote.render()
+    stage.shot?.props.onLoad?.({ currentTarget: { getAttribute: () => stage.shot.props.src, naturalWidth: 390, naturalHeight: 844 } })
+    fire(1600); remote.render(); fire(420)
+    stage = remote.render()
+    check('远程详情经过 1.6 秒仍显示已加载的高清截图，不挂本机实时页，切屏入口标明单屏预览',
+      stage.ready && stage.shot?.props.src.includes('1.jpg') && !rawFind(stage.tree, (x) => x.type === 'iframe') &&
+      text(rawFind(stage.tree, (x) => x.props?.['data-k'] === 'single')) === t('mkOneView'))
+    remote.unmount()
+    globalThis.location = new URL('http://localhost:8000')
+    const local = detail('local-detail')
+    local.render(); await tick()
+    stage = local.render()
+    const one = attach(stage.frame)
+    one.send('hello')
+    stage.frame.props.onLoad?.({ currentTarget: one.frame })
+    one.send('ready', { err: 'down' })
+    one.send('ready', {}, 'https://other.example')
+    one.send('ready', {}, origin, {})
+    fire(1600); local.render(); fire(420)
+    stage = local.render()
+    check('本机详情的 iframe 未就绪时不盲切，错误页、不同源或其他帧的消息都不能撤掉截图',
+      one.messages[0]?.type === 'init' && !stage.ready && stage.shot?.props.src.includes('1.jpg') && stage.frame?.props.title === 's1.html')
+    one.send('ready')
+    local.render(); fire(420); stage = local.render()
+    check('本机详情收到正确的 ready 才显示实时页、开启交互并撤掉截图',
+      stage.ready && !stage.shot && one.messages.at(-1)?.type === 'demo' && one.messages.at(-1).touch === true)
+    one.send('nav', { path: '/s2.html' })
+    stage = local.render()
+    const two = attach(stage.frame)
+    one.send('nav', { path: '/s3.html' })
+    fire(1600); stage = local.render()
+    check('旧帧不能跳页，目标屏握手超时仍有对应截图', stage.frame?.props.title === 's2.html' && !stage.ready && stage.shot?.props.src.includes('2.jpg'))
+    two.send('ready'); local.render(); fire(420)
+    stage = local.render()
+    stage.frame.props.ref(null)
+    rawFind(stage.tree, (x) => x.props?.['data-k'] === 'grid').props.onClick()
+    stage = local.render()
+    rawFind(stage.tree, (x) => x.props?.['data-k'] === 'single').props.onClick()
+    stage = local.render()
+    check('切到全部屏再回来，同名 iframe 必须重新握手', !stage.ready && stage.shot?.props.src.includes('2.jpg'))
+    local.unmount()
+    check('详情和卡片卸载后释放所有实时页监听', listeners.size === 0)
+    const fetchLive = globalThis.fetch
     globalThis.fetch = async (url, opt) => ({ ok: true, status: 200, json: async () => ({ origin: 'http://x', screens: ['a.html'], id: JSON.parse(opt.body).id, rev: 'newer' }) })
     let stale = ''
     await T.cardLive({ id: 'st', rev: 'old' }).catch((er) => { stale = er.message })
     await tick()
-    check('卡片实时页缓存：按 id@rev 存、最多 12 套（先丢最旧的 c0、c1）；回包版本对不上就丢掉不缓存', T.CARD_LIVE_MAX === 12 && keys.length === 12 && keys[0] === 'c2@r' && keys[11] === 'c13@r' &&
-      stale === 'stale' && !T.cardLiveCache.has('st@old'))
+    globalThis.fetch = fetchLive
+    globalThis.location = new URL('http://localhost:8000')
+    check('回包版本不符时拒绝，下一次能重新请求', stale === 'stale' && (await T.cardLive({ id: 'st', rev: 'old' })).origin === origin)
   } finally {
     globalThis.setTimeout = saved.st; globalThis.clearTimeout = saved.ct; globalThis.fetch = saved.fetch
     if (saved.RO === undefined) delete globalThis.ResizeObserver; else globalThis.ResizeObserver = saved.RO
     if (saved.mm === undefined) delete globalThis.matchMedia; else globalThis.matchMedia = saved.mm
-    T.cardLiveCache.clear()
+    if (oldLocation === undefined) delete globalThis.location; else globalThis.location = oldLocation
+    window.addEventListener = oldAdd; window.removeEventListener = oldRemove
   }
 }
 

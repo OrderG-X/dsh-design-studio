@@ -80,7 +80,7 @@ Describe what you want and watch **web pages, mobile apps, WeChat mini programs,
 - **High Refresh Rate (300Hz) 60fps Cap (#42)**: Caps continuous `requestAnimationFrame` loops across `SelBar`, draft animations, picker tracking, and canvas pan/zoom/markup to 60fps with idle backoff and `document.hidden` pausing.
 - **Static Lint Enforcement & Studio-Wide Polish**: Enforces design rules via `lint-design` while pruning 65% redundant skill prose; unifies 4-tab top-bar transitions, single-row 52px detail headers, equal-width segmented controls, and `Design theme` token classification & panel alignments (168 components, 152 templates, 54 styles, 14 design guidelines).
 
-> Full 68-release history: [CHANGELOG.md](CHANGELOG.md) or [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+> Full 69-release history: [CHANGELOG.md](CHANGELOG.md) or [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
 ---
 

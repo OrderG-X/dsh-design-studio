@@ -657,12 +657,20 @@ unmount(v1)
   const attach = (tree) => {
     for (const n of tree.children.flat(Infinity)) if (n?.type === 'iframe') {
       let el = els.get(n.props.key)
-      if (!el) { el = { contentWindow: { postMessage() {} }, hasAttribute: (a) => a === 'srcdoc', getAttribute: () => null, doc: n.props.srcDoc }; els.set(n.props.key, el) }
+      if (!el) {
+        const messages = []
+        el = { messages, contentWindow: { postMessage(d) { messages.push(d) } }, hasAttribute: (a) => a === 'srcdoc', getAttribute: () => null, doc: n.props.srcDoc }
+        els.set(n.props.key, el)
+      }
       n.props.ref(el)
     }
     return [...els.values()]
   }
   const send = (el, data) => { for (const fn of [...hs]) fn({ origin: 'null', source: el.contentWindow, data: { dshDesign: 1, ...data }, isTrusted: true }) }
+  const hello = (el, href) => {
+    send(el, { type: 'hello', href })
+    return el.messages.findLast((d) => d.type === 'init')
+  }
   const A = ORIGIN + '/a.html', B = ORIGIN + '/b.html?state=paid', C = ORIGIN + '/c.html'
   const seen = []
   try {
@@ -676,6 +684,7 @@ unmount(v1)
     send(el1, { type: 'nav', path: '/b.html', state: 'paid', hash: '#receipt' })
     await wait()
     const el2 = attach(render(s)).find((el) => el.doc === 'PAGE:b.html')
+    ok('远程跨屏 A → B，收到 B 的 hello 后把 #receipt 交给 srcdoc', hello(el2, B)?.hash === '#receipt')
     if (el2) send(el2, { type: 'ready', href: B })
     ok('signoff-43 #1 远程单看：框里 A → B（带状态和锚点）：Screen 先报 A、换到 B 后报 B?state=paid#receipt', JSON.stringify(seen) === JSON.stringify([A, B + '#receipt']) && asked.at(-1) === 'b.html?state=paid', JSON.stringify({ seen, asked }))
     // 页面脚本自己发的 ready：别的源、javascript: 不认
@@ -702,22 +711,25 @@ unmount(v1)
     s.props = { ...props(base, A), onActiveHref: (h) => seen.push(h), onStateGo: (st) => { switchedState = st } }
     render(s); await wait()
     const elA = attach(render(s)).filter((el) => el.doc === 'PAGE:a.html').at(-1)
-    if (elA) send(elA, { type: 'ready', href: A })
+    if (elA) send(elA, { type: 'ready', href: A, states: 'default,paid' })
     render(s)
-    if (elA) send(elA, { type: 'stateGo', state: 'paid', hash: '#receipt' })
+    if (elA) send(elA, { type: 'nav', path: '/a.html', state: 'paid', hash: '#receipt' })
     const A_PAID = ORIGIN + '/a.html?state=paid'
     s.props = { ...s.props, src: A_PAID }
     render(s); await wait()
     const elAPaid1 = attach(render(s)).filter((el) => el.doc === 'PAGE:a.html').at(-1)
+    ok('远程同页链接经 nav 切到 paid，init 也带 #receipt', switchedState === 'paid' && hello(elAPaid1, A_PAID)?.hash === '#receipt')
     if (elAPaid1) send(elAPaid1, { type: 'ready', href: A_PAID })
     render(s)
     const afterState = seen.at(-1)
     // 同页强刷 1（页面正常回复 snap 带 seed）：不应把 #receipt 丢掉
     s.props = { ...s.props, reloadSeq: 1 }
     render(s)
-    if (elAPaid1) send(elAPaid1, { type: 'snap', seed: { y: 120 } })
+    if (elAPaid1) send(elAPaid1, { type: 'snap', seed: { href: A_PAID, scroll: { x: 0, y: 120 } } })
     await wait()
     const elAPaid2 = attach(render(s)).filter((el) => el.doc === 'PAGE:a.html').at(-1)
+    const refresh = hello(elAPaid2, A_PAID)
+    ok('同页刷新保留用户的滚动位置，不重复跳到地址栏里的锚点', refresh?.seed?.scroll?.y === 120 && !refresh.hash)
     if (elAPaid2) send(elAPaid2, { type: 'ready', href: A_PAID })
     render(s)
     const afterSnapReload = seen.at(-1)
@@ -732,6 +744,7 @@ unmount(v1)
     if (elAPaid3) send(elAPaid3, { type: 'stateGo', state: 'paid', hash: '' })
     await wait()
     const elAPaid4 = attach(render(s)).filter((el) => el.doc === 'PAGE:a.html').at(-1)
+    ok('没有锚点的同页切换不再把 #receipt 交给 srcdoc', hello(elAPaid4, A_PAID)?.hash === '')
     if (elAPaid4) send(elAPaid4, { type: 'ready', href: A_PAID })
     render(s)
     const afterClear = seen.at(-1)
@@ -746,9 +759,11 @@ unmount(v1)
     // 刷新帧 elAPaid5 ready 后 swap 触发 snapshot，elAPaid5 回 snap（带 seed）载入 elAPaid6
     if (elAPaid5) send(elAPaid5, { type: 'ready', href: A_PAID })
     render(s)
-    if (elAPaid5) send(elAPaid5, { type: 'snap', seed: { y: 10 } })
+    if (elAPaid5) send(elAPaid5, { type: 'snap', seed: { href: A_PAID, scroll: { x: 0, y: 10 } } })
     await wait()
     const elAPaid6 = attach(render(s)).filter((el) => el.doc === 'PAGE:a.html').at(-1)
+    const queued = hello(elAPaid6, A_PAID)
+    ok('刷新时新点的锚点优先于排队帧快照里的旧位置', queued?.hash === '#receipt' && !queued.seed?.scroll)
     if (elAPaid6) send(elAPaid6, { type: 'ready', href: A_PAID })
     const afterMidRefreshHash = seen.at(-1)
     ok('signoff-43 #3 同页换状态带 #receipt 后刷新预览，仍保留 #receipt 锚点；刷新在途点击也保留；再换无锚点清掉',
@@ -768,6 +783,10 @@ unmount(v1)
     const elBPlain = attach(render(s)).filter((el) => el.doc === 'PAGE:b.html').at(-1)
     if (elBPlain) send(elBPlain, { type: 'ready', href: B_PLAIN })
     ok('signoff-43 #4 刷新排队时切到无锚点的 B 屏，A 屏排队的 #receipt 不会串到 B 屏', seen.at(-1) === B_PLAIN, seen.at(-1))
+    s.props = { ...s.props, src: C + '#bad#hash' }
+    render(s); await wait()
+    const bad = attach(render(s)).filter((el) => el.doc === 'PAGE:c.html').at(-1)
+    ok('远程 src 的无效锚点不会进入 init', hello(bad, C)?.hash === '')
     unmount(s)
 
     // 本地预览：刷新在途点 ?state=paid#receipt，新帧超过 3 秒才回 snap(seed)，排队帧仍带上 #receipt

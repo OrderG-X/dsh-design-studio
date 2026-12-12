@@ -79,13 +79,46 @@ const l2 = h2.list(many)
 const objs = fs.readdirSync(path.join(h2.dirOf(many), 'objects')).length
 check('最多留 40 版，删掉的版本内容也清掉', l2.length === 40 && l2[l2.length - 1].label === 'v5' && objs === 40, `${l2.length} ${objs}`)
 
+// 已满的历史库：索引读不到时连临时快照也不写，恢复读取后才按原来的序号续存。
+{
+  const index = path.join(h2.dirOf(many), 'index.json')
+  const objects = path.join(h2.dirOf(many), 'objects')
+  const original = fs.readFileSync(index, 'utf8')
+  const contents = () => fs.readdirSync(objects).sort().map(name => [name, fs.readFileSync(path.join(objects, name), 'utf8')])
+  const before = JSON.stringify(contents())
+  const read = fs.readFileSync
+  fs.writeFileSync(path.join(many, 'a.html'), '<p>新修改</p>')
+  for (const code of ['EIO', 'EACCES']) {
+    let saved, error
+    try {
+      fs.readFileSync = (file, ...args) => {
+        if (file === index) throw Object.assign(Error(code), { code })
+        return read(file, ...args)
+      }
+      saved = h2.snapshot(many)
+      try { h2.take(many, '', true) } catch (e) { error = e }
+    } finally { fs.readFileSync = read }
+    check(`索引 ${code}：普通保存停止、严格保存抛错，索引和所有旧快照不动`,
+      saved === null && error?.code === code && read(index, 'utf8') === original && JSON.stringify(contents()) === before)
+  }
+  for (const invalid of ['[{"n":', '{}', '[{}]', '[{"n":1,"files":{"a.html":"bad"}}]']) {
+    fs.writeFileSync(index, invalid)
+    check('损坏的索引不能被新版本覆盖：' + invalid,
+      h2.snapshot(many) === null && read(index, 'utf8') === invalid && JSON.stringify(contents()) === before)
+  }
+  fs.writeFileSync(index, '[{"n":')
+  check('损坏索引时只读接口安全降级为空，不抛同步异常',
+    Array.isArray(h2.list(many)) && h2.list(many).length === 0 && !h2.find(many, 1) && !h2.latest(many) && !h2.fileOf(many, 1, 'a.html'))
+  fs.writeFileSync(index, original)
+}
+
 // 满 40 版时回到最旧的一版：回退前存的那一版会把它裁掉，内容得先读出来，照样完整回过去
 fs.writeFileSync(path.join(many, 'a.html'), '<p>手改</p>')
 fs.writeFileSync(path.join(many, 'b.css'), 'p{}')
 const oldest = l2[l2.length - 1]
 const rOld = h2.restore(many, oldest.n)
 check('满 40 版回到最旧的一版：内容完整写回', fs.readFileSync(path.join(many, 'a.html'), 'utf8') === '<p>5</p>' && rOld.restored === 1, JSON.stringify(rOld))
-check('回退前的样子也存上了', rOld.saved && fs.readFileSync(h2.fileOf(many, rOld.saved.n, 'a.html'), 'utf8') === '<p>手改</p>')
+check('索引恢复后接着原序号存上回退前的样子', rOld.saved?.n === 46 && fs.readFileSync(h2.fileOf(many, rOld.saved.n, 'a.html'), 'utf8') === '<p>手改</p>')
 
 // 回退前存不下（目录太大）：拒绝回退，一个文件都不动
 {

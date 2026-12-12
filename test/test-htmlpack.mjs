@@ -76,7 +76,9 @@ const BIG = makePng(48, 48)
 fs.writeFileSync(path.join(site, 'img', 'hero.png'), BIG)
 fs.writeFileSync(path.join(site, 'icons.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><symbol id="cart" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20"/></symbol><symbol id="home" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></symbol></svg>')
 fs.writeFileSync(path.join(site, 'app.css'), ':root{--brand:#c2410c}body{margin:0;font:16px sans-serif;background:var(--bg,#fff)}@media (prefers-color-scheme: dark){body{background:#123456}}@media (prefers-color-scheme: dark) and (max-width: 600px){#far{color:rgb(1, 2, 3)}}@media (prefers-color-scheme: light){#ls{color:rgb(4, 5, 6)}}.ic{width:24px;height:24px;display:inline-block}#far{margin-top:2000px;height:50px}')
-const page = (title, body, extra = '') => `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><link rel="stylesheet" href="app.css">${extra}</head><body>${body}</body></html>`
+fs.writeFileSync(path.join(site, 'layout.css'), '@import "inner.css" layer supports(selector(:is(body, main)));body{--outer:ok}')
+fs.writeFileSync(path.join(site, 'inner.css'), 'body{--inner:ok}')
+const page = (title, body, extra = '') => `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><link rel="stylesheet" href="app.css"><style>@import "layout.css" layer(theme) supports(display: grid) screen and (min-width: 300px);</style>${extra}</head><body>${body}</body></html>`
 fs.writeFileSync(path.join(site, 'home.html'), page('首页', [
   '<svg class="ic" id="ic1"><use href="icons.svg#cart"></use></svg>',
   '<img src="img/hero.png" alt="">',
@@ -123,6 +125,7 @@ check('打包：快（不截图）', ms < 2000, ms + 'ms')
 const b64 = BIG.toString('base64')
 check('打包：两屏共用的大图只存一份', pack.html.split(b64).length - 1 === 1, String(pack.html.split(b64).length - 1))
 const screen0 = JSON.parse(pack.html.match(/<script type="application\/json" id="ddp-s-0">([\s\S]*?)<\/script>/)[1])
+check('独立 HTML：带层、特性和媒体条件的嵌套样式表完整展开', screen0.includes('@layer theme{@supports (display: grid){@media screen and (min-width: 300px){@layer{@supports selector(:is(body, main)){body{--inner:ok}}}body{--outer:ok}}}}') && !screen0.includes('@media layer'))
 check('打包：图标雪碧图内联了（file:// 下外部 <use> 被浏览器拦）', /<symbol id="dsh\d+-cart"/.test(screen0) && / href="#dsh\d+-cart"/.test(screen0), screen0.slice(0, 200))
 check('打包：文件里没有本机地址、设计台内部路径', !/127\.0\.0\.1|localhost|__dsh_design__/.test(pack.html) && !pack.html.includes(realHome) && !pack.html.includes(tmp))
 check('打包：页面里的 </script> 断不了包', (pack.html.match(/<\/script>/gi) || []).length === (pack.html.match(/<script\b/gi) || []).length)
@@ -254,6 +257,7 @@ else {
       check('真浏览器：播放器起来了，第一屏、带手机外壳', (await state()).count === '1 / 2' && /k-app/.test((await state()).dev) && !/bare|fill/.test((await state()).dev))
       const icon = await until(`(() => { const u = document.querySelector('#ic1 use'); return u && u.getBBox().width > 0 ? u.getBBox().width : 0 })()`, 4000, true)
       check('真浏览器：图标画出来了（直接开 HTML 时缺的）', icon > 0, String(icon))
+      check('真浏览器：导出的嵌套层和条件规则实际生效', await p.frameEval(`['--outer','--inner'].every(k => getComputedStyle(document.body).getPropertyValue(k).trim() === 'ok')`))
       check('真浏览器：图片是内联的、解得开', await p.frameEval(`(() => { const i = document.querySelector('img'); return i.complete && i.naturalWidth === 48 && i.src.startsWith('data:') })()`))
       check('真浏览器：页面用 localStorage 不报错', (await p.frameEval(`document.getElementById('ls').textContent`)) === 'ok')
       check('真浏览器：调节滑块没存的值带上了', (await p.frameEval(`getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() + '|' + document.documentElement.getAttribute('data-density')`)) === '#0f766e|compact')

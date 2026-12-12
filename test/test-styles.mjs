@@ -26,6 +26,27 @@ check('说了感觉先按感觉挑：可爱的习惯打卡 App 挑可爱风，�
 check('没认出题材的随机兜底不给运动风（黑底荧光绿只给运动题材）', Array.from({ length: 300 }, (_, i) => autoStyle(`第 ${i} 号小工具 App`, 'app')?.id).every((x) => x && x !== 'sport') && pickStyles('做个记账 App', 'app', 3).every((x) => x.id !== 'sport'))
 check('一长串空格不卡', (() => { const t0 = Date.now(); autoStyle('风格' + ' '.repeat(50000) + '，做个 App', 'app'); return Date.now() - t0 < 500 })())
 const three = pickStyles('做个记账 App', 'app', 3)
+{
+  const banking = '设计一个银行理财 App'
+  const cards = id(banking, 'app', 3)
+  check('银行理财：加标点、空格，三个方向和顺序完全不变', [banking + '！', banking + '?', '  设计一个 银 行 理 财   App   ', '设计一个银行，理财 App？！'].every(s => id(s, 'app', 3) === cards), cards)
+  check('银行理财：科技、深色和极简三种方向，第一张和单选一致', cards === 'tech,dark,minimal' && id(banking, 'app') === 'tech' && id(banking, 'app', 2) === 'tech,dark', cards)
+  check('未命中题材与类型时也不靠原句轮转', id('小工具', 'app', 3) === id(' 小工具 ！', 'app', 3))
+  check('保留分句里明确的偏好，空格隔开的否定句不误吞正向词，且不把否定过的方向补进备选',
+    id('不要太暗，要可爱的记账 App', 'app') === 'cute' &&
+    id('不要太暗 要可爱的记账 App', 'app') === 'cute' &&
+    id('不要 可爱的记账 App', 'app') === 'tech' &&
+    !id('不要太暗，要可爱的记账 App', 'app', 3).split(',').includes('dark') &&
+    !id('不要太暗 要可爱的记账 App', 'app', 3).split(',').includes('dark') &&
+    id('做个跑步 App，不要太可爱', 'app') === 'sport')
+  check('优先保留多个题材线索，餐饮、硬件和英文多词各按自己的规则挑选',
+    id('银行理财新闻阅读', 'app', 3).split(',').includes('editorial') &&
+    id('面馆点单', 'app', 3).split(',').includes('retro') &&
+    id('智能 家居', 'embedded', 3) === id('智能家居！', 'embedded', 3) &&
+    id('smart home', 'app', 3) === id('smart   home?', 'app', 3))
+  const responses = await Promise.all([banking, banking + '!'].map(subject => styleTool.execute({ subject, kind: 'app', count: 3 })))
+  check('pick_style 工具：标点变化不影响完整的三方向说明', responses[0].text === responses[1].text)
+}
 check('要三个方向：三张不同的卡，都不是米色系', three.length === 3 && new Set(three).size === 3 && three.every((x) => !BEIGE.includes(x.id)), three.map((x) => x.id).join())
 check('几个方向：变量写在各自页面，选定后才建 tokens.css；一个方向还是先定 tokens.css', /各自页面/.test(pickStyleText('做个记账 App', 'app', 3)) && !/先把这些配色/.test(pickStyleText('做个记账 App', 'app', 3)) && /先把这些配色/.test(pickStyleText('做个记账 App', 'app', 1)))
 check('要三个方向：字里分 A、B、C', ['方向 A', '方向 B', '方向 C'].every((x) => pickStyleText('做个记账 App', 'app', 3).includes(x)))
