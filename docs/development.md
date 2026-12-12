@@ -4,7 +4,7 @@
 
 For development, enter the absolute path of a local checkout under **Add plugin**; it installs as a `link:`. Client changes still need a restart. `lib/picker.js` is served fresh on every request, so it doesn't.
 
-After a change run `npm test` (51 test files, see Tests below). CI (`.github/workflows/ci.yml`) runs `npm test` on macOS for pushes and PRs (a first failure is retried once automatically) and again on Windows, then packs the plugin and installs it in a fresh DSH (the stable and the preview build) to see that it boots without errors; a scheduled run does the same every day. Changes limited to the docs, the READMEs and llms.txt don't trigger it. The real-machine tests in `e2e/` are neither part of `npm test` nor of CI; run them by hand.
+After a change run `npm test` (52 test files, see Tests below). CI (`.github/workflows/ci.yml`) runs `npm test` on macOS for pushes and PRs (a first failure is retried once automatically) and again on Windows, then packs the plugin and installs it in a fresh DSH (the stable and the preview build) to see that it boots without errors; a scheduled run does the same every day. Changes limited to the docs, the READMEs and llms.txt don't trigger it. CI also runs the focused `--compat-smoke` browser check against preview DSH. Run the other end-to-end cases locally as needed.
 
 ## Architecture
 
@@ -188,7 +188,7 @@ node test/test-gallery-qr.mjs       # QR code detection: PNG decoding, finding t
 
 ## End to end
 
-`e2e/` holds the real-machine tests: they need Chrome installed locally (`CHROME_BIN` can point to one), install a throwaway DSH web build from npm, and walk through the official UI with a local "fake model". They are neither part of `npm test` nor of CI; run them by hand after changing a large feature. They only touch a temporary directory (HOME, DSH_HOME and the workspace all live there) and, when finishing, stop only the processes they started, by PID.
+`e2e/` holds the real-machine tests: they need Chrome installed locally (`CHROME_BIN` can point to one), install a throwaway DSH web build from npm, and walk through the official UI with a local "fake model". They are not part of `npm test`. CI runs `node e2e/e2e-studio.mjs --compat-smoke --dsh next`; run other end-to-end cases locally after changing a large feature. They only touch a temporary directory (HOME, DSH_HOME and the workspace all live there) and, when finishing, stop only the processes they started, by PID.
 
 ```sh
 node e2e/check-page.mjs    # the design check in headless Chrome: all twelve problem classes are found and the harmless cases are left alone (ellipsis, semi-transparent text mid-animation, dark pages, width-limited paragraphs, object-fit images, text wrapping with body copy…), and a clean page reports zero; the mini program capsule follows recoloring, size changes and the system switching to dark, and exported shots carry the same result; add --dir <design folder> to try a real design
