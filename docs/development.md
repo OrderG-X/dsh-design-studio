@@ -4,7 +4,7 @@
 
 For development, enter the absolute path of a local checkout under **Add plugin**; it installs as a `link:`. Client changes still need a restart. `lib/picker.js` is served fresh on every request, so it doesn't.
 
-After a change run `npm test` (50 test files, see Tests below). CI (`.github/workflows/ci.yml`) runs `npm test` on macOS for pushes and PRs (a first failure is retried once automatically) and again on Windows, then packs the plugin and installs it in a fresh DSH (the stable and the preview build) to see that it boots without errors; a scheduled run does the same every day. Changes limited to the docs, the READMEs and llms.txt don't trigger it. The real-machine tests in `e2e/` are neither part of `npm test` nor of CI; run them by hand.
+After a change run `npm test` (51 test files, see Tests below). CI (`.github/workflows/ci.yml`) runs `npm test` on macOS for pushes and PRs (a first failure is retried once automatically) and again on Windows, then packs the plugin and installs it in a fresh DSH (the stable and the preview build) to see that it boots without errors; a scheduled run does the same every day. Changes limited to the docs, the READMEs and llms.txt don't trigger it. The real-machine tests in `e2e/` are neither part of `npm test` nor of CI; run them by hand.
 
 ## Architecture
 
@@ -47,6 +47,7 @@ The plugin has no third-party dependencies, and every file under `lib/` opens wi
 - `lib/tool.js` — registers the 13 tools for the model (once at the top level for every mode, once more inside Design mode)
 - `lib/skill.js` — registers the `ui-design` skill
 - `lib/auto.js` — open previews automatically
+- `lib/default-on.js` — opt in to enabling Design Studio in all new chats
 - `lib/preset.js` — the Design mode row
 - `lib/offline.js` — design library offline
 - `lib/annotations-row.js` — requirement notes (annotations, experimental)
@@ -115,7 +116,7 @@ The plugin has no third-party dependencies, and every file under `lib/` opens wi
 
 ## Tests
 
-50 `test-*.mjs` files under `test/` (including `test-lint-design.mjs`, `test-docs-sync.mjs`, and `test-template-trial.mjs`), all on Node's built-in `node:test`, no DSH needed:
+51 `test-*.mjs` files under `test/` (including `test-lint-design.mjs`, `test-docs-sync.mjs`, and `test-template-trial.mjs`), all on Node's built-in `node:test`, no DSH needed:
 
 ```sh
 npm test                    # run them all (node --test --test-concurrency=1 test/*.mjs, one after another)
@@ -162,6 +163,7 @@ node test/test-fonts.mjs          # font library: the catalog, finding by name, 
 node test/test-icons.mjs          # icon library: catalog and built-in digests verified, Chinese and English search with filters, offline writes merged into icons.svg losslessly, the extension pack verified before caching and damaged bytes repaired, traversal and symlinks rejected, the HTML returned by the tool resolving to sprite symbols
 node test/test-photos.mjs         # photo library: search by description, downloaded on first use and checked one by one, copied into the design folder without overwriting, the offline switch
 node test/test-styles.mjs         # pick_style: style cards by subject, the full set in the text for the model, the model deciding whether a style is settled
+node test/test-default-on.mjs     # chat defaults, manual choices, preset changes, subagents, cross-instance skill cache and composer hints
 node test/test-skill.mjs          # skill, the switchable rows, Design mode: every skill file present, no broken reference links, SKILL.md under 7000 characters, every reference reachable from SKILL.md, Design mode carrying all of Standard mode's tools
 
 # Client and page script

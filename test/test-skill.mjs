@@ -407,16 +407,17 @@ studio.tracker = saved
     const listBack = await skillProvider.list(scopeA)
     const toolsBack = regTools.every(({ opts }) => opts?.when({ agent: { session: { id: 'sTogA' } } }) === true)
     const preOn = await events['agent/pre-step']({ agent: { session: { id: 'sTogA' } } }, async () => ({ kind: 'enter', messages: [userMsg] }))
-    // 写盘失败 → 返回 500、内存不改、不失效缓存；存储恢复后重试成功
+    // 写盘失败 → 返回 500。目录被普通文件占住时没有会话标记，仍沿用未标记会话的状态。
     fs.rmSync(disabledDir, { recursive: true, force: true })
     fs.writeFileSync(disabledDir, 'block') // 同名普通文件占坑导致 mkdir/write 必败
     const invBeforeFail = skillInv
     const failRes = await call('toggle', 'POST', '/dsh-design-studio/api/toggle', { session: 'sPersistFail', enabled: false })
+    const blockedState = await call('state', 'GET', '/dsh-design-studio/api/state?session=sPersistFail')
     const memAfterFail = studio.isEnabled('sPersistFail')
     const invAfterFail = skillInv
     fs.rmSync(disabledDir, { force: true }) // 恢复存储
     const retryRes = await call('toggle', 'POST', '/dsh-design-studio/api/toggle', { session: 'sPersistFail', enabled: false })
-    // 归档会话自动清理关闭记录，卸载技能提供者不再触发失效回调
+    // 归档会话保留关闭记录，卸载技能提供者不再触发失效回调
     await call('toggle', 'POST', '/dsh-design-studio/api/toggle', { session: 'sTogArc', enabled: false })
     events['workspace/session-archived']({ sessionId: 'sTogArc' })
     const stArc = await call('state', 'GET', '/dsh-design-studio/api/state?session=sTogArc')
@@ -427,19 +428,21 @@ studio.tracker = saved
     check('会话级开关：校验方法与参数（非 POST 405，非法 JSON / 缺 session / 超长 / 非布尔 enabled 均返 400）',
       badMethod.code === 405 && badJson.code === 400 && badMissing.code === 400 && badLong.code === 400 && badBool.code === 400 && badNoBool.code === 400,
       JSON.stringify([badMethod.code, badJson.code, badMissing.code, badLong.code, badBool.code, badNoBool.code]))
-    check('会话级开关：默认开启，关闭后持久化且只影响当前会话；open / view / close 回包均保留 enabled',
-      stInit.body.enabled === true && offRes.code === 200 && offRes.body.enabled === false &&
+    check('会话级开关：未标记的旧会话开启，关闭只影响当前会话；open / view / close 回包均保留开关及来源',
+      stInit.body.enabled === true && stInit.body.enabledBy === 'implicit' && offRes.code === 200 && offRes.body.enabled === false &&
       stOff.body.enabled === false && stOther.body.enabled === true && savedDisabled.includes('sTogA') && onRes.body.enabled === true &&
+      [offRes, onRes, stOff, openOff, viewOff, closeOff].every(r => r.body.enabledBy === 'manual') &&
       openOff.body.enabled === false && viewOff.body.enabled === false && closeOff.body.enabled === false)
-    check('会话级开关：写盘失败返 500 且不改内存不刷缓存，恢复后重试成功',
+    check('会话级开关：写盘失败返 500 且不改开关不刷缓存，恢复后重试成功',
       failRes.code === 500 && failRes.body.ok === false && memAfterFail === true && invAfterFail === invBeforeFail &&
+      blockedState.code === 200 && blockedState.body.enabled && blockedState.body.enabledBy === 'implicit' &&
       retryRes.code === 200 && retryRes.body.enabled === false,
-      JSON.stringify({ failRes, memAfterFail, invBeforeFail, invAfterFail, retryRes }))
+      JSON.stringify({ failRes, memAfterFail, enabledBy: blockedState.body.enabledBy, invBeforeFail, invAfterFail, retryRes }))
     check('会话级开关：关闭后 13 个工具 when 返回 false、强行执行报错、ui-design 技能隐身并刷新缓存，其他会话不受影响',
       regTools.length === 13 && toolsOff && toolsOther && /已关闭设计工作台/.test(guardMsg) &&
       listOff.length === 0 && getOff === undefined && listOther.length === 1 && listBack.length === 1 && toolsBack && skillInv >= 3 && skillInv === invBeforeAbort)
-    check('会话级开关：关闭后 agent/pre-step 不注入设计上下文，重开恢复；会话归档自动清理',
-      preOff.messages.length === 1 && preOn.messages.length > 1 && stArc.body.enabled === true)
+    check('会话级开关：关闭后 agent/pre-step 不注入设计上下文，重开恢复；会话归档保留开关',
+      preOff.messages.length === 1 && preOn.messages.length > 1 && stArc.body.enabled === false && stArc.body.enabledBy === 'manual')
     const patchText = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'cordis.patch.yml'), 'utf8')
     check('触发词收紧：designSkill、SKILL.md 和设计模式人设均明确改已有前端项目或开关关闭时不启动设计台',
       designSkill.description.includes('已有前端工程代码') && body.includes('修改开发好的前端') && patchText.includes('disabled by the user'))
@@ -472,7 +475,7 @@ studio.tracker = saved
       routes2.state(req, res)
     })
     const reloadSkill = await skillProvider.list({ scope: { session: { id: 'sPersistFail' } } })
-    // 多实例并发共享目录：两个实例分别关闭 sMultiA 和 sMultiB 互不覆盖，且 A 能删掉 B 写入的独立标记文件
+    // 多实例并发共享目录：两个实例分别关闭 sMultiA 和 sMultiB 互不覆盖，且 A 能更新 B 写入的独立标记文件
     const routes3 = {}
     const disposers3 = []
     apply({
@@ -505,13 +508,18 @@ studio.tracker = saved
     const bothSaved = fs.readdirSync(dd).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(dd, f), 'utf8')).id)
     const multiOn = await postTo(routes2, { session: 'sMultiB', enabled: true })
     const crossOnSeenBy3 = (await getFrom(routes3, 'sMultiB')).body.enabled
-    const afterDisk = fs.readdirSync(dd).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(dd, f), 'utf8')).id)
-    disposers3.forEach((d) => d())
+    const afterDisk = fs.readdirSync(dd).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(dd, f), 'utf8')))
+    const restamp = studio.restampBlank
     disposers2.forEach((d) => d())
+    const keptRestamp = studio.restampBlank === restamp
+    disposers3.forEach((d) => d())
+    check('会话级开关：卸载旧实例保留当前默认开关回调，卸载当前实例时清除',
+      typeof restamp === 'function' && keptRestamp && studio.restampBlank === null)
     check('会话级开关：模拟重启冷重载后持久化生效，双实例并发关闭互不覆盖且跨实例实时读到最新状态',
       reloaded.body.enabled === false && reloadSkill.length === 0 && mA.code === 200 && mB.code === 200 &&
       crossOffSeenBy2 === false && bothSaved.includes('sMultiA') && bothSaved.includes('sMultiB') &&
-      multiOn.code === 200 && crossOnSeenBy3 === true && afterDisk.includes('sMultiA') && !afterDisk.includes('sMultiB'),
+      multiOn.code === 200 && crossOnSeenBy3 === true && afterDisk.some(m => m.id === 'sMultiA' && m.enabled === false) &&
+      afterDisk.some(m => m.id === 'sMultiB' && m.enabled === true && !m.auto),
       JSON.stringify({ reloaded: reloaded.body.enabled, reloadSkill, crossOffSeenBy2, bothSaved, multiOn, crossOnSeenBy3, afterDisk }))
   }
 }
@@ -530,7 +538,7 @@ const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
 const patch = fs.readFileSync(path.join(root, 'cordis.patch.yml'), 'utf8').replace(/\r\n/g, '\n') // Windows 上签出可能是 CRLF
 const rowNames = [...patch.matchAll(/^\s+name: '?(dsh-design-studio[^'\s]*)'?$/gm)].map((m) => m[1])
 check('patch 里的几行都能从包里找到', rowNames.length >= 6 && rowNames.every((n) => n === 'dsh-design-studio' || pkg.exports['./' + n.split('/')[1]]), rowNames.join(','))
-for (const sub of ['auto', 'offline', 'annotations', 'tool', 'skill', 'preset']) {
+for (const sub of ['auto', 'default-on', 'offline', 'annotations', 'tool', 'skill', 'preset']) {
   const ok = ['zh', 'en'].every((l) => {
     const f = pkg.exports[`./${sub}/locale/*.json`]
     const meta = f && JSON.parse(fs.readFileSync(path.join(root, f.replace('*', l)), 'utf8')).meta

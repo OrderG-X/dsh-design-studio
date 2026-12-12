@@ -650,14 +650,29 @@ check('首页顶栏「＋」去掉重复的新建，分「打开」「其他」�
       return { v, after: f(), got: got[0], msg: sent[0] || '', card: text(brow), small: text(findEl(brow, el => el.type === 'small')), sum: text(findEl(v, el => cls(el, 'sum'))), cleared }
     }
     const oneChip = (msg, t = tz) => !!T.chipOf(msg, t) && T.chipRanges(msg + '\n\n补充说明').length === 1 && T.chipRanges(msg + '\n\n补充说明')[0].end === msg.length
+    const toggles = []
     globalThis.fetch = async (u, o) => {
       const b = JSON.parse(o.body)
+      if (u.endsWith('/toggle')) {
+        toggles.push(b)
+        return Response.json({ enabled: b.enabled, enabledBy: 'manual' })
+      }
       staged.push(b.id)
       return b.id === 'bad' ? new Response(JSON.stringify({ error: '下载失败' }), { status: 500 }) : new Response(JSON.stringify({ id: b.id, rev: '1', shots: [], dir: '/stage/' + b.id }))
     }
     try {
       T.sysCache.v = { dir: '/S', systems: [def, alt] }
+      const toggle = T.toggleStore('sEmpty')
+      toggle.sync(false, 'default')
+      open('sEmpty', true)
+      cmds.find(c => c.name === 'design-library').ui.run({ sessionId: 'sEmpty' })
+      const cancel = liveOf(NewDesignForm, { ...openedForm.props, draft: { current: {} } })()
+      findEl(findEl(cancel, el => cls(el, 'np-ft')), el => cls(el, 'ghost')).props.onClick()
+      check('普通新会话：打开侧栏、浏览设计库、进入新建设计再取消，保持默认关闭', !toggles.length && !toggle.enabled && toggle.enabledBy === 'default')
       const d = await run({ kind: 'web' }, { refs: [shot] })
+      check('普通新会话：点「加入对话」开启一次，插入设计标签，留给用户发送',
+        toggles.length === 1 && toggles[0].session === 'sEmpty' && toggles[0].enabled === true &&
+        toggle.enabled && toggle.enabledBy === 'manual' && sent.length === 1 && oneChip(sent[0]))
       check('有默认设计规范：风格自动选上它（卡片两行「设计规范 / Brand」+ 小标签「默认」）；加入对话写成「设计规范」那一行，参考图只学版式',
         d.card === '设计规范Brand默认' && d.small === '设计规范' && d.got.base.mode === 'system' && d.got.base.dir === '/S/brand' && d.got.noDefault === false &&
         d.msg.split('\n')[0] === '〔新设计〕网页，1280×800，设计规范「Brand」' && d.msg.includes(tz('newSysLine', { name: 'Brand', dir: '/S/brand' })) &&
@@ -4306,7 +4321,18 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     check('输入框开关：关闭后切视图（携带旧 enabled: true）和迟到 /view 回包均不覆盖开关，再点真实发出 enabled: true',
       togOffAfterView.props.className === 'ddp-ctog off' && togOffAfterView.props['aria-pressed'] === false &&
       togOffAfterView.props.disabled === false && sentBodies.at(-1)?.session === sidView && sentBodies.at(-1)?.enabled === true &&
-      gView.enabled === true && gView.pending === null)
+      gView.enabled === true && gView.pending === null && gView.lastConfirmedBy === 'manual')
+    const sidSource = 'sTogSource_' + Date.now()
+    const gSource = T.toggleStore(sidSource)
+    nextToggleReply = async () => Response.json({ enabled: false, enabledBy: 'default' })
+    await gSource.set(false)
+    const confirmedSource = gSource.snap().enabledBy
+    nextToggleReply = async () => Response.json({ error: 'persist failed' }, { status: 500 })
+    const failed = await gSource.set(true).then(() => false, () => true)
+    const rolledBack = runHooks(() => T.ComposerToggle({ sid: sidSource, t: enT })).out
+    check('输入框开关：按服务端确认的来源显示，下一次失败后仍恢复默认关闭提示',
+      failed && confirmedSource === 'default' && gSource.lastConfirmedBy === 'default' &&
+      !gSource.enabled && gSource.enabledBy === 'default' && rolledBack.props.title.includes('or change the default in Plugins'))
     // 3. 串行相反请求 + 分栏插入等待确认：关闭 POST 在途时点「加入对话」，绝不并发第二条，先等 false 完成再发 true，确认后才插入宿主输入框
     const sidSer = 'sTogSer_' + Date.now()
     T.toggleStore(sidSer).sync(true)
