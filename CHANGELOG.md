@@ -1,12 +1,47 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.5`（2026-12-11）的全部 **68** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.6`（2026-12-12）的全部 **69** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**68** releases from `v0.3.0` to `v2.8.5`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**69** releases from `v0.3.0` to `v2.8.6`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（18 版）：跳至 [v2.8.5](#v285)
+- **v2.x 系列**（19 版）：跳至 [v2.8.6](#v286)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
+
+---
+
+<a id="v286"></a>
+## [v2.8.6](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.8.6) (2026-12-12)
+
+**全仓深度体检 10 项核心修复：防丢历史版本、精确改字、ZIP 导出完整校验、远程预览与 CSS 分层加固 / 10-Point Stability & Quality Hardening: History Preservation, Exact Inline Editing, ZIP Integrity, Remote Preview & CSS Cascade Layers**
+
+- **数据与交付完整性加固**：
+  - **历史版本防静默清空（P0）**：保存快照与迁移仅在索引文件确实不存在（`ENOENT`）时视为空历史，遇到磁盘或解析异常立即中止保存与对象清理，绝不覆写或清空旧版本；只读列表与回看入口安全降级为空，不触发路由 500。
+  - **双击改字精确定位正文**：改用真正的 HTML 词法分词定位可见文本节点，跳过带引号属性值（含 `>`）、注释、`<svg>` CDATA、嵌套 `<template>` 及脚本/样式块，同时保留 `<xmp>`/`<plaintext>` 与含字面 `<` 正文的改字及撤销。
+  - **历史版本 ZIP 导出不漏屏**：统一兼容 `.htm`/`.html` 及大小写同名文件顺延去重，同步改写 `href`/`xlink:href`/`data-href`/`data-to`/`src` 相对跳转与画幅配置，导出结束严格校验屏数，缺屏直接报错。
+- **远程、素材库与浏览器稳态**：
+  - **远程素材库不再盖白屏**：手机或远程查看素材库模板时直接保留高清截图、不空起本机预览端口；本机实时预览等待真实 `hello → init → ready` 握手成功后再切入；悬停预览仅合并在途请求，连续浏览 9 套以上模板不再命中已回收旧端口。
+  - **远程跨屏锚点真正滚动**：远程单屏跳页与带 `#` 锚点状态切换时通过初始化消息传锚点，页面首帧布局完成后自动滚到目标元素（同页刷新保持原滚动位置不抢滚）。
+  - **CDP 异常断开秒释名额**：浏览器页面意外断开时同步唤醒事件等待并释放并发名额，不再卡满 15 秒或误跑后续回调。
+  - **CSS `@import` 分层与条件规范展开**：远程打包与独立 HTML 导出完整支持 `layer()` / `supports()` / 媒体条件组合展开，自动将子表及规则后未内联的外网 `@import` 提升到外层规则与 `@layer` 块之前并继承外层条件。
+- **交互与风格推荐打磨**：
+  - **新建设计弹层草稿隔离**：收藏与模板弹层内粘贴或拖入的参考图先入草稿，按 Esc 或取消彻底丢弃，点确定统一校验 6 张上限。
+  - **风格推荐稳定无漂移**：`pick_style` 去掉原话哈希随机轮转，标点与空格变化不再乱换推荐方向，正确识别空格隔开的中文否定分句并过滤用户明确否定的方向。
+  - **精简「我的 → 作品」**：移除底部冗余的「已移出的作品」折叠区（移出瞬间撤销条与防回流隐藏继续保留）。
+
+- **Data & Export Integrity Hardening**:
+  - **Prevent Silent History Wipe (P0)**: Snapshot writes and migrations treat only `ENOENT` as an empty index and abort on any I/O or parse failure so existing versions and object snapshots are never overwritten or pruned; read-only list/lookup routes degrade safely to empty instead of throwing synchronously.
+  - **Exact Text-Node Inline Editing**: Switched backend `replaceText` to a real HTML tokenizer that skips quoted attributes containing `>`, comments, `<svg>` CDATA, nested `<template>`, and rawtext blocks while keeping `<xmp>`/`<plaintext>` and literal `<` undo working.
+  - **Lossless Historical ZIP Export**: Supports `.htm`/`.html` and case-variant same-stem deduplication (`-2`, `-3`), rewrites `href`/`xlink:href`/`data-href`/`data-to`/`src` and viewport metadata, and fails explicitly if any requested screen is missing.
+- **Remote Preview, Gallery & Browser Resilience**:
+  - **No Blank Remote Gallery Previews**: Remote sessions skip spinning up unreachable local `mlive` ports and keep crisp screenshots; local live previews wait for a real `hello → init → ready` handshake before revealing; hover requests deduplicate in-flight only so browsing 9+ templates never hits evicted ports.
+  - **Real Remote Anchor Scrolling**: Passes `#hash` through frame `init` so remote cross-screen links scroll cleanly to the target element after layout while preserving scroll position on in-place reloads.
+  - **Instant CDP Detach Recovery**: `Target.detachedFromTarget` now aborts waiting events immediately, skipping stale page callbacks and releasing concurrency slots without waiting 15s.
+  - **Spec-Compliant CSS `@import` Expansion**: Expands `layer()` / `supports()` / media combinations cleanly in remote bundles and standalone HTML exports, hoisting uninlined external `@import` rules ahead of rules and `@layer` blocks with merged outer conditions.
+- **Workflow & Style Recommendation Polish**:
+  - **Draft-Isolated NewDesign Modals**: Images pasted or dropped inside Saved/Template modals stay in draft, discard cleanly on cancel/Esc, and enforce the 6-item cap on commit.
+  - **Deterministic Style Picks**: Removed raw-prompt hash rotation in `pickStyles`, fixed space-separated Chinese negation clauses, and filtered explicitly negated styles from alternative directions.
+  - **Cleaner Works Tab**: Removed the redundant "Removed designs" disclosure at the bottom of My Designs (undo toast on removal and sync-hide remain intact).
 
 ---
 

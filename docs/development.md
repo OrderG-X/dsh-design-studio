@@ -4,7 +4,7 @@
 
 For development, enter the absolute path of a local checkout under **Add plugin**; it installs as a `link:`. Client changes still need a restart. `lib/picker.js` is served fresh on every request, so it doesn't.
 
-After a change run `npm test` (49 test files, see Tests below). CI (`.github/workflows/ci.yml`) runs `npm test` on macOS for pushes and PRs (a first failure is retried once automatically) and again on Windows, then packs the plugin and installs it in a fresh DSH (the stable and the preview build) to see that it boots without errors; a scheduled run does the same every day. Changes limited to the docs, the READMEs and llms.txt don't trigger it. The real-machine tests in `e2e/` are neither part of `npm test` nor of CI; run them by hand.
+After a change run `npm test` (50 test files, see Tests below). CI (`.github/workflows/ci.yml`) runs `npm test` on macOS for pushes and PRs (a first failure is retried once automatically) and again on Windows, then packs the plugin and installs it in a fresh DSH (the stable and the preview build) to see that it boots without errors; a scheduled run does the same every day. Changes limited to the docs, the READMEs and llms.txt don't trigger it. The real-machine tests in `e2e/` are neither part of `npm test` nor of CI; run them by hand.
 
 ## Architecture
 
@@ -115,7 +115,7 @@ The plugin has no third-party dependencies, and every file under `lib/` opens wi
 
 ## Tests
 
-49 `test-*.mjs` files under `test/` (including `test-lint-design.mjs`, `test-docs-sync.mjs`, and `test-template-trial.mjs`), all on Node's built-in `node:test`, no DSH needed:
+50 `test-*.mjs` files under `test/` (including `test-lint-design.mjs`, `test-docs-sync.mjs`, and `test-template-trial.mjs`), all on Node's built-in `node:test`, no DSH needed:
 
 ```sh
 npm test                    # run them all (node --test --test-concurrency=1 test/*.mjs, one after another)

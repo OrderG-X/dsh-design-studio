@@ -57,6 +57,29 @@ check('展开过 @import 的 <style> 标 data-imports（试穿不按入口文件
   check('没有 @import 的样式表不标 data-imports', /<style data-href="plain.css">/.test(o) && !o.includes('data-imports'))
 }
 check('带媒体条件的 @import 包进 @media', /@media print\{body\{color:#000\}\}/.test(out))
+{
+  const sheets = {
+    'css/main.css': `/* @import "missing.css"; */
+      @import "base (1).css" layer(theme);
+      @import url('sub/list.css') layer(cards.rows) supports(display: grid) screen and (min-width: 320px), print;
+      @import url(print.css) layer;
+      @import "print.css" supports(selector(:has([data-x=");"])));
+      @import "print.css" layer("print.theme") supports(not (display: subgrid));
+      .note{content:'@import "missing.css";'}`,
+    'css/base (1).css': 'body{margin:0}',
+    'css/sub/list.css': '@import "../print.css" supports((display: flex) and (color: rgb(0 0 0)));.row{background:url(../../img/bg.png)}',
+    'css/print.css': 'p{color:red}',
+  }
+  const calls = []
+  const packed = bundle('<link rel="stylesheet" href="css/main.css">', { key: 'index.html', read: key => {
+    calls.push(key)
+    return sheets[key] ? Buffer.from(sheets[key]) : read(key)
+  } })
+  check('@import：有名和匿名层都保留，层名不会落进媒体条件', packed.includes('@layer theme{body{margin:0}}') && packed.includes('@layer{p{color:red}}') && !/@media (layer|supports)/i.test(packed), packed)
+  check('@import：层、特性、媒体和子表依次展开，图片相对各自的表解析', packed.includes('@layer cards.rows{@supports (display: grid){@media screen and (min-width: 320px), print{@supports (display: flex) and (color: rgb(0 0 0)){p{color:red}}.row{background:url("data:image/png;base64,' + b64 + '")}}}}'), packed)
+  check('@import：带引号、分号、括号的参数不截断', packed.includes('@supports selector(:has([data-x=");"])){p{color:red}}') && packed.includes('@layer print.theme{@supports not (display: subgrid){p{color:red}}}'), packed)
+  check('@import：注释和字符串不读取文件', !calls.includes('css/missing.css'))
+}
 check('样式表里的 url() 换成 data:', out.includes(`.hero{background:url("data:image/png;base64,${b64}")}`))
 check('外网 url() 原样留着', out.includes('url("https://cdn.example/x.png")'))
 check('图标 <link href> 换成 data:', out.includes(`<link rel="icon" href="data:image/png;base64,${b64}">`))
@@ -142,6 +165,36 @@ check('读过的文件都记着（含没找到的）', ['css/app.css', 'tokens.c
 {
   const o = bundle('<link rel="stylesheet" href="loop.css">', { key: 'a.html', read: () => Buffer.from('@import "loop.css";p{}') })
   check('@import 循环：到上限就停', o.includes('p{}') && o.length < 2000)
+}
+
+// @import 嵌套外网样式表提升与文件尾无分号兼容
+{
+  const mf = {
+    'main.css': '@layer reset, theme;\n@import "theme.css" layer(theme);\n@import "local.css";\n@import url("https://fonts.example/b.css");\nbody{margin:0}',
+    'theme.css': '@import url("https://fonts.example/a.css");\nbody{color:black}',
+    'local.css': '.x{color:red}',
+    'nosemi.css': '@import "local.css"',
+  }
+  const mread = r => (mf[r] == null ? null : Buffer.from(mf[r]))
+  const out = bundle('<link rel="stylesheet" href="main.css">', { key: 'a.html', read: mread })
+  const idxPre = out.indexOf('@layer reset, theme;')
+  const idxFontA = out.indexOf('@import url("https://fonts.example/a.css") layer(theme);')
+  const idxFontB = out.indexOf('@import url("https://fonts.example/b.css");')
+  const idxLayerBlock = out.indexOf('@layer theme{')
+  check('@import：层内子表的外网 @import 提到外层规则与 @layer 块之前并继承 layer(theme)，保留开头 @layer 声明顺序',
+    idxPre >= 0 && idxFontA > idxPre && idxFontB > idxFontA && idxLayerBlock > idxFontB && !/@layer theme\{[^}]*@import/.test(out), out)
+  const noSemi = bundle('<link rel="stylesheet" href="nosemi.css">', { key: 'a.html', read: mread })
+  check('@import：文件末尾省略分号的本地导入也能展开', noSemi.includes('.x{color:red}') && !noSemi.includes('@import'), noSemi)
+  const badNoSemi = bundle('<style>@import url("local.css") screen .y{color:blue}</style>', { key: 'a.html', read: mread })
+  check('@import：缺分号后紧跟样式规则时不吞掉后续规则', badNoSemi.includes('screen .y{color:blue}') && !badNoSemi.includes('@media screen .y'), badNoSemi)
+  const medOrder = bundle('<link rel="stylesheet" href="med.css">', {
+    key: 'a.html',
+    read: r => ({
+      'med.css': Buffer.from('@import "submed.css" (min-width: 1px);'),
+      'submed.css': Buffer.from('@import url("https://fonts.example/c.css") screen;\n.z{color:green}'),
+    })[r] || null,
+  })
+  check('@import：合并外层条件与内层媒体类型时，媒体类型排在前面', medOrder.includes('@import url("https://fonts.example/c.css") screen and (min-width: 1px);'), medOrder)
 }
 
 // picker 配置

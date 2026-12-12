@@ -931,6 +931,25 @@ let rt = replaceText('<p>立即  登录</p><p>立即 登录</p>', '立即 登录
 check('改字：第二处（空白不同也认）', rt.ok && rt.html === '<p>立即  登录</p><p>马上登录</p>', JSON.stringify(rt))
 rt = replaceText('<style>.a:after{content:"Hi"}</style><script>var s="Hi"</script><!-- Hi --><b title="Hi">Hi</b>', 'Hi', 'Yo', 0)
 check('改字：样式 / 脚本 / 注释 / 属性里的不算', rt.ok && rt.html.endsWith('<b title="Hi">Yo</b>'), JSON.stringify(rt))
+{
+  const prefix = `<div title="订单 > 付款" data-alt='订单 > 支付'>订单</div><!-- 付款 -->
+    <script>const s = "付款"</script><STYLE>/* 付款 */</STYLE><textarea>付款</textarea>
+    <noscript>付款</noscript><title>付款</title><template><template>付款</template>付款</template>`
+  const page = prefix + '<button>付款</button>'
+  const edit = replaceText(page, '付款', '支付')
+  check('改字：引号里的 > 不结束标签，只改按钮，跳过嵌套模板和原始文本', edit.html === prefix + '<button>支付</button>' && edit.nth === 0)
+  check('改字：撤销也不碰单引号属性，隐藏内容不计入序号', edit.ok && replaceText(edit.html, '支付', '付款', edit.nth, edit.orig).html === page && replaceText(page, '付款', '确认', 1).reason === 'not-found')
+  const ltEdit = replaceText('<p>1 < 2</p>', '1 < 2', '对')
+  check('改字：小于号是正文时仍能匹配整个文字节点，且撤销原样写回', ltEdit.html === '<p>对</p>' && replaceText(ltEdit.html, '对', '1 < 2', ltEdit.nth, ltEdit.orig).html === '<p>1 < 2</p>')
+  check('改字：SVG CDATA 与 SVG 内嵌 style 的 CDATA 不被误改',
+    replaceText('<svg><![CDATA[付款 > 支付]]></svg><p>保留</p>', '支付', '改').reason === 'not-found' &&
+    replaceText('<svg><style><![CDATA[ .a{content:"</style><b>泄漏</b>"} ]]></style></svg><p>正文</p>', '泄漏', '改').reason === 'not-found' &&
+    replaceText('<svg><title>图标提示</title></svg><p>图标提示</p>', '图标提示', '已改').html === '<svg><title>图标提示</title></svg><p>已改</p>')
+  check('改字：xmp 与 plaintext 可见正文照常可改；<template/> 仍跳过模板内容',
+    replaceText('<xmp>hello</xmp>', 'hello', 'hi').html === '<xmp>hi</xmp>' &&
+    replaceText('<plaintext>hello', 'hello', 'hi').html === '<plaintext>hi' &&
+    replaceText('<template/>你好</template><p>你好世界</p>', '你好', '您好').html === '<template/>你好</template><p>您好世界</p>')
+}
 rt = replaceText('<p>A &amp; B&nbsp;C</p>', 'A & B C', 'X<Y & Z', 0)
 check('改字：源码里是实体也认，新字转义', rt.ok && rt.html === '<p>X&lt;Y &amp; Z</p>', JSON.stringify(rt))
 rt = replaceText('<p>研究与\n  开发</p>', '研究与', 'Research &', 0)

@@ -1,6 +1,6 @@
 # Design Studio: all features
 
-The repo front page shows only the highlights. This page lists every feature, the tool parameters and the security design, checked against the v2.8.5 code. For install and quick start, see the [front page](../README.en.md).
+The repo front page shows only the highlights. This page lists every feature, the tool parameters and the security design, checked against the v2.8.6 code. For install and quick start, see the [front page](../README.en.md).
 
 ## Finding things (2.0)
 

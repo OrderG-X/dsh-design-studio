@@ -119,16 +119,19 @@ tree = render(base)
 const fr = iframe(tree)
 check('版本对得上：显示实时页，沙盒 allow-scripts allow-same-origin', !!fr && fr.props.src === 'http://127.0.0.1:9/home.html' && fr.props.sandbox === 'allow-scripts allow-same-origin', JSON.stringify(fr && fr.props))
 check('实时页还没载好：同一屏的截图垫在下面（不白闪）', all(stageOf(tree), (n) => n.type === 'img' && /mshot/.test(n.props.src)).length === 1)
-// 载好：发 demo 打开试用模式（页面里的链接、返回报给我们换屏）
+// 载好：先走真实 hello → init → ready 握手，再发 demo 打开试用模式（页面里的链接、返回报给我们换屏）
+const send = (data, source = fakeWin, origin = 'http://127.0.0.1:9') => { for (const fn of winListeners.get('message') || []) fn({ data, source, origin }) }
 const posted = []
 const fakeWin = { postMessage: (m, o) => posted.push([m, o]) }
 fr.props.ref({ contentWindow: fakeWin })
-fr.props.onLoad({ currentTarget: { contentWindow: fakeWin } })
+send({ dshDesign: 1, type: 'hello' })
+send({ dshDesign: 1, type: 'ready' })
 tree = render(base)
-check('实时页载好：给它发 demo（只发给预览端口自己的源）；App 带 touch:true（鼠标按住拖 = 手指划）', posted.some(([m, o]) => m.dshDesign === 1 && m.type === 'demo' && m.on === true && m.touch === true && o === 'http://127.0.0.1:9'), JSON.stringify(posted))
+check('实时页载好：先回 init 再发 demo（只发给预览端口自己的源）；App 带 touch:true（鼠标按住拖 = 手指划）',
+  posted.some(([m, o]) => m.dshDesign === 1 && m.type === 'init' && m.relay === true && o === 'http://127.0.0.1:9') &&
+  posted.some(([m, o]) => m.dshDesign === 1 && m.type === 'demo' && m.on === true && m.touch === true && o === 'http://127.0.0.1:9'), JSON.stringify(posted))
 
 // 3) 页面里点了「详情」链接：推进到第 2 屏，圆点跟着走；data-back：按走过的路退回来
-const send = (data, source = fakeWin, origin = 'http://127.0.0.1:9') => { for (const fn of winListeners.get('message') || []) fn({ data, source, origin }) }
 send({ dshDesign: 1, type: 'nav', path: '/detail.html' }, { postMessage() {} })
 tree = render(base)
 check('别的帧（不是正在看的那帧）报的 nav 不认', iframe(tree).props.src.endsWith('/home.html'))
@@ -143,6 +146,9 @@ check('点了页面里的链接：推进到「详情」（iOS 推进过场），
 const fr2 = find(curLayer(tree), (n) => n.type === 'iframe')
 const win2 = { postMessage() {} }
 fr2.props.ref({ contentWindow: win2 })
+send({ dshDesign: 1, type: 'hello' }, win2)
+send({ dshDesign: 1, type: 'ready' }, win2)
+tree = render(base)
 send({ dshDesign: 1, type: 'nav', path: '', back: true }, win2)
 tree = render(base)
 check('data-back：按走过的路退回首页（返回过场），圆点回到首页', curLayer(tree)?.props.className.includes(' pop') && dotsOn().join() === '首页', JSON.stringify({ cls: curLayer(tree)?.props.className, dots: dotsOn() }))
@@ -243,7 +249,11 @@ for (const [kind, want] of [['app', true], ['miniprogram', true], ['tablet', tru
   const f = iframe(tree)
   const got = []
   const win = { postMessage: (m, o) => got.push([m, o]) }
-  if (f) { f.props.ref({ contentWindow: win }); f.props.onLoad({ currentTarget: { contentWindow: win } }) }
+  if (f) {
+    f.props.ref({ contentWindow: win })
+    send({ dshDesign: 1, type: 'hello' }, win)
+    send({ dshDesign: 1, type: 'ready' }, win)
+  }
   const demo = got.find(([m]) => m.type === 'demo')
   check(`${kind}：实时页的 demo 消息 touch === ${want}`, !!demo && demo[0].on === true && demo[0].touch === want && demo[1] === 'http://127.0.0.1:9', JSON.stringify(got))
 }

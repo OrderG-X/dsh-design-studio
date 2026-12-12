@@ -307,14 +307,17 @@ function fakeLaunch(log, evalOf) {
   return (bin, args) => {
     const proc = new EventEmitter()
     const out = new PassThrough()
-    let buf = ''
+    let buf = '', target = 0
     const reply = (msg) => {
       const r = (x) => out.write(`${JSON.stringify({ id: msg.id, ...(msg.sessionId ? { sessionId: msg.sessionId } : {}), result: x })}\0`)
       switch (msg.method) {
         case 'Browser.getVersion': return log.replyVersion ? log.replyVersion(r) : r({})
-        case 'Target.createTarget': return r({ targetId: 'T1' })
-        case 'Target.attachToTarget': return r({ sessionId: 'S1' })
-        case 'Page.navigate': r({ frameId: 'F' }); return setTimeout(() => out.write(`${JSON.stringify({ method: 'Page.loadEventFired', sessionId: 'S1', params: {} })}\0`), 5)
+        case 'Target.createTarget': return r({ targetId: 'T' + ++target })
+        case 'Target.attachToTarget': return r({ sessionId: 'S' + msg.params.targetId.slice(1) })
+        case 'Page.navigate':
+          if (log.navigate) return log.navigate(msg, r, proc)
+          r({ frameId: 'F' })
+          return setTimeout(() => out.write(`${JSON.stringify({ method: 'Page.loadEventFired', sessionId: msg.sessionId, params: {} })}\0`), 5)
         case 'Runtime.evaluate': return r({ result: { value: evalOf(msg.params.expression) } })
         case 'Page.captureScreenshot': return r({ data: Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString('base64') })
         case 'Browser.close': if (!log.stuck) setTimeout(() => proc.emit('exit', 0), 1); return r({})
@@ -341,6 +344,64 @@ function fakeLaunch(log, evalOf) {
     return proc
   }
 }
+
+// 模拟 CDP 管道，在下一轮事件循环直接验收，不靠缩短 15 秒超时让测试通过。
+{
+  const tick = () => new Promise(resolve => setImmediate(resolve))
+  const send = (proc, ...events) => proc.stdio[4].write(events.map(e => JSON.stringify(e) + '\0').join(''))
+  const load = sessionId => ({ method: 'Page.loadEventFired', sessionId })
+  const detach = sessionId => ({ method: 'Target.detachedFromTarget', params: { sessionId } })
+  const fake = navigate => createBrowser({ bin: '/fake/chrome', platform: 'fake', launch: fakeLaunch(Object.assign([], { navigate }), () => null) })
+  const settings = { url: 'about:blank', w: 320, h: 240, offline: true }
+  const navigated = [], callbacks = [], errors = []
+  let proc
+  const b = fake(({ sessionId }, reply, child) => {
+    proc = child
+    navigated.push(sessionId)
+    reply({})
+    if (sessionId === 'S4') send(proc, load('S4'))
+  })
+  const jobs = [1, 2, 3, 4].map(i => b.withPage(settings, () => callbacks.push(i)).catch(e => errors.push([i, e.message])))
+  try {
+    await tick()
+    check('CDP：前三页同时等载入，第四页排队', navigated.join() === 'S1,S2,S3')
+    send(proc, detach('S2'))
+    await tick()
+    check('CDP：第二页断开立即报错并放出名额，只有第四页执行回调', isDeepStrictEqual(errors, [[2, 'target detached']]) && callbacks.join() === '4')
+    send(proc, load('S1'), load('S3'))
+    await tick()
+    check('CDP：断开不会误伤其他会话的载入等待', callbacks.sort().join() === '1,3,4')
+  } finally { b.destroy(); await Promise.all(jobs) }
+
+  const active = fake(({ sessionId }, reply, child) => { proc = child; reply({}); send(child, load(sessionId)) })
+  let stopped, page
+  try {
+    active.withPage(settings, p => {
+      page = p
+      send(proc, detach('S1'))
+      return new Promise(() => {})
+    }).catch(e => { stopped = e })
+    await tick()
+    const late = await page.eval('1').catch(e => e)
+    check('CDP：回调执行中断开也立即释放，旧页面不能继续发指令', stopped?.message === 'target detached' && late?.message === 'target detached')
+  } finally { active.destroy() }
+
+  for (const [name, interrupt, message] of [
+    ['导航指令还未返回时断开', (p, r, s) => send(p, detach(s)), 'target detached'],
+    ['载入和断开同时到达', (p, r, s) => { r({}); send(p, load(s), detach(s)) }, 'target detached'],
+    ['浏览器退出', (p, r) => { r({}); p.emit('exit', 1) }, 'browser exited'],
+    ['管道出错', (p, r) => { r({}); p.stdio[4].emit('error', Error('broken pipe')) }, 'broken pipe'],
+  ]) {
+    const browser = fake(({ sessionId }, reply, child) => interrupt(child, reply, sessionId))
+    let ran = false, error
+    const job = browser.withPage(settings, () => { ran = true }).catch(e => { error = e })
+    try {
+      await tick()
+      check('CDP：' + name + '立即报错、不执行回调', !ran && error?.message === message, error?.message)
+    } finally { browser.destroy(); await job }
+  }
+}
+
 const pageEval = (opts = {}) => (expr) => {
   if (expr.includes('window.__dshDesign ||')) return true
   if (expr.includes('.settle()')) return true

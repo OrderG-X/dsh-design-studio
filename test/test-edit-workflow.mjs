@@ -413,6 +413,89 @@ test('relocated directory keeps verified history, security records, working sess
   assert.equal(fs.readFileSync(path.join(moved, 'a.html'), 'utf8'), original)
 })
 
+test('a historical zip keeps all .htm screens, links and viewport settings through import', async t => {
+  const { tmp, root, write } = fixture(t)
+  const pages = ['index.html', 'detail.htm', 'next.HTM', 'more.HTML']
+  write('index.html', page('app', 'Home').replace('Example', '<a href="./detail.htm?item=1#price">detail.htm</a>'))
+  write('detail.htm', page('app', 'Detail').replace('Example', '<span id="price" data-href="next.HTM">Archived</span>'))
+  write('next.HTM', page('app', 'Next').replace('Example', '<a href="more.HTML">more</a>'))
+  write('more.HTML', page('app', 'Last'))
+  const history = createHistory({ base: path.join(tmp, 'versions') })
+  const tracker = createTracker({ open, history, transactionBase: path.join(tmp, 'transactions') })
+  await tracker.setTarget('s', parseTarget(root), { source: 'user' })
+  const snap = tracker.snapshot('s')
+  const settings = { screens: { 'detail.htm': { original: { kind: 'app', size: '390x844' } } } }
+  const version = history.take(snap.target, '', true, '', { scope: 'directory', pages, owned: pages, settings })
+  write('detail.htm', '<p>Live</p>')
+  const downloads = path.join(tmp, 'downloads')
+  const routes = createLibraryRoutes({ tracker, history, library: createLibrary({ dir: path.join(tmp, 'library') }),
+    admit: () => true, readBody: req => req.body, json: (res, code, value) => Object.assign(res, { code, value }),
+    downloads, exported: new Set() })
+  const request = { method: 'POST', body: { session: 's', targetKey: snap.targetKey, n: version.n, at: version.at } }
+  const res = {}
+  await routes.pack(request, res)
+  assert.equal(res.value.ok, true, JSON.stringify(res.value))
+  assert.equal(res.value.screens, 4)
+  const pack = preparePack(readZip(fs.readFileSync(res.value.path)).files)
+  assert.deepEqual(pack.screens, ['index.html', 'detail.html', 'next.html', 'more.html'])
+  const body = key => pack.files.find(f => f.path === key).data.toString()
+  assert.match(body('index.html'), /href="\.\/detail\.html\?item=1#price">detail\.htm</)
+  assert.match(body('detail.html'), /data-href="next\.html">Archived/)
+  assert.match(body('next.html'), /href="more\.html"/)
+  assert.deepEqual(pack.manifest.pageSettings.screens['detail.html'], settings.screens['detail.htm'])
+  assert.equal(fs.readFileSync(path.join(root, 'detail.htm'), 'utf8'), '<p>Live</p>')
+
+  // 旧索引可能声明了一屏，却没有对应的文件键。当前目录里有同名页面也不能代替。
+  const index = path.join(history.dirOf(snap.target), 'index.json')
+  const rows = JSON.parse(fs.readFileSync(index))
+  delete rows.at(-1).files['detail.htm']
+  fs.writeFileSync(index, JSON.stringify(rows))
+  const bad = {}
+  await routes.pack(request, bad)
+  assert.equal(bad.value.ok, false)
+  assert.ok(bad.value.errors.some(e => e.code === 'screenMissing' && e.x === 'detail.htm'))
+  assert.equal(fs.readdirSync(downloads).length, 1)
+})
+
+test('ZIP keeps same-stem .html and .htm/.HTML distinct, rewrites data-to/iframe src, and refuses missing screens', t => {
+  const { root, write } = fixture(t)
+  write('detail.html', page('web', 'First').replace('Example', '<a href="detail.htm">Next</a><button data-to="detail.htm">Go</button>'))
+  write('detail.htm', page('web', 'Next'))
+  const screens = ['detail.html', 'detail.htm']
+  const pack = packDesign(root, { screens })
+  assert.ok(pack.ok, JSON.stringify(pack.errors))
+  const imported = preparePack(readZip(zipOf(pack)).files)
+  assert.deepEqual(imported.screens, ['detail.html', 'detail-2.html'])
+  const firstHtml = imported.files.find(f => f.path === 'detail.html').data.toString()
+  assert.match(firstHtml, /href="detail-2.html"/)
+  assert.match(firstHtml, /data-to="detail-2.html"/)
+  // 同名大小写 .html 与 .HTML（如归档/Linux 来源）打包时顺延去重，不触发 dup
+  const upperArchived = new Map([
+    ['foo.html', Buffer.from(page('web', 'Lower').replace('Example', '<a href="foo.HTML">Upper</a>'))],
+    ['foo.HTML', Buffer.from(page('web', 'Upper'))],
+  ])
+  const upperPack = packDesign(root, { screens: ['foo.html', 'foo.HTML'], archived: upperArchived })
+  assert.ok(upperPack.ok, JSON.stringify(upperPack.errors))
+  const upperImported = preparePack(readZip(zipOf(upperPack)).files)
+  assert.deepEqual(upperImported.screens, ['foo.html', 'foo-2.html'])
+  assert.match(upperImported.files.find(f => f.path === 'foo.html').data.toString(), /href="foo-2.html"/)
+  // iframe 虽然本身被安全策略拦截，改名步骤仍同步改写 src 属性不留旧 .htm
+  const withIframe = packDesign(root, {
+    screens: ['index.htm', 'sub.htm'],
+    archived: new Map([
+      ['index.htm', Buffer.from(page('web', 'I').replace('Example', '<iframe src="sub.htm"></iframe>'))],
+      ['sub.htm', Buffer.from(page('web', 'S'))],
+    ]),
+  })
+  assert.match(withIframe.files.find(f => f.path === 'index.html').data.toString(), /src="sub\.html"/)
+  const broken = packDesign(root, { screens, dependencies: {
+    'detail.html': path.join(root, 'detail.html'), 'detail.htm': path.join(root, 'unreadable'),
+  } })
+  assert.equal(broken.ok, false)
+  assert.ok(broken.errors.some(e => e.code === 'screenMissing' && e.x === 'detail.htm'))
+  assert.throws(() => zipOf(broken), /detail\.htm/)
+})
+
 test('the single-file preview serves relative assets while denying other pages and directories', async t => {
   const { tmp, root, write } = fixture(t)
   write('a.html', '<link rel="stylesheet" href="a.css"><p>open</p><a href="b.html">link</a>')
