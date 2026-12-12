@@ -456,6 +456,31 @@ test('external changes invalidate before the skill middleware runs, once per eff
   events['session/disposed'](session)
 })
 
+test('DSH 0.3 registry resolves the active agent scope dynamically', async () => {
+  const ordinary = blank('registry-normal')
+  const design = blank('registry-design', 'design')
+  create(ordinary)
+  create(design)
+  let registry
+  tools.apply({ tools: {
+    include: value => { registry = value },
+    register: () => { assert.fail('must not use the legacy register contract') },
+  } })
+  const agent = { session: ordinary }, other = { session: design }
+  assert.equal(registry.getAll().length, 13)
+  assert.equal(registry.getAll(other).length, 13)
+  assert.deepEqual(registry.getAll(agent), [])
+  assert.equal(registry.get('preview_page', agent), undefined)
+  await api('toggle', ordinary.id, { enabled: true })
+  assert.equal(registry.getAll(agent).length, 13)
+  const preview = registry.get('preview_page', agent)
+  assert.equal(preview?.name, 'preview_page')
+  await api('toggle', ordinary.id, { enabled: false })
+  assert.deepEqual(registry.getAll(agent), [])
+  assert.equal(registry.getAll(other).length, 13)
+  await assert.rejects(async () => preview.execute({}, { agent }), /会话已关闭/)
+})
+
 test('composer-only polling, preset and plugin refresh, manual versus default OFF, rollback and ensureStudioEnabled', async t => {
   let client
   const remote = {}, doc = { visibilityState: 'visible' }
