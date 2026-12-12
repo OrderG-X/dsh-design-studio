@@ -1,12 +1,25 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.7`（2026-12-12）的全部 **70** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.8`（2026-12-12）的全部 **71** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**70** releases from `v0.3.0` to `v2.8.7`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**71** releases from `v0.3.0` to `v2.8.8`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（20 版）：跳至 [v2.8.7](#v287)
+- **v2.x 系列**（21 版）：跳至 [v2.8.8](#v288)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
+
+---
+
+<a id="v288"></a>
+## [v2.8.8](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.8.8) (2026-12-12)
+
+**保护作品记录，兼容 DSH 0.3.0-rc.1 / Preserve Works Records and Support DSH 0.3.0-rc.1**
+
+- 作品索引读不出来时，不覆盖原文件。提示用户重试，索引恢复后可以继续打开原有会话和作品。
+- 市场模板、设计系统和 ZIP 导入先检查作品索引；登记失败撤销本次写入，遇到外部同时修改则保留冲突文件。
+- 适配 DSH 0.3.0-rc.1 的工具接口，普通新会话仍默认不开启设计台；手动开启和设计模式照常加载工具。保留原有 DSH 版本支持。
+
+Design Studio preserves unreadable Works indexes, retries recovery without losing the saved session, and rolls back imports that cannot be registered. DSH 0.3.0-rc.1 keeps Studio tools off in new normal chats until enabled, and on in Design mode.
 
 ---
 

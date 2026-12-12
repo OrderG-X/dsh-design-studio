@@ -12,7 +12,8 @@ import zlib from 'node:zlib'
 import { mock } from 'node:test'
 import { createMarket, verifyCatalog, vcmp, race, MarketError, STALE_MS, RETRY_MS } from '../lib/gallery/market.js'
 import { createMarketRoutes, installSystem, recordSystem } from '../lib/gallery/market-routes.js'
-import { packDesign } from '../lib/gallery/pack.js'
+import { createLibraryRoutes } from '../lib/gallery/routes.js'
+import { packDesign, zipOf } from '../lib/gallery/pack.js'
 import { checkPack } from '../lib/gallery/policy.js'
 import { createLibrary, PAST_MAX } from '../lib/works.js'
 import { createHistory } from '../lib/history.js'
@@ -468,6 +469,61 @@ check('用这个开始：没有的（或下架的）说「已下架」', r.code 
   check('跨类型同 id：装系统说「已下架」，不会拿到模板', r.code === 410 && r.body.error === 'gone', JSON.stringify([r.code, r.body]))
   cat = { v: '2026.1106.84', tgz: catalog({ serial: 2026110634 }) }
   await m.refresh()
+}
+// 作品库故障：三个入口都不能留下没有登记的设计，也不能把别人的旧目录删掉。
+{
+  const initial = fs.readFileSync(library.file)
+  const before = fs.readdirSync(work)
+  const calls = [
+    ['muse', { id: 'alice__matcha', session: 's1' }],
+    ['msystem', { id: 'bob__bamboo' }],
+    ['usezip', { session: 's1', data: zipOf(p).toString('base64') }],
+  ]
+  const { usezip } = createLibraryRoutes({ admit: () => true, readBody: async req => req.body,
+    json: (res, code, body) => Object.assign(res, { code, body }), tracker, library })
+  const { readFileSync, renameSync } = fs
+  for (const failure of ['preflight', 'register']) {
+    const fault = failure === 'preflight' ? mock.method(fs, 'readFileSync', (file, ...args) => {
+      if (file === library.file) throw Object.assign(Error('read'), { code: 'EIO' })
+      return readFileSync(file, ...args)
+    }) : mock.method(fs, 'renameSync', (src, dst) => {
+      if (dst === library.file) throw Object.assign(Error('save'), { code: 'ENOSPC' })
+      return renameSync(src, dst)
+    })
+    try {
+      for (const [api, body] of calls) {
+        const res = {}
+        await (api === 'usezip' ? usezip : routes[api])({ method: 'POST', body }, res)
+        check(api + '：' + failure + ' 失败，原索引和目录不动', res.code === 503 && res.body.error === 'worksUnavailable'
+          && initial.equals(readFileSync(library.file)) && JSON.stringify(before) === JSON.stringify(fs.readdirSync(work))
+          && (!fs.existsSync(sysDir) || !fs.readdirSync(sysDir).length), JSON.stringify(res.body))
+      }
+    } finally { fault.mock.restore() }
+  }
+  const root = fs.mkdtempSync(path.join(tmp, 'rollback-'))
+  const entry = { id: 'bob__demo', rev: 'v1' }
+  const opts = { name: 'Demo', library }
+  const dest = installSystem(root, entry, sysFiles, opts).real
+  fs.writeFileSync(path.join(dest, 'mine.txt'), 'user')
+  const snapshot = () => fs.readdirSync(dest, { recursive: true }).sort().map(name => {
+    const file = path.join(dest, name)
+    return [name, fs.statSync(file).isFile() ? sha(fs.readFileSync(file)) : null]
+  })
+  const original = snapshot(), index = fs.readFileSync(library.file)
+  const replacement = sysFiles.filter(f => f.path !== 'assets/icon.svg')
+    .map(f => f.path === 'components.html' ? { ...f, data: Buffer.from('<h1>NEW</h1>') } : f)
+  replacement.push({ path: 'new/icon.svg', data: Buffer.from('<svg/>') })
+  const upgrade = () => installSystem(root, { ...entry, rev: 'v2' }, replacement, opts)
+  const fail = mock.method(fs, 'renameSync', (src, dst) => {
+    if (dst === library.file) throw Object.assign(Error('save'), { code: 'ENOSPC' })
+    return renameSync(src, dst)
+  })
+  let code
+  try { upgrade() } catch (e) { code = e.code } finally { fail.mock.restore() }
+  check('系统升级登记失败：新、旧、删除和用户自有文件与索引都还原', code === 'worksUnavailable'
+    && JSON.stringify(original) === JSON.stringify(snapshot()) && index.equals(fs.readFileSync(library.file)))
+  check('系统升级重试可用：仍就地更新、登记新版并保留用户文件', upgrade().updated && library.get(dest).from.rev === 'v2'
+    && fs.readFileSync(path.join(dest, 'mine.txt'), 'utf8') === 'user' && !fs.existsSync(path.join(dest, 'assets/icon.svg')))
 }
 // 用户自己已经有一个同名目录
 fs.mkdirSync(path.join(sysDir, 'bamboo__bob'), { recursive: true })

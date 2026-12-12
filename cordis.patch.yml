@@ -27,7 +27,7 @@
       name: dsh-design-studio/skill
     # 设计模式：照抄 DSH 标准模式（web-app 的 presets/standard.patch.yml）的全套插件，
     # 人设换成做设计的，再挂上预览工具和设计技能。DSH 标准模式有变动时跟着改；
-    # 只写 0.2.1 和 0.2.2 都有的插件——清单里有一个装不上，整个设计模式就不出来
+    # 不同版本才具备的插件用存在检查保护；清单里有一个装不上，整个设计模式就不出来
     - id: preset-design
       name: dsh-design-studio/preset
       config:
@@ -58,8 +58,8 @@
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
             config:
-              # 和 0.2.2 标准模式一样：不要 edit 旁边的 apply_patch（旧版不认这个键，会忽略）
-              applyPatch: false
+              # 0.2.x 标准关掉 apply_patch；0.3 的标准使用文件工具默认值。
+              applyPatch: !!js "(() => { try { const req = process.getBuiltinModule('node:module').createRequire(baseUrl); return /^0\\.3\\./.test(req('@deepseek-ai/dsh-tools/package.json').version) } catch { return false } })()"
           - id: tool-fs-search
             name: '@deepseek-ai/dsh-tool-fs-search'
             config:
@@ -158,6 +158,9 @@
             config:
               fetch: true
               searchTimeoutMs: 60000
+          - id: tool-cordis
+            name: '@deepseek-ai/dsh-tool-cordis'
+            disabled: !!js "(() => { try { process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-tool-cordis/package.json'); return false } catch { return true } })()"
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
           # 0.2.2-rc.2 起才有。旧版没这个包，写死会让整个设计模式起不来：找得到这个包才开（和上面找自带技能目录同一个办法）。
@@ -165,6 +168,9 @@
           - id: tool-office
             name: '@deepseek-ai/dsh-tool-office'
             disabled: !!js "(() => { try { process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-tool-office/package.json'); return false } catch { return true } })()"
+          - id: tool-document
+            name: '@deepseek-ai/dsh-tool-document'
+            disabled: !!js "(() => { try { process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-tool-document/package.json'); return false } catch { return true } })()"
           - id: tool-plugin-manager
             name: '@deepseek-ai/dsh-plugin-manager/tools'
             disabled: !!js "!ctx.get('profileContext')"
