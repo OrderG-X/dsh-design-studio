@@ -16,7 +16,7 @@
  *   ⑨ 远程看：换个地址（remote.test，像手机走外网）打开同一个会话 → 连不上本机预览，右侧栏把这一屏打包放进沙盒 iframe：
  *     样式、写回的 style 都在，<base> 指着原地址（不漏 DSH 的地址），设计变量照样报上来；点页面里的链接换到那一屏；文件改了跟着变；体检照样量、导出照样能导
  *
- *   node e2e/e2e-studio.mjs [--dsh latest|next|<版本>] [--keep]
+ *   node e2e/e2e-studio.mjs [--dsh latest|next|<版本>] [--compat-smoke] [--keep]
  * 截图存到临时目录（结束时打印位置）；--keep 留着临时目录。要本机装着 Chrome（CHROME_BIN 可指定）。
  */
 
@@ -36,6 +36,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const argv = process.argv.slice(2)
 const DSH_SPEC = argv.includes('--dsh') ? argv[argv.indexOf('--dsh') + 1] : 'latest'
 const KEEP = argv.includes('--keep')
+const COMPAT_SMOKE = argv.includes('--compat-smoke')
 const MODE_ONLY = argv.includes('--mode-only') // 只跑「设计模式」那段（改 cordis.patch.yml 时用）
 const ONLY_MOTION = argv.includes('--only-motion') // 只跑首页「组件库」那段（2.0）
 const ONLY_WALL = argv.includes('--only-wall') // 只跑首页「风格库」那段（2.0）
@@ -66,7 +67,7 @@ fs.mkdirSync(HOME, { recursive: true })
   fs.writeFileSync(path.join(fd, 'frame.json'), JSON.stringify({ id: 'demo-popup', name: '示例弹窗', size: [460, 640], css: [], frames: [{ id: 'popup', file: 'popup.html', name: '弹窗', slots: { main: '弹窗内容' } }] }))
   fs.writeFileSync(path.join(fd, 'popup.html'), '<!doctype html><html><head><meta charset="utf-8"><meta name="dsh-design" content="framed 460x640"></head><body><div data-frame="demo-popup/popup"><div data-slot="main"></div></div></body></html>')
 }
-const env = { ...process.env, HOME, USERPROFILE: HOME, DSH_HOME: path.join(tmp, 'dsh-home'), npm_config_registry: REGISTRY, DEEPSEEK_API_KEY: 'sk-e2e-fake' }
+const env = { ...process.env, HOME, USERPROFILE: HOME, DSH_HOME: path.join(tmp, 'dsh-home'), npm_config_registry: REGISTRY, DEEPSEEK_API_KEY: 'sk-e2e-fake', ...(COMPAT_SMOKE ? { DSH_DESIGN_LIBRARY_DIR: path.join(tmp, 'studio-works-isolated') } : {}) }
 env.PATH = `${path.join(tmp, 'cli', 'node_modules', '.bin')}${path.delimiter}${env.PATH}`
 const run = (cmd, args, opts = {}) => {
   const r = spawnSync(cmd, args, { env, encoding: 'utf8', maxBuffer: 64 << 20, shell: WIN && cmd === 'npm', ...opts })
@@ -208,7 +209,7 @@ const llm = http.createServer((req, res) => {
     const msgs = body.messages || []
     const last = msgs[msgs.length - 1] || {}
     const agent = Array.isArray(body.tools) && body.tools.length > 0
-    llmLog.push({ path: req.url, agent, tools: (body.tools || []).map((t) => t.name), last: textOf(last).slice(0, 80) })
+    llmLog.push({ path: req.url, agent, tools: (body.tools || []).map((t) => t.name), last: textOf(last).slice(0, 80), ...(COMPAT_SMOKE ? { markers: ['PROBE-OFF-ONLY','PROBE-ON-ONLY','PROBE-OFF-AGAIN','PROBE-DESIGN-MODE'].filter(marker => msgs.some(x=>textOf(x).includes(marker))), studioHint: JSON.stringify(body.system ?? '').includes('ui-design'), toolBindings: ['preview_page','check_design','look_design'].filter(k => JSON.stringify([body.system,body.tools]).includes(k)) } : {}) })
     if (!req.url.includes('/messages')) { res.writeHead(404); return res.end() }
     if (!agent) return sse(res, [{ type: 'text', text: '咖啡 App' }], 'end_turn')
     const said = textOf(last)
@@ -366,7 +367,8 @@ function presetDiff(cliRoot) {
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   // 故意不同的地方。ours：设计模式这边必须是 !!js 表达式（多包了一层「旧版 DSH 没有就跳过」）；
   // newer：新版标准模式才有的设置，旧版标准模式没写时设计模式也可以先写上（旧版会忽略这个键）
-  const ours = { 'tool-office': ['disabled'], 'skill-filesystem': ['customSkillDirs'] }
+  const conditionalTools = new Set(['tool-office', 'tool-cordis', 'tool-document'])
+  const ours = { 'tool-office': ['disabled'], 'tool-cordis': ['disabled'], 'tool-document': ['disabled'], 'skill-filesystem': ['customSkillDirs'], 'tool-fs': ['applyPatch'] }
   const newer = { 'delegation/tool-subagent-control': ['interrupt'], 'delegation/tool-subagent': ['modelSelectionSettings'] }
   const out = []
   const cmp = (id, where, a = {}, b = {}) => {
@@ -386,7 +388,7 @@ function presetDiff(cliRoot) {
     cmp(id, ' 的 config', e.config || {}, m.config || {})
   }
   // 设计模式多出来的行：只许设计台自己的两行，和旧版 DSH 还没有的 Office 工具（它那行是「找得到包才开」）
-  for (const [id, m] of mine) if (!std.has(id) && !/^design-/.test(id) && !(id === 'tool-office' && js(m.disabled))) out.push(`多了 ${id}`)
+  for (const [id, m] of mine) if (!std.has(id) && !/^design-/.test(id) && !(conditionalTools.has(id) && js(m.disabled))) out.push(`多了 ${id}`)
   return out
 }
 
@@ -401,7 +403,10 @@ try {
   writeDesign()
 
   // ① 打包、装进全新的 DSH
-  fs.mkdirSync(path.join(tmp, 'cli'), { recursive: true })
+  // A preinstalled isolated CLI speeds up repeated local checks; CI still exercises a clean install.
+  const reusedCli = COMPAT_SMOKE && process.env.DSH_E2E_CLI_DIR
+  if (reusedCli) fs.symlinkSync(path.resolve(reusedCli), path.join(tmp, 'cli'), 'dir')
+  else fs.mkdirSync(path.join(tmp, 'cli'), { recursive: true })
   const dry = run('npm', ['pack', '--dry-run', '--json'], { cwd: ROOT })
   const packedFiles = dry.code === 0 ? JSON.parse(dry.stdout)[0].files.map(f => f.path) : []
   const artFiles = fs.readdirSync(path.join(ROOT, 'assets/art')).filter(f => f.endsWith('.webp'))
@@ -409,11 +414,14 @@ try {
   const pack = run('npm', ['pack', '--pack-destination', tmp], { cwd: ROOT })
   const tgz = fs.readdirSync(tmp).find((f) => f.endsWith('.tgz'))
   if (!check('打包', pack.code === 0 && tgz, pack.out.slice(-800))) throw new Error('打包失败')
-  fs.writeFileSync(path.join(tmp, 'cli', 'package.json'), '{"private":true}')
-  const inst = run('npm', ['i', `@deepseek-ai/dsh@${DSH_SPEC}`, 'pnpm@11', `--registry=${REGISTRY}`, '--no-audit', '--no-fund', '--loglevel=error'], { cwd: path.join(tmp, 'cli') })
-  if (!check(`装 DSH ${DSH_SPEC}`, inst.code === 0, inst.out.slice(-800))) throw new Error('DSH 没装上')
+  if (!reusedCli) {
+    fs.writeFileSync(path.join(tmp, 'cli', 'package.json'), '{"private":true}')
+    const inst = run('npm', ['i', `@deepseek-ai/dsh@${DSH_SPEC}`, 'pnpm@11', `--registry=${REGISTRY}`, '--no-audit', '--no-fund', '--loglevel=error'], { cwd: path.join(tmp, 'cli') })
+    if (!check(`装 DSH ${DSH_SPEC}`, inst.code === 0, inst.out.slice(-800))) throw new Error('DSH 没装上')
+  }
   const cliDir = path.join(tmp, 'cli', 'node_modules', '@deepseek-ai', 'dsh')
   const dshVersion = JSON.parse(fs.readFileSync(path.join(cliDir, 'package.json'), 'utf8')).version
+  if (reusedCli && dshVersion !== DSH_SPEC) throw new Error('复用的 DSH 版本必须匹配 --dsh 的精确版本')
   console.log(`  （DSH ${dshVersion}）`)
   let pd
   try { pd = presetDiff(path.join(tmp, 'cli')) } catch (e) { pd = [`比不了：${e.message}`] }
@@ -612,6 +620,58 @@ try {
     await enter()
   }
 
+  if (COMPAT_SMOKE) {
+    const toggle = 'button.ddp-ctog'
+    const ready = await until(`document.querySelector('${toggle}')?.getAttribute('aria-pressed') === 'false'`, 15000)
+    check('fresh normal chat Studio UI starts off', ready, await page("document.querySelector('button.ddp-ctog')?.outerHTML||''"))
+    const observed = async (marker) => {
+      const from = llmLog.length
+      await say(marker)
+      for (let i = 0; i < 80; i++) {
+        const hit = llmLog.slice(from).find(x => x.markers.includes(marker) && x.agent)
+        if (hit) return hit
+        await sleep(250)
+      }
+      return null
+    }
+    const designTools = ['preview_page','read_design_changes','check_design','look_design','extract_design_system','handoff_design','compare_design','find_photos','find_icons','use_icons','use_fonts','pick_style','save_frame']
+    const off = await observed('PROBE-OFF-ONLY')
+    check('first actual normal model request excludes all 13 Studio tools', off && off.tools.every(t => !designTools.includes(t)) && off.toolBindings.length === 0 && !off.studioHint, JSON.stringify(off))
+    await sleep(2300)
+    const clickOn = await page(`(() => { const b=document.querySelector('${toggle}'); if(!b || b.disabled) return false; b.click();return true })()`)
+    const enabled = await until(`document.querySelector('${toggle}')?.getAttribute('aria-pressed') === 'true'`, 15000)
+    const committed = clickOn && enabled && await until(`(() => {const b=document.querySelector('${toggle}');return b?.getAttribute('aria-pressed')==='true' && !b.disabled})()`, 15000)
+    const on = committed ? await observed('PROBE-ON-ONLY') : null
+    check('actual request after manual enable includes all 13 Studio tools', on && (designTools.every(t => on.tools.includes(t)) || (on.tools.includes('run_code') && on.toolBindings.length === 3)), JSON.stringify(on ?? llmLog.slice(-5).map(x=>({...x,last:x.last.slice(0,240)}))))
+    await sleep(2300)
+    await page(`document.querySelector('${toggle}')?.click(); true`)
+    const again = await until(`document.querySelector('${toggle}')?.getAttribute('aria-pressed') === 'false'`, 15000) ? await observed('PROBE-OFF-AGAIN') : null
+    check('actual request after disable omits Studio again', again && again.tools.every(t=>!designTools.includes(t)) && again.toolBindings.length===0 && !again.studioHint, JSON.stringify(again))
+    const file = path.join(env.DSH_DESIGN_LIBRARY_DIR, 'works.json')
+    fs.mkdirSync(env.DSH_DESIGN_LIBRARY_DIR, { recursive: true })
+    const raw = JSON.stringify({format:1,works:[{dir:DESIGN,title:'smoke',scope:'directory',workId:'smoke',designId:'d-smoke',pinned:true}]})
+    fs.writeFileSync(file, raw)
+    const req = body => page(`fetch('/dsh-design-studio/api/works'${body ? `, ${JSON.stringify({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}` : ''}).then(async r => [r.status,await r.json()])`)
+    const good = await req()
+    check('installed Works route returns fixture with pin', good[0]===200 && good[1].works?.some(w=>w.workId==='smoke'&&w.pinned), JSON.stringify(good).slice(0,300))
+    const corrupt = '{"works": ['
+    fs.writeFileSync(file, corrupt)
+    const denied = await req()
+    const deniedEdit = await req({op:'unpin',workId:'smoke'})
+    check('installed Works GET and edit reject unreadable state without overwriting', denied[0]===503 && deniedEdit[0]===503 && fs.readFileSync(file,'utf8')===corrupt, JSON.stringify([denied,deniedEdit]))
+    fs.writeFileSync(file, raw)
+    const edited = await req({op:'unpin',workId:'smoke'})
+    check('normal Works edit succeeds after restoring valid state', edited[0]===200 && !JSON.parse(fs.readFileSync(file,'utf8')).works[0].pinned, JSON.stringify(edited))
+    const label = (re) => `[...document.querySelectorAll('button, [role="button"], [role="menuitem"], [role="menuitemradio"], [role="option"]')].filter(x=>x.getClientRects().length && ${re}.test((x.textContent||'').trim()))`
+    await sleep(1000)
+    const made = await until(`(() => { const b=${label('/^(新会话|New (session|chat))/i')}[0]; if(!b) return false; b.click(); return true })()`, 8000)
+    const mode = made && await until(`(() => { const b=${label('/^(标准模式|Standard)/i')}[0]; if(!b) return false; b.click(); return true })()`, 8000)
+    const picked = mode && await until(`(() => { const b=${label('/^(设计模式|Design)/i')}.pop(); if(!b) return false; b.click(); return true })()`, 8000)
+    const dready = picked && await until(`document.querySelector('${toggle}')?.getAttribute('aria-pressed') === 'true'`, 8000)
+    const dm = dready ? await observed('PROBE-DESIGN-MODE') : null
+    check('fresh Design mode retains Studio plus native tools in the model request', dm && designTools.every(t => dm.tools.includes(t)) && dm.tools.includes('edit') && (dshVersion.startsWith('0.3.') ? dm.tools.includes('cordis_inspect') && dm.tools.includes('apply_patch') : !dm.tools.includes('apply_patch')), JSON.stringify({made,mode,picked,dready,dm}))
+    throw MODE_DONE
+  }
   const setFullPane = async (on) => {
     const mode = on ? 'fullscreen' : 'push'
     const changed = await page(`(() => {
