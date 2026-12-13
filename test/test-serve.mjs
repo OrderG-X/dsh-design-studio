@@ -1053,5 +1053,32 @@ fs.rmSync(tmp, { recursive: true, force: true })
   } finally { hm.closeAll() }
 }
 
+// HTML 净化缓存：重复请求复用已净化结果（免重复读盘），但每次响应仍发全新 nonce；改动文件立刻失效
+{
+  const folder = fs.realpathSync(fs.mkdtempSync(path.join(tmp, 'htmlcache-')))
+  const page = path.join(folder, 'card.html')
+  fs.writeFileSync(page, '<!doctype html><html><head><meta http-equiv="refresh" content="0;url=https://evil.test"></head><body><h1>卡面</h1></body></html>')
+  const hc = createHub({ strict: { html: () => true, root: () => true } })
+  try {
+    const s = await hc.open({ kind: 'file', root: folder })
+    const r1 = await get(s.origin + '/card.html')
+    const n1 = /nonce-([A-Za-z0-9+/=]+)/.exec(r1.headers['content-security-policy'] || '')?.[1]
+    const origRead = fs.readFile
+    let reads = 0
+    fs.readFile = (p, ...args) => {
+      if (String(p) === page) reads++
+      return origRead(p, ...args)
+    }
+    let r2
+    try { r2 = await get(s.origin + '/card.html') } finally { fs.readFile = origRead }
+    const n2 = /nonce-([A-Za-z0-9+/=]+)/.exec(r2.headers['content-security-policy'] || '')?.[1]
+    fs.writeFileSync(page, '<!doctype html><html><body><h1>改后卡面</h1></body></html>')
+    const r3 = await get(s.origin + '/card.html')
+    check('HTML 净化缓存：二次请求免读盘且仍换新 nonce，改文件后立刻读新内容',
+      reads === 0 && !!n1 && !!n2 && n1 !== n2 && r2.headers['cache-control'] === 'no-store' && r2.body.includes('data-dsh-off-http-equiv=') && r3.body.includes('改后卡面'),
+      JSON.stringify({ reads, n1, n2, r3Has: r3.body.includes('改后卡面') }))
+  } finally { hc.closeAll() }
+}
+
 console.log(`\n${pass} 通过，${fail} 失败`)
 process.exit(fail ? 1 : 0)

@@ -662,6 +662,43 @@ check('装设计系统：名字很长的两套（不同作者）不撞目录', l
 r = await call('mstage', { id: 'carol__mint' })
 check('风格卡不用下载批次包', r.code === 410)
 
+// ── 性能优化验证：同批次并发共用一次下载 + 纳秒 stat 热缓存免读盘（改一字节立刻失效） ──
+{
+  fs.rmSync(path.join(cacheDir, 'staging'), { recursive: true, force: true })
+  fs.rmSync(path.join(cacheDir, 'packs'), { recursive: true, force: true })
+  hits = []
+  let release
+  packGate = new Promise((ok) => { release = ok })
+  const pA = m.stage('alice__matcha')
+  const pB = m.stage('bob__bamboo')
+  for (let k = 0; k < 50 && !hits.includes('/t/packs.tgz'); k++) await new Promise((ok) => setTimeout(ok, 10))
+  release(); packGate = null
+  const [stA, stB] = await Promise.all([pA, pB])
+  const packDownloadsCount = hits.filter((u) => u === '/t/packs.tgz').length
+  check('同批次并发 stage 两套：只下载一次 packs.tgz，两套全部校验通过', packDownloadsCount === 1 && stA.files.length === tplFiles.length && stB.files.length === sysFiles.length, JSON.stringify({ packDownloadsCount }))
+  // 先预热一次封面（截图已由上面的 stage 自动预热），随后热路径三项全部零重读盘
+  m.thumbFile('alice__matcha')
+  const origRead = fs.readFileSync
+  let hotReads = 0
+  fs.readFileSync = (p, ...args) => {
+    const s = String(p)
+    if (s.includes('staging') || s.includes('thumbs')) hotReads++
+    return origRead(p, ...args)
+  }
+  let warmSt, warmShot, warmThumb
+  try {
+    warmSt = await m.stage('alice__matcha')
+    warmShot = m.shotFile('alice__matcha', '_shots/home.jpg')
+    warmThumb = m.thumbFile('alice__matcha')
+  } finally {
+    fs.readFileSync = origRead
+  }
+  check('热缓存命中：stage / shotFile / thumbFile 零重读盘直接返回', hotReads === 0 && warmSt.files.length === tplFiles.length && !!warmShot && !!warmThumb, JSON.stringify({ hotReads }))
+  // 磁盘文件被改写：纳秒 stat / 大小变化立刻失效并拒绝
+  fs.writeFileSync(path.join(cacheDir, 'catalog', 'thumbs', 'alice__matcha.webp'), 'RIFFevilWEBP!')
+  check('热缓存防篡改：封面被改写后立刻拒绝', !m.thumbFile('alice__matcha'))
+}
+
 // ── 几个源：前一个挂了马上换下一个 ──
 const t0 = Date.now()
 const got = await race(['a', 'b'], async (s) => { if (s === 'a') throw new MarketError('http', '503'); return s }, { stagger: 2000, each: 1000, total: 3000 })
