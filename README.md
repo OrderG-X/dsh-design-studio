@@ -1,124 +1,160 @@
 <div align="center">
 
-![设计工作台：一句话做出三个方向，挑一个做全套，点一下就改](assets/hero-sm.jpg)
+<img src="icon.svg" width="58" alt="">
 
-# 设计工作台 · DSH Design Studio
+# DSH Design Studio
 
-**DeepSeek Harness（DSH）右侧栏的 AI 设计工作台 — 一句话出三方向，挑中做全套，点选即改，一键转代码**
-
-<p>
-  <a href="https://orderg-x.github.io"><img src="https://img.shields.io/badge/官网-orderg--x.github.io-4D6BFE?style=flat-square" alt="Website" /></a>
-  <a href="https://github.com/OrderG-X/dsh-design-studio/releases"><img src="https://img.shields.io/github/v/release/OrderG-X/dsh-design-studio?label=release&color=4D6BFE&style=flat-square" alt="release" /></a>
-  <a href="https://www.npmjs.com/package/dsh-design-studio"><img src="https://img.shields.io/npm/v/dsh-design-studio?color=10B981&style=flat-square" alt="npm" /></a>
-  <a href="https://awesome-dsh-plugin.com"><img src="https://img.shields.io/badge/DSH-plugin-4D6BFE?style=flat-square" alt="DSH plugin" /></a>
-  <img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License: MIT" />
-</p>
+**DeepSeek Harness 右侧栏里的 AI 设计工作台**<br>一句话看三个方向，选中一版做全套。在画布上改细节，转成代码后逐屏比对。
 
 <p>
-  <b>简体中文</b> ·
-  <a href="README.en.md">English</a> ·
-  <a href="https://orderg-x.github.io">产品官网</a> ·
-  <a href="https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/功能详解.md">完整功能文档</a> ·
-  <a href="llms.txt">llms.txt</a>
+<a href="https://orderg-x.github.io/"><img alt="Website" src="https://img.shields.io/badge/DSH-Website-4D6BFE?style=flat-square"></a>
+<a href="https://github.com/OrderG-X/dsh-design-studio/releases/latest"><img alt="GitHub release" src="https://img.shields.io/github/v/release/OrderG-X/dsh-design-studio?label=release&amp;color=4D6BFE&amp;style=flat-square"></a>
+<a href="https://www.npmjs.com/package/dsh-design-studio"><img alt="npm" src="https://img.shields.io/npm/v/dsh-design-studio?color=414956&amp;style=flat-square"></a>
+<a href="https://github.com/OrderG-X/dsh-design-studio/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/OrderG-X/dsh-design-studio?label=stars&amp;color=414956&amp;style=flat-square"></a>
+<a href="package.json"><img alt="DSH 0.1, 0.2, 0.3.0-rc.1" src="https://img.shields.io/badge/DSH-0.1%20%C2%B7%200.2%20%C2%B7%200.3.0--rc.1-414956?style=flat-square"></a>
+<a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-414956?style=flat-square"></a>
 </p>
+
+**简体中文** · [English](README.en.md)<br>
+[快速上手](#start) · [动效](#featured) · [交付](#handoff) · [更新](#updates) · [答疑](#faq) · [文档](#docs)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/workflow-zh-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/workflow-zh-light.svg">
+  <img width="100%" src="docs/assets/workflow-zh-light.svg" alt="描述需求 → 三选一 → 点选、画笔标注或零 Token 调参 → 自动体检、转代码并逐像素比对">
+</picture>
+
+<table><tr>
+<td align="center" width="210"><strong>155</strong><br><sub>模板</sub></td>
+<td align="center" width="210"><strong>54</strong><br><sub>风格卡</sub></td>
+<td align="center" width="210"><strong>14</strong><br><sub>设计规范</sub></td>
+<td align="center" width="210"><strong>168</strong><br><sub>交互组件</sub></td>
+</tr></table>
 
 </div>
 
----
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/hero-sm.jpg">
+  <img width="100%" src="assets/demo.gif" alt="健身房会员 App 从三个首页方向到一套可编辑的多屏设计">
+</picture>
 
-说一句要做什么，模型生成的 **网页、App、微信小程序、桌面软件、平板、海报、幻灯片、邮件、简历、单据证书、数据大屏、路线图与导图、DSH 插件、嵌入式小屏** 会在 DSH 右侧画布上一屏屏实时长出来，自动套上设备框。看中哪个方向点一下，哪里不对点一下元素或拿画笔画圈就能改，做完直接导出或逐屏转成前端 / 小程序 / 嵌入式代码。
+演示录自 DSH，使用脚本回放 AI 生成的设计稿。
 
-| 模板库 | 风格墙 | 交互组件 | 单色图标库 |
-| :---: | :---: | :---: | :---: |
-| **152 套**（覆盖 13 类） | **54 套**（含工控屏） | **168 个**（含 HMI 与背景） | **1,506 个**（110 离线内置） |
+<details>
+<summary><b>查看画布、六屏导出与市场实拍</b></summary>
 
----
-
-## 🎬 效果预览
-
-![演示：一句话 → 三个方向 → 挑一个做全套 → 点一下改](assets/demo.gif)
-
-| 全品类模板库（持续更新，现已 152 套） | v2.2 新增：数据大屏 · 简历 · 单据证书 |
+| 设备框里的三版首页 | 导出的整套展示图 |
 | :---: | :---: |
-| ![全品类模板库（现已 152 套）](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/templates-100.jpg) | ![v2.2 新增三大类型：数据大屏、简历、单据证书](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/new-kinds.jpg) |
+| ![设计台三方向画布](assets/hero-sm.jpg) | ![六屏展示图](assets/showcase.jpg) |
+| ![模板库](assets/market/templates-100.jpg) | ![数据大屏、简历、单据证书](assets/market/new-kinds.jpg) |
+| ![风格墙](assets/market/styles-46.jpg) | ![交互组件](assets/market/components-122.jpg) |
 
-| 风格墙（深浅双全 · 一键试穿，现已 54 套） | 真实可交互组件库（现已 168 个） |
-| :---: | :---: |
-| ![风格墙（现已 54 套）](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/styles-46.jpg) | ![可交互组件库（现已 168 个）](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/components-122.jpg) |
+![整套主题试穿与屏间连线](assets/market/try-style.jpg)
 
-| 一键试穿整套主题 + 多屏连线 | 一键导出 6 屏全套作品展示图 |
-| :---: | :---: |
-| ![一键试穿整套主题](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/market/try-style.jpg) | ![一键导出全套展示图](https://raw.githubusercontent.com/OrderG-X/dsh-design-studio/main/assets/showcase.jpg) |
+市场截图来自早期版本，当前数量见页首。
 
-> 图中示例设计由 AI 生成；市场合集截自早期版本，最新数量以标题为准。
+</details>
 
----
+<a id="start"></a>
 
-## ⚡ 安装与三步上手
+## 快速上手
 
-### 安装（无需重启 DSH）
+1. 在 DSH 打开 **插件 → 添加插件**，输入 `dsh-design-studio`，安装后点 **立即启用**。
+2. 新建会话选 **设计模式**，把下面这句话发给模型。普通会话也可以点输入框左下角的 **设计台**。
+3. 在画布上对比三个方向，点 **用这版** 生成其余页面。选中元素或按 `P` 画圈，把修改要求加入对话再发送。
 
-1. 打开 DSH 左侧 **「插件」→「添加插件」**，填包名 `dsh-design-studio` 安装（或在 DSH 插件市场直接搜 `dsh-design-studio` 一键安装）。
-2. **装好后点「立即启用」**（插件默认关闭，启用后即刻生效）。
-3. 新建会话，模式切换为 **「设计模式」** 即可开始。
+> 给社区健身房做一款会员 App。先给我三版首页，让会员一眼看见今天的课和下次预约。
 
-- **环境要求**：DSH 桌面版 / 网页版，macOS 与 Windows 通用；「设计检查」需要本机已安装 Chrome 或 Edge。
-- **更新与镜像**：连不上 npm 时 DSH 会自动切换国内镜像。DSH 0.2.2+ 在「插件」页直接点「更新到 …」；急需抢先安装新版可填发布包地址 `https://github.com/OrderG-X/dsh-design-studio/releases/latest/download/dsh-design-studio.tgz`（tarball 方式不支持后续自动点更新）。
+**手动调参消耗 0 Token。** 在本地设计里调「元素样式」，点「保存」写回文件。「加入对话」只生成草稿，由你发送。
 
-### 三步上手
+<a id="featured"></a>
 
-1. **定起点**：在设计模式直接说「帮我设计一个社区健身房会员 App」，或打开设计台「首页 → 新建」/「素材库」挑好模板、风格或组件点 **「加入对话」**。
-2. **三选一做全套**：模型先问清两三个关键点，再并行画出三个不同风格方向；看中哪版点 **「✓ 用这版」**，自动铺开整套多屏设计。
-3. **所见即所得修改**：点底栏 **「编辑元素」** 点选局部，或用 **「标注」** 画圈写字，直接改字 / 调样式 / 换主题，全部支持 `⌘Z / ⇧⌘Z` 撤销重做。
+## 官方精选 · 纯 CSS 交互
 
----
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/OrderG-X/dsh-design-gallery/main/.github/assets/featured-still.webp">
+  <img width="100%" src="https://raw.githubusercontent.com/OrderG-X/dsh-design-gallery/main/.github/assets/featured.webp" alt="绒语集、纸片集、密纹黑胶与步单的真实模板录制">
+</picture>
 
-## ✨ v2.8 最新更新
+在 **素材库 → 模板** 搜索作品名。四套模板各有四屏，交互无需脚本。绒语集另用动态 WebP 呈现小熊猫的表情。
 
-- **新建设计纸页重构 + 统一收口**：铺满侧栏的清爽纸页（`类型 / 外观 / 参考 / 尺寸与位置`），支持拖放与粘贴参考图（macOS `⌘V` / Windows `Ctrl+V`），四个居中草稿弹层统一「取消 / 确定」与跨页签单选提示；素材库模板与设计规范一键带预填回流至新建页并打包进对话。
-- **浏览器探测配置（#40）+ 无浏览器截图降级（#41）**：支持 `PATH` 自动探测与「更多 → 无头浏览器」免重启自定义路径和连通测试；无浏览器可用时，`look_design` 自动降级复用右侧栏已渲染预览抓图，支持多屏增量保底回传。
-- **300Hz 高刷屏 60fps 限帧（#42）**：全链路 `rAF`（选区工具条、草稿动效、画布平移缩放、画笔重绘、选区监听）统一限 60fps 并补齐静止降频、后台暂停与卸载清理，大幅降低高刷屏 CPU 与输入法卡顿。
-- **静态规范检查 + 全工作台视觉精修**：新增 `lint-design` 机器化红线检查并把 `ui-design` 技能散文再瘦身 65%；统一 4 格顶栏同级过场、单行 52px 详情页头、全仓等宽分段条、`整套主题` 变量识别与对齐（支持 168 个组件、152 套模板、54 套风格、14 套设计规范）。
-
-> 完整 72 个历史版本记录见 [CHANGELOG.md](CHANGELOG.md) 或 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
-
----
-
-## 🧩 核心能力一览
-
-| 模块 | 主要能力 |
+| 模板源码 | 试试这些动作 |
 | :--- | :--- |
-| **画布与多方向设计** | 三页工作台（首页 / 素材库 / 我的）；实时多光标边写边看；三方向对比挑版与单屏「再出两版」；支持拖入或打开已有本地 HTML / 现有项目 / 开发服务器热重载预览 |
-| **素材与视觉资产** | **152 套**模板（覆盖 13 类，含嵌入式 HMI 与 Home Assistant 面板）、**54 套**可试穿风格墙、**168 个**真实交互组件（App/小程序/网页/图表/背景/微交互/嵌入式 HMI）、**1,506 个**单色图标（110 离线内置 + Tabler/Phosphor 扩展）、**14 套**设计规范、**64 张** AI 占位示意图（上线前提醒替换）、**18 款**免费可商用中英字体；设计规范支持 0 Token 可视化新建编辑与社区一键投稿 |
-| **精修、原型与体检** | 点选元素 / 框选 / 手绘标注（以小标签插入输入框，支持 React 18/19、Vue、Svelte 源码定位）；改字、改样式、页面设置全支持撤销重做与单项恢复；可点击跳转原型、多状态切换、`mock.json` 模拟数据与真组件复用；自动设计检查（溢出、对比度、按钮尺寸、刘海与微信胶囊安全区） |
-| **导出、分享与代码交付** | 导出高清展示图、PDF、可点击 PPT（最多 1000 屏）、离线可交互 HTML 演示、2 小时临时在线链接、手机扫码真机预览；一键转 **React / Vue / Next.js / Flutter / HTML / uni-app / 原生微信小程序 / 嵌入式 LVGL & QML** 代码，并自动编译截图逐屏比对 |
+| [绒语集 · MochiLang](https://github.com/OrderG-X/dsh-design-gallery/tree/main/templates/orderg-x__mochi-lingo) | 打卡时小熊猫探头眨眼，完成微课后眯眼笑。 |
+| [纸片集 · Cardfolio](https://github.com/OrderG-X/dsh-design-gallery/tree/main/templates/orderg-x__cardfolio) | 16 张名片在卡包、3D 螺旋等五种布局间切换。 |
+| [密纹黑胶 · Miwen Vinyl](https://github.com/OrderG-X/dsh-design-gallery/tree/main/templates/orderg-x__miwen-vinyl) | 换唱片时唱臂抬起，下一张转起来再落针。 |
+| [步单 · PaceSlip](https://github.com/OrderG-X/dsh-design-gallery/tree/main/templates/orderg-x__paceslip) | 小票分十步吐出，签名后沿锯齿撕下。 |
 
-> 完整工具参数、快捷键、外部外壳与安全隔离机制见 [完整功能文档](https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/功能详解.md)，本地开发与测试见 [开发说明](https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/开发.md)，第三方开源组件署名见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+素材库还提供 **1,506 个图标**（110 个离线内置）、**18 款字体** 和 **64 张 AI 占位图**。设计规范可新建、编辑、复制、删除，也能从现有项目提取。
 
----
+<a id="handoff"></a>
 
-## ❓ 常见问题（FAQ）
+## 14 种载体与自定义外壳 · 9 个代码目标
+
+**界面** · 网页、App、微信小程序、平板、桌面软件、DSH 插件、嵌入式屏幕。<br>**内容与数据** · 海报、幻灯片、邮件、简历、单据证书、数据大屏、路线图与导图。另可用 `framed` 套用自定义外壳。
+
+在 **转成代码** 里选目标、目录和页面。模型按 `HANDOFF.md` 逐屏实现，用 `compare_design` 标出设计稿和实现之间的像素差异。
+
+| 平台 | 代码目标 | 如何验收 |
+| :--- | :--- | :--- |
+| Web | React · Vue · Next.js · HTML | 本地页面或开发服务器截图 |
+| 跨平台 | Flutter | Flutter Web 预览 |
+| 小程序 | uni-app · 微信原生 | uni-app 比对 H5，原生用微信开发者工具查看 |
+| 嵌入式 | LVGL (C) · Qt Quick / QML | 本机渲染或提供模拟器、板端截图 |
+
+**直接交付设计稿** · 导出 PNG、PDF、可点击 PPT、离线 HTML 或 ZIP，也可以扫码在手机上试用原型。
+
+<a id="updates"></a>
+
+## 近期更新
+
+| 版本 | 变化 |
+| :--- | :--- |
+| [v2.8.9](CHANGELOG.md#v289) | 本机悬停动态卡片 **60 ms** 后开始加载实时预览。同批素材共用一次下载和解包，三屏预览跳过完整布局测量。 |
+| [v2.8.8](CHANGELOG.md#v288) | 兼容 **DSH 0.3.0-rc.1**。作品索引读不出时保留原件，导入登记失败可回滚。 |
+| [v2.8.7](CHANGELOG.md#v287) | 普通新会话默认关闭 13 个设计工具和技能。可在插件页打开 **新会话默认启用设计台**，设计模式照常开启。 |
+| [v2.8.6](CHANGELOG.md#v286) | 保护历史快照，精确定位改字，导出历史 ZIP 时核对屏数。远程预览保留截图，避免白屏。 |
+
+从 [v2.8.0](CHANGELOG.md#v280) 起，支持无头浏览器配置和侧栏抓图回退。高刷屏连续绘制上限为 60 fps，`lint-design` 静态检查外链、占位内容等问题。
+
+[完整 72 个历史版本](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
+
+<a id="faq"></a>
+
+## 常见问题
 
 <details>
-<summary><b>1. 设计工作台支持哪些设计类型和代码框架？</b></summary>
+<summary><b>能从已有项目开始吗？</b></summary>
 
-支持 **14 种设计载体**（另支持自定义外壳 `framed`）：网页（Web）、手机 App、微信小程序、桌面软件（macOS / Windows）、平板、海报、幻灯片（PPT）、邮件、简历（A4）、单据与证书、数据大屏（1920×1080）、路线图与导图（思维导图 / 申报书技术路线图 / 架构图）、DSH 插件界面外壳、嵌入式小屏。代码交付支持 **React、Vue、Next.js、Flutter、纯 HTML、uni-app、原生微信小程序、LVGL (C) 和 Qt Quick / QML**。
+把本地 HTML 拖进侧栏，或选 **＋ → 打开现有项目**。网页已在本地运行时，填开发服务器地址即可。点选元素后可交给模型改源码，本地设计还支持撤销和版本对比。
+
 </details>
 
 <details>
-<summary><b>2. 离线或国内网络环境能正常使用吗？</b></summary>
+<summary><b>怎样安装更新？</b></summary>
 
-可以。插件自带一份离线素材库种子包，安装和目录拉取会自动回退国内 npm 镜像；若需完全断网使用，可在 DSH 插件设置里打开「素材库不联网」。
+支持 macOS 和 Windows 上的 DSH 桌面版与网页版。DSH 0.2.2 起可在插件页点更新。也可安装 [最新发布包](https://github.com/OrderG-X/dsh-design-studio/releases/latest/download/dsh-design-studio.tgz)，通过压缩包安装的版本需手动更新。
+
 </details>
 
 <details>
-<summary><b>3. 怎么反馈问题或投稿自己的模板/风格？</b></summary>
+<summary><b>没有 Chrome 或 Edge，能看图和检查吗？</b></summary>
 
-遇到问题或想要新功能，欢迎 [提交 Issue](https://github.com/OrderG-X/dsh-design-studio/issues/new/choose)（附上 DSH 版本和插件版本定位最快）。想分享自己的作品，可在设计台「我的 → 设计」卡片右上角菜单点「投稿到市场」，或前往 [dsh-design-gallery](https://github.com/OrderG-X/dsh-design-gallery) 查看规范。
+在 **更多 → 无头浏览器** 设置并测试浏览器路径。没有可用浏览器时，`look_design` 可抓取已在侧栏渲染的预览。自动测量溢出、对比度和点击区域仍需浏览器。
+
 </details>
 
----
+<details>
+<summary><b>断网后还能用哪些素材？</b></summary>
 
-## License
+插件自带 12 套模板、50 张风格卡和全部 168 个组件。启用 **素材库不联网** 后仍可用本地缓存。此开关只控制素材访问。
 
-MIT © [OrderG-X](https://github.com/OrderG-X)
+</details>
+
+<a id="docs"></a>
+
+## 文档与社区
+
+[官网](https://orderg-x.github.io/) · [设计市场](https://github.com/OrderG-X/dsh-design-gallery) · [完整功能](docs/功能详解.md) · [开发指南](docs/开发.md) · [参与贡献](CONTRIBUTING.md) · [llms.txt](llms.txt)
+
+[投稿设计](https://github.com/OrderG-X/dsh-design-gallery#submit) · [反馈问题](https://github.com/OrderG-X/dsh-design-studio/issues/new/choose) · [MIT](LICENSE) © [OrderG-X](https://github.com/OrderG-X) · [第三方声明](THIRD_PARTY_NOTICES.md)

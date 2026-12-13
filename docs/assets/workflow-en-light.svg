@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="234" viewBox="0 0 1040 234" role="img">
+  <title>Describe it → Pick one of three → Click or sketch → Check and build</title>
+  <rect x=".5" y=".5" width="1039" height="233" rx="18" fill="#F6F8FC" stroke="#DEE3EB"/>
+  <g stroke="#95A7EF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M239 85h42l-7-7m7 7-7 7M499 85h42l-7-7m7 7-7 7M759 85h42l-7-7m7 7-7 7"/>
+  </g>
+  <g stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+    <!-- Brief -->
+    <g transform="translate(130 85)">
+      <rect x="-66" y="-33" width="132" height="74" rx="14" fill="#DFE6FF"/>
+      <rect x="-70" y="-39" width="140" height="74" rx="14" fill="#FFFFFF" stroke="#151C2B"/>
+      <path d="M-53-19h62m-62 11h83" stroke="#151C2B" stroke-width="4"/>
+      <path d="M-53 8v11m-5-5h10" stroke="#4D5B70"/>
+      <circle cx="47" cy="13" r="14" fill="#4D6BFE"/>
+      <path d="M47 20V6l-6 6m6-6 6 6" stroke="#fff" fill="none" stroke-width="2.5"/>
+    </g>
+    <!-- Directions -->
+    <g transform="translate(390 85)">
+      <g transform="rotate(-12 -45 0)">
+        <rect x="-75" y="-33" width="54" height="76" rx="7" fill="#FFFFFF" stroke="#151C2B"/>
+        <path d="M-66-22h30m-30 8h18" stroke="#4D5B70" stroke-width="3"/>
+        <circle cx="-47" cy="14" r="19" fill="#DFE6FF"/>
+      </g>
+      <g transform="rotate(12 45 0)">
+        <rect x="21" y="-33" width="54" height="76" rx="7" fill="#FFFFFF" stroke="#151C2B"/>
+        <path d="M36 1l29-24V1Z" fill="#95A7EF"/>
+        <path d="M35 12h30m-30 9h30m-30 9h19" stroke="#4D5B70" stroke-width="3"/>
+      </g>
+      <rect x="-34" y="-49" width="68" height="92" rx="8" fill="#4D6BFE" stroke="#3856DE"/>
+      <circle cx="-10" cy="-20" r="13" fill="#fff"/>
+      <path d="M-23 9Q8-34 23-9V9Z" fill="#AAB9FF"/>
+      <path d="M-22 21h43m-43 9H2" stroke="#fff" stroke-width="4"/>
+      <circle cx="33" cy="-39" r="14" fill="#151C2B" stroke="#F6F8FC" stroke-width="3"/>
+      <path d="M27-39l4 4 8-9" fill="none" stroke="#F6F8FC" stroke-width="2.6"/>
+    </g>
+    <!-- Direct editing -->
+    <g transform="translate(650 85)">
+      <rect x="-65" y="-41" width="130" height="82" rx="10" fill="#FFFFFF" stroke="#151C2B"/>
+      <rect x="-49" y="-25" width="43" height="50" rx="4" fill="#DFE6FF"/>
+      <path d="M-42 14l12-17 8 11 5-6 6 12Z" fill="#95A7EF"/>
+      <circle cx="-37" cy="-12" r="5" fill="#3856DE"/>
+      <path d="M-6-26C-43-41-65-20-59 8S-5 43 2 10Q8-20-27-32" fill="none" stroke="#3856DE" stroke-width="2.6"/>
+      <path d="M14-17h36M14 0h36m-36 17h36" stroke="#4D5B70"/>
+      <g fill="#FFFFFF" stroke="#3856DE" stroke-width="3">
+        <circle cx="24" cy="-17" r="5"/><circle cx="42" cy="0" r="5"/><circle cx="30" cy="17" r="5"/>
+      </g>
+      <path d="M-19 11l3 37 10-10 8 16 9-5-9-15 14-2Z" fill="#151C2B" stroke="#F6F8FC" stroke-width="2.5"/>
+    </g>
+    <!-- Code and visual comparison -->
+    <g transform="translate(910 85)">
+      <rect x="-67" y="-42" width="134" height="84" rx="10" fill="#FFFFFF" stroke="#151C2B"/>
+      <path d="M-67-22H67" stroke="#151C2B"/>
+      <path d="M-54-32h.1m8 0h.1m8 0h.1" stroke="#4D5B70" stroke-width="4"/>
+      <path d="M-41 1l-10 9 10 9m25-18 10 9-10 9m-8-23-9 28" stroke="#3856DE" fill="none" stroke-width="3.5"/>
+      <path d="M7-22v64" stroke="#DEE3EB"/>
+      <path d="M19-8h10V2H19zM33-8h10V2H33zM47-8h10V2H47zM19 6h10v10H19zM33 6h10v10H33zM47 6h10v10H47zM19 20h10v10H19zM33 20h10v10H33z" fill="#DFE6FF"/>
+      <path d="M33 6h10v10H33zM47-8h10V2H47z" fill="#95A7EF"/>
+      <circle cx="62" cy="33" r="20" fill="#4D6BFE" stroke="#F6F8FC" stroke-width="3"/>
+      <path d="M54 33l6 6 11-13" fill="none" stroke="#fff" stroke-width="3.5"/>
+    </g>
+  </g>
+  <g text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+    <text x="130" y="173" font-size="23" font-weight="600" fill="#151C2B">Describe it</text>
+    <text x="130" y="203" font-size="18" fill="#4D5B70">Who is it for?</text>
+    <text x="390" y="173" font-size="23" font-weight="600" fill="#151C2B">Pick one of three</text>
+    <text x="390" y="203" font-size="18" fill="#4D5B70">Expand into a full set</text>
+    <text x="650" y="173" font-size="23" font-weight="600" fill="#151C2B">Click or sketch</text>
+    <text x="650" y="203" font-size="18" fill="#4D5B70">Tune locally · 0 tokens</text>
+    <text x="910" y="173" font-size="23" font-weight="600" fill="#151C2B">Check and build</text>
+    <text x="910" y="203" font-size="18" fill="#4D5B70">Compare pixel by pixel</text>
+  </g>
+</svg>

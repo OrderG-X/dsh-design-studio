@@ -15,15 +15,17 @@
 1. Open DeepSeek Harness (DSH) -> Plugins -> Add plugin.
 2. Enter package name `dsh-design-studio` and install (no restart required).
 3. Click "Enable now", create a session, and select the bundled "Design Mode" preset.
-4. Supports macOS and Windows (DSH Desktop and Web).
+4. New regular chats start with Studio off. Click Studio beneath the composer or use Add to chat. The Plugins switch "Enable Design Studio in new chats" changes the default without a restart.
+
+DSH Desktop and Web on macOS and Windows. The declared DSH Tools peer range covers the 0.1 and 0.2 lines plus 0.3.0-rc.1.
 
 ## Key Numbers (v2.8.9)
 
-- 152 templates across 13 design kinds (web, app, WeChat mini program, tablet, desktop, poster, slides, email, resume, forms & certificates, dashboard, diagram, embedded HMI), including embedded HMI benchmarks and Home Assistant dashboards
+- 155 gallery templates across all 14 core formats plus custom frames. Featured script-free apps include MochiLang, Cardfolio, Miwen Vinyl and PaceSlip. The offline seed ships 12 templates.
 - 54 style cards across 5 mood groups (Minimal, Tactile, Trendy, Business, Eastern) with live try-on (50 ship in the offline seed; 20 core styles are built into `pick_style`), plus 5 LVGL-safe embedded HMI styles built into the plugin for `pick_style`
 - 168 live interactive UI components (App screens, mini programs/e-commerce, web blocks, charts, backgrounds, micro-interactions, native iOS liquid tab bar, and 10 embedded HMI widgets), all shipped offline with the plugin
 - 1,506 curated monochrome SVG icons (Tabler & Phosphor, MIT; 110 offline built-in + the `dsh-design-icons` on-demand pack, every file SHA-256 verified; exported for LVGL as A8 alpha arrays and for QML as PNG)
-- 14 design guidelines (create, visually edit, duplicate & delete; extract from a site or project, or install from the library), 64 AI placeholder images (`dsh-design-photos`), 18 free commercial fonts (SIL OFL 1.1, `dsh-design-fonts`)
+- 14 design systems in the gallery (create, visually edit, duplicate & delete; extract from a site or project, or install from the library), 64 AI placeholder images (`dsh-design-photos`), 18 free commercial fonts (SIL OFL 1.1, `dsh-design-fonts`)
 - 14 core design formats (web, app, miniprogram, tablet, desktop, embedded, poster, slides, email, resume, document, bigscreen, diagram, dshplugin) plus custom `framed` shells saved in the frame library
 
 ## Core Capabilities
@@ -34,6 +36,7 @@
 - Automated design checks (`check_design` / `look_design`): headless Chrome/Edge inspection for text overflow, contrast ratio (WCAG), tap target size, clipping, notch/Dynamic Island, and WeChat capsule overlap.
 - Export & sharing: PNG showcase (up to 1,000 screens), PDF with clickable links, clickable PPTX, standalone offline HTML demo, temporary 2-hour share URL, and mobile QR view.
 - Code handoff (`handoff_design` / `compare_design`): converts approved designs to React, Vue, Next.js, Flutter (Dart), plain HTML, uni-app, native WeChat Mini Program, LVGL (C), or Qt Quick / QML, with automated screenshot diffing.
+- Gallery previews (v2.8.9): hovering over a supported local split card for 60 ms requests a live preview. Concurrent requests share the same batch download and extraction. Remote clients keep screenshots.
 - New Design paper sheet, browser settings, sidebar capture fallback & 60fps cap (v2.8): full-pane New Design sheet (`Type / Appearance / References / Size and location`) with 4 centered confirm/cancel modals, unified template/guideline funnel, `PATH` + hot-reloadable browser settings (`#40`), sidebar preview capture fallback for `look_design` (`#41`), 60fps frame capping with idle/hidden pause for high-refresh-rate displays (`#42`), and static `lint-design` rule enforcement with 65% leaner skill prose.
 - De-AI chrome, true-size fullscreen & native iOS transitions (v2.7): monochrome studio chrome, sticky `< Back` / `×` and trial-mode `← Back to design` / `✓ Keep` controls, true-size auto-fit stage with realistic Dynamic Island iPhone frames and fullscreen focus trap, stationary-frame iOS push/pop/tab presentation motion, and per-session `● Design Studio` composer toggle (v2.6.1).
 - Unified top bar & 3-step template trial flow (v2.6): persistent flat 52px top bar (`[Current Project] | [Home / Library / Mine]`), two-level filter popover, transparent per-template save-folder control, sandboxed trial mode that stays out of Home Recent until edited or kept, and unified card tag chips.
@@ -42,7 +45,7 @@
 
 ## Agent Tools Registered
 
-All 13 tools are registered together (at the top level for every mode, and once more inside Design mode) and can be switched off for other modes from the DSH Plugins page.
+All 13 tools are gated by the Studio switch for the current session. Design mode enables them by default. The Plugins page can separately disable tool access in other modes.
 
 - `preview_page`: opens or updates a design directory, HTML file, or local dev server in the studio canvas. Parameters: `target`, `kind` (web / app / miniprogram / tablet / desktop / embedded / poster / slides / email / resume / document / bigscreen / diagram / dshplugin / framed), `size`, `devices`, `screens`.
 - `read_design_changes`: reads the user's unread hand edits made in the sidebar (text edits, style tweaks, restored versions) in batches; text files over 4 KB come back as a path summary and binaries as metadata only. Parameters: `targetKey`, `from`, `limit`.
@@ -54,7 +57,7 @@ All 13 tools are registered together (at the top level for every mode, and once 
 - `find_icons`: searches the 1,506-icon Tabler/Phosphor catalog offline by Chinese or English keyword. Parameters: `query`, `set`, `weight`, `count` (1–30).
 - `use_icons`: merges selected `<symbol>` entries into the design's `icons.svg` and returns the HTML snippet to use them (110 built-in icons work with zero network; the rest are SHA-256 verified on first use). Parameters: `ids` (1–24), `dir`.
 - `use_fonts`: copies a free commercial-use font into the design's `dsh-fonts/` and writes the `@font-face` block. Parameters: `font`, `var`, `file`, `dir`.
-- `find_photos`: searches the bundled 64-image AI placeholder photo library and copies matches into the design's `assets/`. Parameters: `query`, `dir`, `count` (1–8), `ratio`.
+- `find_photos`: searches the bundled index of 64 AI placeholder photos, downloads assets on demand and copies matches into the design's `assets/`. Parameters: `query`, `dir`, `count` (1–8), `ratio`.
 - `pick_style`: picks 1–3 style cards by subject when the user hasn't settled on a style (embedded screens get the HMI styles). Parameters: `subject`, `kind`, `count`.
 - `save_frame`: validates and saves a custom application shell frame (frame.json plus its position pages) into the frame library. Parameters: `dir`.
 
@@ -66,4 +69,5 @@ All 13 tools are registered together (at the top level for every mode, and once 
 - Full Features (EN): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/features.md
 - Development Guide (ZH): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/开发.md
 - Development Guide (EN): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/development.md
+- Contributing (ZH/EN): https://github.com/OrderG-X/dsh-design-studio/blob/main/CONTRIBUTING.md
 - Full Changelog (72 releases): https://github.com/OrderG-X/dsh-design-studio/blob/main/CHANGELOG.md
