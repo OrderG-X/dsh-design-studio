@@ -23,7 +23,7 @@ Server    preview_page tool / auto-discovery (session/event: HTML written, addre
           /dsh-design-studio/api/systems|systhumb        design guideline library: list, set / clear the default, specimen thumbnails
           /dsh-design-studio/api/project                 before build as code and for "Open existing project": is this folder a front-end / mini program / Flutter / embedded project, where should the code go
           /dsh-design-studio/api/impl|implcmp|implshot|renderreply   visual diff: which page each screen maps to, last difference; the confirmation reply for rendering an embedded project
-          (63 routes in all: 56 in the routes table at the end of index.js, 7 for the gallery in gallery/market-routes.js)
+          (65 routes in all, 58 in the routes table at the end of index.js, 7 for the gallery in gallery/market-routes.js)
           check_design / look_design → headless browser (browser.js) opens pages at real size, measured and shot by the picker (look.js) + static rule lint (lint-design.js)
           extract_design_system → system.js; handoff_design / compare_design → handoff.js (embedded rendering → embedded-shot.js)
           find_icons / use_icons → icons.js; use_fonts → fonts.js; find_photos → photos.js; pick_style → styles.js; save_frame → frames.js
@@ -44,7 +44,7 @@ The plugin has no third-party dependencies, and every file under `lib/` opens wi
   - `handoff.js` — `handoff_design`, `compare_design` (including the step that asks you to confirm before rendering an embedded project)
   - `assets.js` — `extract_design_system`, `save_frame`, `find_photos`, `find_icons`, `use_icons`, `use_fonts`, `pick_style`
   - `shared.js` — the `studio` object the rows use to talk to each other, the reference image folder, getting the current session, turning parameters into JSON Schema, saving screenshots into DSH's attachment store
-- `lib/tool.js` — registers the 13 tools for the model (once at the top level for every mode, once more inside Design mode)
+- `lib/tool.js` — exposes 13 tools per session via `tools.include` on DSH 0.3.0-rc.1 and `tools.register` on earlier hosts. New regular chats default to off, Design mode to on
 - `lib/skill.js` — registers the `ui-design` skill
 - `lib/auto.js` — open previews automatically
 - `lib/default-on.js` — opt in to enabling Design Studio in all new chats
@@ -89,13 +89,13 @@ The plugin has no third-party dependencies, and every file under `lib/` opens wi
 - `lib/frames.js`, `lib/slot.js` — the frame library (`save_frame`); how the main content slot of a framed design is measured (compare_design and the picker share one expression)
 - `lib/styles.js` — style cards (`pick_style`, including the 5 embedded HMI styles; client.js keeps an identical copy, compared by test-client); `lib/motion.js` — the home component library catalog (`assets/motion/`, 168 components)
 - `lib/icons.js` — the icon library (`find_icons` / `use_icons`); `lib/fonts.js` — the font library (`use_fonts`); `lib/photos.js` — the photo library (`find_photos`): the catalog ships with the plugin, the files live in their own npm packages and are downloaded on first use, checked one by one against sha256
-- Data shipped with the package: `lib/icons-index.json` (1,506 icons), `lib/icons-builtin.json` (the 110 built-in ones), `lib/fonts-index.json`, `lib/fonts-preview.json`, `lib/photos-index.json`, `lib/showcase.json` (samples for the home style wall)
+- Data shipped with the package: `lib/icons-index.json` (1,506 icons), `lib/icons-builtin.json` (the 110 built-in ones), `lib/fonts-index.json` (18 fonts), `lib/fonts-preview.json`, `lib/photos-index.json` (64 AI placeholder images), `lib/showcase.json` (samples for the home style wall)
 
 **Library and gallery** — `lib/gallery/`
 
 - `routes.js`, `works.js`, `inspire.js` — library routes, the works library, favorites (reference images, websites, your own styles)
 - `market.js`, `market-routes.js` — the design gallery: fetches the catalog from npm mirrors, verifies the signature, downloads batch packs and checks every file; the gallery's 7 routes
-- `policy.js` — the check rules (the same one for the gallery bot, before "Use template" and before sharing); `qrfind.js` — whether a screenshot looks like it contains a QR code
+- `policy.js` — the check rules (the same one for the gallery bot, before "Use this" and before sharing); `qrfind.js` — whether a screenshot looks like it contains a QR code
 - `pack.js`, `use.js`, `zip.js`, `tar.js` — packing a design folder into a zip, unpacking a design pack into a new folder, reading zips and npm packages (all treated as untrusted)
 - `submit.js` — one-click submission to the gallery (connect GitHub, put the zip in your own repository, open the issue)
 - `html.js`, `css.js` — HTML / CSS readers (for finding dangerous constructs; run in Node and in the browser)
@@ -111,15 +111,17 @@ The plugin has no third-party dependencies, and every file under `lib/` opens wi
 - `skills/ui-design/` — the built-in design guide (a DSH skill) in two layers: `SKILL.md` is the compact sheet sent every time (no more than 4000 characters); the 22 documents under `references/` are read on demand (`craft.md`, `workflow-extra.md`, `homeassistant.md`, `diagram-fx.md`, and one per design type); plus `tokens.css`, `tokens-ha.css`, `diagram.css` and `frames/dsh/`. test-skill keeps the links from breaking
 - `assets/` — `hero.jpg`, `hero-sm.jpg` and `demo.gif` for the front page (recorded in a fresh DSH web build with the plugin installed, a fake model producing screens from a script; the designs themselves were made by a real model), `showcase.jpg` as a sample exported showcase; `motion/` (168 components), `showcase/` (style wall samples), `art/` (flat transparent illustrations for empty states, new-design type cards, markup guidance and the like), `market/` (screenshots for the READMEs)
 - `tools/` — maintenance scripts: `build-icons.mjs` and `icon-catalog.mjs` generate the icon catalog and the extension package, `showcase-shots.mjs` shoots the samples for the style wall
-- `gallery-seed/` — the offline gallery seed shipped with the plugin (what the Library shows when offline with nothing cached)
+- `gallery-seed/` — 12 templates and 50 style cards for offline use. The full [public gallery](https://github.com/OrderG-X/dsh-design-gallery) has 155 templates, 54 style cards and 14 design systems. Count `design.json` manifests in the three content directories when refreshing these figures.
+- `docs/assets/` — light and dark workflow diagrams for both READMEs, outside the npm package.
 - `e2e/`, `test/` — see below
 
 ## Tests
 
-51 `test-*.mjs` files under `test/` (including `test-lint-design.mjs`, `test-docs-sync.mjs`, and `test-template-trial.mjs`), all on Node's built-in `node:test`, no DSH needed:
+52 `test-*.mjs` files under `test/` (including `test-lint-design.mjs`, `test-docs-sync.mjs`, and `test-template-trial.mjs`), all on Node's built-in `node:test`, no DSH needed:
 
 ```sh
 npm test                    # run them all (node --test --test-concurrency=1 test/*.mjs, one after another)
+node --test test/test-docs-sync.mjs  # version, releases, components, test files and tool parameters
 node test/test-serve.mjs    # or run one
 ```
 
@@ -181,7 +183,7 @@ node test/test-gallery-library.mjs  # local library: zip read and write (no esca
 node test/test-gallery-market.mjs   # browsing the gallery: fetching the catalog from a fake npm mirror, verifying the signature, blocking rollbacks, a takedown list that only grows, every file in a batch pack checked, redirects followed only to whitelisted hosts, the cache when offline
 node test/test-gallery-policy.mjs   # the check rules + the malicious samples in test/fixtures/evil: every way of hiding a script, phoning home or redirecting must be caught, and honest designs must pass
 node test/test-gallery-submit.mjs   # one-click submission: GitHub device authorization, token storage, putting the zip in your own repository, opening the issue (a fake GitHub, no network)
-node test/test-gallery-seed.mjs     # the offline seed (gallery-seed/): the gallery shows it when offline, every type has a template that works with "Use template", all style cards present
+node test/test-gallery-seed.mjs     # the offline seed (gallery-seed/): template coverage, thumbnails, file integrity and style cards
 node test/test-gallery-tar.mjs      # reading npm packages (tgz): only regular files under package/; symlinks, path traversal and oversize are rejected
 node test/test-gallery-qr.mjs       # QR code detection: PNG decoding, finding the three finder patterns
 ```
