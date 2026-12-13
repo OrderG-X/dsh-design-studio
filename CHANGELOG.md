@@ -1,12 +1,24 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.8`（2026-12-12）的全部 **71** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.9`（2026-12-14）的全部 **72** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**71** releases from `v0.3.0` to `v2.8.8`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**72** releases from `v0.3.0` to `v2.8.9`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（21 版）：跳至 [v2.8.8](#v288)
+- **v2.x 系列**（22 版）：跳至 [v2.8.9](#v289)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
+
+---
+
+<a id="v289"></a>
+## [v2.8.9](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.8.9) (2026-12-14)
+
+**素材库悬停与预览全面提速 / Faster Gallery Hover & Live Preview**
+
+- **异步解包 + 同包去重 + 纳秒级防篡改缓存**：批次 `.tgz` 解压移出主线程避免阻塞；同批次多套并发共用一次下载和解包；已核对的暂存模板、封面与截图在文件指纹未变时直接命中热缓存（任何字节改写立刻失效重验），同时缓存严格沙盒 HTML 净化结果并保持每次响应刷新独立 CSP `nonce`。
+- **悬停实时展开轻量握手**：动态精品卡悬停三屏 iframe 启用 `lite` 握手（跳过全量样式表扫描与布局测量），配合更利落的意图延迟、展开节奏与淡入时长，显著缩短鼠标移入到实时动效就绪的等待时间。
+
+Offloads gallery `.tgz` gunzip off the main thread, deduplicates concurrent batch-pack downloads, adds stat-verified tamper-safe caching for staged templates/thumbs/shots and defanged HTML (with fresh per-request CSP nonces), and introduces lightweight `lite` picker handshake plus snappier hover timings for live split cards.
 
 ---
 

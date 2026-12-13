@@ -5394,10 +5394,10 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     kidsOf(slots[1]).some((x) => x.props?.className === 'lv') && !kidsOf(slots[0]).some((x) => x.props?.className === 'lv'))
   const two = T.PaperStack({ kind: 'app', srcs: ['/a', '/b'], split: { ...app, on: false } })
   check('两屏的动态卡：两台以中线对称（--side -0.5 / 0.5），收着时没有 on', two.props.className === 'ddp-paperstack phone motion' && kidsOf(two).map((x) => x.props.style['--side']).join() === '-0.5,0.5')
-  check('并排 CSS：静止时第 2、3 屏缩 0.96 藏在正后方（不转、不露边）；悬停 / 键盘聚焦 / 离开宽限的 .on 立刻平移成竖直并排（rotate(0deg)），阻尼曲线 + 0/35/70ms 错开；三台都有手机框和灵动岛',
+  check('并排 CSS：静止时第 2、3 屏缩 0.96 藏在正后方（不转、不露边）；悬停 / 键盘聚焦 / 离开宽限的 .on 立刻平移成竖直并排（rotate(0deg)），阻尼曲线 + 0/20/40ms 错开且仅展开时挂 will-change；三台都有手机框和灵动岛',
     /\.ddp \.ddp-paperstack\.motion>:not\(\.front\)\{opacity:0;transform:scale\(\.96\)\}/.test(S) &&
-    /\.ddp \.ddp-paperstack\.motion>i\{transform-origin:50% 50%;[^}]*transition:transform var\(--dd-d5\) cubic-bezier\(\.22,1,\.36,1\),opacity var\(--dd-d3\) cubic-bezier\(\.22,1,\.36,1\)\}/.test(S) &&
-    /\.ddp \[data-paper-card\]:is\(:hover,:focus-visible,:has\(:focus-visible\)\) \.ddp-paperstack\.motion>i,\.ddp \.ddp-paperstack\.motion\.on>i\{opacity:1;transform:translate\(calc\(var\(--side\) \* \(var\(--s\) \* 100% \+ var\(--gap\)\)\),var\(--dy\)\) rotate\(0deg\) scale\(var\(--s\)\);transition-delay:calc\(var\(--i\) \* 35ms\)\}/.test(S) &&
+    /\.ddp \.ddp-paperstack\.motion>i\{transform-origin:50% 50%;[^}]*transition:transform var\(--dd-d4\) cubic-bezier\(\.22,1,\.36,1\),opacity var\(--dd-d2\) cubic-bezier\(\.22,1,\.36,1\)\}/.test(S) &&
+    /\.ddp \[data-paper-card\]:is\(:hover,:focus-visible,:has\(:focus-visible\)\) \.ddp-paperstack\.motion>i,\.ddp \.ddp-paperstack\.motion\.on>i\{will-change:transform,opacity;opacity:1;transform:translate\(calc\(var\(--side\) \* \(var\(--s\) \* 100% \+ var\(--gap\)\)\),var\(--dy\)\) rotate\(0deg\) scale\(var\(--s\)\);transition-delay:calc\(var\(--i\) \* 20ms\)\}/.test(S) &&
     !/\.motion[^{}]*\{[^}]*rotate\(calc/.test(S) && /\.ddp \.ddp-paperstack\.phone\.motion>i::after,\.ddp \.ddp-paperstack\.phone>\.front::after/.test(S) &&
     /\.ddp \.ddp-paperstack \.lv>iframe\{[^}]*left:var\(--x,0px\);top:0;[^}]*transform-origin:0 0;transform:scale\(var\(--k,0\)\);opacity:0;[^}]*pointer-events:none\}/.test(S) && /\.ddp \.ddp-paperstack \.lv>iframe\.ready\{opacity:1\}/.test(S) &&
     /\.ddp \.ddp-paperstack \.lv\{[^}]*pointer-events:none\}/.test(S) && /\.ddp \.ddp-assetcard \.cover\{pointer-events:none\}/.test(S))
@@ -5459,21 +5459,22 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     const g300 = T.splitGeom(390 / 844, 1.44, true, 300 / 1.44)
     check('挂上：并排几何按量到的封面（300×208，比例 1.44）算：s = 1、dy = 0；三类监听（指针进出 + 键盘焦点）都接上，还没请求', unmeasured && out.type === T.PaperStack && out.props.split.s === g300.s && g300.s === 1 && g300.dy === 0 && out.props.split.dy === g300.dy && out.props.split.on === false && out.props.layer === null &&
       ['pointerenter', 'pointerleave', 'focusin', 'focusout'].every((k) => typeof c.listeners[k] === 'function') && calls.length === 0 && out.props.rootRef.current.clientWidth === 300)
+    const INTENT = T.CARD_LIVE_INTENT, GRACE = T.CARD_LIVE_GRACE, PAINT = T.CARD_LIVE_PAINT
     c.listeners.pointerenter()
     out = c.render()
-    const intentQueued = [...timers.values()].some((x) => x.ms === 180)
+    const intentQueued = [...timers.values()].some((x) => x.ms === INTENT)
     c.listeners.pointerleave()
-    fire(120)
+    fire(GRACE)
     out = c.render()
     await tick()
-    check('悬停一进来立刻展开（.on），180ms 内划走：不发 mlive，120ms 宽限后收拢', intentQueued && calls.length === 0 && out.props.split.on === false && out.props.layer === null && ![...timers.values()].some((x) => x.ms === 180))
+    check('悬停一进来立刻展开（.on），意图期内划走：不发 mlive，宽限后收拢', intentQueued && calls.length === 0 && out.props.split.on === false && out.props.layer === null && ![...timers.values()].some((x) => x.ms === INTENT))
     c.listeners.pointerenter()
-    fire(180)
+    fire(INTENT)
     await tick(); await tick()
     out = c.render()
     const lay = [0, 1, 2].map((i) => out.props.layer && out.props.layer(i))
     const fr = lay.map((x) => x && kidsOf(x)[0])
-    check('停够 180ms：发一次 mlive（带 id、rev），三台各挂一个实时 iframe（按屏序 s1/s2/s3），沙箱 allow-scripts allow-same-origin、不带 referrer、不进 Tab、读屏跳过，按设备原尺寸 390×844 排',
+    check('停够意图期：发一次 mlive（带 id、rev），三台各挂一个实时 iframe（按屏序 s1/s2/s3），沙箱 allow-scripts allow-same-origin、不带 referrer、不进 Tab、读屏跳过，按设备原尺寸 390×844 排',
       calls.join() === `mlive:${MOCHI}@r7` && out.props.split.on === true && fr.every(Boolean) && fr.map((f) => f.props.src).join() === 'http://127.0.0.1:61001/s1.html,http://127.0.0.1:61001/s2.html,http://127.0.0.1:61001/s3.html' &&
       fr.every((f) => f.type === 'iframe' && f.props.sandbox === 'allow-scripts allow-same-origin' && f.props.referrerPolicy === 'no-referrer' && f.props.tabIndex === -1 && f.props['aria-hidden'] === true &&
         f.props.style.width === '390px' && f.props.style.height === '844px' && f.props.className === '') && lay.every((x) => x.props.className === 'lv'), JSON.stringify(calls))
@@ -5484,8 +5485,8 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     cardFrame.send('ready', { err: 'missing' })
     cardFrame.send('ready', {}, 'http://localhost:9999')
     cardFrame.send('ready', {}, origin, {})
-    check('卡片只认自己那一帧的握手，浏览器 load、出错页和别处的 ready 都不撤截图',
-      cardFrame.messages[0]?.type === 'init' && cardFrame.messages[0]?.to === origin && kidsOf(c.render().props.layer(1))[0].props.className === '')
+    check('卡片只认自己那一帧的握手（带 lite:true 跳过全量巡检），浏览器 load、出错页和别处的 ready 都不撤截图',
+      cardFrame.messages[0]?.type === 'init' && cardFrame.messages[0]?.lite === true && cardFrame.messages[0]?.to === origin && kidsOf(c.render().props.layer(1))[0].props.className === '')
     cardFrame.send('ready')
     out = c.render()
     const fr2 = [0, 1, 2].map((i) => kidsOf(out.props.layer(i))[0])
@@ -5493,29 +5494,29 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     c.listeners.pointerleave()
     out = c.render()
     const stillUp = out.props.split.on === true && !!out.props.layer
-    fire(120)
+    fire(GRACE)
     out = c.render()
-    check('离开：120ms 宽限内还展开着（不闪），之后收拢并卸掉 iframe', stillUp && out.props.split.on === false && out.props.layer === null)
+    check('离开：宽限内还展开着（不闪），之后收拢并卸掉 iframe', stillUp && out.props.split.on === false && out.props.layer === null)
     // 连续看满另外八套，模拟服务池已回收第一套的端口
     for (let i = 1; i <= 8; i++) {
       const other = mount(D('other-' + i))
-      other.render(); other.listeners.pointerenter(); fire(180); await tick(); other.render(); other.unmount()
+      other.render(); other.listeners.pointerenter(); fire(INTENT); await tick(); other.render(); other.unmount()
     }
     port = 61099
     c.listeners.pointerenter()
-    fire(180)
+    fire(INTENT)
     await tick(); await tick()
     out = c.render()
     check('连续悬停 9 套后再看第一套，重新请求并挂到新端口', calls.length === 10 && calls[0] === calls.at(-1) && kidsOf(out.props.layer(0))[0].props.src === 'http://127.0.0.1:61099/s1.html')
     port = 61001
     c.listeners.focusout({ relatedTarget: null })
-    fire(120)
+    fire(GRACE)
     out = c.render()
     check('键盘焦点离开整张卡也收拢、卸掉', out.props.split.on === false && out.props.layer === null)
     c.listeners.pointerenter()
     c.unmount()
     check('卸载：监听全摘掉、计时器清空（不留请求和 iframe）', Object.keys(c.listeners).length === 0 && timers.size === 0)
-    // 防首次悬停闪屏：动态纸堆底图立刻预解码，握手后等双帧 rAF + 32ms 再淡入，提前离开会清掉
+    // 防首次悬停闪屏：动态纸堆底图立刻预解码，握手后等双帧 rAF + PAINT 再淡入，提前离开会清掉
     {
       const savedRaf = globalThis.requestAnimationFrame, savedCaf = globalThis.cancelAnimationFrame
       const rafs = new Map(); let rid = 0
@@ -5541,7 +5542,7 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
         const w = mount(D('orderg-x__cold', { rev: 'r9', motion: true }))
         w.render()
         w.listeners.pointerenter()
-        fire(180)
+        fire(INTENT)
         await tick(); await tick()
         let wo = w.render()
         // border-box 内框（76×169 比 390:844 瘦）：实时层按 cover（max(w/dw, h/dh)）缩放并水平居中，和截图对齐无重影
@@ -5556,18 +5557,18 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
         wo = w.render()
         const early = kidsOf(wo.props.layer(0))[0].props.className === ''
         stepRaf(); stepRaf()
-        const queuedPaint = [...timers.values()].some((x) => x.ms === 32)
-        fire(32)
+        const queuedPaint = [...timers.values()].some((x) => x.ms === PAINT)
+        fire(PAINT)
         wo = w.render()
         const painted = kidsOf(wo.props.layer(0))[0].props.className === 'ready'
-        w.listeners.pointerleave(); fire(120); w.render()
-        w.listeners.pointerenter(); fire(180); await tick(); await tick(); wo = w.render()
+        w.listeners.pointerleave(); fire(GRACE); w.render()
+        w.listeners.pointerenter(); fire(INTENT); await tick(); await tick(); wo = w.render()
         attach(kidsOf(wo.props.layer(0))[0]).send('ready')
         stepRaf(); stepRaf()
-        w.listeners.pointerleave(); fire(120); w.render()
+        w.listeners.pointerleave(); fire(GRACE); w.render()
         const cleaned = rafs.size === 0 && timers.size === 0
         w.unmount()
-        check('实时页 ready 后等双帧 rAF + 32ms 再淡入，提前离开清干净', early && queuedPaint && painted && cleaned)
+        check('实时页 ready 后等双帧 rAF + PAINT 再淡入，提前离开清干净', early && queuedPaint && painted && cleaned)
       } finally {
         if (savedRaf === undefined) delete globalThis.requestAnimationFrame; else globalThis.requestAnimationFrame = savedRaf
         if (savedCaf === undefined) delete globalThis.cancelAnimationFrame; else globalThis.cancelAnimationFrame = savedCaf
@@ -5579,7 +5580,7 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     const r = mount(D('orderg-x__calm', { rev: 'r1', motion: true }))
     r.render()
     r.listeners.pointerenter()
-    fire(180)
+    fire(INTENT)
     await tick()
     out = r.render()
     check('减少动态：悬停照样展开成并排静态屏，但不发 mlive、不挂 iframe', out.props.split.on === true && out.props.layer === null && calls.length === callsBeforeReduced && timers.size === 0)
@@ -5597,7 +5598,7 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     const remoteCallsBefore = calls.length
     const remoteLive = await T.cardLive(e)
     const far = mount(e)
-    far.render(); far.listeners.pointerenter(); fire(180); await tick()
+    far.render(); far.listeners.pointerenter(); fire(INTENT); await tick()
     const remoteCard = far.render()
     check('远程悬停本机模板只展开截图，不发 mlive 也不挂 127.0.0.1 的 iframe', remoteLive === null && calls.length === remoteCallsBefore && remoteCard.props.split.on && !remoteCard.props.layer && remoteCard.props.srcs.length === 3)
     far.unmount()
