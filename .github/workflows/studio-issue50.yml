@@ -83,3 +83,23 @@ jobs:
           } finally {
             if (-not $proc.HasExited) { taskkill /PID $proc.Id /T /F }
           }
+          $pkgDir = Join-Path $root 'fixture-package'
+          New-Item -ItemType Directory -Path $pkgDir | Out-Null
+          npm pack --pack-destination $pkgDir --silent
+          if ($LASTEXITCODE -ne 0) { throw 'Studio pack failed' }
+          $pkg = (Get-ChildItem -Path $pkgDir -Filter '*.tgz' -File | Select-Object -First 1).FullName
+          & $cli plugin --profile desktop add $pkg
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop CLI could not install Studio in the disposable profile' }
+          $env:DSH_ISSUE50_DESKTOP_EXE = $exe.FullName
+          $env:DSH_ISSUE50_DESKTOP_HOME = $env:DSH_HOME
+          $env:DSH_ISSUE50_DESKTOP_VERSION = $version.Trim()
+          $env:DSH_E2E_PACKAGE_DIR = $pkgDir
+          node --check e2e/e2e-studio.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop harness syntax error' }
+          node e2e/e2e-studio.mjs --issue50 --dsh 0.3.0-rc.1
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop preview diagnostic did not pass' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-issue50-desktop-screenshots
+          path: ${{ runner.temp }}/dsh-studio-shots-*/issue50-*.png
