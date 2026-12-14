@@ -105,6 +105,10 @@ if (inst.code !== 0) { problems.push(`装不上 @deepseek-ai/dsh@${dshSpec}（np
 const cliDir = path.join(cliRoot, 'node_modules', '@deepseek-ai', 'dsh')
 dshVersion = JSON.parse(fs.readFileSync(path.join(cliDir, 'package.json'), 'utf8')).version
 const dsh = (argv, opts) => run(process.execPath, [path.join(cliDir, 'lib', 'bin.js'), ...argv], opts)
+if (/^\d+\./.test(dshSpec) && dshVersion !== dshSpec) {
+  problems.push(`DSH 版本不匹配：期望 ${dshSpec}，实际 ${dshVersion}`)
+  finish()
+}
 console.log(`DSH ${dshVersion}（${dshSpec}）`)
 
 // 启动 Web 版：proc 是进程，url 等它打印地址（没起来是 null），log() 是到现在为止的输出

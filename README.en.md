@@ -11,7 +11,7 @@
 <a href="https://github.com/OrderG-X/dsh-design-studio/releases/latest"><img alt="GitHub release" src="https://img.shields.io/github/v/release/OrderG-X/dsh-design-studio?label=release&amp;color=4D6BFE&amp;style=flat-square"></a>
 <a href="https://www.npmjs.com/package/dsh-design-studio"><img alt="npm" src="https://img.shields.io/npm/v/dsh-design-studio?color=414956&amp;style=flat-square"></a>
 <a href="https://github.com/OrderG-X/dsh-design-studio/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/OrderG-X/dsh-design-studio?label=stars&amp;color=414956&amp;style=flat-square"></a>
-<a href="package.json"><img alt="DSH 0.1, 0.2, 0.3.0-rc.1" src="https://img.shields.io/badge/DSH-0.1%20%C2%B7%200.2%20%C2%B7%200.3.0--rc.1-414956?style=flat-square"></a>
+<a href="package.json"><img alt="DSH 0.1, 0.2, 0.3.x (from 0.3.0-rc.1)" src="https://img.shields.io/badge/DSH-0.1%20%C2%B7%200.2%20%C2%B7%200.3.x-414956?style=flat-square"></a>
 <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-414956?style=flat-square"></a>
 </p>
 
