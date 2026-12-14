@@ -110,6 +110,7 @@ In **Build as code**, choose the target, folder and screens. The model follows `
 
 | Version | Changes |
 | :--- | :--- |
+| [v2.8.12](CHANGELOG.md#v2812) | A stalled local preview now shows a first-frame timeout with a Retry action instead of an endless skeleton. |
 | [v2.8.11](CHANGELOG.md#v2811) | Support DSH 0.3.x from 0.3.0-rc.1 while retaining previous 0.1 and 0.2 support. |
 | [v2.8.10](CHANGELOG.md#v2810) | Fix blank 403 component previews on DSH Desktop ([#48](https://github.com/OrderG-X/dsh-design-studio/pull/48), thanks [@moao96](https://github.com/moao96)), and lock strict `CSP sandbox` isolation in unit and E2E checks. |
 | [v2.8.9](CHANGELOG.md#v289) | Hover for **60 ms** to start loading a live preview locally. Cards in the same batch share a download. The three screens skip full layout measurement. |
@@ -119,7 +120,7 @@ In **Build as code**, choose the target, folder and screens. The model follows `
 
 [v2.8.0](CHANGELOG.md#v280) added browser configuration, sidebar capture fallback, a 60 fps cap on continuous drawing and static `lint-design` checks for external links and placeholders.
 
-[Full 74-release history](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
+[Full 75-release history](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
 
 ## FAQ
 

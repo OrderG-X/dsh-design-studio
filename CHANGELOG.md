@@ -1,14 +1,23 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.11`（2026-12-14）的全部 **74** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.12`（2026-12-15）的全部 **75** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**74** releases from `v0.3.0` to `v2.8.11`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**75** releases from `v0.3.0` to `v2.8.12`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（24 版）：跳至 [v2.8.11](#v2811)
+- **v2.x 系列**（25 版）：跳至 [v2.8.12](#v2812)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
 
 ---
+
+<a id="v2812"></a>
+## [v2.8.12](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.8.12) (2026-12-15)
+
+**修复预览首帧长时间卡骨架屏 / Recover from a stalled first preview frame**
+
+本机 HTML 预览首帧 20 秒未响应时，画布显示超时提示和「重试」，不再一直显示骨架屏。迟到但成功的首帧仍可显示；手动重试不会修改源文件。
+
+A local HTML preview that stalls for 20 seconds shows a timeout and Retry instead of an endless skeleton. A late successful frame can still render, and retrying does not modify source files.
 
 <a id="v2811"></a>
 ## [v2.8.11](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.8.11) (2026-12-14)

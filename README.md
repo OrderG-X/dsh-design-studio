@@ -110,6 +110,7 @@
 
 | 版本 | 变化 |
 | :--- | :--- |
+| [v2.8.12](CHANGELOG.md#v2812) | 本机预览首帧迟迟未响应时，不再一直显示骨架屏；等待超时后可手动重试。 |
 | [v2.8.11](CHANGELOG.md#v2811) | 兼容 DSH 0.3.x（从 0.3.0-rc.1 起），保留原有 0.1、0.2 支持。 |
 | [v2.8.10](CHANGELOG.md#v2810) | 修复 DSH 桌面版组件缩略图与详情大图被 403 挡成空白（[#48](https://github.com/OrderG-X/dsh-design-studio/pull/48)，感谢 [@moao96](https://github.com/moao96)），并补齐响应头 `CSP sandbox` 双端防回归校验。 |
 | [v2.8.9](CHANGELOG.md#v289) | 本机悬停动态卡片 **60 ms** 后开始加载实时预览。同批素材共用一次下载和解包，三屏预览跳过完整布局测量。 |
@@ -119,7 +120,7 @@
 
 从 [v2.8.0](CHANGELOG.md#v280) 起，支持无头浏览器配置和侧栏抓图回退。高刷屏连续绘制上限为 60 fps，`lint-design` 静态检查外链、占位内容等问题。
 
-[完整 74 个历史版本](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
+[完整 75 个历史版本](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
 
 <a id="faq"></a>
 
