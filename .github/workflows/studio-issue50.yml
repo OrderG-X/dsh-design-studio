@@ -90,6 +90,8 @@ jobs:
           $pkg = (Get-ChildItem -Path $pkgDir -Filter '*.tgz' -File | Select-Object -First 1).FullName
           & $cli plugin --profile desktop add $pkg
           if ($LASTEXITCODE -ne 0) { throw 'Desktop CLI could not install Studio in the disposable profile' }
+          $env:TEMP = $env:RUNNER_TEMP
+          $env:TMP = $env:RUNNER_TEMP
           $env:DSH_ISSUE50_DESKTOP_EXE = $exe.FullName
           $env:DSH_ISSUE50_DESKTOP_HOME = $env:DSH_HOME
           $env:DSH_ISSUE50_DESKTOP_VERSION = $version.Trim()
