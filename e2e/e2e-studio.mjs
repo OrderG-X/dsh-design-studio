@@ -817,18 +817,24 @@ try {
         return render(stage+'-single',expected,single)
       }
       if (MIGRATION) {
-        const readPrior = await page(`fetch('/dsh-design-studio/api/works').then(async r=>[r.status,(await r.json()).works?.find(w=>w.name==='issue50-site-cms')?.title])`)
+        const workApi = "fetch('/dsh-design-studio/api/works').then(async r=>[r.status,(await r.json()).works?.find(w=>w.name==='issue50-site-cms'&&w.exists)])"
+        const proof = path.join(MIGRATION_ROOT,'original-work.json')
         if (baseline) {
           if (!await render('old-new') || !await checkSingle('old-new',marker)) throw new Error('old host did not render synthetic site')
-          const saved = await until("fetch('/dsh-design-studio/api/works').then(r=>r.json()).then(x=>x.works?.some(w=>w.name==='issue50-site-cms'&&w.exists))",15000)
-          if (!check('Migration: old signed Desktop wrote the real three-screen Work into its existing library',!!saved,JSON.stringify(readPrior))) throw new Error('old work not saved')
+          const saved = await until("(" + workApi + ").then(([code,w])=>code===200&&w?.workId&&w.screens===3&&w)",15000)
+          if (!check('Migration: old signed Desktop wrote the real three-screen Work into its existing library',!!saved)) throw new Error('old work not saved')
+          fs.writeFileSync(proof,JSON.stringify({workId:saved.workId,target:saved.target}))
         } else {
-          if (!check('Migration: original Work survives Desktop upgrade',readPrior[0]===200&&!!readPrior[1],JSON.stringify(readPrior))) throw new Error('old work not present')
-          await page("document.querySelector('.ddp-top .dd-logo')?.click()")
-          const mine = await until(`(()=>{const b=[...document.querySelectorAll('.dd-nav [role=tab]')].find(x=>/^(我的|Mine|My works)$/i.test(x.textContent.trim()));if(!b)return false;b.click();return true})()`,12000)
-          const card = `[...document.querySelectorAll('.ddp-page.current .ddp-work button.th')].find(c=>c.getAttribute('aria-label')===${JSON.stringify(readPrior[1])})`
-          const opened = mine && await until(`(()=>{const b=${card};if(!b)return false;b.click();return true})()`,12000)
-          if (!check('Migration: reopened the unchanged old Work from My Works',!!opened)) throw new Error('old Work card not opened')
+          const identity = JSON.parse(fs.readFileSync(proof,'utf8'))
+          const [status,prior] = await page(workApi)
+          if (!check('Migration: original Work ID, location and all three screens survive Desktop upgrade',status===200&&prior?.workId===identity.workId&&prior.target===identity.target&&prior.screens===3,JSON.stringify({status,screens:prior?.screens}))) throw new Error('old work identity changed')
+          const toggle = 'button.ddp-ctog'
+          const toggled=await until(`(()=>{const b=document.querySelector('${toggle}');if(!b||b.disabled)return false;if(b.getAttribute('aria-pressed')!=='true')b.click();return true})()`,12000)
+          const enabled=toggled&&await until(`(()=>{const b=document.querySelector('${toggle}');return !!b&&!b.disabled&&b.getAttribute('aria-pressed')==='true'})()`,12000)
+          if (!check('Migration: existing Work can be opened with Studio after relaunch',!!enabled)) throw new Error('Studio tooling unavailable after upgrade')
+          await say('ISSUE50-OPEN')
+          const opened=await until("!!document.querySelector('.dd-proj .dd-pj') && document.querySelector('.dd-proj .dd-pj').textContent.includes('issue50-site-cms')",25000)
+          if (!check('Migration: preview_page reopened the unchanged library Work in the real Desktop renderer',!!opened)) throw new Error('old Work toolbar not opened')
           if (!await render(MIGRATION) || !await checkSingle(MIGRATION,marker)) throw new Error('old Work did not render after upgrade')
         }
         throw MODE_DONE
