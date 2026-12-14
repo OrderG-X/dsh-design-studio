@@ -494,7 +494,7 @@ try {
     fs.writeFileSync(patch, old + (old && !old.endsWith('\n') ? '\n' : '') + '- id: dsh-design-studio-annotations\n  disabled: false\n')
   }
   const work = path.join(tmp, 'work')
-  let targetId
+  let targetId, url
   if (DESKTOP_EXE) {
     chrome=await launchDesktop(DESKTOP_EXE,work)
     for(let n=0;n<120&&!targetId;n++){
@@ -504,7 +504,7 @@ try {
     }
     if (!check('Packaged Electron dsh-app://app renderer',!!targetId)) throw new Error('Desktop document missing')
   } else {
-  const url = await new Promise((resolve) => {
+  url = await new Promise((resolve) => {
     web = spawn(process.execPath, [path.join(cliDir, 'lib', 'bin.js'), 'web', '--no-open', '--port', '0', '--host', '127.0.0.1', '--trusted-host', 'remote.test'], { env, cwd: work, stdio: ['ignore', 'pipe', 'pipe'] })
     const on = (d) => { webLog = (webLog + d).slice(-50000); const m = /dsh web: (http:\/\/\S+)/.exec(webLog); if (m) resolve(m[1]) }
     web.stdout.on('data', on)
