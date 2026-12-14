@@ -492,11 +492,11 @@ try {
     check('Desktop isolated profile contains Studio', pg.version === (process.env.DSH_ISSUE50_STUDIO_VERSION || JSON.parse(fs.readFileSync(path.join(ROOT,'package.json'),'utf8')).version), pg.version)
   }
   // Keep the host's first-use workspace (including approved executable fixtures) inside this isolated test.
-  const documents = path.join(tmp, 'documents')
+  const documents = path.join(MIGRATION ? MIGRATION_ROOT : tmp, 'documents')
   fs.mkdirSync(documents, { recursive: true })
   const profilePatch = path.join(env.DSH_HOME, 'profiles', DESKTOP_EXE ? 'desktop' : 'web', 'cordis.patch.yml')
   const previous = fs.readFileSync(profilePatch, 'utf8').replace(/^\[\]\s*$/m, '')
-  fs.writeFileSync(profilePatch, previous + '\n- id: workspace-controller\n  config:\n    documentsDirectory: ' + JSON.stringify(documents) + '\n')
+  if (!MIGRATION || MIGRATION === 'save-old') fs.writeFileSync(profilePatch, previous + '\n- id: workspace-controller\n  config:\n    documentsDirectory: ' + JSON.stringify(documents) + '\n')
   if (ANNOT) {
     const patch = path.join(env.DSH_HOME, 'profiles', 'web', 'cordis.patch.yml')
     const old = (fs.existsSync(patch) ? fs.readFileSync(patch, 'utf8') : '').replace(/^\[\]\s*$/m, '')
