@@ -695,20 +695,20 @@ try {
       await shot('issue50-open')
       if (!check('Issue 50: preview_page opens the site-cms design pane', !!toolbar, JSON.stringify({model:llmLog.slice(-3), ui:await page("document.body.innerText.slice(-700)")}))) throw new Error('design pane did not open')
       const q = '.ddp-scr iframe.ddp-frame.cur'
-      const render = async stage => {
+      const render = async (stage, expected = marker) => {
         const end = Date.now() + 15000
         let heading
         while (Date.now() < end) {
           const visible = await page(`((f)=>!!(f?.getBoundingClientRect().width && f.getBoundingClientRect().height && !f.closest('.ddp-scr').querySelector('.ddp-skel:not(.gone)')))(document.querySelector(${JSON.stringify(q)}))`)
           if (visible) {
             heading = await inPage('document.querySelector('+JSON.stringify(q)+')', "document.querySelector('h1')?.innerText").catch(()=>null)
-            if (heading === marker) break
+            if (heading === expected) break
           }
           await sleep(250)
         }
         const dom = await page("JSON.stringify({frames:[...document.querySelectorAll('.ddp-frame')].map(f=>({src:f.getAttribute('src'),active:f.classList.contains('cur')})),busy:document.querySelectorAll('.ddp-skel:not(.gone)').length})")
         const responses = chrome.events.filter(m=>m.method==='Network.responseReceived'&&m.params.response.url.includes(key)).map(m=>[m.params.response.status,m.params.response.url]).slice(-8)
-        const ok = check('Issue 50: '+stage+' renders fixture and clears skeleton', heading===marker, JSON.stringify({heading,dom,responses}))
+        const ok = check('Issue 50: '+stage+' renders fixture and clears skeleton', heading===expected, JSON.stringify({heading,dom,responses}))
         await shot('issue50-'+stage)
         return ok
       }
@@ -720,22 +720,21 @@ try {
       const workId = 'issue50-saved-168128'
       const workTitle = 'Studio saved fixture 168128'
       fs.mkdirSync(priorDir,{recursive:true})
-      fs.copyFileSync(path.join(dir,key), path.join(priorDir,key))
+      const savedMarker = 'studio-issue50-previously-saved-168128'
+      fs.writeFileSync(path.join(priorDir,key),fs.readFileSync(path.join(dir,key),'utf8').replace(marker,savedMarker))
       fs.copyFileSync(path.join(dir,'library.html'), path.join(priorDir,'library.html'))
       index.works.push({dir:priorDir,title:workTitle,scope:'directory',workId,designId:'directory-'+workId,pinned:true})
       fs.mkdirSync(path.dirname(works), {recursive:true})
       fs.writeFileSync(works,JSON.stringify(index))
-      const listed = await page(`fetch('/dsh-design-studio/api/works').then(async r=>[r.status,(await r.json()).works?.some(w=>w.workId===${JSON.stringify(workId)}&&w.exists)])`)
+      const listed = await page(`fetch('/dsh-design-studio/api/works').then(async r=>[r.status,(await r.json()).works?.find(w=>w.workId===${JSON.stringify(workId)}&&w.exists)?.title])`)
       if (!check('Issue 50: previously saved different work is available for reopening', listed[0]===200 && listed[1], JSON.stringify(listed))) throw new Error('persisted work not in API')
       await page("document.querySelector('.ddp-top .dd-logo')?.click()")
       const mine = await until(`(()=>{const b=[...document.querySelectorAll('.dd-nav [role=tab]')].find(x=>/^(我的|Mine|My works)$/i.test(x.textContent.trim()));if(!b)return false;b.click();return true})()`, 8000)
-      const card = `[...document.querySelectorAll('.ddp-page.current .ddp-work button.th')].find(c=>c.getAttribute('aria-label')===${JSON.stringify(workTitle)})`
+      const card = `[...document.querySelectorAll('.ddp-page.current .ddp-work button.th')].find(c=>c.getAttribute('aria-label')===${JSON.stringify(listed[1])})`
       const saved = mine && await until(`!!(${card})`, 12000)
       if (!check('Issue 50: persisted Work card opens from My Works', !!saved, JSON.stringify({mine, nav:await page("[...document.querySelectorAll('.dd-nav [role=tab]')].map(x=>x.textContent.trim())"), cards:await page("[...document.querySelectorAll('.ddp-work button.th')].map(x=>x.getAttribute('aria-label'))")}))) throw new Error('no saved Work card')
       await page(`(${card}).click()`)
-      const previous = await until("!!document.querySelector('.dd-proj .dd-pj') && document.querySelector('.dd-proj .dd-pj').textContent.includes('issue50-saved-site')", 10000)
-      if (!check('Issue 50: design pane switched to the saved project',!!previous)) throw new Error('wrong project')
-      await render('reopened')
+      await render('reopened',savedMarker)
     }
     throw MODE_DONE
   }
