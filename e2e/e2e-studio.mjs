@@ -152,6 +152,8 @@ const ANNOTS = { annotations: [
   { id: 'cart-02', page: 'cart.html', title: '整屏的说明' },
 ] }
 
+const ISSUE50_DIR = path.join(tmp, 'work', 'issue50-site-cms')
+const ISSUE50_KEY = 'content-issue50.html'
 const FIRST_DRAFT = path.join(path.dirname(DESIGN), 'first-draft', 'first.html')
 // ── 假模型：Anthropic Messages，SSE ──
 const llmLog = []
@@ -291,6 +293,7 @@ const llm = http.createServer((req, res) => {
     if (plain) fs.mkdirSync(path.join(tmp, 'work', 'plain'), { recursive: true })
     if (plain) return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_plain_' + plain[1], name: 'write', input: { file_path: path.join(tmp, 'work', 'plain', plain[1] + '.html'), content: '<!doctype html><html><head><meta charset="utf-8"><title>普通网页</title></head><body><h1>普通网页 ' + plain[1] + '</h1>' + '<p>写代码时顺手写的网页。</p>'.repeat(120) + '</body></html>' } }], 'tool_use')
     if (Array.isArray(last.content) && last.content.some((c) => c.type === 'tool_result' && String(c.tool_use_id || '').startsWith('toolu_e2e_plain_'))) return sse(res, [{ type: 'text', text: '网页写好了。' }], 'end_turn')
+    if (ISSUE50 && said.includes('ISSUE50-OPEN')) return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_open', name: 'preview_page', input: { target: path.join(ISSUE50_DIR, ISSUE50_KEY), kind: 'web' } }], 'tool_use')
     if (said.includes('DESIGN-OPEN')) {
       if (!(body.tools || []).some((t) => t.name === 'preview_page')) return sse(res, [{ type: 'text', text: '没有 preview_page。' }], 'end_turn')
       return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_open', name: 'preview_page', input: { target: path.join(DESIGN, 'home.html'), kind: 'app' } }], 'tool_use')
@@ -681,18 +684,17 @@ try {
     const dm = dready ? await observed('PROBE-DESIGN-MODE') : null
     check('fresh Design mode retains Studio plus native tools in the model request', dm && designTools.every(t => dm.tools.includes(t)) && dm.tools.includes('edit') && (dshVersion.startsWith('0.3.') ? dm.tools.includes('cordis_inspect') && dm.tools.includes('apply_patch') : !dm.tools.includes('apply_patch')), JSON.stringify({made,mode,picked,dready,dm}))
     if (ISSUE50) {
-      const dir = path.join(tmp, 'work', 'issue50-site-cms')
-      const key = 'content-issue50.html'
+      const dir = ISSUE50_DIR
+      const key = ISSUE50_KEY
       const marker = 'studio-issue50-fixture-rendered-603a'
       fs.mkdirSync(dir, { recursive: true })
       fs.writeFileSync(path.join(dir, key), HEAD('Issue 50') + '<meta name="dsh-design" content="web"></head><body><h1>'+marker+'</h1></body></html>')
       fs.writeFileSync(path.join(dir, 'library.html'), HEAD('Library') + '<meta name="dsh-design" content="web"></head><body><h1>library-fixture</h1></body></html>')
-      const stateUrl = await until("performance.getEntriesByType('resource').map(x=>x.name).filter(x=>x.includes('/api/state?session=')).at(-1)", 12000)
-      if (!check('Issue 50: active design session', !!stateUrl)) throw new Error('missing state URL')
-      const session = new URL(stateUrl).searchParams.get('session')
-      const open = await page(`fetch('/dsh-design-studio/api/open',{method:'POST',headers:{'Content-Type':'application/json'},body:${JSON.stringify(JSON.stringify({session,target:path.join(dir,key)}))}}).then(async r=>[r.status,await r.json()])`)
-      if (!check('Issue 50: new preview open returns success', open[0] === 200 && !open[1]?.error, JSON.stringify(open))) throw new Error('open returned error')
-      const q = '.ddp-scr iframe.ddp-frame.cur[src*="'+key+'"]'
+      await say('ISSUE50-OPEN')
+      const toolbar = await until("!!document.querySelector('.dd-proj .dd-pj') && document.querySelector('.dd-proj .dd-pj').textContent.includes('issue50-site-cms')", 25000)
+      await shot('issue50-open')
+      if (!check('Issue 50: preview_page opens the site-cms design pane', !!toolbar, JSON.stringify({model:llmLog.slice(-3), ui:await page("document.body.innerText.slice(-700)")}))) throw new Error('design pane did not open')
+      const q = '.ddp-scr iframe.ddp-frame.cur'
       const render = async stage => {
         const end = Date.now() + 15000
         let heading
@@ -713,7 +715,7 @@ try {
       if (!await render('new')) throw new Error('new preview did not render')
       await page("document.querySelector('.ddp-top .dd-logo')?.click()")
       const mine = await until(`(()=>{const b=[...document.querySelectorAll('.dd-nav [role=tab]')].find(x=>/^(我的|Mine|My works)$/i.test(x.textContent.trim()));if(!b)return false;b.click();return true})()`, 8000)
-      const card = `[...document.querySelectorAll('.ddp-page.current .ddp-work')].find(c=>c.querySelector('.mt')?.title===${JSON.stringify(dir)})?.querySelector('.th')`
+      const card = `[...document.querySelectorAll('.ddp-page.current .ddp-work')].find(c=>[${JSON.stringify(dir)},${JSON.stringify(path.join(dir,key))}].includes(c.querySelector('.mt')?.title))?.querySelector('.th')`
       const saved = mine && await until(`!!(${card}) && !document.querySelector(${JSON.stringify(q)})`, 12000)
       if (!check('Issue 50: workspace leaves canvas and exposes the persisted Work', !!saved)) throw new Error('no saved Work card')
       await page(`(${card}).click()`)
