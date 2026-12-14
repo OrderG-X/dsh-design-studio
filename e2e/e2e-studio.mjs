@@ -2439,14 +2439,15 @@ try {
     const files = fs.readdirSync(path.join(ROOT, 'assets', 'motion')).filter((f) => f.endsWith('.html')).length
     const go = await openAssets('组件')
     const n = await until(`document.querySelectorAll('.ddp-mtwrap .ddp-assetcard').length >= ${files} && document.querySelectorAll('.ddp-mtwrap .ddp-assetcard').length`, 10000)
-    const ifr = await page(`[...document.querySelectorAll('.ddp-mtwrap .ddp-assetcard iframe')].every((f) => f.getAttribute('sandbox') === 'allow-scripts' && /\\/api\\/motion\\?f=[a-z0-9-]+\\.html&theme=(dark|light)&r=[0-9a-f]{10}$/.test(f.getAttribute('src')))`)
     // 只挂屏幕附近的组件页：顶上第一张挂着、最后一张还没挂；滚到底最后一张挂上、第一张摘掉；滚回来第一张又挂上
     const lazy = () => page(`(() => { const c = [...document.querySelectorAll('.ddp-mtwrap .ddp-assetcard')]; return { n: document.querySelectorAll('.ddp-mtwrap .ddp-assetcard iframe').length, first: !!c[0]?.querySelector('iframe'), last: !!c[c.length - 1]?.querySelector('iframe') } })()`)
     const toBd = (y) => page(`(() => { const m = document.querySelector('.ddp-lib .bd, .ddp-page.current .ddp-library-page .bd'); m.scrollTop = ${y}; return m.scrollTop })()`)
     await until(`!!document.querySelector('.ddp-mtwrap .ddp-assetcard iframe')`, 5000)
     await sleep(600)
+    const ifr = await page(`(() => { const list = [...document.querySelectorAll('.ddp-mtwrap .ddp-assetcard iframe')]; return list.length > 0 && list.every((f) => f.getAttribute('sandbox') === 'allow-scripts allow-same-origin' && /\\/api\\/motion\\?f=[a-z0-9-]+\\.html&theme=(dark|light)&r=[0-9a-f]{10}$/.test(f.getAttribute('src'))) })()`)
+    const opaque = await until(`(() => { const list = [...document.querySelectorAll('.ddp-mtwrap .ddp-assetcard iframe')]; return list.length > 0 && list.every((f) => { try { return f.contentDocument === null } catch { return true } }) })()`, 5000)
     const atTop = await lazy()
-    check(`组件库：页签点进去 ${files} 张卡片都在，挂着的组件页都是沙盒`, go && n === files && ifr && atTop.n > 0, JSON.stringify({ go, n, files, ifr, atTop }))
+    check(`组件库：页签点进去 ${files} 张卡片都在，挂着的组件页都是沙盒且运行时保持不透明源`, go && n === files && ifr && opaque && atTop.n > 0, JSON.stringify({ go, n, files, ifr, opaque, atTop }))
     await toBd(1e7)
     await sleep(900)
     const atEnd = await lazy()
@@ -2456,7 +2457,9 @@ try {
     check('组件库：只挂屏幕附近的组件页，滚到哪挂到哪、滚回来再挂上', atTop.first && !atTop.last && atTop.n < files && atEnd.last && !atEnd.first && atEnd.n < files && backTop.first && !backTop.last, JSON.stringify({ atTop, atEnd, backTop, files }))
     const head = await page(`fetch('/dsh-design-studio/api/motion?f=like-jelly.html').then((r) => ({ s: r.status, csp: r.headers.get('content-security-policy') || '' }))`)
     const bad = await page(`Promise.all(['../package.json', '_template.html', 'nope.html'].map((f) => fetch('/dsh-design-studio/api/motion?f=' + encodeURIComponent(f)).then((r) => r.status)))`)
-    check('组件库：组件文件带 CSP sandbox（直接打开也碰不到 DSH）、只认清单里的', head.s === 200 && /sandbox allow-scripts/.test(head.csp) && /default-src 'none'/.test(head.csp) && bad.every((x) => x === 404), JSON.stringify({ head, bad }))
+    const cspSb = (head.csp || '').split(';').map((s) => s.trim()).find((s) => /^sandbox(?:\s|$)/i.test(s)) || ''
+    const cspSbTokens = cspSb.split(/\s+/).slice(1)
+    check('组件库：组件文件带精确 CSP sandbox allow-scripts（不含 allow-same-origin）、只认清单里的', head.s === 200 && cspSbTokens.length === 1 && cspSbTokens[0] === 'allow-scripts' && /default-src 'none'/.test(head.csp) && /frame-ancestors 'self'/.test(head.csp) && bad.every((x) => x === 404), JSON.stringify({ head, cspSbTokens, bad }))
     await sleep(3000)
     await shot('16-motion')
     // 鼠标停在组件卡片上（里面是 iframe）滚滚轮：列表要能往下滚，不能被卡片吃掉
