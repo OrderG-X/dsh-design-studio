@@ -755,8 +755,10 @@ try {
       if (MIGRATION) {
         fs.writeFileSync(path.join(dir,'设置 视图.html'),HEAD('Settings')+'<meta name="dsh-design" content="web"></head><body><h1>settings-fixture</h1></body></html>')
         fs.writeFileSync(path.join(dir,'design.json'),JSON.stringify({title:'issue50-site-cms'}))
-        const designSwitch = await until(`(()=>{const b=[...document.querySelectorAll('button,[role=button]')].find(x=>/^(标准模式|Standard)$/i.test(x.textContent.trim()));if(!b)return false;b.click();return true})()`,10000)
-        if(designSwitch) await until(`(()=>{const b=[...document.querySelectorAll('button,[role=menuitem]')].find(x=>/^(设计模式|Design)$/i.test(x.textContent.trim()));if(!b)return false;b.click();return true})()`,5000)
+        const toggle = 'button.ddp-ctog'
+        const toggled = await until(`(()=>{const b=document.querySelector('${toggle}'); if(!b||b.disabled)return false; if(b.getAttribute('aria-pressed')!=='true')b.click(); return true})()`,12000)
+        const enabled = toggled && await until(`(()=>{const b=document.querySelector('${toggle}');return !!b&&!b.disabled&&b.getAttribute('aria-pressed')==='true'})()`,12000)
+        if (!check('Migration: manually enable Studio tooling in the signed old Desktop',!!enabled)) throw new Error('old Studio not enabled')
       }
       await say('ISSUE50-OPEN')
       const toolbar = await until("!!document.querySelector('.dd-proj .dd-pj') && document.querySelector('.dd-proj .dd-pj').textContent.includes('issue50-site-cms')", 25000)
