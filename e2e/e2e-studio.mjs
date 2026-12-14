@@ -781,10 +781,20 @@ try {
       }
       const firstScreen = VIEW(`[...document.querySelectorAll('.ddp-menu .ls button')].find(b=>b.title===${JSON.stringify(key)})`)
       const checkSingle = async (stage, expected) => {
-        const clicked = await page(firstScreen)
+        let clicked = await page(firstScreen)
+        if (!clicked) {
+          const select = `.ddp-canvas .ddp-shield[data-key="${key}"]`
+          const point = await page(`(()=>{ const el=document.querySelector(${JSON.stringify(select)}); if(!el)return null; el.scrollIntoView({block:'nearest'}); const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2} })()`)
+          if (point) {
+            for (const type of ['mousePressed','mouseReleased']) await chrome.cdp('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1},sessionId)
+            await page("document.querySelector('.ddp-canvas')?.focus()")
+            for (const type of ['keyDown','keyUp']) await chrome.cdp('Input.dispatchKeyEvent',{type,key:'Enter',code:'Enter',windowsVirtualKeyCode:13},sessionId)
+            clicked = true
+          }
+        }
         const single = '.ddp-body[data-view=single]:not([inert]) .ddp-scr iframe.ddp-frame.cur'
         const shown = clicked && await until(`!!document.querySelector(${JSON.stringify(single)})`,12000)
-        if (!check('Issue 50: '+stage+' switches to the single-page view',!!shown)) return false
+        if (!check('Issue 50: '+stage+' switches to the single-page view',!!shown, await page("JSON.stringify({mode:document.querySelector('.ddp-stage')?.dataset.mode,narrow:document.querySelector('.ddp-stage')?.className,frames:[...document.querySelectorAll('.ddp-frame.cur')].map(f=>new URL(f.src).pathname)})"))) return false
         return render(stage+'-single',expected,single)
       }
       if (!await render('new')) throw new Error('new preview did not render')
