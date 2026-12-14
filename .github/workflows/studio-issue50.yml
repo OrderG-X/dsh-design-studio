@@ -27,3 +27,55 @@ jobs:
         with:
           name: studio-issue50-screenshots
           path: ${{ runner.temp }}/dsh-studio-shots-*/issue50-*.png
+
+  windows-rc1-desktop:
+    runs-on: windows-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Verify and run official rc.1 desktop in a disposable profile
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,BuildNumber
+          $root = Join-Path $env:RUNNER_TEMP 'studio-issue50-desktop'
+          New-Item -ItemType Directory -Path $root | Out-Null
+          $installer = Join-Path $root 'official-rc1.exe'
+          $uri = 'https://download.deepseek.com/dsh-desk/bin/win-x64/stable/deepseek-harness-0.3.0-rc.1-win-x64.exe'
+          Invoke-WebRequest -Uri $uri -OutFile $installer
+          $sig = Get-AuthenticodeSignature $installer
+          $sig | Select-Object Status,@{n='Subject';e={$_.SignerCertificate.Subject}} | Format-List
+          if ($sig.Status -ne 'Valid') { throw 'Official download failed signature validation' }
+          (Get-FileHash -Algorithm SHA256 $installer).Hash
+          $app = Join-Path $root 'app'
+          Start-Process -FilePath $installer -ArgumentList @('/S',"/D=$app") -Wait
+          $exe = Get-ChildItem -Path $app -Filter '*.exe' -File | Where-Object {$_.Name -notmatch '^uninstall'} | Select-Object -First 1
+          if (-not $exe) { throw 'Could not locate installed Electron executable' }
+          $exe.VersionInfo | Select-Object CompanyName,FileDescription,ProductVersion,FileVersion | Format-List
+          if ($exe.VersionInfo.ProductVersion -notmatch '^0\.3\.0-rc\.1(?:$|\.)') { throw 'Installed product is not the exact rc.1 build' }
+          $env:DSH_HOME = Join-Path $root 'dsh-home'
+          $env:HOME = Join-Path $root 'home'
+          $env:USERPROFILE = $env:HOME
+          $env:DSH_DESKTOP_USER_DATA_DIR = Join-Path $root 'electron-profile'
+          $env:DSH_DESIGN_LIBRARY_DIR = Join-Path $root 'works'
+          New-Item -ItemType Directory -Path $env:DSH_HOME,$env:HOME,$env:DSH_DESKTOP_USER_DATA_DIR | Out-Null
+          $proc = Start-Process -FilePath $exe.FullName -ArgumentList @('--remote-debugging-address=127.0.0.1','--remote-debugging-port=9239',"--user-data-dir=$env:DSH_DESKTOP_USER_DATA_DIR") -PassThru
+          try {
+            $target = $null
+            for ($i=0; $i -lt 90; $i++) {
+              try { $target = Invoke-RestMethod http://127.0.0.1:9239/json/list | Where-Object {$_.type -eq 'page' -and $_.url -like 'dsh-app://app/*'} | Select-Object -First 1 } catch {}
+              if ($target) { break }
+              Start-Sleep -Seconds 1
+            }
+            if (-not $target) { throw "No desktop dsh-app target exposed over local Chromium debug protocol; process exited: $($proc.HasExited)" }
+            Write-Host "Real desktop renderer: $($target.type) $($target.url.Split('?')[0])"
+            $profile = Join-Path $env:DSH_HOME 'profiles/desktop/package.json'
+            for ($i=0; $i -lt 45 -and -not (Test-Path $profile); $i++) { Start-Sleep -Seconds 1 }
+            if (-not (Test-Path $profile)) { throw 'Desktop did not initialize the isolated profile' }
+            Write-Host 'Packaged Desktop initialized isolated profile; fixture E2E still required'
+          } finally {
+            if (-not $proc.HasExited) { taskkill /PID $proc.Id /T /F }
+          }
