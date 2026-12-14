@@ -1,14 +1,22 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.9`（2026-12-14）的全部 **72** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.10`（2026-12-14）的全部 **73** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**72** releases from `v0.3.0` to `v2.8.9`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**73** releases from `v0.3.0` to `v2.8.10`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（22 版）：跳至 [v2.8.9](#v289)
+- **v2.x 系列**（23 版）：跳至 [v2.8.10](#v2810)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
 
 ---
+
+<a id="v2810"></a>
+## [v2.8.10](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.8.10) (2026-12-14)
+
+**修复桌面版组件预览 403 空白 + 沙盒防回归加固 / Fix Desktop Component Preview 403 Blank (#48)**
+
+- **修复桌面版组件缩略图与详情大图空白（[#48](https://github.com/OrderG-X/dsh-design-studio/pull/48)，感谢 [@moao96](https://github.com/moao96)）**：为 `MotionStage` iframe 补齐 `allow-same-origin`，避免在 DSH 桌面版（`dsh-app://app`）转发层因不透明 `Origin: null` 被拦截为 403 空白页；实际运行隔离继续由 `motionRoute` 响应头 `Content-Security-Policy: sandbox allow-scripts`（严禁含 `allow-same-origin`）严格兜底。
+- **补齐双端安全回归校验**：同步更新 E2E 断言并校验运行时子帧 `contentDocument === null`（保持不透明源），在单元测试中锁死明暗两套组件响应头 `CSP sandbox` 仅允许 `allow-scripts`。
 
 <a id="v289"></a>
 ## [v2.8.9](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.8.9) (2026-12-14)
