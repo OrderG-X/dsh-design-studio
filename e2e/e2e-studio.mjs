@@ -868,10 +868,20 @@ try {
           const stalled = chrome.events.filter(m=>m.method==='Fetch.requestPaused'&&m.params.request.url.includes('stall-issue50'))
           if (!check('Controlled fault: synthetic iframe Document intercepted without delivery',!!mounted&&stalled.length>0)) throw new Error('controlled fault not established')
           await sleep(21000)
-          const skeleton=await page(`((f)=>({active:f.classList.contains('cur'),skeleton:!!f.closest('.ddp-scr').querySelector('.ddp-skel:not(.gone)')}))(${pattern})`)
-          check('Controlled fault baseline: withheld response leaves preview permanently pending until release',!skeleton.active&&skeleton.skeleton,JSON.stringify(skeleton))
+          const notice = await page(`((f)=>({active:f.classList.contains('cur'),skeleton:!!f.closest('.ddp-scr').querySelector('.ddp-skel:not(.gone)'),alert:f.closest('.ddp-scr').querySelector('[role=alert]')?.innerText||''}))(${pattern})`)
+          if (!check('Controlled fault: the first-frame timeout replaces skeleton with a retry message',!notice.active&&!notice.skeleton&&/超时|timed out/i.test(notice.alert),JSON.stringify(notice))) throw new Error('first-frame timeout diagnosis missing')
           await shot('issue50-controlled-delay')
+          const seen = stalled.length
+          const clicked = await page(`(()=>{const b=(${pattern})?.closest('.ddp-scr').querySelector('[role=alert] button'); if(!b)return false;b.click();return true})()`)
+          for(let n=0;n<30&&chrome.events.filter(m=>m.method==='Fetch.requestPaused'&&m.params.request.url.includes('stall-issue50')).length<=seen;n++) await sleep(150)
+          const again=chrome.events.filter(m=>m.method==='Fetch.requestPaused'&&m.params.request.url.includes('stall-issue50')).length
+          if (!check('Controlled fault: manual Retry genuinely starts a new preview request',clicked&&again>seen,JSON.stringify({seen,again}))) throw new Error('retry did not request another frame')
         } finally {await chrome.cdp('Fetch.disable',{},sessionId)}
+        const recovered=await until(`!!document.querySelector('.ddp-scr iframe.cur[src*="stall-issue50.html"]') && !document.querySelector('.ddp-scr [role=alert]')`,8000)
+        const text = recovered && await inPage("document.querySelector('.ddp-scr iframe.cur[src*=\"stall-issue50.html\"]')","document.querySelector('h1')?.innerText").catch(()=>null)
+        check('Controlled fault: retry renders the actual fixture and clears the failure',text==='issue50-controlled-delay-content',String(text))
+        await shot('issue50-controlled-delay-recovered')
+
       }
     }
     throw MODE_DONE
