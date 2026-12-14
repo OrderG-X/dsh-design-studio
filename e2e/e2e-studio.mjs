@@ -36,6 +36,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const argv = process.argv.slice(2)
 const DSH_SPEC = argv.includes('--dsh') ? argv[argv.indexOf('--dsh') + 1] : 'latest'
 const KEEP = argv.includes('--keep')
+const DESKTOP_EXE = argv.includes('--issue50') && process.env.DSH_ISSUE50_DESKTOP_EXE
+const DESKTOP_PROFILE = DESKTOP_EXE && process.env.DSH_ISSUE50_DESKTOP_HOME
 const ISSUE50 = argv.includes('--issue50')
 const COMPAT_SMOKE = ISSUE50 || argv.includes('--compat-smoke')
 const MODE_ONLY = argv.includes('--mode-only') // 只跑「设计模式」那段（改 cordis.patch.yml 时用）
@@ -69,6 +71,11 @@ fs.mkdirSync(HOME, { recursive: true })
   fs.writeFileSync(path.join(fd, 'popup.html'), '<!doctype html><html><head><meta charset="utf-8"><meta name="dsh-design" content="framed 460x640"></head><body><div data-frame="demo-popup/popup"><div data-slot="main"></div></div></body></html>')
 }
 const env = { ...process.env, HOME, USERPROFILE: HOME, DSH_HOME: path.join(tmp, 'dsh-home'), npm_config_registry: REGISTRY, DEEPSEEK_API_KEY: 'sk-e2e-fake', ...(COMPAT_SMOKE ? { DSH_DESIGN_LIBRARY_DIR: path.join(tmp, 'studio-works-isolated') } : {}) }
+if (DESKTOP_EXE) {
+  if (!DESKTOP_PROFILE || !path.resolve(DESKTOP_PROFILE).startsWith(path.resolve(os.tmpdir()) + path.sep)) throw new Error('Desktop profile must be disposable')
+  env.DSH_HOME = DESKTOP_PROFILE
+  env.DSH_DESKTOP_USER_DATA_DIR = path.join(tmp, 'electron-data')
+}
 const pathKey = Object.keys(env).find(k => k.toUpperCase() === 'PATH') || 'PATH'
 env[pathKey] = `${path.join(tmp, 'cli', 'node_modules', '.bin')}${path.delimiter}${env[pathKey] || ''}`
 const run = (cmd, args, opts = {}) => {
@@ -358,6 +365,35 @@ function launchChrome(bin) {
   return { cdp, close, events }
 }
 
+async function launchDesktop(bin, cwd) {
+  const port = 9240
+  const proc = spawn(bin, ['--remote-debugging-address=127.0.0.1', '--remote-debugging-port='+port,
+    '--user-data-dir='+env.DSH_DESKTOP_USER_DATA_DIR], {env,cwd,stdio:['ignore','pipe','pipe']})
+  for (const stream of [proc.stdout,proc.stderr]) stream.on('data',d=>{webLog=(webLog+d).slice(-50000)})
+  web=proc
+  let desc
+  for(let n=0;n<100&&!desc;n++) {
+    if(proc.exitCode!==null) throw new Error('Packaged Desktop exited before DevTools')
+    try { desc=await fetch('http://127.0.0.1:'+port+'/json/version',{signal:AbortSignal.timeout(900)}).then(r=>r.json()) } catch {}
+    if(!desc) await sleep(500)
+  }
+  if(!desc?.webSocketDebuggerUrl) throw new Error('Packaged Desktop DevTools not available')
+  const socket = new WebSocket(desc.webSocketDebuggerUrl)
+  await new Promise((resolve,reject)=>{socket.addEventListener('open',resolve,{once:true});socket.addEventListener('error',reject,{once:true})})
+  const events=[],pending=new Map()
+  let seq=0
+  socket.addEventListener('message',e=>{
+    const msg=JSON.parse(e.data), p=pending.get(msg.id)
+    if(p){pending.delete(msg.id);if(msg.error)p.reject(new Error(msg.error.message));else p.resolve(msg.result)}
+    else if(!msg.id) events.push(msg)
+  })
+  return {events,close:async()=>socket.close(),cdp:(method,params={},sessionId)=>new Promise((resolve,reject)=>{
+    const id=++seq;pending.set(id,{resolve,reject})
+    socket.send(JSON.stringify({id,method,params,...(sessionId?{sessionId}:{})}))
+    setTimeout(()=>{if(pending.delete(id))reject(new Error(method+' timeout'))},30000).unref()
+  })}
+}
+
 // 设计模式 = DSH 标准模式的全部插件 + 设计台自己的两样（design-tool / design-skill）。拿装好的 DSH 的标准模式逐项比：
 // DSH 加了插件或者改了配置，这里先红（rc.2 加的 Office 工具、自带技能目录就是这样漏掉的）
 function presetDiff(cliRoot) {
@@ -426,25 +462,30 @@ try {
   const pack = artifact ? { code: 0, out: '' } : run('npm', ['pack', '--pack-destination', tmp], { cwd: ROOT })
   const tgz = fs.readdirSync(tmp).find((f) => f.endsWith('.tgz'))
   if (!check('打包', pack.code === 0 && tgz, pack.out.slice(-800))) throw new Error('打包失败')
-  if (!reusedCli) {
+  if (!reusedCli && !DESKTOP_EXE) {
     fs.writeFileSync(path.join(tmp, 'cli', 'package.json'), '{"private":true}')
     const inst = run('npm', ['i', `@deepseek-ai/dsh@${DSH_SPEC}`, 'pnpm@11', `--registry=${REGISTRY}`, '--no-audit', '--no-fund', '--loglevel=error'], { cwd: path.join(tmp, 'cli') })
     if (!check(`装 DSH ${DSH_SPEC}`, inst.code === 0, inst.out.slice(-800))) throw new Error('DSH 没装上')
   }
   const cliDir = path.join(tmp, 'cli', 'node_modules', '@deepseek-ai', 'dsh')
-  const dshVersion = JSON.parse(fs.readFileSync(path.join(cliDir, 'package.json'), 'utf8')).version
+  const dshVersion = DESKTOP_EXE ? process.env.DSH_ISSUE50_DESKTOP_VERSION : JSON.parse(fs.readFileSync(path.join(cliDir, 'package.json'), 'utf8')).version
   if ((reusedCli || /^\d+\./.test(DSH_SPEC)) && dshVersion !== DSH_SPEC) throw new Error(`DSH 版本不匹配：期望 ${DSH_SPEC}，实际 ${dshVersion}`)
   console.log(`  （DSH ${dshVersion}）`)
+  if (!DESKTOP_EXE) {
   let pd
   try { pd = presetDiff(path.join(tmp, 'cli')) } catch (e) { pd = [`比不了：${e.message}`] }
   check('设计模式和这版 DSH 的标准模式一致（故意不同的几处除外）', !pd.length, pd.join('；'))
   const add = run(process.execPath, [path.join(cliDir, 'lib', 'bin.js'), 'plugin', '--profile', 'web', 'add', path.join(tmp, tgz)], { cwd: tmp })
   if (!check('DSH 装上插件', add.code === 0, add.out.slice(-800))) throw new Error('插件没装上')
   console.log(`  （预览版说明：${seedWelcome(cliDir)}）`)
+  } else {
+    const pg = JSON.parse(fs.readFileSync(path.join(env.DSH_HOME,'profiles','desktop','node_modules','dsh-design-studio','package.json'),'utf8'))
+    check('Desktop isolated profile contains Studio', pg.version === JSON.parse(fs.readFileSync(path.join(ROOT,'package.json'),'utf8')).version, pg.version)
+  }
   // Keep the host's first-use workspace (including approved executable fixtures) inside this isolated test.
   const documents = path.join(tmp, 'documents')
   fs.mkdirSync(documents, { recursive: true })
-  const profilePatch = path.join(env.DSH_HOME, 'profiles', 'web', 'cordis.patch.yml')
+  const profilePatch = path.join(env.DSH_HOME, 'profiles', DESKTOP_EXE ? 'desktop' : 'web', 'cordis.patch.yml')
   const previous = fs.readFileSync(profilePatch, 'utf8').replace(/^\[\]\s*$/m, '')
   fs.writeFileSync(profilePatch, previous + '\n- id: workspace-controller\n  config:\n    documentsDirectory: ' + JSON.stringify(documents) + '\n')
   if (ANNOT) {
@@ -453,6 +494,16 @@ try {
     fs.writeFileSync(patch, old + (old && !old.endsWith('\n') ? '\n' : '') + '- id: dsh-design-studio-annotations\n  disabled: false\n')
   }
   const work = path.join(tmp, 'work')
+  let targetId
+  if (DESKTOP_EXE) {
+    chrome=await launchDesktop(DESKTOP_EXE,work)
+    for(let n=0;n<120&&!targetId;n++){
+      const {targetInfos}=await chrome.cdp('Target.getTargets')
+      targetId=targetInfos.find(t=>t.type==='page'&&t.url.startsWith('dsh-app://app/'))?.targetId
+      if(!targetId) await sleep(500)
+    }
+    if (!check('Packaged Electron dsh-app://app renderer',!!targetId)) throw new Error('Desktop document missing')
+  } else {
   const url = await new Promise((resolve) => {
     web = spawn(process.execPath, [path.join(cliDir, 'lib', 'bin.js'), 'web', '--no-open', '--port', '0', '--host', '127.0.0.1', '--trusted-host', 'remote.test'], { env, cwd: work, stdio: ['ignore', 'pipe', 'pipe'] })
     const on = (d) => { webLog = (webLog + d).slice(-50000); const m = /dsh web: (http:\/\/\S+)/.exec(webLog); if (m) resolve(m[1]) }
@@ -466,7 +517,8 @@ try {
   const bin = chromeBin()
   if (!check('找到 Chrome', bin)) throw new Error('没有 Chrome')
   chrome = launchChrome(bin)
-  const { targetId } = await chrome.cdp('Target.createTarget', { url })
+  ;({ targetId } = await chrome.cdp('Target.createTarget', { url }))
+  }
   const { sessionId } = await chrome.cdp('Target.attachToTarget', { targetId, flatten: true })
   await chrome.cdp('Runtime.enable', {}, sessionId)
   // Other suites exercise the workbench with onboarding already completed.
