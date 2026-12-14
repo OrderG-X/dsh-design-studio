@@ -21,7 +21,7 @@ jobs:
         run: |
           "TEMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
           "TMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
-      - run: node e2e/e2e-studio.mjs --issue50 --dsh 0.3.0-rc.1
+      - run: node e2e/e2e-studio.mjs --issue50 --issue50-controlled-stall --dsh 0.3.0-rc.1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
