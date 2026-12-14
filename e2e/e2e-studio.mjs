@@ -163,6 +163,7 @@ const ANNOTS = { annotations: [
 ] }
 
 const ISSUE50_DIR = MIGRATION ? path.join(MIGRATION_ROOT,'网页 项目','issue50-site-cms') : path.join(tmp, 'work', 'issue50-site-cms')
+const ISSUE50_STALL_PATH = path.join(tmp,'work','issue50-controlled-stall','stall-issue50.html')
 const ISSUE50_KEY = MIGRATION ? '内容 页面.html' : 'content-issue50.html'
 const FIRST_DRAFT = path.join(path.dirname(DESIGN), 'first-draft', 'first.html')
 // ── 假模型：Anthropic Messages，SSE ──
@@ -303,6 +304,7 @@ const llm = http.createServer((req, res) => {
     if (plain) fs.mkdirSync(path.join(tmp, 'work', 'plain'), { recursive: true })
     if (plain) return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_plain_' + plain[1], name: 'write', input: { file_path: path.join(tmp, 'work', 'plain', plain[1] + '.html'), content: '<!doctype html><html><head><meta charset="utf-8"><title>普通网页</title></head><body><h1>普通网页 ' + plain[1] + '</h1>' + '<p>写代码时顺手写的网页。</p>'.repeat(120) + '</body></html>' } }], 'tool_use')
     if (Array.isArray(last.content) && last.content.some((c) => c.type === 'tool_result' && String(c.tool_use_id || '').startsWith('toolu_e2e_plain_'))) return sse(res, [{ type: 'text', text: '网页写好了。' }], 'end_turn')
+    if (ISSUE50 && said.includes('ISSUE50-STALL')) return sse(res,[{type:'tool_use',id:'toolu_e2e_open',name:'preview_page',input:{target:ISSUE50_STALL_PATH,kind:'web'}}],'tool_use')
     if (ISSUE50 && said.includes('ISSUE50-OPEN')) return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_open', name: 'preview_page', input: { target: path.join(ISSUE50_DIR, ISSUE50_KEY), kind: 'web' } }], 'tool_use')
     if (said.includes('DESIGN-OPEN')) {
       if (!(body.tools || []).some((t) => t.name === 'preview_page')) return sse(res, [{ type: 'text', text: '没有 preview_page。' }], 'end_turn')
@@ -853,6 +855,22 @@ try {
       if (!check('Issue 50: persisted Work card opens from My Works', !!saved, JSON.stringify({mine, nav:await page("[...document.querySelectorAll('.dd-nav [role=tab]')].map(x=>x.textContent.trim())"), cards:await page("[...document.querySelectorAll('.ddp-work button.th')].map(x=>x.getAttribute('aria-label'))")}))) throw new Error('no saved Work card')
       await page(`(${card}).click()`)
       if (await render('reopened',savedMarker)) await checkSingle('reopened',savedMarker)
+      if (!DESKTOP_EXE && argv.includes('--issue50-controlled-stall')) {
+        fs.mkdirSync(path.dirname(ISSUE50_STALL_PATH),{recursive:true})
+        fs.writeFileSync(ISSUE50_STALL_PATH,HEAD('Issue 50 controlled delay')+'<meta name="dsh-design" content="web"></head><body><h1>issue50-controlled-delay-content</h1></body></html>')
+        await chrome.cdp('Fetch.enable',{patterns:[{urlPattern:'*stall-issue50.html*',resourceType:'Document'}]},sessionId)
+        try {
+          await say('ISSUE50-STALL')
+          const pattern = "document.querySelector('.ddp-scr iframe[src*=\"stall-issue50.html\"]')"
+          const mounted=await until("!!("+pattern+")",10000)
+          const stalled = chrome.events.filter(m=>m.method==='Fetch.requestPaused'&&m.params.request.url.includes('stall-issue50'))
+          if (!check('Controlled fault: synthetic iframe Document intercepted without delivery',!!mounted&&stalled.length>0)) throw new Error('controlled fault not established')
+          await sleep(21000)
+          const skeleton=await page(`((f)=>({active:f.classList.contains('cur'),skeleton:!!f.closest('.ddp-scr').querySelector('.ddp-skel:not(.gone)')}))(${pattern})`)
+          check('Controlled fault baseline: withheld response leaves preview permanently pending until release',!skeleton.active&&skeleton.skeleton,JSON.stringify(skeleton))
+          await shot('issue50-controlled-delay')
+        } finally {await chrome.cdp('Fetch.disable',{},sessionId)}
+      }
     }
     throw MODE_DONE
   }
