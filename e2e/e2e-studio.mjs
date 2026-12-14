@@ -36,7 +36,12 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const argv = process.argv.slice(2)
 const DSH_SPEC = argv.includes('--dsh') ? argv[argv.indexOf('--dsh') + 1] : 'latest'
 const KEEP = argv.includes('--keep')
-const COMPAT_SMOKE = argv.includes('--compat-smoke')
+const DESKTOP_EXE = argv.includes('--issue50') && process.env.DSH_ISSUE50_DESKTOP_EXE
+const DESKTOP_PROFILE = DESKTOP_EXE && process.env.DSH_ISSUE50_DESKTOP_HOME
+const MIGRATION = DESKTOP_EXE && process.env.DSH_ISSUE50_UPGRADE_STAGE
+const MIGRATION_ROOT = MIGRATION && path.dirname(DESKTOP_PROFILE)
+const ISSUE50 = argv.includes('--issue50')
+const COMPAT_SMOKE = ISSUE50 || argv.includes('--compat-smoke')
 const MODE_ONLY = argv.includes('--mode-only') // 只跑「设计模式」那段（改 cordis.patch.yml 时用）
 const ONLY_MOTION = argv.includes('--only-motion') // 只跑首页「组件库」那段（2.0）
 const ONLY_WALL = argv.includes('--only-wall') // 只跑首页「风格库」那段（2.0）
@@ -68,7 +73,14 @@ fs.mkdirSync(HOME, { recursive: true })
   fs.writeFileSync(path.join(fd, 'popup.html'), '<!doctype html><html><head><meta charset="utf-8"><meta name="dsh-design" content="framed 460x640"></head><body><div data-frame="demo-popup/popup"><div data-slot="main"></div></div></body></html>')
 }
 const env = { ...process.env, HOME, USERPROFILE: HOME, DSH_HOME: path.join(tmp, 'dsh-home'), npm_config_registry: REGISTRY, DEEPSEEK_API_KEY: 'sk-e2e-fake', ...(COMPAT_SMOKE ? { DSH_DESIGN_LIBRARY_DIR: path.join(tmp, 'studio-works-isolated') } : {}) }
-env.PATH = `${path.join(tmp, 'cli', 'node_modules', '.bin')}${path.delimiter}${env.PATH}`
+if (DESKTOP_EXE) {
+  if (!DESKTOP_PROFILE || !path.resolve(DESKTOP_PROFILE).startsWith(path.resolve(os.tmpdir()) + path.sep)) throw new Error('Desktop profile must be disposable')
+  env.DSH_HOME = DESKTOP_PROFILE
+  env.DSH_DESKTOP_USER_DATA_DIR = MIGRATION ? path.join(MIGRATION_ROOT, 'upgrade-electron-data') : path.join(tmp, 'electron-data')
+  if (MIGRATION) env.DSH_DESIGN_LIBRARY_DIR = path.join(MIGRATION_ROOT, 'works')
+}
+const pathKey = Object.keys(env).find(k => k.toUpperCase() === 'PATH') || 'PATH'
+env[pathKey] = `${path.join(tmp, 'cli', 'node_modules', '.bin')}${path.delimiter}${env[pathKey] || ''}`
 const run = (cmd, args, opts = {}) => {
   const r = spawnSync(cmd, args, { env, encoding: 'utf8', maxBuffer: 64 << 20, shell: WIN && cmd === 'npm', ...opts })
   return { code: r.status, stdout: r.stdout || '', out: ((r.stdout || '') + (r.stderr || '')).trim() }
@@ -150,6 +162,9 @@ const ANNOTS = { annotations: [
   { id: 'cart-02', page: 'cart.html', title: '整屏的说明' },
 ] }
 
+const ISSUE50_DIR = MIGRATION ? path.join(MIGRATION_ROOT,'网页 项目','issue50-site-cms') : path.join(tmp, 'work', 'issue50-site-cms')
+const ISSUE50_STALL_PATH = path.join(tmp,'work','issue50-controlled-stall','retry-issue50.html')
+const ISSUE50_KEY = MIGRATION ? '内容 页面.html' : 'content-issue50.html'
 const FIRST_DRAFT = path.join(path.dirname(DESIGN), 'first-draft', 'first.html')
 // ── 假模型：Anthropic Messages，SSE ──
 const llmLog = []
@@ -244,6 +259,7 @@ const llm = http.createServer((req, res) => {
       if (back) pr.after = { tools: (body.tools || []).map((t) => t.name), result: resultOf(back).slice(0, 200) }
     }
     if (said.includes('[tool_result]')) {
+      if (ISSUE50 && Array.isArray(last.content) && last.content.some(c=>String(c.tool_use_id||'').startsWith('toolu_issue50_'))) console.log('Synthetic preview tool result: '+resultOf(last).slice(0,550))
       const ck = (last.content || []).find((c) => c.type === 'tool_result' && String(c.tool_use_id || '').startsWith('toolu_e2e_check'))
       if (ck) {
         selfCheckImgs.push(Array.isArray(ck.content) ? ck.content.filter((c) => c.type === 'image' && c.source && /jpe?g/.test(c.source.media_type || '') && (c.source.data || '').length > 1000).length : 0)
@@ -289,6 +305,16 @@ const llm = http.createServer((req, res) => {
     if (plain) fs.mkdirSync(path.join(tmp, 'work', 'plain'), { recursive: true })
     if (plain) return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_plain_' + plain[1], name: 'write', input: { file_path: path.join(tmp, 'work', 'plain', plain[1] + '.html'), content: '<!doctype html><html><head><meta charset="utf-8"><title>普通网页</title></head><body><h1>普通网页 ' + plain[1] + '</h1>' + '<p>写代码时顺手写的网页。</p>'.repeat(120) + '</body></html>' } }], 'tool_use')
     if (Array.isArray(last.content) && last.content.some((c) => c.type === 'tool_result' && String(c.tool_use_id || '').startsWith('toolu_e2e_plain_'))) return sse(res, [{ type: 'text', text: '网页写好了。' }], 'end_turn')
+    const stallAction = ISSUE50 && said.match(/ISSUE50-STALL-(RETRY|LATE|SWITCH|SLOW)/)
+    if (stallAction) {
+      const name=stallAction[1].toLowerCase()
+      const target=path.join(path.dirname(ISSUE50_STALL_PATH),name,name+'-issue50.html')
+      return sse(res,[{type:'tool_use',id:'toolu_issue50_'+name+'_'+llmLog.length,name:'preview_page',input:{target,kind:'web'}}],'tool_use')
+    }
+    if (ISSUE50 && said.includes('ISSUE50-OPEN')) {
+      if (!(body.tools || []).some(t=>t.name==='preview_page')) return sse(res,[{type:'text',text:'Preview tool not registered for this session.'}],'end_turn')
+      return sse(res,[{type:'tool_use',id:'toolu_issue50_'+String(MIGRATION||'clean').replaceAll('-','_')+'_'+llmLog.length,name:'preview_page',input:{target:path.join(ISSUE50_DIR,ISSUE50_KEY),kind:'web'}}],'tool_use')
+    }
     if (said.includes('DESIGN-OPEN')) {
       if (!(body.tools || []).some((t) => t.name === 'preview_page')) return sse(res, [{ type: 'text', text: '没有 preview_page。' }], 'end_turn')
       return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_open', name: 'preview_page', input: { target: path.join(DESIGN, 'home.html'), kind: 'app' } }], 'tool_use')
@@ -351,6 +377,35 @@ function launchChrome(bin) {
     else { stopOwned(proc, 'SIGKILL'); setTimeout(r, 500) }
   })
   return { cdp, close, events }
+}
+
+async function launchDesktop(bin, cwd) {
+  const port = 9240
+  const proc = spawn(bin, ['--remote-debugging-address=127.0.0.1', '--remote-debugging-port='+port,
+    '--user-data-dir='+env.DSH_DESKTOP_USER_DATA_DIR], {env,cwd,stdio:['ignore','pipe','pipe']})
+  for (const stream of [proc.stdout,proc.stderr]) stream.on('data',d=>{webLog=(webLog+d).slice(-50000)})
+  web=proc
+  let desc
+  for(let n=0;n<100&&!desc;n++) {
+    if(proc.exitCode!==null) throw new Error('Packaged Desktop exited before DevTools')
+    try { desc=await fetch('http://127.0.0.1:'+port+'/json/version',{signal:AbortSignal.timeout(900)}).then(r=>r.json()) } catch {}
+    if(!desc) await sleep(500)
+  }
+  if(!desc?.webSocketDebuggerUrl) throw new Error('Packaged Desktop DevTools not available')
+  const socket = new WebSocket(desc.webSocketDebuggerUrl)
+  await new Promise((resolve,reject)=>{socket.addEventListener('open',resolve,{once:true});socket.addEventListener('error',reject,{once:true})})
+  const events=[],pending=new Map()
+  let seq=0
+  socket.addEventListener('message',e=>{
+    const msg=JSON.parse(e.data), p=pending.get(msg.id)
+    if(p){pending.delete(msg.id);if(msg.error)p.reject(new Error(msg.error.message));else p.resolve(msg.result)}
+    else if(!msg.id) events.push(msg)
+  })
+  return {events,close:async()=>socket.close(),cdp:(method,params={},sessionId)=>new Promise((resolve,reject)=>{
+    const id=++seq;pending.set(id,{resolve,reject})
+    socket.send(JSON.stringify({id,method,params,...(sessionId?{sessionId}:{})}))
+    setTimeout(()=>{if(pending.delete(id))reject(new Error(method+' timeout'))},30000).unref()
+  })}
 }
 
 // 设计模式 = DSH 标准模式的全部插件 + 设计台自己的两样（design-tool / design-skill）。拿装好的 DSH 的标准模式逐项比：
@@ -421,34 +476,50 @@ try {
   const pack = artifact ? { code: 0, out: '' } : run('npm', ['pack', '--pack-destination', tmp], { cwd: ROOT })
   const tgz = fs.readdirSync(tmp).find((f) => f.endsWith('.tgz'))
   if (!check('打包', pack.code === 0 && tgz, pack.out.slice(-800))) throw new Error('打包失败')
-  if (!reusedCli) {
+  if (!reusedCli && !DESKTOP_EXE) {
     fs.writeFileSync(path.join(tmp, 'cli', 'package.json'), '{"private":true}')
     const inst = run('npm', ['i', `@deepseek-ai/dsh@${DSH_SPEC}`, 'pnpm@11', `--registry=${REGISTRY}`, '--no-audit', '--no-fund', '--loglevel=error'], { cwd: path.join(tmp, 'cli') })
     if (!check(`装 DSH ${DSH_SPEC}`, inst.code === 0, inst.out.slice(-800))) throw new Error('DSH 没装上')
   }
   const cliDir = path.join(tmp, 'cli', 'node_modules', '@deepseek-ai', 'dsh')
-  const dshVersion = JSON.parse(fs.readFileSync(path.join(cliDir, 'package.json'), 'utf8')).version
+  const dshVersion = DESKTOP_EXE ? process.env.DSH_ISSUE50_DESKTOP_VERSION : JSON.parse(fs.readFileSync(path.join(cliDir, 'package.json'), 'utf8')).version
   if ((reusedCli || /^\d+\./.test(DSH_SPEC)) && dshVersion !== DSH_SPEC) throw new Error(`DSH 版本不匹配：期望 ${DSH_SPEC}，实际 ${dshVersion}`)
   console.log(`  （DSH ${dshVersion}）`)
+  if (!DESKTOP_EXE) {
   let pd
   try { pd = presetDiff(path.join(tmp, 'cli')) } catch (e) { pd = [`比不了：${e.message}`] }
   check('设计模式和这版 DSH 的标准模式一致（故意不同的几处除外）', !pd.length, pd.join('；'))
   const add = run(process.execPath, [path.join(cliDir, 'lib', 'bin.js'), 'plugin', '--profile', 'web', 'add', path.join(tmp, tgz)], { cwd: tmp })
   if (!check('DSH 装上插件', add.code === 0, add.out.slice(-800))) throw new Error('插件没装上')
   console.log(`  （预览版说明：${seedWelcome(cliDir)}）`)
+  } else {
+    const pg = JSON.parse(fs.readFileSync(path.join(env.DSH_HOME,'profiles','desktop','node_modules','dsh-design-studio','package.json'),'utf8'))
+    check('Desktop isolated profile contains Studio', pg.version === (process.env.DSH_ISSUE50_STUDIO_VERSION || JSON.parse(fs.readFileSync(path.join(ROOT,'package.json'),'utf8')).version), pg.version)
+  }
   // Keep the host's first-use workspace (including approved executable fixtures) inside this isolated test.
-  const documents = path.join(tmp, 'documents')
+  const documents = path.join(MIGRATION ? MIGRATION_ROOT : tmp, 'documents')
   fs.mkdirSync(documents, { recursive: true })
-  const profilePatch = path.join(env.DSH_HOME, 'profiles', 'web', 'cordis.patch.yml')
+  const profilePatch = path.join(env.DSH_HOME, 'profiles', DESKTOP_EXE ? 'desktop' : 'web', 'cordis.patch.yml')
   const previous = fs.readFileSync(profilePatch, 'utf8').replace(/^\[\]\s*$/m, '')
-  fs.writeFileSync(profilePatch, previous + '\n- id: workspace-controller\n  config:\n    documentsDirectory: ' + JSON.stringify(documents) + '\n')
+  if (!MIGRATION || MIGRATION === 'save-old') fs.writeFileSync(profilePatch, previous + '\n- id: workspace-controller\n  config:\n    documentsDirectory: ' + JSON.stringify(documents) + '\n')
   if (ANNOT) {
     const patch = path.join(env.DSH_HOME, 'profiles', 'web', 'cordis.patch.yml')
     const old = (fs.existsSync(patch) ? fs.readFileSync(patch, 'utf8') : '').replace(/^\[\]\s*$/m, '')
     fs.writeFileSync(patch, old + (old && !old.endsWith('\n') ? '\n' : '') + '- id: dsh-design-studio-annotations\n  disabled: false\n')
   }
-  const work = path.join(tmp, 'work')
-  const url = await new Promise((resolve) => {
+  const work = MIGRATION ? path.dirname(ISSUE50_DIR) : path.join(tmp, 'work')
+  fs.mkdirSync(work,{recursive:true})
+  let targetId, url
+  if (DESKTOP_EXE) {
+    chrome=await launchDesktop(DESKTOP_EXE,work)
+    for(let n=0;n<120&&!targetId;n++){
+      const {targetInfos}=await chrome.cdp('Target.getTargets')
+      targetId=targetInfos.find(t=>t.type==='page'&&t.url.startsWith('dsh-app://app/'))?.targetId
+      if(!targetId) await sleep(500)
+    }
+    if (!check('Packaged Electron dsh-app://app renderer',!!targetId)) throw new Error('Desktop document missing')
+  } else {
+  url = await new Promise((resolve) => {
     web = spawn(process.execPath, [path.join(cliDir, 'lib', 'bin.js'), 'web', '--no-open', '--port', '0', '--host', '127.0.0.1', '--trusted-host', 'remote.test'], { env, cwd: work, stdio: ['ignore', 'pipe', 'pipe'] })
     const on = (d) => { webLog = (webLog + d).slice(-50000); const m = /dsh web: (http:\/\/\S+)/.exec(webLog); if (m) resolve(m[1]) }
     web.stdout.on('data', on)
@@ -461,7 +532,8 @@ try {
   const bin = chromeBin()
   if (!check('找到 Chrome', bin)) throw new Error('没有 Chrome')
   chrome = launchChrome(bin)
-  const { targetId } = await chrome.cdp('Target.createTarget', { url })
+  ;({ targetId } = await chrome.cdp('Target.createTarget', { url }))
+  }
   const { sessionId } = await chrome.cdp('Target.attachToTarget', { targetId, flatten: true })
   await chrome.cdp('Runtime.enable', {}, sessionId)
   // Other suites exercise the workbench with onboarding already completed.
@@ -627,7 +699,9 @@ try {
     await enter()
   }
 
+  if (ISSUE50) await chrome.cdp('Network.enable', {}, sessionId)
   if (COMPAT_SMOKE) {
+    if (!MIGRATION) {
     const toggle = 'button.ddp-ctog'
     const ready = await until(`document.querySelector('${toggle}')?.getAttribute('aria-pressed') === 'false'`, 15000)
     check('fresh normal chat Studio UI starts off', ready, await page("document.querySelector('button.ddp-ctog')?.outerHTML||''"))
@@ -677,6 +751,196 @@ try {
     const dready = picked && await until(`document.querySelector('${toggle}')?.getAttribute('aria-pressed') === 'true'`, 8000)
     const dm = dready ? await observed('PROBE-DESIGN-MODE') : null
     check('fresh Design mode retains Studio plus native tools in the model request', dm && designTools.every(t => dm.tools.includes(t)) && dm.tools.includes('edit') && (dshVersion.startsWith('0.3.') ? dm.tools.includes('cordis_inspect') && dm.tools.includes('apply_patch') : !dm.tools.includes('apply_patch')), JSON.stringify({made,mode,picked,dready,dm}))
+    }
+    if (ISSUE50) {
+      const dir = ISSUE50_DIR
+      const key = ISSUE50_KEY
+      const marker = 'studio-issue50-fixture-rendered-603a'
+      const baseline = !MIGRATION || MIGRATION === 'save-old'
+      if (baseline) {
+      fs.mkdirSync(dir, { recursive: true })
+      fs.writeFileSync(path.join(dir, key), HEAD('Issue 50') + '<meta name="dsh-design" content="web"></head><body><h1>'+marker+'</h1></body></html>')
+      fs.writeFileSync(path.join(dir, 'library.html'), HEAD('Library') + '<meta name="dsh-design" content="web"></head><body><h1>library-fixture</h1></body></html>')
+      if (MIGRATION) {
+        fs.writeFileSync(path.join(dir,'设置 视图.html'),HEAD('Settings')+'<meta name="dsh-design" content="web"></head><body><h1>settings-fixture</h1></body></html>')
+        fs.writeFileSync(path.join(dir,'design.json'),JSON.stringify({title:'issue50-site-cms'}))
+        const toggle = 'button.ddp-ctog'
+        const toggled = await until(`(()=>{const b=document.querySelector('${toggle}'); if(!b||b.disabled)return false; if(b.getAttribute('aria-pressed')!=='true')b.click(); return true})()`,12000)
+        const enabled = toggled && await until(`(()=>{const b=document.querySelector('${toggle}');return !!b&&!b.disabled&&b.getAttribute('aria-pressed')==='true'})()`,12000)
+        if (!check('Migration: manually enable Studio tooling in the signed old Desktop',!!enabled)) throw new Error('old Studio not enabled')
+      }
+      await say('ISSUE50-OPEN')
+      const toolbar = await until("!!document.querySelector('.dd-proj .dd-pj') && document.querySelector('.dd-proj .dd-pj').textContent.includes('issue50-site-cms')", 25000)
+      await shot('issue50-open')
+      if (!check('Issue 50: preview_page opens the site-cms design pane', !!toolbar, JSON.stringify({model:llmLog.slice(-3), ui:await page("document.body.innerText.slice(-700)")}))) throw new Error('design pane did not open')
+      }
+      const q = '.ddp-scr iframe.ddp-frame.cur'
+      const render = async (stage, expected = marker, frameSelector = q) => {
+        const end = Date.now() + 15000
+        let heading, targets = []
+        while (Date.now() < end) {
+          const visible = await page(`((f)=>!!(f?.getBoundingClientRect().width && f.getBoundingClientRect().height && !f.closest('.ddp-scr').querySelector('.ddp-skel:not(.gone)')))(document.querySelector(${JSON.stringify(frameSelector)}))`)
+          if (visible) {
+            const content = "document.querySelector('h1')?.innerText"
+            heading = await inPage('document.querySelector('+JSON.stringify(frameSelector)+')', content).catch(()=>null)
+            if (DESKTOP_EXE && heading !== expected) {
+              // The Electron custom origin can place HTTP previews in separate renderer processes.
+              const {targetInfos} = await chrome.cdp('Target.getTargets')
+              targets = targetInfos.filter(t=>t.url.includes(encodeURI(key))).map(t=>[t.type,new URL(t.url).pathname])
+              for (const t of targetInfos.filter(t=>t.type==='iframe'&&t.url.includes(encodeURI(key)))) {
+                const child = await chrome.cdp('Target.attachToTarget',{targetId:t.targetId,flatten:true}).catch(()=>null)
+                if (!child) continue
+                try {
+                  const r = await chrome.cdp('Runtime.evaluate',{expression:content,returnByValue:true},child.sessionId).catch(()=>null)
+                  heading = r?.result?.value
+                  if (heading===expected) break
+                } finally { await chrome.cdp('Target.detachFromTarget',{sessionId:child.sessionId}).catch(()=>null) }
+              }
+            }
+            if (heading === expected) break
+          }
+          await sleep(250)
+        }
+        const dom = await page("JSON.stringify({frames:[...document.querySelectorAll('.ddp-frame')].map(f=>({src:f.getAttribute('src'),active:f.classList.contains('cur')})),busy:document.querySelectorAll('.ddp-skel:not(.gone)').length})")
+        const responses = chrome.events.filter(m=>m.method==='Network.responseReceived'&&m.params.response.url.includes(encodeURI(key))).map(m=>[m.params.response.status,m.params.response.url]).slice(-8)
+        const ok = check('Issue 50: '+stage+' renders fixture and clears skeleton', heading===expected, JSON.stringify({heading,dom,responses,targets}))
+        await shot('issue50-'+stage)
+        return ok
+      }
+      const firstScreen = VIEW(`[...document.querySelectorAll('.ddp-menu .ls button')].find(b=>b.title===${JSON.stringify(key)})`)
+      const checkSingle = async (stage, expected) => {
+        let clicked = await page(firstScreen)
+        if (!clicked) {
+          const select = `.ddp-canvas .ddp-shield[data-key="${key}"]`
+          const point = await page(`(()=>{ const el=document.querySelector(${JSON.stringify(select)}); if(!el)return null; el.scrollIntoView({block:'nearest'}); const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2} })()`)
+          if (point) {
+            for (const type of ['mousePressed','mouseReleased']) await chrome.cdp('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1},sessionId)
+            await page("document.querySelector('.ddp-canvas')?.focus()")
+            for (const type of ['keyDown','keyUp']) await chrome.cdp('Input.dispatchKeyEvent',{type,key:'Enter',code:'Enter',windowsVirtualKeyCode:13},sessionId)
+            clicked = true
+          }
+        }
+        const single = '.ddp-body[data-view=single]:not([inert]) .ddp-scr iframe.ddp-frame.cur'
+        const shown = clicked && await until(`!!document.querySelector(${JSON.stringify(single)})`,12000)
+        if (!check('Issue 50: '+stage+' switches to the single-page view',!!shown, await page("JSON.stringify({mode:document.querySelector('.ddp-stage')?.dataset.mode,narrow:document.querySelector('.ddp-stage')?.className,frames:[...document.querySelectorAll('.ddp-frame.cur')].map(f=>new URL(f.src).pathname)})"))) return false
+        return render(stage+'-single',expected,single)
+      }
+      if (MIGRATION) {
+        const workApi = "fetch('/dsh-design-studio/api/works').then(async r=>[r.status,(await r.json()).works?.find(w=>w.name==='issue50-site-cms'&&w.exists)])"
+        const proof = path.join(MIGRATION_ROOT,'original-work.json')
+        if (baseline) {
+          if (!await render('old-new') || !await checkSingle('old-new',marker)) throw new Error('old host did not render synthetic site')
+          const saved = await until("(" + workApi + ").then(([code,w])=>code===200&&w?.workId&&w.screens===3&&w)",15000)
+          if (!check('Migration: old signed Desktop wrote the real three-screen Work into its existing library',!!saved)) throw new Error('old work not saved')
+          fs.writeFileSync(proof,JSON.stringify({workId:saved.workId,target:saved.target}))
+        } else {
+          const identity = JSON.parse(fs.readFileSync(proof,'utf8'))
+          const [status,prior] = await page(workApi)
+          if (!check('Migration: original Work ID, location and all three screens survive Desktop upgrade',status===200&&prior?.workId===identity.workId&&prior.target===identity.target&&prior.screens===3,JSON.stringify({status,screens:prior?.screens}))) throw new Error('old work identity changed')
+          const toggle = 'button.ddp-ctog'
+          const toggled=await until(`(()=>{const b=document.querySelector('${toggle}');if(!b||b.disabled)return false;if(b.getAttribute('aria-pressed')!=='true')b.click();return true})()`,12000)
+          const enabled=toggled&&await until(`(()=>{const b=document.querySelector('${toggle}');return !!b&&!b.disabled&&b.getAttribute('aria-pressed')==='true'})()`,12000)
+          if (!check('Migration: existing Work can be opened with Studio after relaunch',!!enabled)) throw new Error('Studio tooling unavailable after upgrade')
+          await say('ISSUE50-OPEN '+MIGRATION)
+          const opened=await until("!!document.querySelector('.dd-proj .dd-pj') && document.querySelector('.dd-proj .dd-pj').textContent.includes('issue50-site-cms')",25000)
+          await shot('issue50-'+MIGRATION+'-toolbar')
+          if (!check('Migration: preview_page reopened the unchanged library Work in the real Desktop renderer',!!opened, JSON.stringify({model:llmLog.slice(-3),ui:await page("document.body.innerText.slice(-750)")}))) throw new Error('old Work toolbar not opened')
+          if (!await render(MIGRATION) || !await checkSingle(MIGRATION,marker)) throw new Error('old Work did not render after upgrade')
+        }
+        throw MODE_DONE
+      }
+      if (!await render('new')) throw new Error('new preview did not render')
+      if (!await checkSingle('new',marker)) throw new Error('new single preview did not render')
+      const works = path.join(env.DSH_DESIGN_LIBRARY_DIR, 'works.json')
+      let index = {format:1,works:[]}
+      if (fs.existsSync(works)) index = JSON.parse(fs.readFileSync(works,'utf8'))
+      const priorDir = path.join(tmp,'work','issue50-saved-site')
+      const workId = 'issue50-saved-168128'
+      const workTitle = 'Studio saved fixture 168128'
+      fs.mkdirSync(priorDir,{recursive:true})
+      const savedMarker = 'studio-issue50-previously-saved-168128'
+      fs.writeFileSync(path.join(priorDir,key),fs.readFileSync(path.join(dir,key),'utf8').replace(marker,savedMarker))
+      fs.copyFileSync(path.join(dir,'library.html'), path.join(priorDir,'library.html'))
+      index.works.push({dir:priorDir,title:workTitle,scope:'directory',workId,designId:'directory-'+workId,pinned:true})
+      fs.mkdirSync(path.dirname(works), {recursive:true})
+      fs.writeFileSync(works,JSON.stringify(index))
+      const listed = await page(`fetch('/dsh-design-studio/api/works').then(async r=>[r.status,(await r.json()).works?.find(w=>w.workId===${JSON.stringify(workId)}&&w.exists)?.title])`)
+      if (!check('Issue 50: previously saved different work is available for reopening', listed[0]===200 && listed[1], JSON.stringify(listed))) throw new Error('persisted work not in API')
+      await page("document.querySelector('.ddp-top .dd-logo')?.click()")
+      const mine = await until(`(()=>{const b=[...document.querySelectorAll('.dd-nav [role=tab]')].find(x=>/^(我的|Mine|My works)$/i.test(x.textContent.trim()));if(!b)return false;b.click();return true})()`, 8000)
+      const card = `[...document.querySelectorAll('.ddp-page.current .ddp-work button.th')].find(c=>c.getAttribute('aria-label')===${JSON.stringify(listed[1])})`
+      const saved = mine && await until(`!!(${card})`, 12000)
+      if (!check('Issue 50: persisted Work card opens from My Works', !!saved, JSON.stringify({mine, nav:await page("[...document.querySelectorAll('.dd-nav [role=tab]')].map(x=>x.textContent.trim())"), cards:await page("[...document.querySelectorAll('.ddp-work button.th')].map(x=>x.getAttribute('aria-label'))")}))) throw new Error('no saved Work card')
+      await page(`(${card}).click()`)
+      if (await render('reopened',savedMarker)) await checkSingle('reopened',savedMarker)
+      if (!DESKTOP_EXE && argv.includes('--issue50-controlled-stall')) {
+        fs.mkdirSync(path.dirname(ISSUE50_STALL_PATH),{recursive:true})
+        for(const name of ['retry','late','switch','slow']) {
+          const dir = path.join(path.dirname(ISSUE50_STALL_PATH),name)
+          fs.mkdirSync(dir,{recursive:true})
+          fs.writeFileSync(path.join(dir,name+'-issue50.html'),HEAD('Issue 50 controlled '+name)+'<meta name="dsh-design" content="web"></head><body><h1>issue50-controlled-'+name+'</h1></body></html>')
+        }
+        await chrome.cdp('Fetch.enable',{patterns:[{urlPattern:'*retry-issue50.html*',resourceType:'Document'}]},sessionId)
+        try {
+          await say('ISSUE50-STALL-RETRY')
+          const pattern = "document.querySelector('.ddp-scr iframe[src*=\"retry-issue50.html\"]')"
+          const mounted=await until("!!("+pattern+")",10000)
+          const stalled = chrome.events.filter(m=>m.method==='Fetch.requestPaused'&&m.params.request.url.includes('retry-issue50'))
+          if (!check('Controlled fault: synthetic iframe Document intercepted without delivery',!!mounted&&stalled.length>0)) throw new Error('controlled fault not established')
+          await sleep(21000)
+          const notice = await page(`((f)=>({active:f.classList.contains('cur'),skeleton:!!f.closest('.ddp-scr').querySelector('.ddp-skel:not(.gone)'),alert:f.closest('.ddp-scr').querySelector('[role=alert]')?.innerText||''}))(${pattern})`)
+          if (!check('Controlled fault: the first-frame timeout replaces skeleton with a retry message',!notice.active&&!notice.skeleton&&/超时|timed out/i.test(notice.alert),JSON.stringify(notice))) throw new Error('first-frame timeout diagnosis missing')
+          await shot('issue50-controlled-delay')
+          const seen = stalled.length
+          const clicked = await page(`(()=>{const b=(${pattern})?.closest('.ddp-scr').querySelector('[role=alert] button'); if(!b)return false;b.click();b.click();return true})()`)
+          for(let n=0;n<30&&chrome.events.filter(m=>m.method==='Fetch.requestPaused'&&m.params.request.url.includes('retry-issue50')).length<=seen;n++) await sleep(150)
+          const again=chrome.events.filter(m=>m.method==='Fetch.requestPaused'&&m.params.request.url.includes('retry-issue50')).length
+          if (!check('Controlled fault: double Retry dispatch starts exactly one new preview request',clicked&&again===seen+1,JSON.stringify({seen,again}))) throw new Error('retry did not request another frame')
+        } finally {await chrome.cdp('Fetch.disable',{},sessionId)}
+        const recovered=await until(`!!document.querySelector('.ddp-scr iframe.cur[src*="retry-issue50.html"]') && !document.querySelector('.ddp-scr [role=alert]')`,8000)
+        const text = recovered && await inPage("document.querySelector('.ddp-scr iframe.cur[src*=\"retry-issue50.html\"]')","document.querySelector('h1')?.innerText").catch(()=>null)
+        check('Controlled fault: retry renders the actual fixture and clears the failure',text==='issue50-controlled-retry',String(text))
+        await shot('issue50-controlled-delay-recovered')
+        const hold = async name => {
+          const part = name+'-issue50.html'
+          await chrome.cdp('Fetch.enable',{patterns:[{urlPattern:'*'+part+'*',resourceType:'Document'}]},sessionId)
+          await say('ISSUE50-STALL-'+name.toUpperCase())
+          const pattern = `document.querySelector('.ddp-scr iframe[src*="${part}"]')`
+          const present = await until("!!("+pattern+")",10000)
+          const hits=chrome.events.filter(m=>m.method==='Fetch.requestPaused'&&m.params.request.url.includes(part))
+          if(!present||!hits.length) throw new Error('missing controlled iframe for '+name)
+          return {part,pattern}
+        }
+        const showText = async (part,text) => {
+          const sel = '.ddp-scr iframe.cur[src*="'+part+'"]'
+          const painted = await until(`!!document.querySelector(${JSON.stringify(sel)}) && !document.querySelector('.ddp-scr [role=alert],.ddp-scr .ddp-skel:not(.gone)')`,9000)
+          return painted && await inPage('document.querySelector('+JSON.stringify(sel)+')',"document.querySelector('h1')?.innerText").catch(()=>null)===text
+        }
+        try {
+          const slow=await hold('slow')
+          await sleep(1500)
+          check('Lifecycle: a merely slow first frame stays loading without an early error',await page(`((f)=>!!f.closest('.ddp-scr').querySelector('.ddp-skel:not(.gone)')&&!f.closest('.ddp-scr').querySelector('[role=alert]'))(${slow.pattern})`))
+          await chrome.cdp('Fetch.disable',{},sessionId)
+          check('Lifecycle: slow normal preview still paints without Retry',await showText(slow.part,'issue50-controlled-slow'))
+
+          const late=await hold('late')
+          const timeout = await until(`/超时|timed out/i.test((${late.pattern})?.closest('.ddp-scr').querySelector('[role=alert]')?.innerText || '')`,25000)
+          check('Lifecycle: a long first frame enters timeout state',!!timeout)
+          await chrome.cdp('Fetch.disable',{},sessionId)
+          check('Lifecycle: a late successful frame clears timeout without Retry',await showText(late.part,'issue50-controlled-late'))
+
+          const previous=await hold('switch')
+          await say('ISSUE50-OPEN')
+          check('Lifecycle: switching project while first frame is pending shows the right content',await showText(key,marker))
+          await chrome.cdp('Fetch.disable',{},sessionId)
+          // Allow the old onload fallback and the old first-frame watchdog to expire.
+          await sleep(21000)
+          check('Lifecycle: old frame and timer cannot replace the newly opened project',await showText(key,marker) && !await page("!!("+previous.pattern+")"))
+        } finally {await chrome.cdp('Fetch.disable',{},sessionId).catch(()=>{})}
+
+
+      }
+    }
     throw MODE_DONE
   }
   const setFullPane = async (on) => {

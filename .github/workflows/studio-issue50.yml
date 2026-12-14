@@ -1,0 +1,117 @@
+name: Studio preview diagnostic
+on:
+  pull_request:
+    paths: [e2e/e2e-studio.mjs, '.github/workflows/studio-issue50.yml', 'lib/**']
+permissions:
+  contents: read
+jobs:
+  windows-rc1:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Runner edition
+        shell: pwsh
+        run: Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,BuildNumber
+      - name: Keep test install on the runner temp drive
+        shell: pwsh
+        run: |
+          "TEMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+          "TMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+      - run: node e2e/e2e-studio.mjs --issue50 --issue50-controlled-stall --dsh 0.3.0-rc.1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-issue50-screenshots
+          path: ${{ runner.temp }}/dsh-studio-shots-*/issue50-*.png
+
+  windows-rc1-desktop:
+    runs-on: windows-latest
+    timeout-minutes: 23
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Reopen a saved three-screen project across signed Desktop upgrades
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,BuildNumber
+          $root = Join-Path $env:RUNNER_TEMP 'studio-issue50-upgrade'
+          $app = Join-Path $root 'app'
+          $env:DSH_HOME = Join-Path $root 'dsh-home'
+          $env:HOME = Join-Path $root 'home'
+          $env:USERPROFILE = $env:HOME
+          $env:DSH_DESKTOP_USER_DATA_DIR = Join-Path $root 'bootstrap-electron-profile'
+          $env:TEMP = $env:RUNNER_TEMP
+          $env:TMP = $env:RUNNER_TEMP
+          New-Item -ItemType Directory -Path $env:DSH_HOME,$env:HOME,$env:DSH_DESKTOP_USER_DATA_DIR -Force | Out-Null
+          $env:DSH_ISSUE50_DESKTOP_HOME = $env:DSH_HOME
+          $oldPackage = Join-Path $root 'old-studio'
+          $newPackage = Join-Path $root 'new-studio'
+          New-Item -ItemType Directory -Path $oldPackage,$newPackage | Out-Null
+          $oldTgz = Join-Path $oldPackage 'dsh-design-studio-2.8.9.tgz'
+          Invoke-WebRequest -Uri 'https://registry.npmjs.org/dsh-design-studio/-/dsh-design-studio-2.8.9.tgz' -OutFile $oldTgz
+          npm pack --pack-destination $newPackage --silent
+          if ($LASTEXITCODE -ne 0) { throw 'Studio pack failed' }
+          $newTgz = (Get-ChildItem -Path $newPackage -Filter '*.tgz' -File | Select-Object -First 1).FullName
+          node --check e2e/e2e-studio.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop harness syntax error' }
+          function Set-SignedHost($version) {
+            $installer = Join-Path $root "$version.exe"
+            $uri = "https://download.deepseek.com/dsh-desk/bin/win-x64/stable/deepseek-harness-$version-win-x64.exe"
+            Invoke-WebRequest -Uri $uri -OutFile $installer
+            $sig = Get-AuthenticodeSignature $installer
+            $sig | Select-Object Status,@{n='Subject';e={$_.SignerCertificate.Subject}} | Format-List | Out-Host
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Hangzhou DeepSeek Artificial Intelligence') { throw 'Invalid signature or publisher' }
+            (Get-FileHash -Algorithm SHA256 $installer).Hash | Out-Host
+            $inst = Start-Process -FilePath $installer -ArgumentList @('/S',"/D=$app") -PassThru -Wait
+            if ($inst.ExitCode -ne 0) { throw "Installer exited $($inst.ExitCode)" }
+            $exe = Get-ChildItem -Path $app -Filter '*.exe' -File | Where-Object {$_.Name -notmatch '^uninstall'} | Select-Object -First 1
+            if (-not $exe) { throw 'Desktop executable not found' }
+            $cli = Join-Path $app 'resources/runtime/cli/bin/dsh.cmd'
+            $actual = (& $cli --version | Out-String).Trim()
+            Write-Host "Signed bundled Host: $actual"
+            if ($LASTEXITCODE -ne 0 -or $actual -ne $version) { throw "Wanted $version, got $actual" }
+            $env:DSH_ISSUE50_DESKTOP_EXE = $exe.FullName
+            $env:DSH_ISSUE50_DESKTOP_VERSION = $actual
+            return $cli
+          }
+          $cli = Set-SignedHost '0.2.2-rc.5'
+          $boot = Start-Process -FilePath $env:DSH_ISSUE50_DESKTOP_EXE -ArgumentList @("--user-data-dir=$env:DSH_DESKTOP_USER_DATA_DIR") -PassThru
+          try {
+            $profile = Join-Path $env:DSH_HOME 'profiles/desktop/package.json'
+            for ($i=0; $i -lt 55 -and -not (Test-Path $profile); $i++) { Start-Sleep -Seconds 1 }
+            if (-not (Test-Path $profile)) { throw 'Old Desktop failed to initialize the isolated profile' }
+          } finally {
+            if (-not $boot.HasExited) { taskkill /PID $boot.Id /T /F }
+          }
+          & $cli plugin --profile desktop add $oldTgz
+          if ($LASTEXITCODE -ne 0) { throw 'Old Desktop could not install old Studio' }
+          $env:DSH_ISSUE50_UPGRADE_STAGE = 'save-old'
+          $env:DSH_ISSUE50_STUDIO_VERSION = '2.8.9'
+          $env:DSH_E2E_PACKAGE_DIR = $oldPackage
+          node e2e/e2e-studio.mjs --issue50 --dsh 0.2.2-rc.5
+          if ($LASTEXITCODE -ne 0) { throw 'Old host failed to save the original fixture' }
+          $cli = Set-SignedHost '0.3.0-rc.1'
+          $env:DSH_ISSUE50_UPGRADE_STAGE = 'upgrade-old-studio'
+          node e2e/e2e-studio.mjs --issue50 --dsh 0.3.0-rc.1
+          $oldStudioExit = $LASTEXITCODE
+          & $cli plugin --profile desktop add $newTgz
+          if ($LASTEXITCODE -ne 0) { throw 'Upgraded Desktop could not install current Studio' }
+          $env:DSH_ISSUE50_UPGRADE_STAGE = 'upgrade-current-studio'
+          $env:DSH_ISSUE50_STUDIO_VERSION = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $env:DSH_E2E_PACKAGE_DIR = $newPackage
+          node e2e/e2e-studio.mjs --issue50 --dsh 0.3.0-rc.1
+          $currentStudioExit = $LASTEXITCODE
+          Write-Host "Upgrade contrast: old Studio exit $oldStudioExit, current Studio exit $currentStudioExit"
+          if ($oldStudioExit -ne 0 -or $currentStudioExit -ne 0) { throw 'Inspect old/new upgrade contrast and screenshots' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-issue50-desktop-screenshots
+          path: ${{ runner.temp }}/dsh-studio-shots-*/issue50-*.png
