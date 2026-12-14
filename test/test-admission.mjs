@@ -202,6 +202,17 @@ check('#40 /api/browser POST 空路径恢复自动探测并清空设置',
     check('动效清单与两种主题预热后零读盘，复用原来的 Buffer', warmReads > 0 && reads === warmReads &&
       first.rev.length === 10 && list.body === again.body && light.raw === lightAgain.raw && dark.raw === darkAgain.raw &&
       /<html data-theme="dark"/.test(dark.body) && !/<html data-theme="dark"/.test(light.body))
+    const strictMotionCsp = (resp) => {
+      const csp = String(resp.headers?.['Content-Security-Policy'] || resp.headers?.['content-security-policy'] || '')
+      const sb = csp.split(';').map((s) => s.trim()).find((s) => /^sandbox(?:\s|$)/i.test(s)) || ''
+      const tokens = sb.split(/\s+/).slice(1)
+      return tokens.length === 1 && tokens[0] === 'allow-scripts' && /default-src 'none'/.test(csp) && /frame-ancestors 'self'/.test(csp)
+    }
+    const clientSrc = fs.readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
+    const motionStage = clientSrc.slice(clientSrc.indexOf('function MotionStage('), clientSrc.indexOf('function usePlayIO('))
+    check('#48 动效路由明暗响应头 CSP sandbox 必须精确只有 allow-scripts（禁 allow-same-origin），与客户端 iframe 双端契约一致',
+      strictMotionCsp(light) && strictMotionCsp(dark) && motionStage.includes("sandbox: 'allow-scripts allow-same-origin'"),
+      JSON.stringify({ light: light.headers?.['Content-Security-Policy'], dark: dark.headers?.['Content-Security-Policy'] }))
   } finally { fs.readFileSync = read }
 }
 
