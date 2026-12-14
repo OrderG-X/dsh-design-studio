@@ -749,18 +749,33 @@ try {
       const q = '.ddp-scr iframe.ddp-frame.cur'
       const render = async (stage, expected = marker) => {
         const end = Date.now() + 15000
-        let heading
+        let heading, targets = []
         while (Date.now() < end) {
           const visible = await page(`((f)=>!!(f?.getBoundingClientRect().width && f.getBoundingClientRect().height && !f.closest('.ddp-scr').querySelector('.ddp-skel:not(.gone)')))(document.querySelector(${JSON.stringify(q)}))`)
           if (visible) {
-            heading = await inPage('document.querySelector('+JSON.stringify(q)+')', "document.querySelector('h1')?.innerText").catch(()=>null)
+            const content = "document.querySelector('h1')?.innerText"
+            heading = await inPage('document.querySelector('+JSON.stringify(q)+')', content).catch(()=>null)
+            if (DESKTOP_EXE && heading !== expected) {
+              // The Electron custom origin can place HTTP previews in separate renderer processes.
+              const {targetInfos} = await chrome.cdp('Target.getTargets')
+              targets = targetInfos.filter(t=>t.url.includes(key)).map(t=>[t.type,new URL(t.url).pathname])
+              for (const t of targetInfos.filter(t=>t.type==='iframe'&&t.url.includes(key))) {
+                const child = await chrome.cdp('Target.attachToTarget',{targetId:t.targetId,flatten:true}).catch(()=>null)
+                if (!child) continue
+                try {
+                  const r = await chrome.cdp('Runtime.evaluate',{expression:content,returnByValue:true},child.sessionId).catch(()=>null)
+                  heading = r?.result?.value
+                  if (heading===expected) break
+                } finally { await chrome.cdp('Target.detachFromTarget',{sessionId:child.sessionId}).catch(()=>null) }
+              }
+            }
             if (heading === expected) break
           }
           await sleep(250)
         }
         const dom = await page("JSON.stringify({frames:[...document.querySelectorAll('.ddp-frame')].map(f=>({src:f.getAttribute('src'),active:f.classList.contains('cur')})),busy:document.querySelectorAll('.ddp-skel:not(.gone)').length})")
         const responses = chrome.events.filter(m=>m.method==='Network.responseReceived'&&m.params.response.url.includes(key)).map(m=>[m.params.response.status,m.params.response.url]).slice(-8)
-        const ok = check('Issue 50: '+stage+' renders fixture and clears skeleton', heading===expected, JSON.stringify({heading,dom,responses}))
+        const ok = check('Issue 50: '+stage+' renders fixture and clears skeleton', heading===expected, JSON.stringify({heading,dom,responses,targets}))
         await shot('issue50-'+stage)
         return ok
       }
