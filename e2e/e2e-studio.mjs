@@ -163,7 +163,7 @@ const ANNOTS = { annotations: [
 ] }
 
 const ISSUE50_DIR = MIGRATION ? path.join(MIGRATION_ROOT,'网页 项目','issue50-site-cms') : path.join(tmp, 'work', 'issue50-site-cms')
-const ISSUE50_STALL_PATH = path.join(tmp,'work','issue50-controlled-stall','stall-issue50.html')
+const ISSUE50_STALL_PATH = path.join(tmp,'work','issue50-controlled-stall','retry-issue50.html')
 const ISSUE50_KEY = MIGRATION ? '内容 页面.html' : 'content-issue50.html'
 const FIRST_DRAFT = path.join(path.dirname(DESIGN), 'first-draft', 'first.html')
 // ── 假模型：Anthropic Messages，SSE ──
@@ -305,7 +305,12 @@ const llm = http.createServer((req, res) => {
     if (plain) fs.mkdirSync(path.join(tmp, 'work', 'plain'), { recursive: true })
     if (plain) return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_plain_' + plain[1], name: 'write', input: { file_path: path.join(tmp, 'work', 'plain', plain[1] + '.html'), content: '<!doctype html><html><head><meta charset="utf-8"><title>普通网页</title></head><body><h1>普通网页 ' + plain[1] + '</h1>' + '<p>写代码时顺手写的网页。</p>'.repeat(120) + '</body></html>' } }], 'tool_use')
     if (Array.isArray(last.content) && last.content.some((c) => c.type === 'tool_result' && String(c.tool_use_id || '').startsWith('toolu_e2e_plain_'))) return sse(res, [{ type: 'text', text: '网页写好了。' }], 'end_turn')
-    if (ISSUE50 && said.includes('ISSUE50-STALL')) return sse(res,[{type:'tool_use',id:'toolu_e2e_open',name:'preview_page',input:{target:ISSUE50_STALL_PATH,kind:'web'}}],'tool_use')
+    const stallAction = ISSUE50 && said.match(/ISSUE50-STALL-(RETRY|LATE|SWITCH|SLOW)/)
+    if (stallAction) {
+      const name=stallAction[1].toLowerCase()
+      const target=path.join(path.dirname(ISSUE50_STALL_PATH),name,name+'-issue50.html')
+      return sse(res,[{type:'tool_use',id:'toolu_issue50_'+name+'_'+llmLog.length,name:'preview_page',input:{target,kind:'web'}}],'tool_use')
+    }
     if (ISSUE50 && said.includes('ISSUE50-OPEN')) {
       if (!(body.tools || []).some(t=>t.name==='preview_page')) return sse(res,[{type:'text',text:'Preview tool not registered for this session.'}],'end_turn')
       return sse(res,[{type:'tool_use',id:'toolu_issue50_'+String(MIGRATION||'clean').replaceAll('-','_')+'_'+llmLog.length,name:'preview_page',input:{target:path.join(ISSUE50_DIR,ISSUE50_KEY),kind:'web'}}],'tool_use')
@@ -870,28 +875,69 @@ try {
       if (await render('reopened',savedMarker)) await checkSingle('reopened',savedMarker)
       if (!DESKTOP_EXE && argv.includes('--issue50-controlled-stall')) {
         fs.mkdirSync(path.dirname(ISSUE50_STALL_PATH),{recursive:true})
-        fs.writeFileSync(ISSUE50_STALL_PATH,HEAD('Issue 50 controlled delay')+'<meta name="dsh-design" content="web"></head><body><h1>issue50-controlled-delay-content</h1></body></html>')
-        await chrome.cdp('Fetch.enable',{patterns:[{urlPattern:'*stall-issue50.html*',resourceType:'Document'}]},sessionId)
+        for(const name of ['retry','late','switch','slow']) {
+          const dir = path.join(path.dirname(ISSUE50_STALL_PATH),name)
+          fs.mkdirSync(dir,{recursive:true})
+          fs.writeFileSync(path.join(dir,name+'-issue50.html'),HEAD('Issue 50 controlled '+name)+'<meta name="dsh-design" content="web"></head><body><h1>issue50-controlled-'+name+'</h1></body></html>')
+        }
+        await chrome.cdp('Fetch.enable',{patterns:[{urlPattern:'*retry-issue50.html*',resourceType:'Document'}]},sessionId)
         try {
-          await say('ISSUE50-STALL')
-          const pattern = "document.querySelector('.ddp-scr iframe[src*=\"stall-issue50.html\"]')"
+          await say('ISSUE50-STALL-RETRY')
+          const pattern = "document.querySelector('.ddp-scr iframe[src*=\"retry-issue50.html\"]')"
           const mounted=await until("!!("+pattern+")",10000)
-          const stalled = chrome.events.filter(m=>m.method==='Fetch.requestPaused'&&m.params.request.url.includes('stall-issue50'))
+          const stalled = chrome.events.filter(m=>m.method==='Fetch.requestPaused'&&m.params.request.url.includes('retry-issue50'))
           if (!check('Controlled fault: synthetic iframe Document intercepted without delivery',!!mounted&&stalled.length>0)) throw new Error('controlled fault not established')
           await sleep(21000)
           const notice = await page(`((f)=>({active:f.classList.contains('cur'),skeleton:!!f.closest('.ddp-scr').querySelector('.ddp-skel:not(.gone)'),alert:f.closest('.ddp-scr').querySelector('[role=alert]')?.innerText||''}))(${pattern})`)
           if (!check('Controlled fault: the first-frame timeout replaces skeleton with a retry message',!notice.active&&!notice.skeleton&&/超时|timed out/i.test(notice.alert),JSON.stringify(notice))) throw new Error('first-frame timeout diagnosis missing')
           await shot('issue50-controlled-delay')
           const seen = stalled.length
-          const clicked = await page(`(()=>{const b=(${pattern})?.closest('.ddp-scr').querySelector('[role=alert] button'); if(!b)return false;b.click();return true})()`)
-          for(let n=0;n<30&&chrome.events.filter(m=>m.method==='Fetch.requestPaused'&&m.params.request.url.includes('stall-issue50')).length<=seen;n++) await sleep(150)
-          const again=chrome.events.filter(m=>m.method==='Fetch.requestPaused'&&m.params.request.url.includes('stall-issue50')).length
-          if (!check('Controlled fault: manual Retry genuinely starts a new preview request',clicked&&again>seen,JSON.stringify({seen,again}))) throw new Error('retry did not request another frame')
+          const clicked = await page(`(()=>{const b=(${pattern})?.closest('.ddp-scr').querySelector('[role=alert] button'); if(!b)return false;b.click();b.click();return true})()`)
+          for(let n=0;n<30&&chrome.events.filter(m=>m.method==='Fetch.requestPaused'&&m.params.request.url.includes('retry-issue50')).length<=seen;n++) await sleep(150)
+          const again=chrome.events.filter(m=>m.method==='Fetch.requestPaused'&&m.params.request.url.includes('retry-issue50')).length
+          if (!check('Controlled fault: double Retry dispatch starts exactly one new preview request',clicked&&again===seen+1,JSON.stringify({seen,again}))) throw new Error('retry did not request another frame')
         } finally {await chrome.cdp('Fetch.disable',{},sessionId)}
-        const recovered=await until(`!!document.querySelector('.ddp-scr iframe.cur[src*="stall-issue50.html"]') && !document.querySelector('.ddp-scr [role=alert]')`,8000)
-        const text = recovered && await inPage("document.querySelector('.ddp-scr iframe.cur[src*=\"stall-issue50.html\"]')","document.querySelector('h1')?.innerText").catch(()=>null)
-        check('Controlled fault: retry renders the actual fixture and clears the failure',text==='issue50-controlled-delay-content',String(text))
+        const recovered=await until(`!!document.querySelector('.ddp-scr iframe.cur[src*="retry-issue50.html"]') && !document.querySelector('.ddp-scr [role=alert]')`,8000)
+        const text = recovered && await inPage("document.querySelector('.ddp-scr iframe.cur[src*=\"retry-issue50.html\"]')","document.querySelector('h1')?.innerText").catch(()=>null)
+        check('Controlled fault: retry renders the actual fixture and clears the failure',text==='issue50-controlled-retry',String(text))
         await shot('issue50-controlled-delay-recovered')
+        const hold = async name => {
+          const part = name+'-issue50.html'
+          await chrome.cdp('Fetch.enable',{patterns:[{urlPattern:'*'+part+'*',resourceType:'Document'}]},sessionId)
+          await say('ISSUE50-STALL-'+name.toUpperCase())
+          const pattern = `document.querySelector('.ddp-scr iframe[src*="${part}"]')`
+          const present = await until("!!("+pattern+")",10000)
+          const hits=chrome.events.filter(m=>m.method==='Fetch.requestPaused'&&m.params.request.url.includes(part))
+          if(!present||!hits.length) throw new Error('missing controlled iframe for '+name)
+          return {part,pattern}
+        }
+        const showText = async (part,text) => {
+          const sel = '.ddp-scr iframe.cur[src*="'+part+'"]'
+          const painted = await until(`!!document.querySelector(${JSON.stringify(sel)}) && !document.querySelector('.ddp-scr [role=alert],.ddp-scr .ddp-skel:not(.gone)')`,9000)
+          return painted && await inPage('document.querySelector('+JSON.stringify(sel)+')',"document.querySelector('h1')?.innerText").catch(()=>null)===text
+        }
+        try {
+          const slow=await hold('slow')
+          await sleep(1500)
+          check('Lifecycle: a merely slow first frame stays loading without an early error',await page(`((f)=>!!f.closest('.ddp-scr').querySelector('.ddp-skel:not(.gone)')&&!f.closest('.ddp-scr').querySelector('[role=alert]'))(${slow.pattern})`))
+          await chrome.cdp('Fetch.disable',{},sessionId)
+          check('Lifecycle: slow normal preview still paints without Retry',await showText(slow.part,'issue50-controlled-slow'))
+
+          const late=await hold('late')
+          const timeout = await until(`/超时|timed out/i.test((${late.pattern})?.closest('.ddp-scr').querySelector('[role=alert]')?.innerText || '')`,25000)
+          check('Lifecycle: a long first frame enters timeout state',!!timeout)
+          await chrome.cdp('Fetch.disable',{},sessionId)
+          check('Lifecycle: a late successful frame clears timeout without Retry',await showText(late.part,'issue50-controlled-late'))
+
+          const previous=await hold('switch')
+          await say('ISSUE50-OPEN')
+          check('Lifecycle: switching project while first frame is pending shows the right content',await showText(key,marker))
+          await chrome.cdp('Fetch.disable',{},sessionId)
+          // Allow the old onload fallback and the old first-frame watchdog to expire.
+          await sleep(21000)
+          check('Lifecycle: old frame and timer cannot replace the newly opened project',await showText(key,marker) && !await page("!!("+previous.pattern+")"))
+        } finally {await chrome.cdp('Fetch.disable',{},sessionId).catch(()=>{})}
+
 
       }
     }
