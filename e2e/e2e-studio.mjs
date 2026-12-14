@@ -259,6 +259,7 @@ const llm = http.createServer((req, res) => {
       if (back) pr.after = { tools: (body.tools || []).map((t) => t.name), result: resultOf(back).slice(0, 200) }
     }
     if (said.includes('[tool_result]')) {
+      if (ISSUE50 && Array.isArray(last.content) && last.content.some(c=>String(c.tool_use_id||'').startsWith('toolu_issue50_'))) console.log('Synthetic preview tool result: '+resultOf(last).slice(0,550))
       const ck = (last.content || []).find((c) => c.type === 'tool_result' && String(c.tool_use_id || '').startsWith('toolu_e2e_check'))
       if (ck) {
         selfCheckImgs.push(Array.isArray(ck.content) ? ck.content.filter((c) => c.type === 'image' && c.source && /jpe?g/.test(c.source.media_type || '') && (c.source.data || '').length > 1000).length : 0)
@@ -305,7 +306,10 @@ const llm = http.createServer((req, res) => {
     if (plain) return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_plain_' + plain[1], name: 'write', input: { file_path: path.join(tmp, 'work', 'plain', plain[1] + '.html'), content: '<!doctype html><html><head><meta charset="utf-8"><title>普通网页</title></head><body><h1>普通网页 ' + plain[1] + '</h1>' + '<p>写代码时顺手写的网页。</p>'.repeat(120) + '</body></html>' } }], 'tool_use')
     if (Array.isArray(last.content) && last.content.some((c) => c.type === 'tool_result' && String(c.tool_use_id || '').startsWith('toolu_e2e_plain_'))) return sse(res, [{ type: 'text', text: '网页写好了。' }], 'end_turn')
     if (ISSUE50 && said.includes('ISSUE50-STALL')) return sse(res,[{type:'tool_use',id:'toolu_e2e_open',name:'preview_page',input:{target:ISSUE50_STALL_PATH,kind:'web'}}],'tool_use')
-    if (ISSUE50 && said.includes('ISSUE50-OPEN')) return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_open', name: 'preview_page', input: { target: path.join(ISSUE50_DIR, ISSUE50_KEY), kind: 'web' } }], 'tool_use')
+    if (ISSUE50 && said.includes('ISSUE50-OPEN')) {
+      if (!(body.tools || []).some(t=>t.name==='preview_page')) return sse(res,[{type:'text',text:'Preview tool not registered for this session.'}],'end_turn')
+      return sse(res,[{type:'tool_use',id:'toolu_issue50_'+String(MIGRATION||'clean').replaceAll('-','_')+'_'+llmLog.length,name:'preview_page',input:{target:path.join(ISSUE50_DIR,ISSUE50_KEY),kind:'web'}}],'tool_use')
+    }
     if (said.includes('DESIGN-OPEN')) {
       if (!(body.tools || []).some((t) => t.name === 'preview_page')) return sse(res, [{ type: 'text', text: '没有 preview_page。' }], 'end_turn')
       return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_open', name: 'preview_page', input: { target: path.join(DESIGN, 'home.html'), kind: 'app' } }], 'tool_use')
@@ -832,9 +836,10 @@ try {
           const toggled=await until(`(()=>{const b=document.querySelector('${toggle}');if(!b||b.disabled)return false;if(b.getAttribute('aria-pressed')!=='true')b.click();return true})()`,12000)
           const enabled=toggled&&await until(`(()=>{const b=document.querySelector('${toggle}');return !!b&&!b.disabled&&b.getAttribute('aria-pressed')==='true'})()`,12000)
           if (!check('Migration: existing Work can be opened with Studio after relaunch',!!enabled)) throw new Error('Studio tooling unavailable after upgrade')
-          await say('ISSUE50-OPEN')
+          await say('ISSUE50-OPEN '+MIGRATION)
           const opened=await until("!!document.querySelector('.dd-proj .dd-pj') && document.querySelector('.dd-proj .dd-pj').textContent.includes('issue50-site-cms')",25000)
-          if (!check('Migration: preview_page reopened the unchanged library Work in the real Desktop renderer',!!opened)) throw new Error('old Work toolbar not opened')
+          await shot('issue50-'+MIGRATION+'-toolbar')
+          if (!check('Migration: preview_page reopened the unchanged library Work in the real Desktop renderer',!!opened, JSON.stringify({model:llmLog.slice(-3),ui:await page("document.body.innerText.slice(-750)")}))) throw new Error('old Work toolbar not opened')
           if (!await render(MIGRATION) || !await checkSingle(MIGRATION,marker)) throw new Error('old Work did not render after upgrade')
         }
         throw MODE_DONE
