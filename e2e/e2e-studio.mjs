@@ -713,12 +713,28 @@ try {
         return ok
       }
       if (!await render('new')) throw new Error('new preview did not render')
+      const works = path.join(env.DSH_DESIGN_LIBRARY_DIR, 'works.json')
+      let index = {format:1,works:[]}
+      if (fs.existsSync(works)) index = JSON.parse(fs.readFileSync(works,'utf8'))
+      const priorDir = path.join(tmp,'work','issue50-saved-site')
+      const workId = 'issue50-saved-168128'
+      const workTitle = 'Studio saved fixture 168128'
+      fs.mkdirSync(priorDir,{recursive:true})
+      fs.copyFileSync(path.join(dir,key), path.join(priorDir,key))
+      fs.copyFileSync(path.join(dir,'library.html'), path.join(priorDir,'library.html'))
+      index.works.push({dir:priorDir,title:workTitle,scope:'directory',workId,designId:'directory-'+workId,pinned:true})
+      fs.mkdirSync(path.dirname(works), {recursive:true})
+      fs.writeFileSync(works,JSON.stringify(index))
+      const listed = await page(`fetch('/dsh-design-studio/api/works').then(async r=>[r.status,(await r.json()).works?.some(w=>w.workId===${JSON.stringify(workId)}&&w.exists)])`)
+      if (!check('Issue 50: previously saved different work is available for reopening', listed[0]===200 && listed[1], JSON.stringify(listed))) throw new Error('persisted work not in API')
       await page("document.querySelector('.ddp-top .dd-logo')?.click()")
       const mine = await until(`(()=>{const b=[...document.querySelectorAll('.dd-nav [role=tab]')].find(x=>/^(我的|Mine|My works)$/i.test(x.textContent.trim()));if(!b)return false;b.click();return true})()`, 8000)
-      const card = `[...document.querySelectorAll('.ddp-page.current .ddp-work')].find(c=>[${JSON.stringify(dir)},${JSON.stringify(path.join(dir,key))}].includes(c.querySelector('.mt')?.title))?.querySelector('.th')`
-      const saved = mine && await until(`!!(${card}) && !document.querySelector(${JSON.stringify(q)})`, 12000)
-      if (!check('Issue 50: workspace leaves canvas and exposes the persisted Work', !!saved)) throw new Error('no saved Work card')
+      const card = `[...document.querySelectorAll('.ddp-page.current .ddp-work button.th')].find(c=>c.getAttribute('aria-label')===${JSON.stringify(workTitle)})`
+      const saved = mine && await until(`!!(${card})`, 12000)
+      if (!check('Issue 50: persisted Work card opens from My Works', !!saved, JSON.stringify({mine, nav:await page("[...document.querySelectorAll('.dd-nav [role=tab]')].map(x=>x.textContent.trim())"), cards:await page("[...document.querySelectorAll('.ddp-work button.th')].map(x=>x.getAttribute('aria-label'))")}))) throw new Error('no saved Work card')
       await page(`(${card}).click()`)
+      const previous = await until("!!document.querySelector('.dd-proj .dd-pj') && document.querySelector('.dd-proj .dd-pj').textContent.includes('issue50-saved-site')", 10000)
+      if (!check('Issue 50: design pane switched to the saved project',!!previous)) throw new Error('wrong project')
       await render('reopened')
     }
     throw MODE_DONE
