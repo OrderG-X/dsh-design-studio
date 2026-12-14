@@ -48,20 +48,24 @@ jobs:
           Invoke-WebRequest -Uri $uri -OutFile $installer
           $sig = Get-AuthenticodeSignature $installer
           $sig | Select-Object Status,@{n='Subject';e={$_.SignerCertificate.Subject}} | Format-List
-          if ($sig.Status -ne 'Valid') { throw 'Official download failed signature validation' }
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Hangzhou DeepSeek Artificial Intelligence') { throw 'Official download failed signature or publisher validation' }
           (Get-FileHash -Algorithm SHA256 $installer).Hash
           $app = Join-Path $root 'app'
           Start-Process -FilePath $installer -ArgumentList @('/S',"/D=$app") -Wait
           $exe = Get-ChildItem -Path $app -Filter '*.exe' -File | Where-Object {$_.Name -notmatch '^uninstall'} | Select-Object -First 1
           if (-not $exe) { throw 'Could not locate installed Electron executable' }
           $exe.VersionInfo | Select-Object CompanyName,FileDescription,ProductVersion,FileVersion | Format-List
-          if ($exe.VersionInfo.ProductVersion -notmatch '^0\.3\.0-rc\.1(?:$|\.)') { throw 'Installed product is not the exact rc.1 build' }
           $env:DSH_HOME = Join-Path $root 'dsh-home'
           $env:HOME = Join-Path $root 'home'
           $env:USERPROFILE = $env:HOME
           $env:DSH_DESKTOP_USER_DATA_DIR = Join-Path $root 'electron-profile'
           $env:DSH_DESIGN_LIBRARY_DIR = Join-Path $root 'works'
           New-Item -ItemType Directory -Path $env:DSH_HOME,$env:HOME,$env:DSH_DESKTOP_USER_DATA_DIR | Out-Null
+          $cli = Join-Path $app 'resources/runtime/cli/bin/dsh.cmd'
+          if (-not (Test-Path $cli)) { throw 'Official installed Desktop did not include the documented dsh CLI' }
+          $version = & $cli --version | Out-String
+          Write-Host "Bundled Desktop host version: $version"
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch '\b0\.3\.0-rc\.1\b') { throw 'Bundled desktop Host is not exact rc.1' }
           $proc = Start-Process -FilePath $exe.FullName -ArgumentList @('--remote-debugging-address=127.0.0.1','--remote-debugging-port=9239',"--user-data-dir=$env:DSH_DESKTOP_USER_DATA_DIR") -PassThru
           try {
             $target = $null
