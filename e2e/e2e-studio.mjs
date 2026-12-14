@@ -69,7 +69,8 @@ fs.mkdirSync(HOME, { recursive: true })
   fs.writeFileSync(path.join(fd, 'popup.html'), '<!doctype html><html><head><meta charset="utf-8"><meta name="dsh-design" content="framed 460x640"></head><body><div data-frame="demo-popup/popup"><div data-slot="main"></div></div></body></html>')
 }
 const env = { ...process.env, HOME, USERPROFILE: HOME, DSH_HOME: path.join(tmp, 'dsh-home'), npm_config_registry: REGISTRY, DEEPSEEK_API_KEY: 'sk-e2e-fake', ...(COMPAT_SMOKE ? { DSH_DESIGN_LIBRARY_DIR: path.join(tmp, 'studio-works-isolated') } : {}) }
-env.PATH = `${path.join(tmp, 'cli', 'node_modules', '.bin')}${path.delimiter}${env.PATH}`
+const pathKey = Object.keys(env).find(k => k.toUpperCase() === 'PATH') || 'PATH'
+env[pathKey] = `${path.join(tmp, 'cli', 'node_modules', '.bin')}${path.delimiter}${env[pathKey] || ''}`
 const run = (cmd, args, opts = {}) => {
   const r = spawnSync(cmd, args, { env, encoding: 'utf8', maxBuffer: 64 << 20, shell: WIN && cmd === 'npm', ...opts })
   return { code: r.status, stdout: r.stdout || '', out: ((r.stdout || '') + (r.stderr || '')).trim() }
