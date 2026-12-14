@@ -1,0 +1,29 @@
+name: Studio preview diagnostic
+on:
+  pull_request:
+    paths: [e2e/e2e-studio.mjs, '.github/workflows/studio-issue50.yml', 'lib/**']
+permissions:
+  contents: read
+jobs:
+  windows-rc1:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Runner edition
+        shell: pwsh
+        run: Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,BuildNumber
+      - name: Keep test install on the runner temp drive
+        shell: pwsh
+        run: |
+          "TEMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+          "TMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+      - run: node e2e/e2e-studio.mjs --issue50 --dsh 0.3.0-rc.1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-issue50-screenshots
+          path: ${{ runner.temp }}/dsh-studio-shots-*/issue50-*.png

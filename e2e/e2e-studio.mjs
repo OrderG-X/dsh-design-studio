@@ -36,7 +36,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const argv = process.argv.slice(2)
 const DSH_SPEC = argv.includes('--dsh') ? argv[argv.indexOf('--dsh') + 1] : 'latest'
 const KEEP = argv.includes('--keep')
-const COMPAT_SMOKE = argv.includes('--compat-smoke')
+const ISSUE50 = argv.includes('--issue50')
+const COMPAT_SMOKE = ISSUE50 || argv.includes('--compat-smoke')
 const MODE_ONLY = argv.includes('--mode-only') // 只跑「设计模式」那段（改 cordis.patch.yml 时用）
 const ONLY_MOTION = argv.includes('--only-motion') // 只跑首页「组件库」那段（2.0）
 const ONLY_WALL = argv.includes('--only-wall') // 只跑首页「风格库」那段（2.0）
@@ -627,6 +628,7 @@ try {
     await enter()
   }
 
+  if (ISSUE50) await chrome.cdp('Network.enable', {}, sessionId)
   if (COMPAT_SMOKE) {
     const toggle = 'button.ddp-ctog'
     const ready = await until(`document.querySelector('${toggle}')?.getAttribute('aria-pressed') === 'false'`, 15000)
@@ -677,6 +679,45 @@ try {
     const dready = picked && await until(`document.querySelector('${toggle}')?.getAttribute('aria-pressed') === 'true'`, 8000)
     const dm = dready ? await observed('PROBE-DESIGN-MODE') : null
     check('fresh Design mode retains Studio plus native tools in the model request', dm && designTools.every(t => dm.tools.includes(t)) && dm.tools.includes('edit') && (dshVersion.startsWith('0.3.') ? dm.tools.includes('cordis_inspect') && dm.tools.includes('apply_patch') : !dm.tools.includes('apply_patch')), JSON.stringify({made,mode,picked,dready,dm}))
+    if (ISSUE50) {
+      const dir = path.join(tmp, 'work', 'issue50-site-cms')
+      const key = 'content-issue50.html'
+      const marker = 'studio-issue50-fixture-rendered-603a'
+      fs.mkdirSync(dir, { recursive: true })
+      fs.writeFileSync(path.join(dir, key), HEAD('Issue 50') + '<meta name="dsh-design" content="web"></head><body><h1>'+marker+'</h1></body></html>')
+      fs.writeFileSync(path.join(dir, 'library.html'), HEAD('Library') + '<meta name="dsh-design" content="web"></head><body><h1>library-fixture</h1></body></html>')
+      const stateUrl = await until("performance.getEntriesByType('resource').map(x=>x.name).filter(x=>x.includes('/api/state?session=')).at(-1)", 12000)
+      if (!check('Issue 50: active design session', !!stateUrl)) throw new Error('missing state URL')
+      const session = new URL(stateUrl).searchParams.get('session')
+      const open = await page(`fetch('/dsh-design-studio/api/open',{method:'POST',headers:{'Content-Type':'application/json'},body:${JSON.stringify(JSON.stringify({session,target:path.join(dir,key)}))}}).then(async r=>[r.status,await r.json()])`)
+      if (!check('Issue 50: new preview open returns success', open[0] === 200 && !open[1]?.error, JSON.stringify(open))) throw new Error('open returned error')
+      const q = '.ddp-scr iframe.ddp-frame.cur[src*="'+key+'"]'
+      const render = async stage => {
+        const end = Date.now() + 15000
+        let heading
+        while (Date.now() < end) {
+          const visible = await page(`((f)=>!!(f?.getBoundingClientRect().width && f.getBoundingClientRect().height && !f.closest('.ddp-scr').querySelector('.ddp-skel:not(.gone)')))(document.querySelector(${JSON.stringify(q)}))`)
+          if (visible) {
+            heading = await inPage('document.querySelector('+JSON.stringify(q)+')', "document.querySelector('h1')?.innerText").catch(()=>null)
+            if (heading === marker) break
+          }
+          await sleep(250)
+        }
+        const dom = await page("JSON.stringify({frames:[...document.querySelectorAll('.ddp-frame')].map(f=>({src:f.getAttribute('src'),active:f.classList.contains('cur')})),busy:document.querySelectorAll('.ddp-skel:not(.gone)').length})")
+        const responses = chrome.events.filter(m=>m.method==='Network.responseReceived'&&m.params.response.url.includes(key)).map(m=>[m.params.response.status,m.params.response.url]).slice(-8)
+        const ok = check('Issue 50: '+stage+' renders fixture and clears skeleton', heading===marker, JSON.stringify({heading,dom,responses}))
+        await shot('issue50-'+stage)
+        return ok
+      }
+      if (!await render('new')) throw new Error('new preview did not render')
+      await page("document.querySelector('.ddp-top .dd-logo')?.click()")
+      const mine = await until(`(()=>{const b=[...document.querySelectorAll('.dd-nav [role=tab]')].find(x=>/^(我的|Mine|My works)$/i.test(x.textContent.trim()));if(!b)return false;b.click();return true})()`, 8000)
+      const card = `[...document.querySelectorAll('.ddp-page.current .ddp-work')].find(c=>c.querySelector('.mt')?.title===${JSON.stringify(dir)})?.querySelector('.th')`
+      const saved = mine && await until(`!!(${card}) && !document.querySelector(${JSON.stringify(q)})`, 12000)
+      if (!check('Issue 50: workspace leaves canvas and exposes the persisted Work', !!saved)) throw new Error('no saved Work card')
+      await page(`(${card}).click()`)
+      await render('reopened')
+    }
     throw MODE_DONE
   }
   const setFullPane = async (on) => {
