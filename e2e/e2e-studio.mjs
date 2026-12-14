@@ -747,14 +747,14 @@ try {
       await shot('issue50-open')
       if (!check('Issue 50: preview_page opens the site-cms design pane', !!toolbar, JSON.stringify({model:llmLog.slice(-3), ui:await page("document.body.innerText.slice(-700)")}))) throw new Error('design pane did not open')
       const q = '.ddp-scr iframe.ddp-frame.cur'
-      const render = async (stage, expected = marker) => {
+      const render = async (stage, expected = marker, frameSelector = q) => {
         const end = Date.now() + 15000
         let heading, targets = []
         while (Date.now() < end) {
-          const visible = await page(`((f)=>!!(f?.getBoundingClientRect().width && f.getBoundingClientRect().height && !f.closest('.ddp-scr').querySelector('.ddp-skel:not(.gone)')))(document.querySelector(${JSON.stringify(q)}))`)
+          const visible = await page(`((f)=>!!(f?.getBoundingClientRect().width && f.getBoundingClientRect().height && !f.closest('.ddp-scr').querySelector('.ddp-skel:not(.gone)')))(document.querySelector(${JSON.stringify(frameSelector)}))`)
           if (visible) {
             const content = "document.querySelector('h1')?.innerText"
-            heading = await inPage('document.querySelector('+JSON.stringify(q)+')', content).catch(()=>null)
+            heading = await inPage('document.querySelector('+JSON.stringify(frameSelector)+')', content).catch(()=>null)
             if (DESKTOP_EXE && heading !== expected) {
               // The Electron custom origin can place HTTP previews in separate renderer processes.
               const {targetInfos} = await chrome.cdp('Target.getTargets')
@@ -779,7 +779,16 @@ try {
         await shot('issue50-'+stage)
         return ok
       }
+      const firstScreen = VIEW(`[...document.querySelectorAll('.ddp-menu .ls button')].find(b=>b.title===${JSON.stringify(key)})`)
+      const checkSingle = async (stage, expected) => {
+        const clicked = await page(firstScreen)
+        const single = '.ddp-body[data-view=single]:not([inert]) .ddp-scr iframe.ddp-frame.cur'
+        const shown = clicked && await until(`!!document.querySelector(${JSON.stringify(single)})`,12000)
+        if (!check('Issue 50: '+stage+' switches to the single-page view',!!shown)) return false
+        return render(stage+'-single',expected,single)
+      }
       if (!await render('new')) throw new Error('new preview did not render')
+      if (!await checkSingle('new',marker)) throw new Error('new single preview did not render')
       const works = path.join(env.DSH_DESIGN_LIBRARY_DIR, 'works.json')
       let index = {format:1,works:[]}
       if (fs.existsSync(works)) index = JSON.parse(fs.readFileSync(works,'utf8'))
@@ -801,7 +810,7 @@ try {
       const saved = mine && await until(`!!(${card})`, 12000)
       if (!check('Issue 50: persisted Work card opens from My Works', !!saved, JSON.stringify({mine, nav:await page("[...document.querySelectorAll('.dd-nav [role=tab]')].map(x=>x.textContent.trim())"), cards:await page("[...document.querySelectorAll('.ddp-work button.th')].map(x=>x.getAttribute('aria-label'))")}))) throw new Error('no saved Work card')
       await page(`(${card}).click()`)
-      await render('reopened',savedMarker)
+      if (await render('reopened',savedMarker)) await checkSingle('reopened',savedMarker)
     }
     throw MODE_DONE
   }
