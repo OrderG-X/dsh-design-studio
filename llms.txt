@@ -17,7 +17,7 @@
 3. Click "Enable now", create a session, and select the bundled "Design Mode" preset.
 4. New regular chats start with Studio off. Click Studio beneath the composer or use Add to chat. The Plugins switch "Enable Design Studio in new chats" changes the default without a restart.
 
-DSH Desktop and Web on macOS and Windows. The declared DSH Tools peer range covers the 0.1 and 0.2 lines plus 0.3.0-rc.1.
+DSH Desktop and Web on macOS and Windows. The declared DSH Tools peer range covers the 0.1 and 0.2 lines plus 0.3.0-rc.1 and 0.3.0-rc.2.
 
 ## Key Numbers (v2.8.10)
 

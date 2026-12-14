@@ -411,7 +411,14 @@ try {
   const packedFiles = dry.code === 0 ? JSON.parse(dry.stdout)[0].files.map(f => f.path) : []
   const artFiles = fs.readdirSync(path.join(ROOT, 'assets/art')).filter(f => f.endsWith('.webp'))
   check('npm 包含全部 32 张 WebP，排除美术总览图', artFiles.length === 32 && artFiles.every(f => packedFiles.includes('assets/art/' + f)) && !packedFiles.some(f => f.endsWith('/_overview.png')))
-  const pack = run('npm', ['pack', '--pack-destination', tmp], { cwd: ROOT })
+  const artifact = process.env.DSH_E2E_PACKAGE_DIR
+  if (artifact) {
+    const files = fs.readdirSync(artifact).filter(file => file.endsWith('.tgz'))
+    if (files.length !== 1) throw new Error('期望唯一的 CI 插件包')
+    fs.copyFileSync(path.join(artifact, files[0]), path.join(tmp, files[0]))
+    console.log('使用 CI 制品：' + files[0])
+  }
+  const pack = artifact ? { code: 0, out: '' } : run('npm', ['pack', '--pack-destination', tmp], { cwd: ROOT })
   const tgz = fs.readdirSync(tmp).find((f) => f.endsWith('.tgz'))
   if (!check('打包', pack.code === 0 && tgz, pack.out.slice(-800))) throw new Error('打包失败')
   if (!reusedCli) {
@@ -421,7 +428,7 @@ try {
   }
   const cliDir = path.join(tmp, 'cli', 'node_modules', '@deepseek-ai', 'dsh')
   const dshVersion = JSON.parse(fs.readFileSync(path.join(cliDir, 'package.json'), 'utf8')).version
-  if (reusedCli && dshVersion !== DSH_SPEC) throw new Error('复用的 DSH 版本必须匹配 --dsh 的精确版本')
+  if ((reusedCli || /^\d+\./.test(DSH_SPEC)) && dshVersion !== DSH_SPEC) throw new Error(`DSH 版本不匹配：期望 ${DSH_SPEC}，实际 ${dshVersion}`)
   console.log(`  （DSH ${dshVersion}）`)
   let pd
   try { pd = presetDiff(path.join(tmp, 'cli')) } catch (e) { pd = [`比不了：${e.message}`] }
