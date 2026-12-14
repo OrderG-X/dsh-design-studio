@@ -1,14 +1,23 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.10`（2026-12-14）的全部 **73** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.11`（2026-12-14）的全部 **74** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**73** releases from `v0.3.0` to `v2.8.10`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**74** releases from `v0.3.0` to `v2.8.11`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（23 版）：跳至 [v2.8.10](#v2810)
+- **v2.x 系列**（24 版）：跳至 [v2.8.11](#v2811)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
 
 ---
+
+<a id="v2811"></a>
+## [v2.8.11](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.8.11) (2026-12-14)
+
+**支持 DSH 0.3.x / Support DSH 0.3.x**
+
+保留原有 0.1、0.2 支持，版本范围从 0.3.0-rc.1 扩展至 0.3.x，不包含 0.4 预发布版。macOS 和 Windows 持续验证 rc.1、rc.2 的安装、启动与设计模式切换，并跟踪 latest 和 next。
+
+Retains previous 0.1 and 0.2 support and accepts 0.3.x from 0.3.0-rc.1, excluding 0.4 prereleases. macOS and Windows checks pin rc.1 and rc.2 for installation, startup and Studio mode switching while tracking latest and next.
 
 <a id="v2810"></a>
 ## [v2.8.10](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.8.10) (2026-12-14)
