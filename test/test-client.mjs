@@ -2389,12 +2389,13 @@ check('中文 / 英文翻译都拿得到', tZ('chipMark') === '标注图' && tE(
   const libSrc = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? libSrc(new URL(f.name + '/', d)) : /\.m?js$/.test(f.name) ? [fs.readFileSync(new URL(f.name, d), 'utf8')] : []))
   const lf = src.replace(/\r\n/g, '\n') // Windows 拉下来是 CRLF
   const zs = lf.indexOf('const ZH = {'), es = lf.indexOf('const EN = {'), ee = lf.indexOf('\n    }\n', es)
-  const rest = [lf.slice(0, zs), lf.slice(ee), ...libSrc(new URL('../lib/', import.meta.url)).filter((x) => x !== src)].join('\n')
+  const rs = lf.indexOf('const RU = {'), re = lf.indexOf('\n    }\n', rs)
+  const rest = [lf.slice(0, zs), lf.slice(ee, rs), lf.slice(re), ...libSrc(new URL('../lib/', import.meta.url)).filter((x) => x !== src)].join('\n')
   const DYN = /^(ck|cd|ckOs|ckZone|ckEdge|ckWhen|ckWhat|ckFx|mkHow|anT|el|tkn|mkErr|zipWhy|pkNote|shGhErr|shSubErr)_|^styleW\d+$/
   const unused = Object.keys(LZ).filter((k) => typeof LZ[k] === 'string' && !DYN.test(k) && !new RegExp(`\\b${k}\\b`).test(rest))
   check('文案：每个键都有人用', !unused.length, unused.join(' '))
   // 同一套文案里一个键写了两次：后面那条悄悄盖掉前面的（#30 的「并排看全部状态」被风格卡的「全部」盖过）
-  const dup = [[zs, es], [es, ee]].flatMap(([a, b]) => {
+  const dup = [[zs, es], [es, ee], [rs, re]].flatMap(([a, b]) => {
     const seen = new Set()
     return [...lf.slice(a, b).matchAll(/^ {6}([A-Za-z0-9_]+):/gm)].map((m) => m[1]).filter((k) => (seen.has(k) ? true : (seen.add(k), false)))
   })
@@ -2488,7 +2489,7 @@ for (const tt of [tZ, tE, tR]) {
   check(`组件库标签（${tt('lang')}）：加入对话的整段认成一个「动效」标签`, !bad.length, bad.join(' | '))
 }
 check('组件库：标签图标登记了（DSH 认得出这种标签）', /motion: 'M/.test(src))
-check('组件库：九个分类都有文案', Object.values(mod._test.MT_CAT).every((k) => LZ[k] && LE[k]))
+check('组件库：九个分类都有文案', Object.values(mod._test.MT_CAT).every((k) => LZ[k] && LE[k] && LR[k]))
 const twoChips = tZ('textAsk', { before: 'a', after: 'b', where: W }).trim() + '\n\n' + formatToken({ name: '--brand', value: '#c2410c', href: 'http://127.0.0.1:9/tokens.css' }, fileSt).trim()
 check('标签：两个挨着的标签各是各的', JSON.stringify(mod._test.chipRanges(twoChips).map((r) => twoChips.slice(r.start, r.end).slice(0, 4))) === JSON.stringify(['把页面上', '〔设计变']))
 for (const tt of [tZ, tE, tR]) {
@@ -2497,7 +2498,7 @@ for (const tt of [tZ, tE, tR]) {
   const c = chipOf(raw, tt)
   check(`模板标签（${tt('lang')}）：名字里的换行、括号去掉，还是一个标签`, !!c && c.i === 'template' && !/\n/.test(c.label) && raw.split('\n').length === 3 && /CC BY/.test(raw), raw.split('\n')[0])
 }
-check('标签：用户自己打的像开头的字不认', ['〔标注〕看看这里', '〔风格〕温暖手作', '[Style] minimal please', '〔调样式〕把按钮调大', '〔设计体检〕发现 3 个问题', '〔转成代码〕用 React', '〔参考图〕这张'].every((x) => !pickRule.match(x, 0) && !chipOf(x, tZ)))
+check('标签：用户自己打的像开头的字不认', ['〔标注〕看看这里', '〔风格〕温暖手作', '[Style] minimal please', '〔调样式〕把按钮调大', '〔设计体检〕发现 3 个问题', '〔转成代码〕用 React', '〔参考图〕这张', '[Стиль] минимализм', '[Референс] эта картинка', '[Проверка дизайна] 3 проблемы'].every((x) => !pickRule.match(x, 0) && !chipOf(x, tZ) && !chipOf(x, tR)))
 const mkc = chipOf(tZ('mkAsk', { path: '/d/refs/markup-home.png', where: 'home', notes: tZ('mkNotes', { notes: '「这里改大」' }) }), tZ)
 check('标签：标注图的悬停卡片有图上写的字和文件名', JSON.stringify(mkc.items().filter((x) => x && x[1])) === JSON.stringify([['b', '标注图'], ['p', '「这里改大」'], ['span', 'home'], ['span', 'markup-home.png']]), JSON.stringify(mkc.items()))
 const ck = chipOf(formatCheck(tZ, [{ label: '首页', url: 'http://127.0.0.1:9/home.html', issues: [issue, issue, issue, issue, issue] }], fileSt), tZ)
