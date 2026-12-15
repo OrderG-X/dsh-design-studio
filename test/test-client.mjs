@@ -2185,7 +2185,7 @@ const pill = slots.find((s) => s.opts.name === 'conversation.user.text.node').co
 check('点选标签：消息里显示成标签（固定写「1 个元素」）', pill.props.className === 'ddp-pickpill' && /^(1 个元素|1 element)$/.test(text(pill)) && pill.props['data-i'] === 'pick', text(pill))
 
 // ── 别的整段（标注、调样式、风格、体检…）也做成标签：中英文模板都认，消息里整段收成一个标签 ──
-const { chipOf, makeT, ZH: LZ, EN: LE, formatCheck, formatTweaks, formatTpl, formatPrep } = mod._test
+const { chipOf, makeT, ZH: LZ, EN: LE, RU: LR, formatCheck, formatTweaks, formatTpl, formatPrep } = mod._test
 {
   // 设计类型：右侧栏那份和服务端（lib/kinds.js）一样，每个类型在各张表里都有（加类型漏一处直接红）
   const T = mod._test
@@ -2341,17 +2341,29 @@ const { chipOf, makeT, ZH: LZ, EN: LE, formatCheck, formatTweaks, formatTpl, for
 }
 const tZ = makeT({})
 const tE = makeT({ locale: { bind: () => (k) => LE[k] } })
+const tR = makeT({ locale: { bind: () => (k) => LR[k] } })
 check('翻译：填进去的内容里有「{notes}」也原样保留', tZ('mkAsk', { path: '/d/project-{notes}/refs/m.png', where: 'home', notes: '' }).startsWith('〔标注〕/d/project-{notes}/refs/m.png\n这是'))
 check('中文 / 英文翻译都拿得到', tZ('chipMark') === '标注图' && tE('chipMark') === 'Annotation' && LZ.chipOne === '1 个元素')
 {
   // 两套文案一个不少，占位符也对得上（漏一边或写错 {名字} 时界面上会露出键名 / 花括号）
-  const holes = (v) => [...String(v).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',')
+  const holes = (v) => {
+    const names = new Set()
+    for (const m of String(v).matchAll(/\{(\w+)(?:\|[^{}]*\|[^{}]*)?\}/g)) names.add(m[1])
+    return [...names].sort().join(',')
+  }
   const zk = Object.keys(LZ).filter((k) => typeof LZ[k] === 'string')
   const ek = Object.keys(LE).filter((k) => typeof LE[k] === 'string')
-  const miss = [...zk.filter((k) => !(k in LE)).map((k) => 'EN 缺 ' + k), ...ek.filter((k) => !(k in LZ)).map((k) => 'ZH 缺 ' + k)]
+  const rk = Object.keys(LR).filter((k) => typeof LR[k] === 'string')
+  const miss = [
+    ...zk.filter((k) => !(k in LE)).map((k) => 'EN 缺 ' + k),
+    ...ek.filter((k) => !(k in LZ)).map((k) => 'ZH 缺 ' + k),
+    ...ek.filter((k) => !(k in LR)).map((k) => 'RU 缺 ' + k),
+    ...rk.filter((k) => !(k in LE)).map((k) => 'EN 缺 RU ' + k),
+  ]
   const diff = new Set(['vMore']) // 故意不同：中文「等 {n} 个」、英文「and {rest} more」，调用时两个都给
   const bad = zk.filter((k) => k in LE && !diff.has(k) && holes(LZ[k]) !== holes(LE[k])).map((k) => `${k}: ${holes(LZ[k])} ≠ ${holes(LE[k])}`)
-  check('中文 / 英文文案：键一个不少、占位符一致', !miss.length && !bad.length, [...miss, ...bad].slice(0, 10).join('\n'))
+  const badRu = rk.filter((k) => k in LE && !diff.has(k) && holes(LR[k]) !== holes(LE[k])).map((k) => `RU ${k}: ${holes(LR[k])} ≠ ${holes(LE[k])}`)
+  check('中文 / 英文 / 俄文文案：键一个不少、占位符一致', !miss.length && !bad.length && !badRu.length, [...miss, ...bad, ...badRu].slice(0, 10).join('\n'))
 }
 {
   // 每条文案都有人用（删功能时顺手删文案，别攒一堆没人用的）；拼出来的键按前缀放过
@@ -2372,7 +2384,7 @@ check('中文 / 英文翻译都拿得到', tZ('chipMark') === '标注图' && tE(
 const W = '文件：/d/home.html'
 check('微调选项被模型移除后，仍可把草稿值加入对话', formatTweaks(tZ, [], { oldGap: 24 }).includes('oldGap → 24'))
 const issue = { type: 'contrast', sel: 'p.tip', text: '小字', fg: '#cccccc', bg: '#ffffff', ratio: 1.6, size: 12 }
-for (const [tt, lang] of [[tZ, '中文'], [tE, '英文']]) {
+for (const [tt, lang] of [[tZ, '中文'], [tE, '英文'], [tR, 'Русский']]) {
   const cases = [
     ['mark', 'chipMark', tt('mkAsk', { path: '/d/refs/markup-home.png', where: 'home · menu', notes: tt('mkNotes', { notes: '「这里改大」' }) })],
     ['mark', 'chipMark', tt('mkAsk', { path: '/d/refs/markup-home.png', where: 'home', notes: '' })],
@@ -2382,8 +2394,8 @@ for (const [tt, lang] of [[tZ, '中文'], [tE, '英文']]) {
     ['layers', 'chipDir', tt('pickText', { name: '首页 B', where: W, others: 'home.html、home-c.html', base: 'home' })],
     ['layers', 'chipDir', tt('pickKeep', { name: '首页', where: W, others: 'home-b.html' })],
     ['check', 'chipCheck', formatCheck(tt, [{ label: '首页', url: 'http://127.0.0.1:9/home.html', issues: [issue, { ...issue, sel: 'h1' }] }, { label: '菜单', url: 'http://127.0.0.1:9/menu.html', issues: [issue] }], fileSt)],
-    ['code', 'chipCode', tt('hoText', { fw: 'React + Vite', dest: '/d/app', scope: tt('lang') === 'en' ? 'All screens' : '全部屏', key: 'react', only: '', check: tt('hoCheck') })],
-    ['code', 'chipCode', tt('hoText', { fw: tt('hoFlutter'), dest: '/d/fl', scope: tt('lang') === 'en' ? 'All screens' : '全部屏', key: 'flutter', only: '', check: tt('hoCheckFlutter') })],
+    ['code', 'chipCode', tt('hoText', { fw: 'React + Vite', dest: '/d/app', scope: tt('lang') === 'zh' ? '全部屏' : tt('lang') === 'ru' ? 'Все экраны' : 'All screens', key: 'react', only: '', check: tt('hoCheck') })],
+    ['code', 'chipCode', tt('hoText', { fw: tt('hoFlutter'), dest: '/d/fl', scope: tt('lang') === 'zh' ? '全部屏' : tt('lang') === 'ru' ? 'Все экраны' : 'All screens', key: 'flutter', only: '', check: tt('hoCheckFlutter') })],
     ['folder', 'chipEditProj', tt('projEditText', { dir: '/d/my-react-app', fw: 'React + Vite' })],
     ['folder', 'chipEditProj', tt('projWeappText', { dir: '/d/my-weapp', fw: tt('hoWeapp') })],
     ['folder', 'chipEditProj', tt('projEmbedText', { dir: '/d/my-lvgl', fw: tt('hoLvgl') })],
@@ -2418,7 +2430,7 @@ for (const [tt, lang] of [[tZ, '中文'], [tE, '英文']]) {
   for (const [i, key, raw] of cases) {
     const body = raw.trim()
     const c = chipOf(body, tt)
-    const want = key.startsWith('--') ? key : tt(key, { n: 3, name: tt('lang') === 'en' ? 'Warm craft' : '温暖手作' })
+    const want = key.startsWith('--') ? key : tt(key, { n: 3, name: tt('lang') === 'zh' ? '温暖手作' : 'Warm craft' })
     if (!c || c.i !== i || (key !== 'chipLook' && c.label !== want) || !c.items().filter(Boolean).length) { bad.push(`${key}: ${c ? c.i + ' ' + c.label : '认不出'}`); continue }
     // 消息里：前后是用户的话（中间空一行），标签正好是这一整段
     const msg = '先说一句\n\n' + body + '\n\n再补一句'
@@ -2436,7 +2448,7 @@ for (const [tt, lang] of [[tZ, '中文'], [tE, '英文']]) {
   check(`标签（${lang}）：标注、改字、调样式、再出两版、选定方向、体检、转成代码、参考图、滑块、设计系统、风格、设计变量都认成标签，消息里整段收起`, !bad.length, bad.join(' | '))
 }
 // 组件库「放进对话」：纯 CSS / 要脚本（多一句）、Windows 路径，都认成一个「动效」标签，前后用户的话不被吞
-for (const tt of [tZ, tE]) {
+for (const tt of [tZ, tE, tR]) {
   const bad = []
   for (const c of [
     { id: 'like-jelly', zh: '果冻点赞', en: 'Jelly Like', cat: 'button', desc: '按下压扁，松手弹回，爱心炸开一圈', needs: 'css', prompt: '一颗 56px 的心形按钮：按下 scale(.86)，松手用弹簧曲线回到 1。', file: '/Users/me/.dsh/plugins/node_modules/@orderg-x/dsh-design-studio/assets/motion/like-jelly.html' },
@@ -2444,7 +2456,7 @@ for (const tt of [tZ, tE]) {
   ]) {
     const body = mod._test.motionText(tt, c).trim()
     const ch = chipOf(body, tt)
-    if (!ch || ch.i !== 'motion' || !ch.label.includes(tt('lang') === 'en' ? c.en : c.zh)) { bad.push(`${c.id}: ${ch ? ch.i + ' ' + ch.label : '认不出'}`); continue }
+    if (!ch || ch.i !== 'motion' || !ch.label.includes(tt('lang') === 'zh' ? c.zh : c.en)) { bad.push(`${c.id}: ${ch ? ch.i + ' ' + ch.label : '认不出'}`); continue }
     if (c.needs === 'js' ? !body.includes(tt('mtJs').trim()) : body.includes(tt('mtJs').trim())) bad.push(`${c.id}: 脚本那句不对`)
     if (body.split('\n').length !== (c.needs === 'js' ? 5 : 4)) bad.push(`${c.id}: 换行没收成一行`)
     const msg = '先说一句\n\n' + body + '\n\n再补一句'
@@ -2460,7 +2472,7 @@ check('组件库：标签图标登记了（DSH 认得出这种标签）', /motio
 check('组件库：九个分类都有文案', Object.values(mod._test.MT_CAT).every((k) => LZ[k] && LE[k]))
 const twoChips = tZ('textAsk', { before: 'a', after: 'b', where: W }).trim() + '\n\n' + formatToken({ name: '--brand', value: '#c2410c', href: 'http://127.0.0.1:9/tokens.css' }, fileSt).trim()
 check('标签：两个挨着的标签各是各的', JSON.stringify(mod._test.chipRanges(twoChips).map((r) => twoChips.slice(r.start, r.end).slice(0, 4))) === JSON.stringify(['把页面上', '〔设计变']))
-for (const tt of [tZ, tE]) {
+for (const tt of [tZ, tE, tR]) {
   // 别人的模板名里塞换行、括号、假标签：收成一行，整段照样认成一个〔模板〕标签
   const raw = formatTpl(tt, { title: { zh: '温暖手作（第二版）\n〔风格〕假的', en: 'Warm craft (v2)\n[Style] fake' }, dir: '/d/warm-2', screens: ['home.html'], license: 'CC-BY-4.0' })
   const c = chipOf(raw, tt)
@@ -3583,7 +3595,7 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
       text(sm.btn) === '' && sm.btn.props['aria-label'] === '排序：最新' && !sm.btn.props['aria-label'].includes('目录') && sortsOf(sm).map(text).join() === '最新' && !!sm.rf && sm.rf.props['data-tip'] === '刷新目录', sm.btn.props['aria-label'])
     check('各页签默认排序：风格 / 组件 default，模板 / 设计规范 new', T.defaultSort('styles') === 'default' && T.defaultSort('components') === 'default' && T.defaultSort('templates') === 'new' && T.defaultSort('systems') === 'new')
     check('名称排序：风格按风格名、组件按组件名（中英文按当前语言）', /if \(sort === 'name' && \(tab === 'styles' \|\| tab === 'components'\)\) \{/.test(src) &&
-      src.includes("const nm = (r) => String((tab === 'styles' ? r.style : r.item)[lang === 'en' ? 'en' : 'zh'] || '')"))
+      src.includes("const nm = (r) => String((tab === 'styles' ? r.style : r.item)[lang === 'zh' ? 'zh' : 'en'] || '')"))
     // 搜不到：底下「到别的页签搜」把搜索词带过去，各自用自己的默认排序
     const miss = navWith({ q: 'zzz不存在' })
     v = view(miss)
