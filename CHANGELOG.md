@@ -1,14 +1,25 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.9.0`（2026-12-15）的全部 **77** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.9.1`（2026-12-16）的全部 **78** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**77** releases from `v0.3.0` to `v2.9.0`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**78** releases from `v0.3.0` to `v2.9.1`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（27 版）：跳至 [v2.9.0](#v290)
+- **v2.x 系列**（28 版）：跳至 [v2.9.1](#v291)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
 
 ---
+
+<a id="v291"></a>
+## [v2.9.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.9.1) (2026-12-16)
+
+**完整俄语界面支持 / Full Russian (`ru`) Interface Support ([#52](https://github.com/OrderG-X/dsh-design-studio/pull/52))**
+
+- **新增完整俄语界面（[#52](https://github.com/OrderG-X/dsh-design-studio/pull/52)，感谢 [@maxadrom](https://github.com/maxadrom)）**：补齐全部 1,951 条侧栏俄语字典与 8 份插件配置 `locale/**/ru.json`，同步支持俄语输入框标签折叠识别、俄语改字/参考图版本标题提取、三语键与占位符对齐单测及窄栏俄语排版适配；未翻译数据集与页面点选器在非中文语言下统一回退为英文（不再落回中文）。
+- **多语言与测试加固**：修复 `lib/rules.js`、`lib/edits.js` 的非中文回退判断，恢复俄语字典的死键/重复键及中点静态检查。
+
+- **Full Russian (`ru`) UI localization ([#52](https://github.com/OrderG-X/dsh-design-studio/pull/52), thanks [@maxadrom](https://github.com/maxadrom))**: Added the complete 1,951-key Russian UI dictionary and all 8 `locale/**/ru.json` plugin manifests, composer-chip recognition for Russian blocks, Russian inline text-edit and reference-image version title parsing, three-way key/placeholder parity tests, and narrow-sidebar layout polish; non-Chinese locales now fall back cleanly to English for untranslated datasets and the page picker.
+- **Locale & test hardening**: Fixed non-Chinese fallback checks in `lib/rules.js` and `lib/edits.js`, and restored unused/duplicate key and strict middot checks across all three locales.
 
 <a id="v290"></a>
 ## [v2.9.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.9.0) (2026-12-15)
