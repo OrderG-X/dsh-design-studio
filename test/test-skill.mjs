@@ -3,7 +3,7 @@
  *   node test/test-skill.mjs
  *
  * 技能文件都在、提到的参考文件都有；提供者交出来的东西过得了 DSH 技能服务的校验；
- * 技能分两层：SKILL.md 是每次都发的精简总控（不超过 7000 字符），细则在 references/ 里按需读——
+ * 技能分两层：SKILL.md 是每次都发的精简总控（不超过 4000 字符），细则在 references/ 里按需读——
  *   每一篇都从 SKILL.md 找得到、互相提到的不断链、写到「读某篇的某一节」的那一节真的在；
  * 技能那行（DSH 有技能服务时）把提供者挂上；工具那行挂 preview_page 和 check_design，工作台没开时说清楚；
  * check_design 经轮询（checkReq）交给右侧栏、右侧栏 POST /api/check 交回来，右侧栏没开就超时说明；
@@ -67,6 +67,13 @@ check('工具结果里让模型去查的还在：技能里有「自查」清单�
   /^## 自查/m.test(body) && body.includes('调节滑块'))
 check('设计功底在 craft.md：原则、中英排版、别有「AI 味」、风格卡',
   ['## 设计原则与做工', '## 中英排版', '## 别有「AI 味」', '## 风格卡', '## 自查清单', 'tabular-nums', '运动能量'].every((x) => refText['craft.md'].includes(x)))
+check('新设计默认直接完成，三方向与风格卡都可选',
+  ['直接开做', '3 行「设计主张」', '1–2 个问题', '仅用户明确要对比方案', '`pick_style` 仅作可选', '禁沿用占位色', '十个行业'].every((x) => body.includes(x)) &&
+  refText['workflow-extra.md'].includes('可选探索模式'))
+check('材质与动效技法从总控和做工页都可达，包含五套案例与减弱动效处理',
+  [body, refText['craft.md']].every((s) => s.includes('references/techniques.md')) &&
+  ['paceslip', 'miwen-vinyl', 'cardfolio', 'mochi-lingo', 'ios-sky', 'stroke-dashoffset', 'animation-timeline', '@property', 'perspective', '@view-transition', 'backdrop-filter', 'prefers-reduced-motion'].every((x) => refText['techniques.md']?.includes(x)) &&
+  refText['craft.md'].includes('opacity: 0'))
 check('低频流程在 workflow-extra.md：新做设计、适配设备、页面状态、配图字体、滑块、项目规矩、标记大全、转成代码、改现有项目与原生小程序',
   ['## 新做设计', '## 适配设备', '## 页面状态', '## 配图与字体取舍', '## 调节滑块与 `rules.md`', '## 标记大全', '## 转成代码', '## 改现有的前端项目与原生小程序', 'home-a.html', '`framework` 填 `same`'].every((x) => refText['workflow-extra.md'].includes(x)))
 check('Home Assistant 参考与 tokens-ha.css：主题变量、卡片、sections 网格、实体状态色',
@@ -81,7 +88,14 @@ check('Home Assistant 参考与 tokens-ha.css：主题变量、卡片、sections
     app.includes('look_design') && app.includes('check_design'))
 }
 check('六种类型都讲到', ['web', 'app', 'tablet', 'poster', 'slides', 'email'].every((k) => body.includes('`' + k + '`')))
-check('起手的设计变量模板在', /--color-primary/.test(fs.readFileSync(path.join(dir, 'tokens.css'), 'utf8')))
+{
+  const css = fs.readFileSync(path.join(dir, 'tokens.css'), 'utf8')
+  const [light, dark = ''] = css.split('[data-theme="dark"] {')
+  check('起手色为中性占位，要求按产品重写，保留暗色与减弱动效（深色主色配白字不撞白）',
+    light.includes('不要沿用占位值') && ['--color-bg: #FAFAF9', '--color-surface: #FFFFFF', '--color-surface-2: #F4F4F5',
+      '--color-text: #18181B', '--color-muted: #52525B', '--color-line: #E4E4E7', '--color-primary: #2563EB', '--color-accent: #0D9488'].every((x) => light.includes(x)) &&
+    ['--color-bg: #111113', '--color-surface: #18181B', '--color-surface-2: #27272A', '--color-primary: #2563EB', '--color-primary-ink: #FFFFFF', 'prefers-reduced-motion: reduce'].every((x) => dark.includes(x)))
+}
 check('图表：类型表里有 diagram，指向细则；diagram.css 在、四种图都有、没有脚本', body.includes('`diagram`') && body.includes('references/diagram.md') && (() => { const css = fs.readFileSync(path.join(dir, 'diagram.css'), 'utf8'); return ['.mm-root', '.tr-row', '.rm-bar', '.ar-layer'].every((x) => css.includes(x)) && !/<script|javascript:|@import|url\(/i.test(css) })())
 {
   const md = fs.readFileSync(path.join(dir, 'references', 'diagram.md'), 'utf8')
@@ -122,7 +136,12 @@ check('工作台本体不再自己挂技能（交给技能那行）', mounted.le
 // 工具那行：挂 preview_page；工作台关着时调用会说清楚
 const tools = []
 toolRow.apply({ tools: { register: (t) => tools.push(t) } })
-check('工具那行挂上 preview_page、check_design、look_design、extract_design_system、handoff_design、compare_design、find_photos、find_icons、use_icons、use_fonts、pick_style、save_frame', tools.map((x) => x.name).join() === 'preview_page,read_design_changes,check_design,look_design,extract_design_system,handoff_design,compare_design,find_photos,find_icons,use_icons,use_fonts,pick_style,save_frame' && tools[0].parameters.required.includes('target') && tools.find(x => x.name === 'extract_design_system').parameters.required.includes('sources') && tools.find(x => x.name === 'compare_design').parameters.required.includes('url'))
+check('工具那行挂上 preview_page、check_design、look_design、extract_design_system、handoff_design、compare_design、find_photos、find_icons、use_icons、find_components、use_fonts、pick_style、save_frame', tools.map((x) => x.name).join() === 'preview_page,read_design_changes,check_design,look_design,extract_design_system,handoff_design,compare_design,find_photos,find_icons,use_icons,find_components,use_fonts,pick_style,save_frame' && tools[0].parameters.required.includes('target') && tools.find(x => x.name === 'extract_design_system').parameters.required.includes('sources') && tools.find(x => x.name === 'compare_design').parameters.required.includes('url'))
+check('find_components 已挂接：name、参数与执行', (() => {
+  const t = tools.find((x) => x.name === 'find_components')
+  return !!t && ['query', 'category', 'needs', 'id', 'count'].every((k) => k in (t.parameters.properties || {})) && /tokens\.css/.test(t.description)
+})())
+{ const t = tools.find((x) => x.name === 'find_components'); const hit = await t.execute({ query: '旋钮', count: 3 }); check('find_components：搜索命中旋钮', /dial-knob/.test(hit.text) && /id 再次调用 find_components/.test(hit.text), hit.text); const full = await t.execute({ id: 'dial-knob' }); check('find_components：按 id 取精简源码', /```html/.test(full.text) && /```css/.test(full.text) && /```js/.test(full.text) && !/<style data-stage>/.test(full.text) && !/<script data-stage>/.test(full.text) && /接入要点/.test(full.text)) }
 const saved = studio.tracker
 studio.tracker = null
 let msg = ''
@@ -438,8 +457,8 @@ studio.tracker = saved
       blockedState.code === 200 && blockedState.body.enabled && blockedState.body.enabledBy === 'implicit' &&
       retryRes.code === 200 && retryRes.body.enabled === false,
       JSON.stringify({ failRes, memAfterFail, enabledBy: blockedState.body.enabledBy, invBeforeFail, invAfterFail, retryRes }))
-    check('会话级开关：关闭后 13 个工具 when 返回 false、强行执行报错、ui-design 技能隐身并刷新缓存，其他会话不受影响',
-      regTools.length === 13 && toolsOff && toolsOther && /已关闭设计工作台/.test(guardMsg) &&
+    check('会话级开关：关闭后 14 个工具 when 返回 false、强行执行报错、ui-design 技能隐身并刷新缓存，其他会话不受影响',
+      regTools.length === 14 && toolsOff && toolsOther && /已关闭设计工作台/.test(guardMsg) &&
       listOff.length === 0 && getOff === undefined && listOther.length === 1 && listBack.length === 1 && toolsBack && skillInv >= 3 && skillInv === invBeforeAbort)
     check('会话级开关：关闭后 agent/pre-step 不注入设计上下文，重开恢复；会话归档保留开关',
       preOff.messages.length === 1 && preOn.messages.length > 1 && stArc.body.enabled === false && stArc.body.enabledBy === 'manual')
@@ -547,6 +566,8 @@ for (const sub of ['auto', 'default-on', 'offline', 'annotations', 'tool', 'skil
   check(`${sub} 那行有中英文名字和说明`, ok)
 }
 check('有设计模式', /- id: preset-design\n\s+name: dsh-design-studio\/preset\n/.test(patch) && /\n\s+id: design\n/.test(patch))
+check('设计模式优先交完整交互稿并保留预览、检查和交接工具',
+  ['first pass', 'core flow', 'preview_page', 'check_design', 'look_design', 'handoff_design', 'compare_design'].every((x) => patch.includes(x)))
 const need = ['dsh-persona', 'dsh-tool-bash', 'dsh-tool-pwsh', 'dsh-tool-fs', 'dsh-tool-fs-search', 'dsh-skill-filesystem', 'dsh-tool-skill', 'dsh-plan-mode', 'dsh-compaction-basic', 'dsh-tool-subagent', 'dsh-tool-ask-user', 'dsh-tool-todo', 'dsh-tool-web']
 check('设计模式带齐标准模式的工具', need.every((n) => patch.includes(`'@deepseek-ai/${n}'`)))
 check('设计模式挂了预览工具和设计技能', /name: dsh-design-studio\/tool\n\s+- id: design-skill\n\s+name: dsh-design-studio\/skill\s*$/.test(patch))

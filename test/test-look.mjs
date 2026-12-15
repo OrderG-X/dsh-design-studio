@@ -16,7 +16,7 @@ import { execFileSync } from 'node:child_process'
 import { PassThrough, Writable } from 'node:stream'
 import { autoSize, fitSize, parseMeta, sizeOf, designOf, metaOfFile, pickScreens, scaleFor, formatMeasure, issueSnapshot, formatShots, detailOf, measureAll, shootAll, pickCrops, cropIssues, MAX_SHOTS, MAX_CROPS } from '../lib/look.js'
 import { findBrowser, detectBrowser, resolveBrowserPath, frameReader, createBrowser } from '../lib/browser.js'
-import { apply, previewTool, readDesignChangesTool, checkTool, lookTool, systemTool, handoffTool, compareTool, photoTool, findIconsTool, useIconsTool, fontTool, styleTool, frameTool, studio } from '../lib/index.js'
+import { apply, previewTool, readDesignChangesTool, checkTool, lookTool, systemTool, handoffTool, compareTool, photoTool, findIconsTool, useIconsTool, findComponentsTool, fontTool, styleTool, frameTool, studio } from '../lib/index.js'
 import { createHub } from '../lib/serve.js'
 import { findRule } from '../lib/core.js'
 
@@ -65,10 +65,10 @@ check('挑屏：单页预览（没有 screens）就是那一页', pickScreens({ 
 check('截图缩放：目标长边 1024，超大图不缩', scaleFor(390, 844) === 1.21 && scaleFor(480, 320) === 2 && scaleFor(1280, 800) === 1 && scaleFor(3000, 3000) === 1)
 check('截图张数上限降为 4 / 2', MAX_SHOTS === 4 && MAX_CROPS === 2)
 {
-  const allTools = [previewTool, readDesignChangesTool, checkTool, lookTool, systemTool, handoffTool, compareTool, photoTool, findIconsTool, useIconsTool, fontTool, styleTool, frameTool]
+  const allTools = [previewTool, readDesignChangesTool, checkTool, lookTool, systemTool, handoffTool, compareTool, photoTool, findIconsTool, useIconsTool, findComponentsTool, fontTool, styleTool, frameTool]
   const totalJson = allTools.reduce((n, t) => n + JSON.stringify({ name: t.name, description: t.description, parameters: t.parameters }).length, 0)
   const totalDesc = allTools.reduce((n, t) => n + t.description.length, 0)
-  check('13 个工具 schema 瘦身守卫（总 JSON <= 6500，总说明 <= 1000）', totalJson <= 6500 && totalDesc <= 1000, `json=${totalJson} desc=${totalDesc}`)
+  check('14 个工具 schema 瘦身守卫（总 JSON <= 6500，总说明 <= 1000）', totalJson <= 6500 && totalDesc <= 1000, `json=${totalJson} desc=${totalDesc}`)
 }
 check('问题细节：底栏压住，给出底部至少再留多少（压住的 + 16）', /滚到底还被底栏 nav 压住 52px（给内容留出栏的高度：底部至少再留 68px，用 padding-bottom/.test(detailOf({ type: 'covered', edge: 'bottom', bar: 'nav', px: 52 })))
 check('问题细节：脚本报错带文件和行号', detailOf({ type: 'jserr', msg: 'x is not defined', src: 'app.js', line: 3 }) === 'x is not defined（app.js:3）')

@@ -19,7 +19,7 @@
 
 DSH Desktop and Web on macOS and Windows. The declared DSH Tools peer range covers the 0.1 and 0.2 lines plus 0.3.x from 0.3.0-rc.1 (excluding 0.4 prereleases). The browser and install gates pin 0.3.0-rc.1 and 0.3.0-rc.2 and track latest/next; broader range acceptance does not imply every build has been tested.
 
-## Key Numbers (v2.8.13)
+## Key Numbers (v2.9.0)
 
 - 155 gallery templates across all 14 core formats plus custom frames. Featured script-free apps include MochiLang, Cardfolio, Miwen Vinyl and PaceSlip. The offline seed ships 12 templates.
 - 54 style cards across 5 mood groups (Minimal, Tactile, Trendy, Business, Eastern) with live try-on (50 ship in the offline seed; 20 core styles are built into `pick_style`), plus 5 LVGL-safe embedded HMI styles built into the plugin for `pick_style`
@@ -41,11 +41,11 @@ DSH Desktop and Web on macOS and Windows. The declared DSH Tools peer range cove
 - De-AI chrome, true-size fullscreen & native iOS transitions (v2.7): monochrome studio chrome, sticky `< Back` / `×` and trial-mode `← Back to design` / `✓ Keep` controls, true-size auto-fit stage with realistic Dynamic Island iPhone frames and fullscreen focus trap, stationary-frame iOS push/pop/tab presentation motion, and per-session `● Design Studio` composer toggle (v2.6.1).
 - Unified top bar & 3-step template trial flow (v2.6): persistent flat 52px top bar (`[Current Project] | [Home / Library / Mine]`), two-level filter popover, transparent per-template save-folder control, sandboxed trial mode that stays out of Home Recent until edited or kept, and unified card tag chips.
 - Typography-grade StylePanel (v2.6): 27 properties across 5 collapsible groups with in-page `<style>` rule write-back and single-row restore.
-- Token diet: the 13 tool schemas and the two-layer `ui-design` skill (a compact `SKILL.md` plus on-demand `references/`) were slimmed by about half in v2.5, and `look_design` shoots only the focused screen by default.
+- Token diet: the 14 tool schemas and the two-layer `ui-design` skill (a compact `SKILL.md` plus on-demand `references/`) were slimmed by about half in v2.5, and `look_design` shoots only the focused screen by default.
 
 ## Agent Tools Registered
 
-All 13 tools are gated by the Studio switch for the current session. Design mode enables them by default. The Plugins page can separately disable tool access in other modes.
+All 14 tools are gated by the Studio switch for the current session. Design mode enables them by default. The Plugins page can separately disable tool access in other modes.
 
 - `preview_page`: opens or updates a design directory, HTML file, or local dev server in the studio canvas. Parameters: `target`, `kind` (web / app / miniprogram / tablet / desktop / embedded / poster / slides / email / resume / document / bigscreen / diagram / dshplugin / framed), `size`, `devices`, `screens`.
 - `read_design_changes`: reads the user's unread hand edits made in the sidebar (text edits, style tweaks, restored versions) in batches; text files over 4 KB come back as a path summary and binaries as metadata only. Parameters: `targetKey`, `from`, `limit`.
@@ -56,6 +56,7 @@ All 13 tools are gated by the Studio switch for the current session. Design mode
 - `compare_design`: performs a pixel-by-pixel design-vs-implementation comparison (target under 3% difference) for a local URL, an HTML file, an LVGL / QML project folder, or a screenshot. Parameters: `url`, `screen`, `state`, `size`, `at`, `dark`, `whole`.
 - `find_icons`: searches the 1,506-icon Tabler/Phosphor catalog offline by Chinese or English keyword. Parameters: `query`, `set`, `weight`, `count` (1–30).
 - `use_icons`: merges selected `<symbol>` entries into the design's `icons.svg` and returns the HTML snippet to use them (110 built-in icons work with zero network; the rest are SHA-256 verified on first use). Parameters: `ids` (1–24), `dir`.
+- `find_components`: searches the 168 bundled interactive & motion components offline by Chinese/English keyword, category, or needs (css/js); pass an `id` to extract the clean HTML/CSS/JS source (demo stage stripped) and integration notes. Parameters: `query`, `category`, `needs`, `id`, `count` (1–20).
 - `use_fonts`: copies a free commercial-use font into the design's `dsh-fonts/` and writes the `@font-face` block. Parameters: `font`, `var`, `file`, `dir`.
 - `find_photos`: searches the bundled index of 64 AI placeholder photos, downloads assets on demand and copies matches into the design's `assets/`. Parameters: `query`, `dir`, `count` (1–8), `ratio`.
 - `pick_style`: picks 1–3 style cards by subject when the user hasn't settled on a style (embedded screens get the HMI styles). Parameters: `subject`, `kind`, `count`.
@@ -70,4 +71,4 @@ All 13 tools are gated by the Studio switch for the current session. Design mode
 - Development Guide (ZH): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/开发.md
 - Development Guide (EN): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/development.md
 - Contributing (ZH/EN): https://github.com/OrderG-X/dsh-design-studio/blob/main/CONTRIBUTING.md
-- Full Changelog (76 releases): https://github.com/OrderG-X/dsh-design-studio/blob/main/CHANGELOG.md
+- Full Changelog (77 releases): https://github.com/OrderG-X/dsh-design-studio/blob/main/CHANGELOG.md

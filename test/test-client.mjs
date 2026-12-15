@@ -1278,7 +1278,15 @@ check('首页顶栏「＋」去掉重复的新建，分「打开」「其他」�
       check('收藏取图：点「确定」马上「加入对话」先等图回来再拼（不漏图）；取图途中关掉新建 / 取消勾 / 重置，回来的图都不进参考；没取到就停下报哪张；回来时按最新的模板数封顶 6 项',
         raceOk && closeOk && uncheckOk && resetOk && failOk && capOk, JSON.stringify({ waited, raceOk, closeOk, uncheckOk, pendingShown, resetOk, failOk, capOk, alert: text(findEl(e.v, el => cls(el, 'np-alert'))), refs: g.refs.map(f => f.name) }))
 
-      // 7) 「外观」弹层开着时设计规范列表刷新：草稿里挑的那个改了名 / 目录就跟上，被删了回到默认；「确定」不会写回过期的目录
+      // 7) 新建弹窗的模板门面：tier / 精选先置顶，同档再按上架时间；archive 沉底
+      const wt = (id, x = {}) => ({ id, rev: '1', type: 'template', kind: 'web', title: { zh: id, en: id }, screens: ['a.html'], ...x })
+      T.marketStore.v = { designs: [wt('w-plain', { added: '2026-12-01' }), wt('w-arch', { tier: 'archive', added: '2026-12-31' }), wt('w-s', { tier: 'S', added: '2026-01-01' }), wt('w-a', { tier: 'A', added: '2026-12-02' }), wt('w-curated', { featured: true, added: '2026-03-01' })], systems: [], styles: [], revoked: [] }
+      const orderForm = mkForm({ kind: 'web' })
+      orderForm.open('模板')
+      const tplOrder = findAll(sheetOf(orderForm.v), el => cls(el, 'np-pk')).map((el) => el.props.key).join()
+      check('新建弹窗模板排序：精选和 S / A 先置顶，普通居中，archive 沉底', tplOrder === 'w-curated,w-s,w-a,w-plain,w-arch', tplOrder)
+
+      // 8) 「外观」弹层开着时设计规范列表刷新：草稿里挑的那个改了名 / 目录就跟上，被删了回到默认；「确定」不会写回过期的目录
       const altOld = { ...alt, name: 'Alt old', dir: '/S/alt-old' }
       T.sysCache.v = { dir: '/S', systems: [def, alt] }
       const s1 = mkForm({ kind: 'web', base: { mode: 'system', sys: altOld } })
@@ -1322,7 +1330,7 @@ check('首页顶栏「＋」去掉重复的新建，分「打开」「其他」�
       check('「外观」弹层开着时规范刷新：草稿里挑的规范改了名 / 目录就跟上、被删了回到默认；「确定」时再对一遍最新列表，不写回过期 / 已删的目录',
         commitOk && liveOk, JSON.stringify({ commitOk, ren, del, s1: s1.draft.current.base }))
 
-      // 8) 装了默认规范却选「自动」+ 参考图：消息里没有视觉基底，参考图照它的风格来（不是「只学版式」）
+      // 9) 装了默认规范却选「自动」+ 参考图：消息里没有视觉基底，参考图照它的风格来（不是「只学版式」）
       globalThis.fetch = favFetch
       T.sysCache.v = { dir: '/S', systems: [def] }
       sent.length = 0
@@ -1339,23 +1347,28 @@ check('首页顶栏「＋」去掉重复的新建，分「打开」「其他」�
         au.got[0]?.noDefault === true && autoMsg.includes(tz('newNoDefSys')) && autoMsg.includes(tz('refAskNew')) && !autoMsg.includes(tz('refAskNewLay')) &&
         defMsg.includes(tz('refAskNewLay')) && !defMsg.includes(tz('refAskNew')) && /const baseOn = !lookOff && eff\.mode !== 'auto'/.test(src), autoMsg + ' ||| ' + defMsg)
 
-      // 9) 自动挑风格卡：放了参考图（没挑视觉基底）就不再附一张和参考图打架的风格卡
+      // 10) 视觉基底留在「自动」：不再偷偷按题材塞旧风格卡；只有用户显式选了风格卡才写入
       const brief = '做一个城市民宿预订 App：首页推荐、房源详情、下单确认，三屏'
       const fresh = T.STYLES.find(x => x.id === 'fresh')
       emptyEd.children[0].textContent = brief
       sent.length = 0
       await newBar.props.onAdd({ kind: 'app', size: [390, 844], references: [] })
-      const withPick = sent[0] || ''
+      const autoPlain = sent[0] || ''
       sent.length = 0
       await newBar.props.onAdd({ kind: 'app', size: [390, 844], references: [T.formatRef(tz, { path: '/r/a.png', w: 30, h: 40, palette: { colors: [], light: true }, kind: 'app', hasDesign: false, layout: false }).trim()] })
-      const noPick = sent[0] || ''
+      const autoRef = sent[0] || ''
+      sent.length = 0
+      await newBar.props.onAdd({ kind: 'app', size: [390, 844], references: [], style: fresh })
+      const picked = sent[0] || ''
       emptyEd.children[0].textContent = ''
       sent.length = 0
-      check('自动风格卡：没参考图时照旧按题材挑（民宿 App → 清新）；放了参考图又没挑基底就不附风格卡，头一行写「让 AI 挑」，参考图照它的风格来',
-        withPick.split('\n')[0].endsWith(fresh.zh) && withPick.includes(fresh.c.primary) && noPick.split('\n')[0].endsWith(tz('newAuto')) && !noPick.includes(fresh.c.primary) && noPick.includes(tz('refAskNew')),
-        withPick.split('\n')[0] + ' | ' + noPick.split('\n')[0])
+      check('新建设计：自动模式不擅自塞旧风格卡；显式选风格卡仍照常注入',
+        autoPlain.split('\n')[0].endsWith(tz('newAuto')) && !autoPlain.includes(fresh.c.primary) &&
+        autoRef.split('\n')[0].endsWith(tz('newAuto')) && !autoRef.includes(fresh.c.primary) && autoRef.includes(tz('refAskNew')) &&
+        picked.split('\n')[0].endsWith(fresh.zh) && picked.includes(fresh.c.primary),
+        autoPlain.split('\n')[0] + ' | ' + picked.split('\n')[0])
 
-      // 10) 模板下载记录：还在架上的照旧不重下；下架了 / 目录里没有它了就丢掉记录重新要（服务端说了算）；目录还没读到不算
+      // 11) 模板下载记录：还在架上的照旧不重下；下架了 / 目录里没有它了就丢掉记录重新要（服务端说了算）；目录还没读到不算
       const stagedIds = []
       globalThis.fetch = async (u, o) => { const bd = JSON.parse(o.body); stagedIds.push(bd.id); return new Response(JSON.stringify({ id: bd.id, rev: '1', shots: [], dir: '/stage/' + bd.id + '-' + stagedIds.length })) }
       const tplT = (id) => ({ id, rev: '1', type: 'template', kind: 'web', title: { zh: '模板' + id, en: id }, screens: ['a.html'] })
@@ -2079,12 +2092,15 @@ const { STYLES, formatStyle, accentUse } = mod._test
     && ['智能家居中控屏：空调、灯光、窗帘', '病房监护仪 心电 血氧', '咖啡机触控屏', '万用表 160x80', 'PLC 产线看板', ''].every((s) => server.embedStyles(s).map((x) => x.id).join() === mod._test.embedStyles(s).map((x) => x.id).join()))
   check('嵌入式 HMI 风格：不进 20 张（风格墙、全部风格、市场词表照旧），id 带 hmi- 前缀不和 20 张撞', server.STYLES.length === 20 && server.EMBEDDED_STYLES.length === 5 && server.EMBEDDED_STYLES.every((x) => /^hmi-[a-z]+$/.test(x.id) && !server.STYLES.some((s) => s.id === x.id)))
   check('自动风格：服务端的兜底和右侧栏一样', clientSrc.includes(`const AUTO_SPREAD = ${JSON.stringify(server.AUTO_SPREAD).replace(/"/g, "'").replace(/,/g, ', ')}`) && Object.entries(server.AUTO_BY_KIND).every(([k, v]) => new RegExp(`const AUTO_BY_KIND = \\{[^}]*\\b${k}: '${v}'`).test(clientSrc)))
+  check('风格墙：嵌入式样张按真实画幅放进横屏框', clientSrc.includes("bigscreen: 's', embedded: 's'") && clientSrc.includes("case 'slides': case 'bigscreen': case 'embedded'") && clientSrc.includes('aspect-ratio:var(--ar,16/9)'))
 }
 {
   const { autoStyle, makeT, ZH } = mod._test
   const id = (text, kind) => (autoStyle(text, kind) || { id: null }).id
   check('自动风格：按题材挑卡', id('做一个城市民宿预订 App：首页推荐、房源详情、下单确认，三屏', 'app') === 'fresh' && id('奶茶店点单小程序：菜单、购物车、取餐码', 'miniprogram') === 'playful' && id('A landing page for an AI meeting-notes SaaS called Murmur', 'web') === 'tech' && id('A habit tracker app for runners: today, weekly stats, profile', 'app') === 'sport' && id('社区咖啡馆小程序', 'miniprogram') === 'retro',
     [id('做一个城市民宿预订 App', 'app'), id('奶茶店点单小程序', 'miniprogram'), id('SaaS', 'web'), id('runners', 'app'), id('社区咖啡馆小程序', 'miniprogram')].join())
+  check('自动风格：瑜伽不配荧光绿，弦乐音乐节不配赛博，否定荧光后不再出运动 / 赛博', id('瑜伽老师预约课表小程序', 'miniprogram') === 'fresh' && id('安静的弦乐四重奏音乐节官网', 'web') === 'editorial' && !['sport', 'cyber'].includes(id('做个跑步应用，不要荧光色', 'app')) && !['sport', 'cyber'].includes(id('A running app, no neon colors', 'app')))
+  check('自动风格：标点与空白归一化后兜底稳定，名片夹加句号不跳风格', id('做一款名片夹', 'app') === id('做一款名片夹。', 'app') && id('做一款名片夹', 'app') === id(' 做一款 名片夹 ！', 'app') && id('做一款名片夹', 'app') !== 'glass')
   check('自动风格：用户说了风格就不挑', id('周末城市音乐节海报，霓虹夜色风', 'poster') === null && id('健身 App，配色用蓝白', 'app') === null && id('跑步 App，赛博朋克', 'app') === null && id('A fitness app in a dark luxury style', 'app') === null)
   check('自动风格：像申报书那种图（图表或没选类型）首页不附卡，别的类型照挑', id('帮我画课题申报书的技术路线图，课题是《三环联动社区阅读推广模式研究》', 'diagram') === null && id('帮我画课题申报书的技术路线图，课题是《三环联动社区阅读推广模式研究》', '') === null && id('结题报告里的研究框架图', undefined) === null && id('A research proposal framework diagram', 'diagram') === null && id('做一张零基础学 Python 的思维导图', 'diagram') === 'tech' && id('社区读书会的海报', 'poster') === 'editorial' && id('课题申报管理系统后台', 'web') === 'tech' && id('课题组周会幻灯片', 'slides') !== null && id('课题组招新海报', 'poster') !== null,
     [id('帮我画课题申报书的技术路线图，课题是《三环联动社区阅读推广模式研究》', 'diagram'), id('帮我画课题申报书的技术路线图，课题是《三环联动社区阅读推广模式研究》', ''), id('结题报告里的研究框架图', undefined), id('A research proposal framework diagram', 'diagram'), id('做一张零基础学 Python 的思维导图', 'diagram'), id('社区读书会的海报', 'poster'), id('课题申报管理系统后台', 'web'), id('课题组周会幻灯片', 'slides'), id('课题组招新海报', 'poster')].join())
@@ -2103,6 +2119,9 @@ const { STYLES, formatStyle, accentUse } = mod._test
     check('外观换风格的推荐：五张不重样；吃的先给暖调、复古，跑步先给运动，没认出按类型再按常用补满',
       [food, run, none].every((x) => x.length === 5 && new Set(x).size === 5) && food[0] === 'warm' && food.includes('retro') && run[0] === 'sport' && none[0] === 'swiss',
       [food, run, none].map((x) => x.join(' ')).join(' | '))
+    const noNeon = ids('不要霓虹的跑步 App', 'app')
+    check('外观换风格的推荐：尊重否定词（不要霓虹的跑步设计不再推荐 sport / cyber）',
+      noNeon.length === 5 && !noNeon.includes('sport') && !noNeon.includes('cyber'), noNeon.join(' '))
     const emb = ids('病房监护仪 实时监护 报警限值', 'embedded')
     const embNone = ids('', 'embedded')
     check('外观换风格的推荐：嵌入式屏幕给五张 HMI 风格（对上题材的在前），不推白底网页卡',
@@ -5133,16 +5152,29 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     T.isMotionTpl(fresh[0], fresh) && T.isMotionTpl(fresh[1], fresh) && !T.isMotionTpl(fresh[2], fresh) && !T.isMotionTpl(fresh[3], fresh) &&
     T.isMotionTpl(legacy[0], legacy) && legacy.slice(1).every((e) => !T.isMotionTpl(e, legacy)) &&
     !T.isMotionTpl(D(MOCHI), [D('m', { motion: true })]) && T.isMotionTpl(D('q', { motion: true }), legacy) && !T.isMotionTpl(undefined, legacy))
-  // 2. 默认「最新」：精品浮到最前（旧目录也只浮绒语集）；最相关照旧按分
+  check('精品判定：目录带 tier 时直接照 tier（S 才算精选），不再走 featured / 15 套悬崖',
+    T.isCuratedTpl(D('tier-s', { tier: 'S' }), legacy) && !T.isCuratedTpl(D('tier-a', { tier: 'A', featured: true }), fresh) &&
+    !T.isCuratedTpl(D('tier-b', { tier: 'B', featured: true }), fresh) && !T.isCuratedTpl(D('tier-arch', { tier: 'archive', featured: true }), fresh))
+  // 2. 默认「最新」：精品浮到最前（旧目录也只浮绒语集）；tier 目录按 S/A/普通或 B/archive 分档，同档按时间；最相关照旧按分
   const row = (e, score = 0) => ({ item: e, score })
   const L = [D('orderg-x__old1', { featured: true, added: '2026-12-01' }), D(MOCHI, { featured: true, added: '2026-06-01' }), D('orderg-x__old2', { featured: true, added: '2026-11-01' })]
   const legacyList = [...L, ...Array.from({ length: 20 }, (_, i) => D('pad' + i, { featured: true, added: '2025-01-01' }))]
   const freshList = [D(MOCHI, { featured: true, motion: true, added: '2026-06-01' }), D('n1', { added: '2026-12-01' }), D('n2', { added: '2026-11-01' })]
+  const tiered = [
+    D('s-old', { tier: 'S', added: '2026-01-01' }), D('a-new', { tier: 'A', added: '2026-12-01' }), D('b-new', { tier: 'B', added: '2026-11-01' }),
+    D('plain-new', { added: '2026-10-01' }), D('arch-new', { tier: 'archive', added: '2026-12-31' }), D('s-new', { tier: 'S', added: '2026-02-01' }),
+  ]
+  const tierOrder = 's-new,s-old,a-new,b-new,plain-new,arch-new'
   check('默认最新：精品模板（绒语集）领头，其余按上架时间；旧缓存目录也只把绒语集提前；最相关仍按分数',
     legacyList.slice(0, 3).map((e) => row(e)).sort(T.marketSort('new', legacyList)).map((r) => r.item.id).join() === `${MOCHI},orderg-x__old1,orderg-x__old2` &&
     freshList.map((e) => row(e)).sort(T.marketSort('new', freshList)).map((r) => r.item.id).join() === `${MOCHI},n1,n2` &&
     [row(freshList[0], 1), row(freshList[1], 3)].sort(T.marketSort('relevance', freshList)).map((r) => r.item.id).join() === `n1,${MOCHI}` &&
     [row({ id: 's', type: 'system', featured: true, added: '2020-01-01' }), row({ id: 's2', type: 'system', added: '2026-01-01' })].sort(T.marketSort('new', [])).map((r) => r.item.id).join() === 's2,s')
+  check('门面 tier 排序：S 在前、A 其次、普通和 B 居中、archive 沉底；同档按上架 / 更新时间，新建弹窗和市场共用',
+    tiered.slice().sort((a, b) => T.tplFrontRank(a, b, tiered)).map((e) => e.id).join() === tierOrder &&
+    tiered.map((e) => row(e)).sort(T.marketSort('new', tiered)).map((r) => r.item.id).join() === tierOrder &&
+    src.includes('const allTpls = tplsOf(designList).sort((a, b) => tplFrontRank(a, b, designList))') &&
+    src.includes('const rank = (a, b) => tplFrontRank(a, b, all)'))
   // 3. 卡片元信息：一行不装框的灰字，不加中点、不挂动态小点，只靠间距和字重分层；卡上没有系统 title 悬停框
   const meta = (el) => rawFind(el, (x) => x.props?.className === 'dd-meta')
   const plain = T.AssetCard({ t, id: 'b', name: 'B', type: 'system', meta: '教育学习，4 屏，可商用', onOpen: () => {}, favorite: {} })

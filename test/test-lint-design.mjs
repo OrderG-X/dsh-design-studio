@@ -10,7 +10,7 @@ import path from 'node:path'
 import { lintDesign, formatDesignLint } from '../lib/lint-design.js'
 import { mockExpr } from '../lib/mock.js'
 import { expandComponents } from '../lib/components.js'
-import { lintTweaks } from '../lib/tweaks.js'
+import { hardColors, lintTweaks } from '../lib/tweaks.js'
 import { lintAnnotations } from '../lib/annotations.js'
 import { createBrowser } from '../lib/browser.js'
 import { createHub } from '../lib/serve.js'
@@ -36,6 +36,79 @@ test('lintDesign: clean modern app passes with 0 findings', (t) => {
   const r = lintDesign(dir, { kind: 'app' })
   assert.deepEqual(r, [])
   assert.equal(formatDesignLint(r), '')
+})
+
+const page = '<meta name="dsh-design" content="web"><link rel="stylesheet" href="tokens.css">'
+
+test('tokens-starter: new and legacy palettes get one hint, customized colors do not', (t) => {
+  const neutral = fs.readFileSync(new URL('../skills/ui-design/tokens.css', import.meta.url), 'utf8')
+  const legacy = ':root { --color-bg: oklch(98.5% 0.006 85); --color-primary: oklch(55% 0.15 45) }'
+  const hints = (css) => lintDesign(mk(t, { 'tokens.css': css, 'a.html': page, 'b.html': page }))
+    .map(({ code, file, sev }) => [code, file, sev])
+  for (const css of [neutral, legacy, neutral.toLowerCase(), neutral.replace('[data-theme="dark"]', '@media (prefers-color-scheme: dark) { :root') + '\n}']) {
+    assert.deepEqual(hints(css), [['tokens-starter', 'tokens.css', 1]])
+  }
+  assert.deepEqual(lintDesign(mk(t, { 'tokens.css': neutral, 'a.html': page.replace('"web"', '"diagram"') })), [])
+  for (const css of [neutral.replace('#2563EB', '#006246'), legacy.replace('0.15', '0.16'),
+    neutral + ':root{--color-accent:#116622}', '/* ' + legacy + ' */ :root{--color-primary:#18181b}', ':root{--color-bg:#fafaf9}']) {
+    assert.deepEqual(hints(css), [])
+  }
+})
+
+test('ai-slop-visual: only same-rule gradient titles or five same-class decorations per screen', (t) => {
+  const badge = '<span class="badge small">春季</span>'
+  const style = 'background:linear-gradient(90deg,#6366f1,#d946ef);-webkit-background-clip:text;color:transparent'
+  const dir = mk(t, {
+    'tokens.css': ':root{--title:#124639}',
+    'decor.html': page + badge.repeat(5),
+    'brow.html': page + '<p class=eyebrow>专题</p>'.repeat(5),
+    'capsule.html': page + '<div class=pill>专题</div>'.repeat(5),
+    'hero.html': page + '<h1 style="' + style + '">渐变标题</h1>',
+    'linked.html': page + '<link href="title.css" rel="stylesheet"><h1>标题</h1>',
+    'title.css': 'h1{background-image:linear-gradient(blue,pink);background-clip:text}',
+    'counts.html': page + badge.repeat(4) + '<b class=pill>标签</b><i class=badge-icon></i>',
+    'normal.html': page + badge.repeat(4) + '<style>.foil{' + style + '} h1{background-clip:text} h2{background:linear-gradient(blue,pink)}</style>',
+    'chapters.html': page + ('<section>' + badge + '</section>').repeat(8) + '<div hidden>' + badge.repeat(6) + '</div>',
+    'unused.css': 'h1{' + style + '}',
+    'devices.html': page + '<span class="badge"><b>在线</b><small>30 W</small></span>'.repeat(7),
+    'diagram.html': page.replace('"web"', '"diagram"') + badge.repeat(5),
+    'rows.html': page + '<table>' + ('<tr><td>' + badge + '</td></tr>').repeat(6) + '</table>' +
+      '<button class="pill">筛选</button>'.repeat(6) + '<nav>' + badge.repeat(5) + '</nav>',
+    'ignored.html': page + '<template>' + badge.repeat(5) + '</template><script>"' + badge.repeat(6) + '"</script>' +
+      '<!--' + badge.repeat(6) + '--><style>/*h1{' + style + '}*/</style>',
+  })
+  const results = lintDesign(dir)
+  assert.ok(results.every((x) => x.code === 'ai-slop-visual' && x.sev === 1))
+  assert.deepEqual(results.map((x) => x.file).sort(), ['brow.html', 'capsule.html', 'decor.html', 'hero.html', 'title.css'])
+})
+
+test('hard-colors: SVG, gradients and translucent material paints leave the try-on count intact', (t) => {
+  const paints = '.ink{color:#234567;background:#765432;border:1px solid #fedcba}'.repeat(10)
+  const dir = mk(t, {
+    'tokens.css': ':root{--paper:#fff}',
+    'home.html': page + '<svg><style>' + paints + '</style><svg><path style="color:#123"/></svg></svg>' +
+      '<div style="background:rgb(34 20 88 / 12%);color:oklch(80% 0.1 10 / .45)"></div>'.repeat(20),
+    'app.css': '.groove{background:repeating-radial-gradient(#000,#231510 2px);color:rgba(20,90,40,.7);border:1px solid #abc6;box-shadow:0 2px #123}'.repeat(30),
+  })
+  assert.ok(hardColors(dir).n >= 60)
+  assert.deepEqual(lintDesign(dir), [])
+})
+
+test('hard-colors: flags mostly hardcoded controls in HTML, linked CSS and components, respects file scope', (t) => {
+  const solid = '.btn{background:#144;color:rgb(123 40 0);border:1px solid oklch(50% 0.1 25)}'.repeat(5)
+  const dir = mk(t, {
+    'tokens.css': ':root{--ink:#123456}',
+    'home.html': page + '<link rel="stylesheet" href="styles/button.css">',
+    'styles/button.css': solid,
+    'components/action.html': '<style>' + solid + '</style>',
+    'second.html': page + '<button style="color:#312456">确认</button>'.repeat(13),
+    'clean.html': page + '<style>' + '.tag{color:var(--ink,#123)}'.repeat(20) + '</style>',
+  })
+  const results = lintDesign(dir)
+  assert.equal(results.length, 1)
+  assert.equal(results[0].code, 'hard-colors')
+  for (const file of ['styles/button.css', 'components/action.html', 'second.html']) assert.ok(results[0].msg.includes(file))
+  assert.deepEqual(lintDesign(dir, { singleFile: true, files: ['clean.html'] }), [])
 })
 
 test('lintDesign: catches external URLs, static scripts, history.back, placeholders, AI slop, emoji icons, and missing tokens', (t) => {

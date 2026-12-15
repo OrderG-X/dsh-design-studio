@@ -26,7 +26,7 @@ Server    preview_page tool / auto-discovery (session/event: HTML written, addre
           (65 routes in all, 58 in the routes table at the end of index.js, 7 for the gallery in gallery/market-routes.js)
           check_design / look_design → headless browser (browser.js) opens pages at real size, measured and shot by the picker (look.js) + static rule lint (lint-design.js)
           extract_design_system → system.js; handoff_design / compare_design → handoff.js (embedded rendering → embedded-shot.js)
-          find_icons / use_icons → icons.js; use_fonts → fonts.js; find_photos → photos.js; pick_style → styles.js; save_frame → frames.js
+          find_icons / use_icons → icons.js; find_components → motion.js; use_fonts → fonts.js; find_photos → photos.js; pick_style → styles.js; save_frame → frames.js
 Page      picker.js injected into the HTML: hover outlines, click / drag picking, links between screens, catching navigation while presenting, in-place text edit, postMessage back to the sidebar, reload on change
 Client    sidebar tab (sidebarRightTabs) + header button (session.header.utilities)
 ```
@@ -38,13 +38,13 @@ The plugin has no third-party dependencies, and every file under `lib/` opens wi
 **Entry points and the separately switchable rows** (one row each in `cordis.patch.yml`, one switch each on the DSH Plugins page)
 
 - `lib/index.js` — the studio proper and the server entry: the `ui-design` skill provider, every route, the auto-discovery wiring (`session/event`, `agent/pre-step`, `agent/assistant-stream`), and the phone preview and public link routes; the tool definitions are re-exported from `lib/tools/`
-- `lib/tools/` — the 13 tools the model uses, in four files by purpose, with what they share in `shared.js`:
+- `lib/tools/` — the 14 tools the model uses, in four files by purpose, with what they share in `shared.js`:
   - `preview.js` — `preview_page`, `read_design_changes`, and the short component catalog (the last line of a `preview_page` / `check_design` result)
   - `inspect.js` — `check_design`, `look_design`, the "shared parts differ across screens" comparison, and locating a style rule to its source line
   - `handoff.js` — `handoff_design`, `compare_design` (including the step that asks you to confirm before rendering an embedded project)
-  - `assets.js` — `extract_design_system`, `save_frame`, `find_photos`, `find_icons`, `use_icons`, `use_fonts`, `pick_style`
+  - `assets.js` — `extract_design_system`, `save_frame`, `find_photos`, `find_icons`, `use_icons`, `find_components`, `use_fonts`, `pick_style`
   - `shared.js` — the `studio` object the rows use to talk to each other, the reference image folder, getting the current session, turning parameters into JSON Schema, saving screenshots into DSH's attachment store
-- `lib/tool.js` — exposes 13 tools per session via `tools.include` on DSH 0.3.x (starting with 0.3.0-rc.1) and `tools.register` on earlier hosts. New regular chats default to off, Design mode to on
+- `lib/tool.js` — exposes 14 tools per session via `tools.include` on DSH 0.3.x (starting with 0.3.0-rc.1) and `tools.register` on earlier hosts. New regular chats default to off, Design mode to on
 - `lib/skill.js` — registers the `ui-design` skill
 - `lib/auto.js` — open previews automatically
 - `lib/default-on.js` — opt in to enabling Design Studio in all new chats
