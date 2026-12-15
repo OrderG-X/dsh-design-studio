@@ -6542,6 +6542,161 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
       src.includes('const [width, height] = sc.device && Array.isArray(sc.size) ? sc.size : backFrames.perPage ?') &&
       src.includes('if (x.frames) return fn(x.frames, 1)'))
   }
+  // ── issue #50：第三方宿主（如 DS Bot）CSP frame-src 拦住本机 127.0.0.1 预览帧 → 秒级识别 +「在浏览器里打开」兜底 ──
+  {
+    const target = 'http://127.0.0.1:57406/index.html?v=1'
+    check('#50 safeExternalHref：只放行 http/https，拒 javascript:/data:/blob:/非法地址',
+      T.safeExternalHref(target) === target &&
+      T.safeExternalHref('https://example.com/a') === 'https://example.com/a' &&
+      T.safeExternalHref('javascript:alert(1)') === '' &&
+      T.safeExternalHref('data:text/html,hi') === '' &&
+      T.safeExternalHref('blob:http://127.0.0.1:57406/x') === '' &&
+      T.safeExternalHref('') === '' &&
+      T.safeExternalHref(null) === '')
+    check('#50 cspFrameBlocked：命中 Chromium 截断的纯 origin 和完整 URL，仅认 frame-src / child-src',
+      T.cspFrameBlocked({ effectiveDirective: 'frame-src', blockedURI: 'http://127.0.0.1:57406', disposition: 'enforce' }, target) === true &&
+      T.cspFrameBlocked({ effectiveDirective: 'frame-src', blockedURI: 'http://127.0.0.1:57406/other.html', disposition: 'enforce' }, target) === true &&
+      T.cspFrameBlocked({ violatedDirective: 'child-src \'self\'', blockedURI: 'http://127.0.0.1:57406', disposition: 'enforce' }, target) === true)
+    check('#50 cspFrameBlocked：忽略 report-only、default-src 与非 frame 指令、不同端口/源与非 http(s) URI',
+      T.cspFrameBlocked({ effectiveDirective: 'frame-src', blockedURI: 'http://127.0.0.1:57406', disposition: 'report' }, target) === false &&
+      T.cspFrameBlocked({ effectiveDirective: 'default-src', blockedURI: 'http://127.0.0.1:57406', disposition: 'enforce' }, target) === false &&
+      T.cspFrameBlocked({ effectiveDirective: 'img-src', blockedURI: 'http://127.0.0.1:57406', disposition: 'enforce' }, target) === false &&
+      T.cspFrameBlocked({ effectiveDirective: 'script-src', blockedURI: 'http://127.0.0.1:57406', disposition: 'enforce' }, target) === false &&
+      T.cspFrameBlocked({ effectiveDirective: 'frame-src', blockedURI: 'http://127.0.0.1:57407', disposition: 'enforce' }, target) === false &&
+      T.cspFrameBlocked({ effectiveDirective: 'frame-src', blockedURI: 'https://evil.example', disposition: 'enforce' }, target) === false &&
+      T.cspFrameBlocked({ effectiveDirective: 'frame-src', blockedURI: 'inline', disposition: 'enforce' }, target) === false &&
+      T.cspFrameBlocked({ effectiveDirective: 'frame-src', blockedURI: 'http://127.0.0.1:57406', disposition: 'enforce' }, 'javascript:void(0)') === false)
+    check('#50 双语文案、CSS 与 Screen 接线完整：监听 securitypolicyviolation 早于首帧挂载，拦截后阻断 onFrameLoad 1.6s 覆盖，CSP/超时均提供浏览器打开',
+      typeof T.ZH.scrFailCspT === 'string' && typeof T.ZH.scrFailCsp === 'string' && T.ZH.scrFailCsp.includes('{file}') &&
+      typeof T.EN.scrFailCspT === 'string' && typeof T.EN.scrFailCsp === 'string' && T.EN.scrFailCsp.includes('{file}') &&
+      src.includes("document.addEventListener('securitypolicyviolation', onCsp)") &&
+      src.includes('!L.blocked.has(id) && !L.readied.has(id)') &&
+      src.includes("fail.err === 'csp' && openHref") &&
+      src.includes("fail.err === 'timeout' && openHref") &&
+      src.includes('.ddp .ddp-fail .dd-bt{') && /\.ddp \.ddp-fail \.dd-bt\{[^}]*text-decoration:none/.test(src))
+
+    // Screen 行为级闭环：拦截 → 出错卡（含外链和重试）→ 1.6s onLoad 不覆盖 → 无关 iframe 不误伤 → 重试清错卡 → 迟到 ready 恢复 → 已有帧重载被拦截保旧画面
+    const docListeners = new Map()
+    const winListeners = new Map()
+    const origDoc = globalThis.document
+    const origAddWin = globalThis.window.addEventListener
+    const origRmWin = globalThis.window.removeEventListener
+    const origSetT = globalThis.setTimeout
+    const origClrT = globalThis.clearTimeout
+    const timers = new Map()
+    let tSeq = 1
+    globalThis.setTimeout = (fn, ms) => { const id = tSeq++; timers.set(id, { fn, ms }); return id }
+    globalThis.clearTimeout = (id) => { timers.delete(id) }
+    globalThis.document = {
+      addEventListener: (ev, fn) => { if (!docListeners.has(ev)) docListeners.set(ev, new Set()); docListeners.get(ev).add(fn) },
+      removeEventListener: (ev, fn) => { docListeners.get(ev)?.delete(fn) },
+    }
+    globalThis.window.addEventListener = (ev, fn) => { if (!winListeners.has(ev)) winListeners.set(ev, new Set()); winListeners.get(ev).add(fn) }
+    globalThis.window.removeEventListener = (ev, fn) => { winListeners.get(ev)?.delete(fn) }
+    const emitDoc = (ev, payload) => { for (const fn of [...(docListeners.get(ev) || [])]) fn(payload) }
+    const emitWin = (ev, payload) => { for (const fn of [...(winListeners.get(ev) || [])]) fn(payload) }
+    const runTimers = (maxMs) => {
+      for (const [id, t] of [...timers]) if (t.ms <= maxMs) { timers.delete(id); t.fn() }
+    }
+    const walk = (n, fn) => {
+      if (!n) return
+      if (Array.isArray(n)) { for (const x of n) walk(x, fn); return }
+      if (typeof n === 'object') { fn(n); walk(n.children, fn) }
+    }
+    const prevRefs = keptRefs, prevAt = keptAt, prevHook = hookRun, prevFx = fxRun
+    const refs = [], states = [], fx = { deps: [], at: 0, queue: [] }, cleanups = []
+    const makeFrameEl = (s) => ({ tagName: 'IFRAME', getAttribute: (k) => (k === 'src' ? s : null), hasAttribute: () => false, contentWindow: { postMessage() {} } })
+    const frameEls = new Map()
+    const renderScreen = (props) => {
+      keptRefs = refs; keptAt = 0
+      hookRun = { states, at: 0 }
+      fxRun = fx; fx.at = 0; fx.queue = []
+      const tree = T.Screen(props)
+      keptRefs = prevRefs; keptAt = prevAt; hookRun = prevHook; fxRun = prevFx
+      walk(tree, (el) => {
+        if (el.type === 'iframe' && typeof el.props.ref === 'function') {
+          if (!frameEls.has(el.props.key)) frameEls.set(el.props.key, makeFrameEl(el.props.src))
+          el.props.ref(frameEls.get(el.props.key))
+        }
+      })
+      for (const fn of fx.queue) { const c = fn(); if (typeof c === 'function') cleanups.push(c) }
+      return tree
+    }
+    try {
+      const zhT = T.makeT({})
+      const baseProps = { src: target, label: 'home.html', zoom: 1, reloadSeq: 0, t: zhT }
+      renderScreen(baseProps)
+      runTimers(0) // 触发首帧 load(null)
+      let tree = renderScreen(baseProps)
+      const firstIframes = []
+      walk(tree, (el) => { if (el.type === 'iframe') firstIframes.push(el) })
+      // 1) 无关的另一张 IFRAME target 不得误伤当前帧
+      emitDoc('securitypolicyviolation', { effectiveDirective: 'frame-src', blockedURI: 'http://127.0.0.1:57406', disposition: 'enforce', target: makeFrameEl(target) })
+      tree = renderScreen(baseProps)
+      let failCard = null
+      walk(tree, (el) => { if (el.props?.className === 'ddp-fail') failCard = el })
+      check('#50 行为：无关 IFRAME target 的 CSP 事件不会误标当前加载帧', firstIframes.length === 1 && !failCard)
+
+      // 2) 真实 Chromium 样式（target 为 document，blockedURI 为纯 origin）命中当前已挂载帧 → 秒出 CSP 错卡
+      emitDoc('securitypolicyviolation', { effectiveDirective: 'frame-src', blockedURI: 'http://127.0.0.1:57406', disposition: 'enforce', target: globalThis.document })
+      tree = renderScreen(baseProps)
+      let linkEl = null, retryBtn = null
+      failCard = null
+      walk(tree, (el) => {
+        if (el.props?.className === 'ddp-fail') failCard = el
+        if (el.type === 'a' && el.props?.className === 'dd-bt') linkEl = el
+        if (el.type === 'button' && el.props?.className === 'lk') retryBtn = el
+      })
+      // 模拟紧接着触发的 onLoad，等 1.6s 兜底也不得覆盖错卡
+      firstIframes[0].props.onLoad()
+      runTimers(2000)
+      tree = renderScreen(baseProps)
+      let failAfterLoad = null
+      walk(tree, (el) => { if (el.props?.className === 'ddp-fail') failAfterLoad = el })
+      check('#50 行为：命中 CSP 后秒出「当前客户端拦住了预览」与「在浏览器里打开」链接，且 1.6s onLoad 兜底不会把错卡覆盖成空白页',
+        !!failCard && !!failAfterLoad && linkEl?.props?.href === target && linkEl?.props?.target === '_blank' && !!retryBtn)
+
+      // 3) 点「重试」清掉错卡并挂起新帧，若新帧发出真实 ready 则正常 swap 显示
+      retryBtn.props.onClick()
+      tree = renderScreen(baseProps)
+      let failAfterRetry = null
+      const retryIframes = []
+      walk(tree, (el) => {
+        if (el.props?.className === 'ddp-fail') failAfterRetry = el
+        if (el.type === 'iframe') retryIframes.push(el)
+      })
+      const secondEl = frameEls.get(retryIframes[0]?.props?.key)
+      emitWin('message', { origin: 'http://127.0.0.1:57406', source: secondEl?.contentWindow, data: { dshDesign: 1, type: 'ready' } })
+      tree = renderScreen(baseProps)
+      let curIframe = null
+      walk(tree, (el) => { if (el.type === 'iframe' && /\bcur\b/.test(el.props?.className || '')) curIframe = el })
+      check('#50 行为：点重试清错卡并挂新帧，新帧发 ready 后正常进入 cur 显示', !failAfterRetry && retryIframes.length === 1 && !!curIframe)
+
+      // 4) 已有正常画面（cur > 0）后触发重载，新帧遇 CSP 拦截 → 保住原画面不白屏，且移除失败新帧
+      const reloadProps = { ...baseProps, reloadSeq: 1 }
+      renderScreen(reloadProps)
+      runTimers(450) // 400ms snapshot 兜底发起 load(null, true)
+      tree = renderScreen(reloadProps)
+      const framesDuringReload = []
+      walk(tree, (el) => { if (el.type === 'iframe') framesDuringReload.push(el) })
+      const newest = framesDuringReload.at(-1)
+      emitDoc('securitypolicyviolation', { effectiveDirective: 'frame-src', blockedURI: 'http://127.0.0.1:57406', disposition: 'enforce', target: globalThis.document })
+      newest?.props?.onLoad?.()
+      runTimers(2000)
+      tree = renderScreen(reloadProps)
+      const framesAfterReloadCsp = []
+      walk(tree, (el) => { if (el.type === 'iframe') framesAfterReloadCsp.push(el) })
+      check('#50 行为：已有正常帧后台重载遇 CSP 拦截，保住原 cur 帧且 1.6s onLoad 不把空白新帧换上来',
+        framesDuringReload.length === 2 && framesAfterReloadCsp.length === 1 && framesAfterReloadCsp[0].props.key === curIframe.props.key && /\bcur\b/.test(framesAfterReloadCsp[0].props.className))
+    } finally {
+      for (const c of cleanups) try { c() } catch {}
+      globalThis.document = origDoc
+      globalThis.window.addEventListener = origAddWin
+      globalThis.window.removeEventListener = origRmWin
+      globalThis.setTimeout = origSetT
+      globalThis.clearTimeout = origClrT
+    }
+  }
 }
 
 console.log(`\n${pass} 通过，${fail} 失败`)

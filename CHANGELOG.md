@@ -1,14 +1,22 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.12`（2026-12-15）的全部 **75** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.13`（2026-12-15）的全部 **76** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**75** releases from `v0.3.0` to `v2.8.12`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**76** releases from `v0.3.0` to `v2.8.13`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（25 版）：跳至 [v2.8.12](#v2812)
+- **v2.x 系列**（26 版）：跳至 [v2.8.13](#v2813)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
 
 ---
+
+<a id="v2813"></a>
+## [v2.8.13](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.8.13) (2026-12-15)
+
+**秒级识别第三方宿主 CSP 拦截 +「在浏览器里打开」兜底 / Instant Host CSP Block Detection & Browser Fallback (#50)**
+
+- **宿主 CSP `frame-src` 拦截秒级提示（[#50](https://github.com/OrderG-X/dsh-design-studio/issues/50)）**：监听 `securitypolicyviolation`（仅匹配 `enforce` 策略下的 `frame-src` / `child-src` 与当前已挂载帧的同源 `http(s)` 地址，忽略 `report-only` 与无关 `IFRAME`）；当第三方客户端（如 DS Bot）拦住本机 `127.0.0.1` 预览 iframe 时，不再白等 20 秒超时，立刻弹出明确提示并提供「在浏览器里打开」主按钮与「重试」入口，同时阻止 `onFrameLoad` 1.6s 兜底把空白错误页换上来。
+- **已有画面重载保护与超时卡外链兜底**：已有正常画面后台重载遇 CSP 拦截时保留原画面并撤掉失败新帧；20 秒首帧超时卡同步补充「在浏览器里打开」次按钮（仅放行安全 `http/https` 链接）。
 
 <a id="v2812"></a>
 ## [v2.8.12](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.8.12) (2026-12-15)
