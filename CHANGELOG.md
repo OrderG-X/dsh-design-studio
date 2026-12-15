@@ -1,14 +1,27 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.8.13`（2026-12-15）的全部 **76** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.9.0`（2026-12-15）的全部 **77** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**76** releases from `v0.3.0` to `v2.8.13`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**77** releases from `v0.3.0` to `v2.9.0`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（26 版）：跳至 [v2.8.13](#v2813)
+- **v2.x 系列**（27 版）：跳至 [v2.9.0](#v290)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
 
 ---
+
+<a id="v290"></a>
+## [v2.9.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.9.0) (2026-12-15)
+
+**适配强模型的一发入魂审美升级 + `find_components` 168 组件检索工具 / Strong-Model One-Shot Craft Upgrade + `find_components` Tool**
+
+- **默认一发入魂 + 审美与技法体系升级**：重构 `ui-design` Skill（`SKILL.md` / `craft.md` / `workflow-extra.md` / `web.md` / `app.md` / `cordis.patch.yml`）——需求清晰时先给出 3 行设计主张直接开工（不再默认追问或强制出三版草稿，三方向改为可选探索模式）；新增 `references/techniques.md` 沉淀物理材质与现代 CSS 动效片段；`tokens.css` 去除暖米默认锚定改为中性占位骨架；静态检查 `lint-design.js` 不再误伤高定材质/插画颜色（4 套旗舰 0 误报），并新增 `tokens-starter` 与 `ai-slop-visual` 温和提醒。
+- **新增第 14 个工具 `find_components` + 组件设计复用指南**：模型现在可直接离线检索内置 168 个高质感交互/动效组件，按 `id` 提取已剥离演示舞台的干净 HTML/CSS/JS 源码（自动保留 `[hidden]` 规则与 MIT 出处注释）并融入当前 `tokens.css`；`references/components.md` 同步补全「借用内置组件 + 五条自设组件铁律 + `<c-名>` 跨屏复用」。
+- **解绑自动瞎配风格 + 门面排序与旗舰样张换新**：新建设计选「自动」时不再暗中塞入旧 20 张风格卡；修复关键词与标点哈希误配（瑜伽不再落入黑底荧光绿、古典弦乐/爵士不再触发赛博、否定词同步进入换风格推荐）；新建弹窗与市场统一按精选/`tier` 置顶排序，风格墙 `showcase.json` 与 `assets/showcase` 换上步单、密纹黑胶、纸片集、绒语集等原创旗舰样张。
+
+- **One-shot craft & strong-model Skill upgrade**: Refactored `ui-design` (`SKILL.md`, `craft.md`, `workflow-extra.md`, `web.md`, `app.md`, `cordis.patch.yml`) to deliver directly with a 3-line design thesis instead of forcing questions or three-way drafts (3-direction exploration is now opt-in); added `references/techniques.md` for composable physical/CSS craft patterns; replaced warm-beige defaults in `tokens.css` with a neutral placeholder; calibrated `lint-design.js` so rich material/SVG art incurs zero false `hard-colors` warnings while adding gentle `tokens-starter` and `ai-slop-visual` hints.
+- **New `find_components` tool (14 tools total) & upgraded component guide**: Models can now search all 168 built-in interactive components offline and extract clean stage-free HTML/CSS/JS snippets (preserving `[hidden]` rules and MIT attribution comments) to adapt into `tokens.css`; `references/components.md` adds built-in component borrowing, five component design rules, and `<c-name>` cross-screen reuse.
+- **De-sabotaged style auto-pick & flagship showcase refresh**: New designs set to Auto no longer inject legacy style cards; fixed keyword, negation, and punctuation-hash mismatches across server and sidebar (`recStyles` included); New Design picker and Market now rank curated/`tier` templates first, and the style showcase refreshes to original CC0 flagships (`PaceSlip`, `Miwen Vinyl`, `Cardfolio`, `MochiLang`, etc.).
 
 <a id="v2813"></a>
 ## [v2.8.13](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.8.13) (2026-12-15)

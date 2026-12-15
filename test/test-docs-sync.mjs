@@ -54,7 +54,7 @@ test('llms.txt lists every registered agent tool and its parameters', async () =
     const tools = []
     toolRow.apply({ tools: { register: (t) => tools.push(t) } })
     const llms = read('llms.txt')
-    assert.equal(tools.length, 13)
+    assert.equal(tools.length, 14)
     for (const t of tools) {
       assert.ok(llms.includes('`' + t.name + '`'), `llms.txt missing tool ${t.name}`)
       const line = llms.split('\n').find((l) => l.startsWith('- `' + t.name + '`')) || ''

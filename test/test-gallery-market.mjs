@@ -80,8 +80,8 @@ const PV = '2026.1106.1'
 const shotJpg = Buffer.from([0xff, 0xd8, 0xff, 0xd9])
 const thumbWebp = Buffer.from('RIFFxxxxWEBP')
 const media = (p, b) => ({ p, sha256: sha(b), size: b.length })
-const tplEntry = { id: 'alice__matcha', type: 'template', rev: 'abc1234def56', title: { zh: '抹茶时光' }, kind: 'app', style: 'fresh', license: 'CC0-1.0', author: { login: 'alice', id: 1 }, screens: [{ file: 'home.html', title: { zh: '首页' } }, { file: 'menu.html', title: { zh: '菜单' } }], files: list(tplFiles), digest: digest(tplFiles), pack: { v: PV, path: 'd/alice__matcha/abc1234def56/' }, shots: [media('_shots/home.jpg', shotJpg), '_shots/menu.jpg'], thumb: media('thumbs/alice__matcha.webp', thumbWebp), minPlugin: '0.11.0', updated: '2026-11-06T00:00:00Z', shareHash: 'ab'.repeat(16) }
-const sysEntry = { id: 'bob__bamboo', type: 'system', rev: 'fed9876abc12', title: sysManifest.title, license: 'CC0-1.0', author: { login: 'bob', id: 2 }, files: list(sysFiles), digest: digest(sysFiles), pack: { v: PV, path: 'd/bob__bamboo/fed9876abc12/' }, shareHash: 'NOT-HEX' }
+const tplEntry = { id: 'alice__matcha', type: 'template', rev: 'abc1234def56', title: { zh: '抹茶时光' }, kind: 'app', style: 'fresh', tier: 'S', license: 'CC0-1.0', author: { login: 'alice', id: 1 }, screens: [{ file: 'home.html', title: { zh: '首页' } }, { file: 'menu.html', title: { zh: '菜单' } }], files: list(tplFiles), digest: digest(tplFiles), pack: { v: PV, path: 'd/alice__matcha/abc1234def56/' }, shots: [media('_shots/home.jpg', shotJpg), '_shots/menu.jpg'], thumb: media('thumbs/alice__matcha.webp', thumbWebp), minPlugin: '0.11.0', updated: '2026-11-06T00:00:00Z', shareHash: 'ab'.repeat(16) }
+const sysEntry = { id: 'bob__bamboo', type: 'system', rev: 'fed9876abc12', title: sysManifest.title, tier: 'INVALID', license: 'CC0-1.0', author: { login: 'bob', id: 2 }, files: list(sysFiles), digest: digest(sysFiles), pack: { v: PV, path: 'd/bob__bamboo/fed9876abc12/' }, shareHash: 'NOT-HEX' }
 const styleEntry = { id: 'carol__mint', type: 'style', rev: '0123456789ab', title: { zh: '薄荷' }, style: { c: { bg: '#ffffff', surface: '#f4fbf8', text: '#10221b', muted: '#3f5a50', line: '#d6e7e0', primary: '#1f7a5c', accent: '#f2a541', on: '#ffffff', link: '#1f7a5c' }, head: 'SANS', w: 700, radius: 12, shadow: 'none' } }
 const tooNew = { ...tplEntry, id: 'dave__future', minPlugin: '9.0.0' }
 
@@ -144,6 +144,7 @@ let v = m.view()
 check('取到目录：模板 / 设计系统 / 风格各一条', v.designs.length === 1 && v.systems.length === 1 && v.styles.length === 1 && v.source === 'cache', JSON.stringify(v).slice(0, 200))
 check('要更新插件才能用的那条不显示', !v.designs.some((d) => d.id === 'dave__future'))
 check('分享指纹：对的带给界面（认「我分享的已上架」），乱写的当没有', v.designs[0].shareHash === 'ab'.repeat(16) && v.systems[0].shareHash === '')
+check('tier 透传：合法 S/A/B/archive 透传给界面，非法值丢弃', v.designs[0].tier === 'S' && v.systems[0].tier === undefined, JSON.stringify({ d: v.designs[0].tier, s: v.systems[0].tier }))
 check('封面：只收目录里有的 id', !!m.thumbFile('alice__matcha') && !fs.existsSync(path.join(cacheDir, 'catalog', 'thumbs', 'nobody__x.webp')))
 check('状态：serial 记到用户目录（不在缓存里）', JSON.parse(fs.readFileSync(path.join(stateDir, 'gallery-state.json'), 'utf8')).serial === 2026110601)
 

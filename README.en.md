@@ -110,6 +110,7 @@ In **Build as code**, choose the target, folder and screens. The model follows `
 
 | Version | Changes |
 | :--- | :--- |
+| [v2.9.0](CHANGELOG.md#v290) | Strong-model one-shot craft upgrade (neutral starter tokens, `techniques.md`, calibrated lint), new `find_components` tool for the 168 built-in components + component design guide, cleaner style matching, and flagship showcase refresh. |
 | [v2.8.13](CHANGELOG.md#v2813) | Detect third-party host CSP (`frame-src`) blocks on local `127.0.0.1` preview frames immediately with an **Open in browser** fallback ([#50](https://github.com/OrderG-X/dsh-design-studio/issues/50)); timeout cards also offer browser open. |
 | [v2.8.12](CHANGELOG.md#v2812) | A stalled local preview now shows a first-frame timeout with a Retry action instead of an endless skeleton. |
 | [v2.8.11](CHANGELOG.md#v2811) | Support DSH 0.3.x from 0.3.0-rc.1 while retaining previous 0.1 and 0.2 support. |
@@ -121,7 +122,7 @@ In **Build as code**, choose the target, folder and screens. The model follows `
 
 [v2.8.0](CHANGELOG.md#v280) added browser configuration, sidebar capture fallback, a 60 fps cap on continuous drawing and static `lint-design` checks for external links and placeholders.
 
-[Full 76-release history](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
+[Full 77-release history](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
 
 ## FAQ
 

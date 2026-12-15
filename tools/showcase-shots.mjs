@@ -17,6 +17,7 @@ const CHROME = process.env.CHROME_BIN || '/Applications/Google Chrome.app/Conten
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 fs.mkdirSync(OUT, { recursive: true })
+const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'ddp-showcase-stage-'))
 const udd = fs.mkdtempSync(path.join(os.tmpdir(), 'ddp-showcase-'))
 const proc = spawn(CHROME, ['--remote-debugging-pipe', `--user-data-dir=${udd}`, '--headless=new', '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--no-proxy-server', '--use-mock-keychain', '--lang=zh-CN', 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] })
 const pending = new Map(); let seq = 0; let buf = Buffer.alloc(0)
@@ -31,7 +32,12 @@ try {
   for (const x of LIST.flatMap((st) => st.samples)) {
     const dir = path.join(GALLERY, 'templates', x.tpl)
     const man = JSON.parse(fs.readFileSync(path.join(dir, 'design.json'), 'utf8'))
-    const [w, h] = man.size || KIND_SIZE[man.kind] || [390, 844]
+    const parsedSize = Array.isArray(man.size)
+      ? man.size
+      : typeof man.size === 'string' && /^\d{2,4}\s*[x×]\s*\d{2,4}$/i.test(man.size)
+        ? man.size.split(/[x×]/i).map(Number)
+        : null
+    const [w, h] = parsedSize || KIND_SIZE[man.kind] || [390, 844]
     const cap = h > w * 1.3 ? 540 : h >= w ? 760 : 1100
     await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: Math.min(2, cap / w), mobile: true }, sessionId)
     const screens = (man.screens || []).slice(0, x.screens.length)
@@ -40,14 +46,21 @@ try {
       await sleep(900)
       await cdp('Runtime.evaluate', { expression: 'document.fonts ? document.fonts.ready.then(() => 1) : 1', awaitPromise: true }, sessionId)
       const { data } = await cdp('Page.captureScreenshot', { format: 'webp', quality: 74, clip: { x: 0, y: 0, width: w, height: h, scale: 1 } }, sessionId)
-      const f = path.join(OUT, `${x.tpl.replace(/^orderg-x__/, '')}-${i + 1}.webp`)
+      const name = `${x.tpl.replace(/^orderg-x__/, '')}-${i + 1}.webp`
+      const f = path.join(stage, name)
       fs.writeFileSync(f, Buffer.from(data, 'base64'))
       total += fs.statSync(f).size
-      console.log(`${path.basename(f)}  ${s.file}  ${(fs.statSync(f).size / 1024).toFixed(0)} KB`)
+      console.log(`${name}  ${s.file}  ${(fs.statSync(f).size / 1024).toFixed(0)} KB`)
     }
+  }
+  const built = new Set(fs.readdirSync(stage))
+  for (const name of built) fs.copyFileSync(path.join(stage, name), path.join(OUT, name))
+  for (const old of fs.readdirSync(OUT)) {
+    if (/\.webp$/i.test(old) && !built.has(old)) fs.unlinkSync(path.join(OUT, old))
   }
   console.log(`共 ${(total / 1024).toFixed(0)} KB → ${OUT}`)
 } finally {
   proc.kill('SIGKILL')
   fs.rmSync(udd, { recursive: true, force: true })
+  fs.rmSync(stage, { recursive: true, force: true })
 }

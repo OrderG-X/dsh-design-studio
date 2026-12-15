@@ -715,9 +715,9 @@ try {
       }
       return null
     }
-    const designTools = ['preview_page','read_design_changes','check_design','look_design','extract_design_system','handoff_design','compare_design','find_photos','find_icons','use_icons','use_fonts','pick_style','save_frame']
+    const designTools = ['preview_page','read_design_changes','check_design','look_design','extract_design_system','handoff_design','compare_design','find_photos','find_icons','use_icons','find_components','use_fonts','pick_style','save_frame']
     const off = await observed('PROBE-OFF-ONLY')
-    check('first actual normal model request excludes all 13 Studio tools', off && off.tools.every(t => !designTools.includes(t)) && off.toolBindings.length === 0 && !off.studioHint, JSON.stringify(off))
+    check('first actual normal model request excludes all 14 Studio tools', off && off.tools.every(t => !designTools.includes(t)) && off.toolBindings.length === 0 && !off.studioHint, JSON.stringify(off))
     await sleep(2300)
     const clickOn = await page(`(() => { const b=document.querySelector('${toggle}'); if(!b || b.disabled) return false; b.click();return true })()`)
     const enabled = await until(`document.querySelector('${toggle}')?.getAttribute('aria-pressed') === 'true'`, 15000)
@@ -2830,7 +2830,7 @@ try {
     await shot('17-home-more')
     check('顶栏加号分「打开」「其他」两组，不再重复新建设计，末尾提供怎么用', plusGroups === '打开|其他' && plus === '打开 HTML…|打开设计文件夹|打开现有项目|导入设计包（zip）|参考图…|设计规范…|怎么用', plusGroups + ' / ' + plus)
     await pressKey('Escape', 27)
-    const img = await page(`fetch('/dsh-design-studio/api/showcase?f=alley-noodles-1.webp').then((r) => ({ s: r.status, type: r.headers.get('content-type') }))`)
+    const img = await page(`fetch('/dsh-design-studio/api/showcase?f=paceslip-1.webp').then((r) => ({ s: r.status, type: r.headers.get('content-type') }))`)
     const bad = await page(`Promise.all(['../showcase.json', 'nope.webp'].map((f) => fetch('/dsh-design-studio/api/showcase?f=' + encodeURIComponent(f)).then((r) => r.status)))`)
     const recent = await page(`document.querySelectorAll('.ddp-recentcard').length`)
     check('最近设计第一格是新建卡，最多显示六个作品', recent > 0 && recent <= 6 && await page(`!!document.querySelector('.ddp-recent .ddp-newcard:first-child') && !document.querySelector('.ddp-featured')`))

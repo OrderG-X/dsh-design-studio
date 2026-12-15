@@ -429,7 +429,7 @@ test('external changes invalidate before the skill middleware runs, once per eff
   const before = invalidations
   assert.deepEqual(await skillProvider.list({ scope }), [])
   assert.equal(await skillProvider.get(designSkill, { scope }), undefined)
-  assert.equal(gate.length, 13)
+  assert.equal(gate.length, 14)
   assert.ok(gate.every(when => !when({ agent: scope })))
   for (const cold of [{}, { session: {} }, { session: { id: '' } }]) {
     assert.deepEqual(await skillProvider.list({ scope: cold }), [designSkill])
@@ -467,17 +467,17 @@ test('DSH 0.3 registry resolves the active agent scope dynamically', async () =>
     register: () => { assert.fail('must not use the legacy register contract') },
   } })
   const agent = { session: ordinary }, other = { session: design }
-  assert.equal(registry.getAll().length, 13)
-  assert.equal(registry.getAll(other).length, 13)
+  assert.equal(registry.getAll().length, 14)
+  assert.equal(registry.getAll(other).length, 14)
   assert.deepEqual(registry.getAll(agent), [])
   assert.equal(registry.get('preview_page', agent), undefined)
   await api('toggle', ordinary.id, { enabled: true })
-  assert.equal(registry.getAll(agent).length, 13)
+  assert.equal(registry.getAll(agent).length, 14)
   const preview = registry.get('preview_page', agent)
   assert.equal(preview?.name, 'preview_page')
   await api('toggle', ordinary.id, { enabled: false })
   assert.deepEqual(registry.getAll(agent), [])
-  assert.equal(registry.getAll(other).length, 13)
+  assert.equal(registry.getAll(other).length, 14)
   await assert.rejects(async () => preview.execute({}, { agent }), /会话已关闭/)
 })
 
