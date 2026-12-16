@@ -5330,8 +5330,10 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
         favOn.props.className === 'fav on' && favOn.props['aria-pressed'] === true && favOn.props['aria-label'] === '已收藏' &&
         !h2.props.style && h2.children[0].type === 'b' && text(h2.children[0]) === m2.title.zh &&
         allOf(hr, (x) => x.type?.name === 'AssetAction').length === 2, JSON.stringify(kids(back).map((k) => k.type)))
-      check('方案 B 样式：.dr-hd 不折行、最少 52px、上下不留内边距；.dr-hl 占满剩下的（flex:1 1 0）能缩；名字 15px / 1.2 一行省略；返回、收藏 32×32 方块；不再有把右边整排挤到第二行的 flex-basis:100%',
-        /\.ddp \.dr-hd\{position:sticky;[^}]*flex-wrap:nowrap;gap:12px;min-height:52px;padding:0 18px;/.test(S) && !/\.ddp \.dr-hd\{[^}]*flex-wrap:wrap/.test(S) &&
+      // 唯一的例外：≤560px 且名字连 90px 都留不住（设计规范多一颗按钮）时，按钮才挪到第二行
+      const wrapNarrow = '@container (max-width:560px){.ddp .dr-hd{flex-wrap:wrap;row-gap:0}.ddp .dr-hl{flex:1 1 132px;min-width:132px;min-height:52px}.ddp .dr-hr{flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;max-width:100%;padding-block:6px}}'
+      check('方案 B 样式：.dr-hd 不折行（只有 ≤560px 放不下名字时例外）、最少 52px、上下不留内边距；.dr-hl 占满剩下的（flex:1 1 0）能缩；名字 15px / 1.2 一行省略；返回、收藏 32×32 方块；不再有把右边整排挤到第二行的 flex-basis:100%',
+        /\.ddp \.dr-hd\{position:sticky;[^}]*flex-wrap:nowrap;gap:12px;min-height:52px;padding:0 18px;/.test(S) && S.includes(wrapNarrow) && !/\.ddp \.dr-hd\{[^}]*flex-wrap:wrap/.test(S.replace(wrapNarrow, '')) &&
         /\.ddp \.dr-hl\{display:flex;align-items:center;gap:12px;flex:1 1 0;min-width:0\}/.test(S) &&
         /\.ddp \.ddp-mkd\.dr \.dr-ht>h2\{[^}]*font-size:15px;line-height:1\.2;/.test(S) && /\.ddp \.dr-ht>h2>b\{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;/.test(S) &&
         /\.ddp \.dr-hd \.dd-bt\.qback\{flex:none;width:32px;height:32px;padding:0;/.test(S) &&
