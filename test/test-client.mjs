@@ -4605,7 +4605,7 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     S.includes(FT + '>button.on::before,' + FT + '>button.on::after{content:\'\';position:absolute;bottom:0;width:10px;height:10px;pointer-events:none}') &&
     S.includes(FT + '>button.on::before{left:-10px;background:radial-gradient(circle at 0 0,transparent 8.5px,var(--dd-line) 9px,var(--dd-line) 10px,var(--dd-paper) 10.5px)}') &&
     S.includes(FT + '>button.on::after{right:-10px;background:radial-gradient(circle at 100% 0,transparent 8.5px,var(--dd-line) 9px,var(--dd-line) 10px,var(--dd-paper) 10.5px)}') &&
-    pick(FT + '>button small{').includes('background:none;color:inherit;font:450 11px/1 ui-monospace') && !/\.ddp-assetseg>button\.on small\{background:var\(--dd-t1\)/.test(S) &&
+    pick(FT + '>button small{').includes('background:none;color:var(--dd-chrome-fg);font:450 11px/1 ui-monospace') && pick(FT + '>button small{').includes('opacity:1}') && !/\.ddp-(?:asset|mine)seg[^{}]*small\{[^}]*opacity:\./.test(S) && !/\.ddp-assetseg>button\.on small\{background:var\(--dd-t1\)/.test(S) &&
     !/\.ddp-assetseg\.ddp-assetseg::before\{background/.test(S) && !/\.ddp-assetseg\.ddp-assetseg\{background:var\(--dd-f2\)/.test(S) && !/--seg-c|--tab-c/.test(S + src) &&
     Object.values(T.ASSET_LOOK).every((x) => x.length === 1 && !/^#/.test(x[0])) && T.ASSET_LOOK.components[0] !== 'sparkle' && T.ASSET_LOOK.components[0] === 'states')
   {
@@ -6182,9 +6182,9 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     !/\.ddp \.ddp-cell::after\{/.test(css) && !css.includes('blur(calc(34px') && /radial-gradient\(closest-side/.test(selGlow) && !/filter:\s*blur/.test(selGlow) && /ddp-single>\.ddp-fit\.au:not\(\.fill\)::after/.test(selGlow), selGlow.slice(0, 200))
   check('#43 生成中那团光：模糊半径封顶 48px（缩小画布时不再糊出几千 px 的层）', /\.ddp \.dd-glow\{[^}]*filter:blur\(min\(calc\(40px \/ var\(--z, 1\)\), 48px\)\)/.test(css))
   // 4. 新手引导：暗幕铺在 tour-dim 上，高亮框不用 9999px 的阴影
-  const ring = ruleOf(/\.dd-tour \.tour-ring\{[^}]*\}/)
+  const ring = ruleOf(/\.dd-tour \.tour-ring\{[^}]*\}/), corners = ruleOf(/\.dd-tour \.tour-ring::before\{[^}]*\}/) // 补角不能画在带圆角的框自己身上：会被圆角裁掉
   check('#43 新手引导：暗幕由 tour-dim 铺、高亮框只留 2px 描边（不再有 9999px 阴影），圆角外的四角照样压暗',
-    /\.dd-tour \.tour-dim\{[^}]*background:var\(--dd-scrim-color\)[^}]*clip-path/.test(css) && ring && !ring.includes('9999px') && ring.includes('box-shadow:0 0 0 2px var(--dd-acc)') && (ring.match(/radial-gradient\(circle at/g) || []).length === 4, ring.slice(0, 300))
+    /\.dd-tour \.tour-dim\{[^}]*background:var\(--dd-scrim-color\)[^}]*clip-path/.test(css) && ring && !ring.includes('9999px') && ring.includes('box-shadow:0 0 0 2px var(--dd-acc)') && !ring.includes('radial-gradient') && (corners.match(/radial-gradient\(circle at/g) || []).length === 4 && !corners.includes('border-radius'), ring.slice(0, 300) + corners.slice(0, 200))
   // 5. 触屏：浮层不用毛玻璃、骨架和格子不动、生成光不糊；电脑上的毛玻璃一点没动
   const COARSE = '@media (pointer:coarse) and (hover:none) and (max-width:1023px){'
   const at = css.indexOf(COARSE)
