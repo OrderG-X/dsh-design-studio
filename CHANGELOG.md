@@ -1,14 +1,33 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.9.1`（2026-12-16）的全部 **78** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.10.0`（2026-12-17）的全部 **79** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**78** releases from `v0.3.0` to `v2.9.1`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**79** releases from `v0.3.0` to `v2.10.0`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（28 版）：跳至 [v2.9.1](#v291)
+- **v2.x 系列**（29 版）：跳至 [v2.10.0](#v2100)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
 
 ---
+
+<a id="v2100"></a>
+## [v2.10.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.10.0) (2026-12-17)
+
+**空首页重做 + 浅色外壳调冷 + 窄面板修复 / Redesigned Empty Home, Cooler Light Chrome & Narrow-Panel Fixes**
+
+- **空首页重做**：还没有作品时，首页改成一幅叠纸插画、一个「新建」主按钮，加上「从模板开始」「打开 HTML」两个次入口，浅色深色各一套配色。面板再窄再矮也放得下，有了第一个作品后照旧显示作品列表。
+- **浅色外壳调冷**：浅色模式的顶栏和标签底色从暖灰换成冷灰蓝，数字角标更清楚。
+- **新建设计**：加入对话后马上再点新建，「加入对话」不再一直是灰的，会打开一张全新的表单，焦点也在表单里。保存参考图途中取消，剩下的图不再写进项目。自定义尺寸收起后，键盘焦点回到「自定义」按钮。
+- **素材库筛选**：点「重置」后，被收进「更多」的标签会回到原来的位置。
+- **窄面板**：改字工具条再窄也能看到改动数和「退出」；设计规范详情的名字不再被按钮挤成一两个字；主题面板的标签不再压成空按钮，英文短标签写全，俄语界面同样适用。
+- **新手引导**：高亮框四角和按钮同心，作品列表晚到时框会跟着按钮走。
+
+- **Redesigned empty home**: With no designs yet, the home page shows a layered-paper illustration, one primary **New** button, and two secondary entries, **Start from a template** and **Open HTML**, with light and dark palettes. It fits narrow and short panels, and the usual design list returns with your first design.
+- **Cooler light chrome**: The light-mode top bar and tab background moves from warm grey to a cool blue-grey, with clearer tab counts.
+- **New design**: Opening the form again right after adding a design to the chat now gives a fresh form with focus inside it, instead of a permanently disabled **Add to chat** button. Cancelling while reference images are being saved stops the remaining ones from being written to the project. Closing the custom size editor returns keyboard focus to **Custom**.
+- **Library filters**: Tabs pushed into **More** return to the row after **Reset**.
+- **Narrow panels**: The text-edit bar keeps its change count and **Exit** visible at any width, guideline details keep a readable name next to their buttons, and theme panel tabs no longer collapse into empty buttons, with short English names shown in full. The same holds for the Russian interface.
+- **Onboarding**: The highlight corners follow the button shape, and the highlight moves with the button when the design list loads late.
 
 <a id="v291"></a>
 ## [v2.9.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.9.1) (2026-12-16)
