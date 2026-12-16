@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 // Exercise the menu, iframe and toolbar in a real host in either language.
-export async function round4Checks({ dir, html, tokens, page, until, clickElement, pressKey, full, check, shot, pane, clipboard, sleep }) {
+export async function round4Checks({ dir, html, tokens, page, until, clickElement, pressKey, palTool, full, check, shot, pane, clipboard, sleep }) {
   const q = sel => 'document.querySelector('+JSON.stringify(sel)+')'
   const click = async sel => {
     if (!await until('!!'+q(sel), 4000)) throw Error('Missing '+sel)
@@ -103,13 +103,13 @@ export async function round4Checks({ dir, html, tokens, page, until, clickElemen
       check(lang+' S6 '+n+'px 工具标签留在按钮内且宽度与实测相符',metrics.fits && metrics.measured && (n!==900 || !metrics.icons) && (n!==400 || metrics.icons),JSON.stringify(metrics))
       if(n!==400) await capture('S6-'+n)
     }
-    await click('.ddp-dock button[data-tip="'+(en?'Text':'文字')+'"]')
+    if (!await page(palTool(en?'Text':'文字'))) throw Error('Missing text tool')
     const bar = '.dd-pres:not(.out)>.dd-edbar'
-    await until(q(bar)+"?.querySelectorAll('button').length===2",2500)
-    check(lang+' S3 400px 两个历史操作完整可读',await page(`(()=>{const b=${q(bar)};return b?.querySelectorAll('button').length===2 &&
-      getComputedStyle(b.querySelector('.tx')).display==='none' && [...b.querySelectorAll('button span')].every(s=>s.clientWidth>0 && s.clientWidth>=s.scrollWidth-1)})()`))
+    await until(q(bar)+"?.querySelectorAll('button').length===3",2500)
+    check(lang+' S3 400px 两个历史操作和退出完整可读',await page(`(()=>{const b=${q(bar)};return b?.querySelectorAll('button').length===3 &&
+      b.querySelector('.tx').offsetWidth<=1 && !!b.querySelector('.tx').textContent && [...b.querySelectorAll('button span')].every(s=>s.clientWidth>0 && s.clientWidth>=s.scrollWidth-1)})()`))
     await capture('S3')
-    await click('.ddp-dock button[data-tip="'+(en?'Text':'文字')+'"]')
+    if (!await page(palTool(en?'Text':'文字'))) throw Error('Missing text tool')
   } finally {
     await page('if(window.roundFetch){window.fetch=window.roundFetch;delete window.roundFetch}')
     await page(root+'.style.maxWidth='+JSON.stringify(previous))
