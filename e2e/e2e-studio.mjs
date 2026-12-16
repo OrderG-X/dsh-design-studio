@@ -459,7 +459,7 @@ try {
 
   // ① 打包、装进全新的 DSH
   // A preinstalled isolated CLI speeds up repeated local checks; CI still exercises a clean install.
-  const reusedCli = COMPAT_SMOKE && process.env.DSH_E2E_CLI_DIR
+  const reusedCli = process.env.DSH_E2E_CLI_DIR
   if (reusedCli) fs.symlinkSync(path.resolve(reusedCli), path.join(tmp, 'cli'), 'dir')
   else fs.mkdirSync(path.join(tmp, 'cli'), { recursive: true })
   const dry = run('npm', ['pack', '--dry-run', '--json'], { cwd: ROOT })
@@ -502,6 +502,8 @@ try {
   const profilePatch = path.join(env.DSH_HOME, 'profiles', DESKTOP_EXE ? 'desktop' : 'web', 'cordis.patch.yml')
   const previous = fs.readFileSync(profilePatch, 'utf8').replace(/^\[\]\s*$/m, '')
   if (!MIGRATION || MIGRATION === 'save-old') fs.writeFileSync(profilePatch, previous + '\n- id: workspace-controller\n  config:\n    documentsDirectory: ' + JSON.stringify(documents) + '\n')
+  // 2.8.7 起普通新会话默认关着设计台；完整流程走的是普通会话，先打开插件页「新会话默认启用设计台」那行（默认关的样子由 --compat-smoke 看）
+  if (!COMPAT_SMOKE) fs.appendFileSync(profilePatch, '- id: dsh-design-studio-default-on\n  disabled: false\n')
   if (ANNOT) {
     const patch = path.join(env.DSH_HOME, 'profiles', 'web', 'cordis.patch.yml')
     const old = (fs.existsSync(patch) ? fs.readFileSync(patch, 'utf8') : '').replace(/^\[\]\s*$/m, '')
@@ -866,7 +868,7 @@ try {
       fs.writeFileSync(works,JSON.stringify(index))
       const listed = await page(`fetch('/dsh-design-studio/api/works').then(async r=>[r.status,(await r.json()).works?.find(w=>w.workId===${JSON.stringify(workId)}&&w.exists)?.title])`)
       if (!check('Issue 50: previously saved different work is available for reopening', listed[0]===200 && listed[1], JSON.stringify(listed))) throw new Error('persisted work not in API')
-      await page("document.querySelector('.ddp-top .dd-logo')?.click()")
+      await page("document.querySelector('.dd-navt[data-tab=home]')?.click()")
       const mine = await until(`(()=>{const b=[...document.querySelectorAll('.dd-nav [role=tab]')].find(x=>/^(我的|Mine|My works)$/i.test(x.textContent.trim()));if(!b)return false;b.click();return true})()`, 8000)
       const card = `[...document.querySelectorAll('.ddp-page.current .ddp-work button.th')].find(c=>c.getAttribute('aria-label')===${JSON.stringify(listed[1])})`
       const saved = mine && await until(`!!(${card})`, 12000)
@@ -1080,7 +1082,7 @@ try {
   }
   const openNew = async () => {
     if (!await page("!!document.querySelector('.ddp-newcard')")) {
-      await page("document.querySelector('.ddp-top .dd-logo').click()")
+      await page("document.querySelector('.dd-navt[data-tab=home]').click()")
       await until("!!document.querySelector('.ddp-newcard')", 3000)
     }
     await page(`document.querySelector('.ddp-newcard').click()`)
@@ -1276,7 +1278,7 @@ try {
       const originalTime = fs.statSync(recentPage)
       const recentTime = new Date(Date.now() + 30000)
       fs.utimesSync(recentPage, recentTime, recentTime)
-      await page("document.querySelector('.ddp-top .dd-logo').click()")
+      await page("document.querySelector('.dd-navt[data-tab=home]').click()")
       await until(`[...document.querySelectorAll('.ddp-recentcard')].some(b => b.title === ${JSON.stringify(backRoot)})`,8000)
       const morph = await page(`(async () => {
         const card = [...document.querySelectorAll('.ddp-recentcard')].find(b => b.title === ${JSON.stringify(backRoot)})
@@ -1302,7 +1304,7 @@ try {
       check('卡片形变保持等比，35% 时仍不透明，目标屏没有重复入场',morph?.equal && morph?.opaque && morph?.cells,JSON.stringify(morph))
       if (morph?.duration) { await shot('gem-card-morph',await page(pane)); await page("const a=document.getAnimations().find(a=>a.id==='ddp-home-morph'); a?.effect.target.getAnimations().forEach(x=>x.play())") }
       await until("!document.querySelector('.ddp-home') && !document.querySelector('.ddp-addr')?.dataset.src?.includes('drag-home.htm')",8000)
-      await page("document.querySelector('.ddp-top .dd-logo').click()")
+      await page("document.querySelector('.dd-navt[data-tab=home]').click()")
       await until("!!document.querySelector('.ddp-home .new-design')",5000)
     }
     await openNew()
@@ -1663,7 +1665,7 @@ try {
     await shot('13-archived')
   }
   const round4 = () => round4Checks({ dir:path.join(tmp,'work','device-review'), html:HOME_GOOD, tokens:fs.readFileSync(path.join(DESIGN,'tokens.css'),'utf8'),
-    page, until, clickElement, pressKey, full:setFullPane, check, shot, pane, sleep,
+    page, until, clickElement, pressKey, palTool, full:setFullPane, check, shot, pane, sleep,
     clipboard:origin=>chrome.cdp('Browser.grantPermissions',{origin,permissions:['clipboardReadWrite','clipboardSanitizedWrite']}) })
   const englishHistoryCheck = async () => {
     const dir = path.join(tmp,'work','english-history')
@@ -1911,11 +1913,13 @@ try {
         await page("("+chat+")?.scrollIntoView({block:'center'})")
         await clickElement(chat)
         const beforeChat = await state(), beforeFile = fs.readFileSync(path.join(dir,'page-settings.json'),'utf8')
-        const outside = await page("document.activeElement===document.body")
+        // DSH 0.3 起点对话正文，焦点落在对话的滚动区（不是 body）：只要不在设计台里、也不在能打字的地方就算在外面
+        const idle = "(e=>!e.closest('.ddp') && !e.matches('input,textarea,select,[contenteditable]'))(document.activeElement)"
+        const outside = await page(idle)
         await page("window.chatUndoHandled=null;window.addEventListener('keydown',function observe(e){if(e.key==='z'){window.chatUndoHandled=e.defaultPrevented;window.removeEventListener('keydown',observe)}})")
         await historyStroke(false,false)
         await sleep(350)
-        check('R1 对话消息正文按撤销不接管焦点、不写设置或修订', outside && await page("document.activeElement===document.body && window.chatUndoHandled===false") &&
+        check('R1 对话消息正文按撤销不接管焦点、不写设置或修订', outside && await page(idle+" && window.chatUndoHandled===false") &&
           (await state()).rev===beforeChat.rev && fs.readFileSync(path.join(dir,'page-settings.json'),'utf8')===beforeFile)
         if (pageKind()!=='poster') { await page("document.querySelector('.ddp-stage').focus()"); await historyKey(true); await waitFor(()=>pageKind()==='poster',2000) }
         if (fullscreen) await setFullPane(true)
@@ -1962,11 +1966,13 @@ try {
       await open(dir)
       await ready()
       fs.renameSync(source,dest)
-      await page("document.querySelector('.ddp-top .dd-logo').click()")
+      await page("document.querySelector('.dd-navt[data-tab=home]').click()")
       await tabClick('.dd-nav','我的')
       await until("!document.querySelector('.ddp-page.leaving,.ddp-subpage.leaving') && !!document.querySelector('.ddp-page.current .ddp-workswrap')",5000)
-      const cardAt = dir => "[...document.querySelectorAll('.ddp-page.current .ddp-work:not([inert] *)')].find(c=>c.querySelector('.mt')?.title==="+JSON.stringify(dir)+")"
-      const missing = cardAt(source)
+      // 卡片上不再带文件夹路径：先从作品列表里按路径查到名字，再按名字找卡（名字跟着文件夹走，搬完要重查）
+      const titleAt = folder => page("fetch('/dsh-design-studio/api/works').then(r=>r.json()).then(d=>d.works.find(w=>w.dir==="+JSON.stringify(folder)+")?.title||'')")
+      const cardAt = (workTitle,gone) => "[...document.querySelectorAll('.ddp-page.current .ddp-work:not([inert] *)')].find(c=>c.querySelector('.nm b')?.textContent==="+JSON.stringify(workTitle)+" && c.classList.contains('gone')==="+gone+")"
+      const missing = cardAt(await titleAt(source),true)
       const hasMissing=await until("("+missing+")?.classList.contains('gone')",5000)
       if (hasMissing) {
         await page("("+missing+").querySelector('.dd-wkm>.ddp-btn').click()")
@@ -1976,11 +1982,13 @@ try {
         await page("document.querySelector('dialog[open] .ddp-input').focus()")
         await chrome.cdp('Input.insertText',{text:path.join(dest,name)},sessionId)
         await until("document.querySelector('dialog[open] .ddp-input')?.value==="+JSON.stringify(path.join(dest,name))+" && !!document.querySelector('dialog[open] footer button:last-child:not(:disabled)')",3000)
+        check('C04 重新定位的路径框和标题对齐、不贴边',await page("(()=>{const d=document.querySelector('dialog[open]').getBoundingClientRect(),i=document.querySelector('dialog[open] .ddp-input').getBoundingClientRect(),t=document.querySelector('dialog[open] .dd-sh>b').getBoundingClientRect();return Math.abs(i.left-t.left)<=1 && d.right-i.right>=12 && i.width>=d.width*.6})()"))
         await shot('c04-locate',await page(pane))
         await page("document.querySelector('dialog[open] footer button:last-child').click()")
-        const movedCard=cardAt(dest)
+        await waitFor(()=>titleAt(dest),8000)
+        const movedCard=cardAt(await titleAt(dest),false)
         const located=await until("!!("+movedCard+") && !document.querySelector('dialog[open]')",8000)
-        const locationStatus=located ? '' : await page("JSON.stringify({dialog:document.querySelector('dialog[open]')?.innerText,input:document.querySelector('dialog[open] .ddp-input')?.value,works:[...document.querySelectorAll('.ddp-page.current .ddp-work .mt')].map(n=>n.title)})")
+        const locationStatus=located ? '' : await page("JSON.stringify({dialog:document.querySelector('dialog[open]')?.innerText,input:document.querySelector('dialog[open] .ddp-input')?.value,works:[...document.querySelectorAll('.ddp-page.current .ddp-work .nm b')].map(n=>n.textContent)})")
         if (located) {
           await page("("+movedCard+").querySelector('.th').click()")
           await until("document.querySelector('.dd-pj b')?.textContent==='relocate-page.html'",6000)
@@ -2042,8 +2050,8 @@ try {
       fs.mkdirSync(many,{recursive:true})
       for(let i=1;i<=7;i++) fs.writeFileSync(path.join(many,'page'+i+'.html'),'<title>Keyboard '+i+'</title><h1>'+i+'</h1>')
       await open(many)
-      await until("document.querySelector('.ddp-top .ddp-addr') && document.querySelectorAll('.ddp-cell').length===7",8000)
-      await page("document.querySelector('.ddp-top .ddp-addr').click()")
+      await until("document.querySelector('.ddp-addr') && document.querySelectorAll('.ddp-cell').length===7",8000)
+      await page("document.querySelector('.ddp-addr').click()")
       const searchFocus = await until("document.activeElement.matches('.dd-sm input') && !document.activeElement.value",2000)
       await pressKey('Escape',27)
       check('换屏器空搜索框一次 Esc 收起并归还焦点',searchFocus && await until("!document.querySelector('.dd-sm') && document.activeElement.matches('.ddp-addr')",2000))
@@ -2951,7 +2959,7 @@ try {
     const stayed = await until(`!!document.querySelector('.ddp-home') && !document.querySelector('.ddp-newsheet')`, 3000)
     await esc()
     check('浏览页：第一次 Esc 收起新建，第二次回画布', stayed && await until(`!document.querySelector('.ddp-home')`, 3000))
-    await page(`document.querySelector('.ddp-top .dd-logo').click(), 1`)
+    await page(`document.querySelector('.dd-navt[data-tab=home]').click(), 1`)
     check('重新打开首页时显示收起的新建面板', await until(`!!document.querySelector('.ddp-home .ddp-newcard') && !document.querySelector('.ddp-newsheet')`, 10000))
 
   }
@@ -3223,7 +3231,7 @@ try {
       await pressKey('Escape',27)
       const left=await until("!document.querySelector('.ddp-page.current .asset-back') && !!document.querySelector('.ddp-page.current .ddp-assetseg')",3000)
       check(label+'详情在焦点回到页面空白后一次 Esc 返回列表',detail && left, JSON.stringify(await page("({detail:!!document.querySelector('.ddp-page.current .asset-back'), active:document.activeElement.className, pane:!!document.querySelector('.ddp-home'),expanded:[...document.querySelectorAll('.ddp-page.current [aria-expanded=true]')].map(e=>e.className), visible:[...document.querySelectorAll('.ddp')].map(e=>e.getBoundingClientRect().width)})")))
-      if(!left){if(!await page("!!document.querySelector('.ddp-home')")) await page("document.querySelector('.dd-logo').click()");await openAssets(label)}
+      if(!left){if(!await page("!!document.querySelector('.ddp-home')")) await page("document.querySelector('.dd-navt[data-tab=home]').click()");await openAssets(label)}
     }
     await until("!document.querySelector('.ddp-page.leaving,.ddp-subpage.leaving')",2000)
     await switchList('.ddp-assetseg','风格','素材库')
@@ -3277,10 +3285,10 @@ try {
     check('从我的打开另一份设计，直接上画布、顶栏项目页签成当前页',await openMineCard('moon-fair'))
     await shot('gem-mine-exit',await page(pane))
     await until("!document.querySelector('.ddp-home')",3000)
-    await page("document.querySelector('.dd-logo').click()")
+    await page("document.querySelector('.dd-navt[data-tab=home]').click()")
     await openMineCard('alley-noodles')
     await until("!document.querySelector('.ddp-home')",3000)
-    await page("document.querySelector('.dd-logo').click()")
+    await page("document.querySelector('.dd-navt[data-tab=home]').click()")
     await until("!!document.querySelector('.dd-ptab.away .dd-pj')",2000)
     await page(rootSel + ".style.maxWidth = " + JSON.stringify(rootWidth))
     await page("document.body.toggleAttribute('data-ds-dark-theme'," + wasDark + ")")
@@ -3702,7 +3710,7 @@ try {
     await until("document.documentElement.lang === 'en' && !!document.querySelector('.ddp-head')", 20000)
     await page("document.querySelector('.ddp-head')?.click()")
     await until("!!document.querySelector('.ddp-top .dd-nav')", 12000)
-    if (!await page("!!document.querySelector('.ddp-home')")) await page("document.querySelector('.ddp-top .dd-logo')?.click()")
+    if (!await page("!!document.querySelector('.ddp-home')")) await page("document.querySelector('.dd-navt[data-tab=home]')?.click()")
     await setFullPane(true)
     await width(600)
     check('英文 600px 首页显示新建卡和顶栏加号', await until(`document.querySelector('.ddp.en .ddp-newcard')?.innerText === 'New' && !!document.querySelector('.ddp.en .dd-top .home-more>button') && document.querySelector('.ddp.en').clientWidth === 600`, 4000))
@@ -3739,7 +3747,7 @@ try {
     const pane0 = await page(pane)
     check('打磨截图：各页都拍到了', fs.readdirSync(SHOTS).filter((f) => f.startsWith('p-')).length >= 30 && pane0.w > 100 && !overflow.length, JSON.stringify(overflow))
   }
-  const onboard = onboardingChecks({ page, until, check, shot, pane, sleep, pressKey, setFullPane, tabClick, palJs, setOnboarding, allCoaches,
+  const onboard = onboardingChecks({ page, until, check, shot, pane, sleep, pressKey, setFullPane, tabClick, palJs, setOnboarding, allCoaches, cdp: (method, params) => chrome.cdp(method, params, sessionId),
     mouseClick: async ({x,y}, draw) => {
       await chrome.cdp('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',buttons:1,clickCount:1},sessionId)
       if (draw) await chrome.cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:x+18,y:y+9,button:'left',buttons:1},sessionId)
@@ -3900,7 +3908,7 @@ try {
       await until("!!document.querySelector('iframe.ddp-frame[src*=\"home.html\"]') && !!document.querySelector('.ddp-top .dd-ptab')",30000)
       await barLayout('zh', true)
       await onboard.canvas()
-      await page("document.querySelector('.dd-logo').click()")
+      await page("document.querySelector('.dd-navt[data-tab=home]').click()")
       check('打开作品后仅保留新建与最近设计', await until("!!document.querySelector('.ddp-recentcard') && !document.querySelector('.home-starter')",6000))
       await page("document.querySelector('.ddp-home .new-design').click()")
       await until("!!document.querySelector('.ddp-newsheet')", 4000)
@@ -3920,7 +3928,7 @@ try {
       await until("!!document.querySelector('.ddp-head')", 20000)
       await page("document.querySelector('.ddp-head')?.click()")
       await until("!!document.querySelector('.ddp-top .dd-nav')", 12000)
-      if (!await page("!!document.querySelector('.ddp-home')")) await page("document.querySelector('.ddp-top .dd-logo')?.click()")
+      if (!await page("!!document.querySelector('.ddp-home')")) await page("document.querySelector('.dd-navt[data-tab=home]')?.click()")
       check('实际刷新后回到首页仍记得开场已关闭', await until("!!document.querySelector('.ddp-recentcard') && !document.querySelector('.dd-tour') && JSON.parse(localStorage.getItem('ddp-onboard-v1')).welcome", 6000))
       // 英文界面再量一遍顶栏
       await chrome.cdp('Emulation.setUserAgentOverride', { userAgent: await page('navigator.userAgent'), acceptLanguage: 'en-US,en' }, sessionId)
@@ -4044,7 +4052,7 @@ try {
     await until(`!!document.querySelector('.ddp-top .dd-ptab')`, 30000)
     check('打开设计后清单主色优先于 tokens 主色', await until("document.querySelector('.dd-bar')?.closest('.ddp').style.getPropertyValue('--dd-design-accent') === '#660874'", 5000))
     await onboard.canvas()
-    await page("document.querySelector('.dd-logo').click()")
+    await page("document.querySelector('.dd-navt[data-tab=home]').click()")
     await until("!!document.querySelector('.ddp-home .ddp-recentcard')",8000)
     check('已有设计后两个空首页起点消失', await page("document.querySelectorAll('.home-starter').length===0 && !!document.querySelector('.ddp-recentcard')"))
     await tabClick('.dd-nav','我的')
@@ -4081,10 +4089,10 @@ try {
     await stateBarBounds('zh')
     await canvasCommandsCheck()
     await pageSettingsCheck()
-    await page(`document.querySelector('.ddp-top .dd-logo').click(), 1`)
+    await page(`document.querySelector('.dd-navt[data-tab=home]').click(), 1`)
     check('打磨截图：先回到设计台首页', await until(`!!document.querySelector('.ddp-home .ddp-newcard')`, 20000))
     await chatFlow()
-    await page(`document.querySelector('.ddp-top .dd-logo').click()`)
+    await page(`document.querySelector('.dd-navt[data-tab=home]').click()`)
     await until(`!!document.querySelector('.ddp-home .ddp-newcard')`, 5000)
     await polishShots()
     logCheck()
@@ -4095,7 +4103,7 @@ try {
     fs.writeFileSync(path.join(WEBD, 'index.html'), '<!doctype html><html><head><meta charset="utf-8"><title>网页</title></head><body><h1>网页</h1></body></html>')
     await say('OPEN-WEB 打开网页')
     await until(`!!document.querySelector('.ddp-top .dd-ptab')`, 30000)
-    await page(`document.querySelector('.ddp-top .dd-logo').click(), 1`)
+    await page(`document.querySelector('.dd-navt[data-tab=home]').click(), 1`)
     check('市场 / 我的：先回到设计台首页', await until(`!!document.querySelector('.ddp-home .ddp-newcard')`, 20000))
     await libCheck()
     logCheck()
@@ -4106,7 +4114,7 @@ try {
     fs.writeFileSync(path.join(WEBD, 'index.html'), '<!doctype html><html><head><meta charset="utf-8"><title>网页</title></head><body><h1>网页</h1></body></html>')
     await say('OPEN-WEB 打开网页')
     await until(`!!document.querySelector('.ddp-top .dd-ptab')`, 30000)
-    await page(`document.querySelector('.ddp-top .dd-logo').click(), 1`)
+    await page(`document.querySelector('.dd-navt[data-tab=home]').click(), 1`)
     check('风格库：先回到设计台首页', await until(`!!document.querySelector('.ddp-home .ddp-newcard')`, 20000))
     await wallCheck()
     logCheck()
@@ -4117,7 +4125,7 @@ try {
     fs.writeFileSync(path.join(WEBD, 'index.html'), '<!doctype html><html><head><meta charset="utf-8"><title>网页</title></head><body><h1>网页</h1></body></html>')
     await say('OPEN-WEB 打开网页')
     await until(`!!document.querySelector('.ddp-top .dd-ptab')`, 30000)
-    await page(`document.querySelector('.ddp-top .dd-logo').click(), 1`)
+    await page(`document.querySelector('.dd-navt[data-tab=home]').click(), 1`)
     check('组件库：先回到设计台首页', await until(`!!document.querySelector('.ddp-home .ddp-newcard')`, 20000))
     await motionCheck()
     logCheck()
@@ -4153,7 +4161,7 @@ try {
   await until("!!document.querySelector('.ddp-cell iframe.cur')", 8000)
   await shot('1-canvas')
   check('无清单主色时等待配色继承 tokens 品牌色', await until("document.querySelector('.dd-bar')?.closest('.ddp').style.getPropertyValue('--dd-design-accent') === '#6b3e26'", 5000))
-  await page(`document.querySelector('.ddp-top .dd-logo').click()`)
+  await page(`document.querySelector('.dd-navt[data-tab=home]').click()`)
   await until(`!!document.querySelector('.ddp-newcard')`, 5000)
   await chatFlow()
 
@@ -6233,7 +6241,7 @@ try {
   const webBrowse = await page(`!!${BROWSE}`)
   await page(`document.querySelector('.ddp-top .ddp-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`).catch(() => {})
   await sleep(300)
-  await page("document.querySelector('.ddp-top .dd-logo').click()")
+  await page("document.querySelector('.dd-navt[data-tab=home]').click()")
   await until("!!document.querySelector('.ddp-home .new-design')", 5000)
   const homePng = await dropAt('.ddp-newcard', refPng)
   check('首页拖入 PNG 自动打开面板并显示参考图', homePng === '松手加为参考图' && await until("document.querySelector('.new-reference img')?.naturalWidth > 0", 4000))
@@ -6505,7 +6513,7 @@ addEventListener('drop', (e) => { e.preventDefault(); document.body.setAttribute
     check('这一屏打不开：回到能开的页面 → 出错卡和「打不开」自己没了', back)
   }
   // ⑫ 首页风格面板不被下面的「接着做」盖住（issue #9）
-  await page(`document.querySelector('.ddp-top .dd-logo').click(), 1`)
+  await page(`document.querySelector('.dd-navt[data-tab=home]').click(), 1`)
   const homeUp = await until(`!!document.querySelector('.ddp-home .ddp-newcard')`, 20000)
   if (check('工具栏回到设计台首页', homeUp, await page(`document.querySelector('.ddp') ? document.querySelector('.ddp').className : '没有 .ddp'`))) {
     await openNew()

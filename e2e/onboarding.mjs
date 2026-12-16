@@ -1,5 +1,5 @@
 // Exercise onboarding explicitly. The rest of the suite starts with all hints dismissed.
-export function onboardingChecks({ page, until, check, shot, pane, sleep, pressKey, setFullPane, tabClick, palJs, setOnboarding, allCoaches, mouseClick }) {
+export function onboardingChecks({ page, until, check, shot, pane, sleep, pressKey, setFullPane, tabClick, palJs, setOnboarding, allCoaches, mouseClick, cdp }) {
   const exists = selector => '!!document.querySelector(' + JSON.stringify(selector) + ')'
   const wait = selector => until(exists(selector), 4500)
   const gone = selector => until('!' + exists(selector), 4500)
@@ -12,7 +12,7 @@ export function onboardingChecks({ page, until, check, shot, pane, sleep, pressK
   const read = () => page("JSON.parse(localStorage.getItem('ddp-onboard-v1'))")
   const capture = async name => { await sleep(500); await shot('onboard-' + name, await page(pane)) }
   const moreGuide = async () => { await click('.home-more>button'); await click('.home-more [role=menuitem]', '怎么用'); return wait('.dd-guide[open]') }
-  const closeGuide = async () => { await click('.dd-guide .guide-foot button', '取消'); await gone('.dd-guide') }
+  const closeGuide = async () => { await click('.dd-guide .guide-foot button', '关闭'); await gone('.dd-guide') }
   const tour = '.dd-tour:not([inert] *)'
   const reset = async () => { await setOnboarding(false, {}); return wait(tour+'[data-step="1"]') }
   const home = async () => {
@@ -21,7 +21,33 @@ export function onboardingChecks({ page, until, check, shot, pane, sleep, pressK
     const width = w => page("document.querySelector('.ddp-home').closest('.ddp').style.maxWidth='"+w+"px'")
     try {
       check('空首页有模板和 HTML 两个可操作的起点', await until("document.querySelectorAll('.home-starter').length===2 && [...document.querySelectorAll('.home-starter')].every(b=>!b.disabled)",4000))
-      await width(560); await page("document.body.removeAttribute('data-ds-dark-theme')")
+      // 空首页：插画、主按钮、次入口整组居中不溢出；常规宽度次入口一行，主按钮是组里唯一的实底
+      for (const [w, theme] of [[1000,'light'],[650,'dark'],[360,'light'],[560,'light']]) {
+        await width(w); await page("document.body.toggleAttribute('data-ds-dark-theme',"+(theme==='dark')+")"); await sleep(400)
+        const fit = await page(`(() => {
+          const box=document.querySelector('.ddp-firstrun'), bd=box.closest('.ddp-homebd'), r=el=>el.getBoundingClientRect(), pane=r(box.closest('.ddp'))
+          const art=r(box.querySelector('.fr-art')), main=r(box.querySelector('.new-design')), more=[...box.querySelectorAll('.home-starter')].map(r), mid=x=>x.left+x.width/2
+          const solid=getComputedStyle(box.querySelector('.new-design')).backgroundColor
+          return { art:art.height>=108 && art.bottom<main.top, mid:[art,main].every(x=>Math.abs(mid(x)-mid(pane))<=1), in:more.every(x=>x.left>=pane.left && x.right<=pane.right && x.top>main.bottom), row:more[0].top===more[1].top,
+            text:[...box.querySelectorAll('.home-starter')].every(b=>b.scrollWidth<=b.clientWidth), solid:solid!=='rgba(0, 0, 0, 0)', noscroll:bd.scrollHeight<=bd.clientHeight+1 && bd.scrollWidth<=bd.clientWidth }
+        })()`)
+        check('空首页 '+w+'px '+theme+' 插画、新建、两个次入口居中成组不溢出', Object.values(fit).every(Boolean), JSON.stringify(fit))
+        await capture('empty-home-'+w+'-'+theme)
+      }
+      await width(560); await page("document.body.removeAttribute('data-ds-dark-theme')"); await sleep(300)
+      const press = await page("(()=>{const r=document.querySelector('.ddp-firstrun .new-design').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,w:r.width}})()")
+      await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:press.x,y:press.y})
+      await cdp('Input.dispatchMouseEvent',{type:'mousePressed',x:press.x,y:press.y,button:'left',buttons:1,clickCount:1}); await sleep(350)
+      const pressed = await page("document.querySelector('.ddp-firstrun .new-design').getBoundingClientRect().width")
+      await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:press.x,y:press.y+300,buttons:1})
+      await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',x:press.x,y:press.y+300,button:'left',clickCount:1})
+      check('空首页鼠标按住「新建」有缩小反馈', Math.abs(pressed/press.w-.98)<.004, JSON.stringify({press,pressed}))
+      await click('.home-starter','打开 HTML…')
+      const panelFit = await until("!!document.querySelector('.ddp-start .ddp-openhtml')",3000) && (await sleep(500), await page(`(()=>{const bd=document.querySelector('.ddp-homebd').getBoundingClientRect(),p=document.querySelector('.ddp-openhtml').getBoundingClientRect(),a=document.querySelector('.fr-art').getBoundingClientRect();return {top:p.top-bd.top,below:a.top-p.bottom,side:Math.min(p.left-bd.left,bd.right-p.right)}})()`))
+      check('空首页展开「打开 HTML」小面板不被顶栏裁掉、不贴边、不压住插画', !!panelFit && panelFit.top>=8 && panelFit.below>=16 && panelFit.side>=14, JSON.stringify(panelFit))
+      await capture('empty-home-openhtml')
+      await page("document.querySelector('.ddp-openhtml .hd .ddp-btn').click()"); await gone('.ddp-openhtml')
+      await page("document.body.removeAttribute('data-ds-dark-theme')")
       await capture('01-empty-home')
       for (const [w, theme] of [[560,'light'],[360,'dark']]) {
         await width(w); await page("document.body.toggleAttribute('data-ds-dark-theme',"+(w===360)+")")
@@ -46,7 +72,7 @@ export function onboardingChecks({ page, until, check, shot, pane, sleep, pressK
       const target = await page(`(() => {const el=document.querySelector('.ddp-home .new-design'),r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;return {x,y,hit:document.elementFromPoint(x,y)?.closest('button')===el}})()`)
       await mouseClick(target)
       check('高亮新建真按钮能直接点开原面板',target.hit && await wait('.ddp-newsheet') && (await read()).welcome)
-      await click('.ddp-newsheet .dd-x'); await gone('.ddp-newsheet')
+      await click('.ddp-newsheet .np-hd .back'); await gone('.ddp-newsheet')
       await tabClick('.dd-nav','我的')
       await wait('.ddp-workswrap .acts')
       await capture('empty-designs')
@@ -55,7 +81,7 @@ export function onboardingChecks({ page, until, check, shot, pane, sleep, pressK
       await capture('empty-frames')
       await click('.ddp-workswrap .acts button','套外壳新建')
       check('空外框动作开启外框类型',await wait('.ddp-newsheet [data-kind=framed][aria-pressed=true],.ddp-newsheet [data-kind=framed].on'))
-      await click('.ddp-newsheet [data-kind=web]'); await click('.ddp-newsheet .dd-x'); await gone('.ddp-newsheet')
+      await click('.ddp-newsheet [data-kind=web]'); await click('.ddp-newsheet .np-hd .back'); await gone('.ddp-newsheet')
       await tabClick('.ddp-mineseg','收藏'); await wait('.ddp-insp .ddp-insec'); await capture('empty-favorites')
       await tabClick('.ddp-mineseg','设计规范'); await wait('.dd-brand .dd-emp button'); await capture('empty-brand')
       check('设计规范空态有新建规范主按钮和从网站提取', await page("[...document.querySelectorAll('.dd-brand .dd-emp button')].map(b=>b.textContent.trim()).join()==='新建规范,从网站提取' && !!document.querySelector('.dd-brand .dd-emp .dd-bt.pri')"))
@@ -85,16 +111,16 @@ export function onboardingChecks({ page, until, check, shot, pane, sleep, pressK
       check('K5 首页引导暂缓时工具提示仍按需显示',await wait('[data-coach=pick]') && !(await read()).welcome)
       await click(pickTool)
       await gone('[data-coach=pick]')
-      await click('.ddp-top .dd-logo')
+      await click('.dd-navt[data-tab=home]')
       const deferred = await wait(tour+'[data-step="1"]')
       check('K5 第一次回首页显示延后的引导',deferred)
       await capture('deferred-home')
       if (deferred) await click('.tour-card footer button','跳过')
-      await click('.dd-ptab.away .dd-pj')
+      await click('.dd-navt[data-tab=canvas]')
       await gone('.ddp-home')
-      await click('.ddp-top .dd-logo')
+      await click('.dd-navt[data-tab=home]')
       check('K5 看过以后再次回首页不重复',await gone('.dd-tour') && (await read()).welcome)
-      await click('.dd-ptab.away .dd-pj')
+      await click('.dd-navt[data-tab=canvas]')
       await gone('.ddp-home')
       await click(pickTool)
       check('真正打开编辑元素才出选择提示',await wait('[data-coach=pick]') && await page("document.querySelector('.ddp-dock .pick').getAttribute('aria-pressed')==='true' && !document.querySelector('.dd-single-interact')"))

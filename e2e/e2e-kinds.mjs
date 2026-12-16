@@ -419,7 +419,7 @@ async function checks(ctx) {
   const isA4 = (p) => Math.abs(p[0] - 595.3) < 2 && Math.abs(p[1] - 841.9) < 2
   const homeShown = `!!document.querySelector('.ddp-home')`
   const goHome = async () => {
-    if (!(await evaluate(homeShown))) await evaluate(`(document.querySelector('.ddp-top .dd-logo') || { click() {} }).click(), 1`)
+    if (!(await evaluate(homeShown))) await evaluate(`(document.querySelector('.dd-navt[data-tab=home]') || { click() {} }).click(), 1`)
     return until(homeShown, 15000)
   }
   const leaveHome = async () => { await evaluate(`(document.querySelector('.dd-ptab.away .dd-pj') || { click() {} }).click(), 1`); return until(`!document.querySelector('.ddp-home')`, 5000) }
