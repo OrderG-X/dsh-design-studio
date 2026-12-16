@@ -70,9 +70,9 @@ export async function round5Checks({ lang, dir, html, say, page, until, check, s
   try {
     await wait(q('.ddp-stage .dd-cap:not(.done)') + ' && ' + q('.ddp-dock.away') + ' && ' + q('iframe.cur[src*="home.html"]'), 12000)
     await full(true)
-    for (const [tools, viewport] of [[7,900], [8,900], [8,400], [8,320]]) {
+    for (const [tools, viewport] of [[5,900], [6,900], [6,400], [6,320]]) {
       await width(viewport)
-      if (tools === 8 && viewport === 900) fs.writeFileSync(path.join(first, 'mock.json'), '{"orders":2}')
+      if (tools === 6 && viewport === 900) fs.writeFileSync(path.join(first, 'mock.json'), '{"orders":2}')
       await wait(q('.ddp-dock.away') + '?.querySelectorAll(".ddp-tool").length===' + tools)
       await checkIslands('生成中首屏 ' + tools + ' 个工具，' + viewport + 'px', '.dd-cap:not(.done)')
       if (viewport === 320) {
@@ -129,16 +129,16 @@ export async function round5Checks({ lang, dir, html, say, page, until, check, s
   const frame = n => "[...document.querySelectorAll('.ddp-cell iframe.cur')].find(f=>f.clientWidth===" + n + ")"
   await wait(frame(412))
   if (lang === 'en') {
-    for (const viewport of [900, 650]) {
+    for (const [viewport, icons] of [[900, false], [650, false], [400, true]]) {
       await width(viewport)
       const fits = await page(`(() => {
         const d = ${q('.ddp-dock')}, icon = d.classList.contains('ico')
-        return icon === ${viewport === 650} && [...d.querySelectorAll('.ddp-tool')].every(b => {
+        return icon === ${icons} && [...d.querySelectorAll('.ddp-tool')].every(b => {
           const label = b.querySelector('span'), a = label.getBoundingClientRect(), r = b.getBoundingClientRect()
           return icon ? !a.width : a.width > 0 && a.left >= r.left-1 && a.right <= r.right+1 && label.scrollWidth <= label.clientWidth+1
         })
       })()`)
-      check('en S6 ' + viewport + 'px 英文标签完整或切换为图标', fits)
+      check('en S6 ' + viewport + 'px 英文标签完整或切换为图标', fits, await page(q('.ddp-dock') + '.className'))
     }
   }
   await width(1040)
@@ -195,20 +195,20 @@ export async function round5Checks({ lang, dir, html, say, page, until, check, s
   await wait(single)
   await page(q('.dd-pres:not(.out)>.ddp-toast .dd-x') + '?.click()')
   if (await page(`!${q(bar)}`)) await openTextTool()
-  await wait(q(bar) + '?.querySelectorAll("button:enabled").length===2')
+  await wait(q(bar) + '?.querySelectorAll("button:enabled").length===3') // 撤销、重做、退出
   for (const n of [400, 320]) {
     await width(n)
     const layout = await page(`(() => {
       const b = ${q(bar)}, r = b.getBoundingClientRect(), buttons = [...b.querySelectorAll('button')]
       const boxes = buttons.map(e=>e.getBoundingClientRect())
       return { width:r.width, height:r.height, actions:buttons.map(b => b.textContent.trim()), count:b.querySelector('.n')?.textContent,
-        wrapped:boxes[1].top >= boxes[0].bottom,
-        hintHidden:[...b.querySelectorAll('.tx,.sep')].every(e=>getComputedStyle(e).display==='none'),
+        wrapped:boxes[1].top >= boxes[0].bottom, countFull:(n=>n.clientWidth>0 && n.scrollWidth<=n.clientWidth+1)(b.querySelector('.n')), titled:buttons.slice(0,2).every(e=>!!e.title),
+        hintHidden:[...b.querySelectorAll('.tx,.sep')].every(e=>getComputedStyle(e).display==='none' || e.getBoundingClientRect().width<=1),
         visible:buttons.every((e,i)=>{const a=boxes[i];return a.top>=r.top-1 && a.bottom<=r.bottom+1 &&
           a.left>=r.left-1 && a.right<=r.right+1 && e.contains(document.elementFromPoint(a.x+a.width/2,a.y+a.height/2))}) }
     })()`)
-    const expected = lang === 'en' ? ['1 edit', 'Undo Text', 'Redo Page Setup'] : ['这次改了 1 处', '撤销改字', '重做页面设置']
-    check(lang + ' T2 ' + n + 'px 改字计数与两枚历史按钮可读可点，隐藏提示的分隔线收起', layout.count === expected[0] && layout.actions.join() === expected.slice(1).join() && layout.visible && layout.hintHidden && layout.wrapped === (n === 320), JSON.stringify(layout))
+    const expected = lang === 'en' ? ['1 edit', 'Undo Text', 'Redo Page Setup', 'Exit'] : ['这次改了 1 处', '撤销改字', '重做页面设置', '退出']
+    check(lang + ' T2 ' + n + 'px 改字计数、两枚历史按钮和「退出」可读可点，隐藏提示的分隔线收起', layout.count === expected[0] && layout.actions.join() === expected.slice(1).join() && layout.visible && layout.hintHidden && layout.countFull && layout.titled && !layout.wrapped, JSON.stringify(layout))
     await snap('T2-' + n)
   }
   await full(false)

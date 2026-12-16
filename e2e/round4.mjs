@@ -106,8 +106,10 @@ export async function round4Checks({ dir, html, tokens, page, until, clickElemen
     if (!await page(palTool(en?'Text':'文字'))) throw Error('Missing text tool')
     const bar = '.dd-pres:not(.out)>.dd-edbar'
     await until(q(bar)+"?.querySelectorAll('button').length===3",2500)
-    check(lang+' S3 400px 两个历史操作和退出完整可读',await page(`(()=>{const b=${q(bar)};return b?.querySelectorAll('button').length===3 &&
-      b.querySelector('.tx').offsetWidth<=1 && !!b.querySelector('.tx').textContent && [...b.querySelectorAll('button span')].every(s=>s.clientWidth>0 && s.clientWidth>=s.scrollWidth-1)})()`))
+    // ≤440 三颗都在时撤销、重做只留图标，名字还在按钮里（读屏念得到），悬停写着具体是哪一步
+    check(lang+' S3 400px 两个历史操作留图标、「退出」完整可读',await page(`(()=>{const b=${q(bar)},r=b?.getBoundingClientRect(),all=[...(b?.querySelectorAll('button')||[])],[undo,redo,exit]=all;return all.length===3 &&
+      b.querySelector('.tx').offsetWidth<=1 && !!b.querySelector('.tx').textContent && [undo,redo].every(x=>!!x.querySelector('svg') && !!x.textContent.trim() && !!x.title) &&
+      exit.scrollWidth<=exit.clientWidth && all.every(x=>{const a=x.getBoundingClientRect();return a.width>=24 && a.left>=r.left && a.right<=r.right})})()`))
     await capture('S3')
     if (!await page(palTool(en?'Text':'文字'))) throw Error('Missing text tool')
   } finally {

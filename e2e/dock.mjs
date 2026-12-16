@@ -52,13 +52,13 @@ export async function dockChecks({ lang, dir, html, say, page, until, check, sho
     check(lang + ' 底栏 ' + label + '：同高 ' + h + '、同圆角、不相叠、输入条左右对齐且隔 8、工具一行', ok, JSON.stringify({ sameH, sameR, apart, fcOk, oneRow, g }))
     return g
   }
-  const menuBtn = '.ddp-top .dd-actions-menu>[aria-haspopup]'
+  const menuBtn = '.dd-cvbar .dd-actions-menu>[aria-haspopup]'
   const menuItems = () => page(`[...${liveMenu}.children].map(x => (x.querySelector('span')?.textContent || x.textContent).trim() + (x.querySelector('em') ? '|' + x.querySelector('em').textContent : ''))`)
   // 刚关上的菜单还在退场（.dd-pres.out 里），不算开着
-  const liveMenu = "[...document.querySelectorAll('.ddp-top .dd-actions-menu .ddp-menu')].find(m => !m.closest('.dd-pres.out'))"
+  const liveMenu = "[...document.querySelectorAll('.dd-cvbar .dd-actions-menu .ddp-menu')].find(m => !m.closest('.dd-pres.out'))"
   const openMore = async () => {
     if (!await page('!!' + liveMenu)) {
-      await until("!document.querySelector('.ddp-top .dd-actions-menu .ddp-menu')", 2000)
+      await until("!document.querySelector('.dd-cvbar .dd-actions-menu .ddp-menu')", 2000)
       await click(menuBtn)
     }
     await wait(liveMenu)
@@ -114,7 +114,7 @@ export async function dockChecks({ lang, dir, html, say, page, until, check, sho
     await snap('idle-' + w)
     if (w === 320 || w === 400) {
       const topWhere = await page(`(() => {
-        const w = document.querySelector('.ddp-top .dd-where'), a = w?.querySelector('.ddp-addr'), lb = a?.querySelector('.lb2')
+        const w = document.querySelector('.dd-cvbar .dd-where'), a = w?.querySelector('.ddp-addr'), lb = a?.querySelector('.lb2')
         if (!w || !a) return null
         const wr = w.getBoundingClientRect(), ar = a.getBoundingClientRect()
         return { aw:ar.width, inside:ar.left >= wr.left - .5 && ar.right <= wr.right + .5, hit:a.contains(document.elementFromPoint(ar.left + ar.width / 2, ar.top + ar.height / 2)),
@@ -298,7 +298,7 @@ export async function dockChecks({ lang, dir, html, say, page, until, check, sho
     check(lang + ' 改字条 ' + w + 'px：一行高 36（换行时每行 36）、和输入条隔 8、按钮不裁', r.visible && near(r.gap, 8) && (r.wrap ? r.h >= 72 - 1 : near(r.h, 36)), JSON.stringify(r))
     await snap('text-' + w)
   }
-  await click(textTool)
+  await click('.ddp-dock .ddp-tool.pick') // 改字开着时「选择」亮着，点一下就退出
   await until('!' + q(bar), 3000)
   await width(900)
 }
