@@ -102,7 +102,9 @@ function writeDesigns() {
   put(D.screen, { 'dash.html': SCREEN })
   put(D.mit, { 'quote.html': QUOTE(1), 'terms.html': QUOTE(2), 'design.json': MIT_JSON, 'ATTRIBUTION.md': ATTR })
   // 只打一屏用的另一份：从没按目录打开过
-  put(D.mitOne, { 'quote.html': QUOTE(3), 'terms.html': QUOTE(4), 'design.json': MIT_JSON, 'ATTRIBUTION.md': ATTR })
+  // 名字和整套那份不一样，「我的」里才分得清
+  const oneName = (x) => x.replaceAll('开源报价单', '单屏报价单')
+  put(D.mitOne, { 'quote.html': oneName(QUOTE(3)), 'terms.html': oneName(QUOTE(4)), 'design.json': { ...MIT_JSON, title: { zh: '单屏报价单', en: 'One-screen quote' } }, 'ATTRIBUTION.md': ATTR })
 }
 
 // ── 假模型：Anthropic Messages，SSE。「OPEN-xxx」→ preview_page 打开对应的设计（不传 kind / size，靠页面 meta） ──
@@ -288,7 +290,8 @@ try {
   const profilePatch = path.join(DSH_HOME, 'profiles', 'web', 'cordis.patch.yml')
   const documents = path.join(tmp, 'documents')
   fs.mkdirSync(documents, { recursive: true })
-  fs.writeFileSync(profilePatch, fs.readFileSync(profilePatch, 'utf8').replace(/^\[\]\s*$/m, '') + '\n- id: workspace-controller\n  config:\n    documentsDirectory: ' + JSON.stringify(documents) + '\n')
+  fs.writeFileSync(profilePatch, fs.readFileSync(profilePatch, 'utf8').replace(/^\[\]\s*$/m, '') + '\n- id: workspace-controller\n  config:\n    documentsDirectory: ' + JSON.stringify(documents) + '\n'
+    + '- id: dsh-design-studio-default-on\n  disabled: false\n') // 2.8.7 起普通新会话默认关着设计台，这里要它开着
   // ⑤ 准备：临时目录里装好的插件，离线种子改一条成 MIT 改写件（worktree 里的种子不动）
   const seedIndex = spawnSync('find', [tmp, '-path', '*dsh-design-studio*/gallery-seed/index.json', '-not', '-path', `${ROOT}/*`], { encoding: 'utf8' }).stdout.split('\n').filter((f) => f && f.startsWith(tmp))
   let mitEntry = null
@@ -422,9 +425,10 @@ async function checks(ctx) {
     if (!(await evaluate(homeShown))) await evaluate(`(document.querySelector('.dd-navt[data-tab=home]') || { click() {} }).click(), 1`)
     return until(homeShown, 15000)
   }
-  const leaveHome = async () => { await evaluate(`(document.querySelector('.dd-ptab.away .dd-pj') || { click() {} }).click(), 1`); return until(`!document.querySelector('.ddp-home')`, 5000) }
+  const leaveHome = async () => { await evaluate(`(document.querySelector('.dd-navt[data-tab=canvas]') || { click() {} }).click(), 1`); return until(`!document.querySelector('.ddp-home')`, 5000) }
   const tab = (name) => until(`(() => { const b = [...document.querySelectorAll('.dd-nav [role=tab]')].find((x) => x.getClientRects().length && x.textContent.trim() === ${JSON.stringify(name)}); if (b) b.click(); return !!b })()`, 5000)
   const opened = async (file, n = 1) => {
+    await leaveHome() // 地址和画布只在「画布」页上有
     const ok = await until(`(() => { const a = document.querySelector('.ddp-addr'); return !!a && (a.dataset.src || '').endsWith(${JSON.stringify(path.basename(file))}) && [...document.querySelectorAll('.ddp-dev')].filter((d) => d.getClientRects().length).length >= ${n} })()`, 40000)
     await leaveHome()
     await sleep(2500) // 量完、画幅定下来
@@ -439,8 +443,11 @@ async function checks(ctx) {
     await goHome()
     await tab('我的')
     await until(`!!document.querySelector('.ddp-page.current .ddp-work')`, 8000)
+    // 卡片上不写目录了：先问作品列表这个目录叫什么，再按名字找卡片
     return evaluate(`(async () => { ${W8}
-      const card = [...document.querySelectorAll('.ddp-page.current .ddp-work')].find((c) => (c.querySelector('.mt')?.title || '').endsWith(${JSON.stringify(dirEnd)}))
+      const works = (await fetch('/dsh-design-studio/api/works').then((r) => r.json())).works || []
+      const title = works.find((x) => (x.dir || '').endsWith(${JSON.stringify(dirEnd)}))?.title
+      const card = [...document.querySelectorAll('.ddp-page.current .ddp-work')].find((c) => title && c.querySelector('.th')?.getAttribute('aria-label') === title)
       if (!card) return 'no card'
       card.querySelector('.dd-wkm>.ddp-btn').click(); await w(500)
       const it = [...card.querySelectorAll('.dd-wkm [role=menuitem]')].find((b) => b.textContent.trim() === ${JSON.stringify(item)})
@@ -466,7 +473,7 @@ async function checks(ctx) {
     const pdfs = () => { const out = []; const walk = (d) => { let l = []; try { l = fs.readdirSync(d, { withFileTypes: true }) } catch { return } for (const e of l) { const f = path.join(d, e.name); if (e.isDirectory()) { if (!['cli', 'chrome', 'node_modules'].includes(e.name)) walk(f) } else if (e.name.endsWith('.pdf')) out.push(f) } }; walk(ctx.tmp); return out }
     const before = new Set(pdfs())
     const summary = await evaluate(`(async () => { ${W8}
-      const b = [...document.querySelectorAll('.dd-bar .ddp-btn')].find((x) => x.getClientRects().length && x.dataset.tip === '导出'); if (!b) return null
+      const b = [...document.querySelectorAll('.dd-cvbar .ddp-btn')].find((x) => x.getClientRects().length && x.dataset.tip === '导出'); if (!b) return null
       if (!document.querySelector('.dd-sheet[data-sheet=export]')) b.click()
       for (let i = 0; i < 40 && !document.querySelector('.dd-sheet[data-sheet=export]'); i++) await w(100)
       const tb = [...document.querySelectorAll('.dd-sheet .dd-tabs [role=tab]')].find((x) => /^PDF/.test(x.textContent.trim())); if (!tb) return null
@@ -501,22 +508,28 @@ async function checks(ctx) {
   await tab('首页')
   await evaluate(`document.querySelector('.ddp-newcard').click()`)
   check('① 新建设计面板打开', await until(`!!document.querySelector('.ddp-newsheet')`, 5000))
-  const first6 = await evaluate(`[...document.querySelectorAll('.new-kinds button')].map((b) => b.dataset.kind)`)
-  await evaluate(`document.querySelector('.new-more-types[aria-expanded=false]')?.click()`)
+  // 2.8 起新建是一张纸页：常用六个带图标的大格子，「更多」展开后按用途分组（18px 小图标 + 名字）
+  const first6 = await evaluate(`[...document.querySelectorAll('.np-kinds .np-kd[data-kind]')].map((b) => b.dataset.kind)`)
+  await evaluate(`document.querySelector('.np-kinds>.np-kd.more[aria-expanded=false]')?.click()`)
   await sleep(700)
-  const kinds = await evaluate(`[...document.querySelectorAll('.new-kinds button')].map((b) => { const i = b.querySelector('img'); return { kind: b.dataset.kind, text: b.textContent.trim(), loaded: !!i && i.complete && i.naturalWidth > 0, w: i ? i.clientWidth : 0, h: i ? i.clientHeight : 0, fits: b.scrollWidth <= b.clientWidth + 1 } })`)
+  const groups = await evaluate(`[...document.querySelectorAll('.np-mk .row')].map((r) => [...r.querySelectorAll('.np-kc')].map((b) => { const i = b.querySelector('img'); return { kind: b.dataset.kind, text: b.textContent.trim(), loaded: !!i && i.complete && i.naturalWidth > 0, w: i ? i.clientWidth : 0, h: i ? i.clientHeight : 0, fits: b.scrollWidth <= b.clientWidth + 1 } }))`)
+  const kinds = groups.flat()
   const want = { resume: '简历', document: '单据证书', bigscreen: '数据大屏' }
-  check('① 收起时只显示常用六个（没变）', JSON.stringify(first6) === JSON.stringify(['app', 'miniprogram', 'web', 'poster', 'slides', 'diagram']), JSON.stringify(first6))
-  check('① 「更多」里有简历、单据证书、数据大屏，图标载出来（40×40）、文字对、不溢出', Object.entries(want).every(([k, zh]) => { const x = kinds.find((y) => y.kind === k); return x && x.text === zh && x.loaded && x.w === 40 && x.h === 40 && x.fits }), JSON.stringify(kinds.filter((k) => want[k.kind])))
-  const order = kinds.map((k) => k.kind)
-  check('① 三个新类型排在邮件后面', order.indexOf('email') >= 0 && order.indexOf('resume') === order.indexOf('email') + 1 && order.indexOf('document') === order.indexOf('resume') + 1 && order.indexOf('bigscreen') === order.indexOf('document') + 1, JSON.stringify(order))
+  check('① 常用六个：网页、App、小程序、嵌入式屏幕、幻灯片、海报', JSON.stringify(first6) === JSON.stringify(['web', 'app', 'miniprogram', 'embedded', 'slides', 'poster']), JSON.stringify(first6))
+  check('① 「更多」里有简历、单据证书、数据大屏，图标载出来（18×18）、文字对、不溢出', Object.entries(want).every(([k, zh]) => { const x = kinds.find((y) => y.kind === k); return x && x.text === zh && x.loaded && x.w === 18 && x.h === 18 && x.fits }), JSON.stringify(kinds.filter((k) => want[k.kind])))
+  const rows = groups.map((r) => r.map((k) => k.kind).join())
+  check('① 三个新类型分在对的组：数据大屏跟屏幕类，单据证书、简历跟邮件', rows.includes('tablet,desktop,bigscreen') && rows.includes('document,resume,email'), JSON.stringify(rows))
   await shot('1-新建-更多类型', 'pane')
-  const presets = await evaluate(`(async () => { ${W8} const out = {}; for (const k of ['resume', 'bigscreen', 'document']) { document.querySelector('.new-kinds [data-kind=' + k + ']').click(); await w(300); document.querySelector('.ddp-newsheet .new-sizeline button[aria-expanded=false]')?.click(); await w(300); out[k] = [...document.querySelectorAll('.ddp-newsheet .new-sizes button')].map((b) => b.innerText.replace(/\\s+/g, ' ').trim()) } return out })()`)
+  const presets = await evaluate(`(async () => { ${W8} const out = {}; for (const k of ['resume', 'bigscreen', 'document']) {
+    document.querySelector('.np-mk [data-kind=' + k + ']').click(); await w(300)
+    document.querySelector('.ddp-newsheet .np-srow').click(); await w(500)
+    out[k] = [...document.querySelectorAll('.np-sheet .np-sz>.np-zc:not([aria-expanded])')].map((b) => b.textContent.replace(/\\s+/g, ' ').trim())
+    if (k !== 'document') { [...document.querySelectorAll('.np-sheet .np-mf button')].find((b) => b.textContent.trim() === '取消').click(); await w(500) } } return out })()`)
   const has = (k, s) => (presets[k] || []).some((x) => x.replace(/\s/g, '').includes(s))
   check('① 尺寸预设：简历 794×1123；单据证书 794×1123、1123×794、1080×1350；数据大屏 1920×1080、2560×1440、3840×2160',
     has('resume', '794×1123') && has('document', '794×1123') && has('document', '1123×794') && has('document', '1080×1350') && has('bigscreen', '1920×1080') && has('bigscreen', '2560×1440') && has('bigscreen', '3840×2160'), JSON.stringify(presets))
   await shot('1b-新建-单据证书尺寸', 'pane')
-  await evaluate(`document.querySelector('.ddp-newsheet .dd-sh .dd-x')?.click()`)
+  await evaluate(`(async () => { ${W8} document.querySelector('.np-sheet .np-x')?.click(); await w(500); document.querySelector('.ddp-newsheet .np-hd .back').click() })()`)
   await sleep(500)
   await leaveHome()
 
@@ -622,7 +635,7 @@ async function checks(ctx) {
   // 导出 → HTML / ZIP 页签里的「发整套文件」那栏
   await leaveHome()
   const hz = await evaluate(`(async () => { ${W8}
-    const b = [...document.querySelectorAll('.dd-bar .ddp-btn')].find((x) => x.getClientRects().length && x.dataset.tip === '导出'); b.click()
+    const b = [...document.querySelectorAll('.dd-cvbar .ddp-btn')].find((x) => x.getClientRects().length && x.dataset.tip === '导出'); b.click()
     for (let i = 0; i < 40 && !document.querySelector('.dd-sheet[data-sheet=export]'); i++) await w(100)
     const tb = [...document.querySelectorAll('.dd-sheet .dd-tabs [role=tab]')].find((x) => /HTML/.test(x.textContent)); tb.click()
     for (let i = 0; i < 40 && !document.querySelector('.dd-sheet .dd-lock'); i++) await w(100)
@@ -636,13 +649,14 @@ async function checks(ctx) {
   await goHome()
   await tab('素材库')
   await until(`[...document.querySelectorAll('.ddp-page.current .ddp-assetcard')].some((c) => c.querySelector('.identity b')?.textContent.trim() === ${JSON.stringify(title)})`, 15000)
-  const cardMeta = await evaluate(`(() => { const c = [...document.querySelectorAll('.ddp-page.current .ddp-assetcard')].find((c) => c.querySelector('.identity b')?.textContent.trim() === ${JSON.stringify(title)}); return c ? c.querySelector('.foot').innerText.replace(/\\n/g, ' ') : '' })()`)
+  const cardMeta = await evaluate(`(() => { const c = [...document.querySelectorAll('.ddp-page.current .ddp-assetcard')].find((c) => c.querySelector('.identity b')?.textContent.trim() === ${JSON.stringify(title)}); return c ? c.querySelector('.foot').innerText.replace(/\\n/g, ' ') + ' ' + (c.querySelector('abbr.lic')?.getAttribute('aria-label') || '') : '' })()`)
   check('⑤ 市场列表：MIT 那条的说明行正常（可商用、要署名，没有 undefined）', /可商用/.test(cardMeta) && /署名/.test(cardMeta) && !/undefined|null/.test(cardMeta), cardMeta)
   await shot('5a-市场列表', 'pane')
   await evaluate(`(() => { const c = [...document.querySelectorAll('.ddp-page.current .ddp-assetcard')].find((c) => c.querySelector('.identity b')?.textContent.trim() === ${JSON.stringify(title)}); c.querySelector('button.asset-open').click() })()`)
-  await until(`!!document.querySelector('.ddp-page.current .asset-back')`, 8000)
+  await until(`!!document.querySelector('.ddp-page.current .ddp-mkd .qback')`, 8000)
   await sleep(1500)
-  const detail = await evaluate(`document.querySelector('.ddp-page.current').innerText`)
+  // 许可收进规格表：格子里写短的，完整那句在「?」里
+  const detail = await evaluate(`(async () => { ${W8} const d = document.querySelector('.ddp-page.current .ddp-mkd .dr-specs>[data-k=lic]'); if (!d) return ''; d.querySelector('button')?.click(); await w(400); return d.innerText + ' ' + [...d.querySelectorAll('*')].flatMap((x) => [x.getAttribute('aria-label'), x.dataset.tip, x.dataset.tipD, x.title]).filter(Boolean).join(' ') })()`)
   check('⑤ 市场详情：许可那行是「MIT（改写自 github.com/example-org/bookshop-template）：可商用…ATTRIBUTION.md…」', /MIT（改写自 github\.com\/example-org\/bookshop-template）/.test(detail) && /ATTRIBUTION\.md/.test(detail) && !/undefined/.test(detail), detail.slice(0, 600))
   await shot('5b-市场详情', 'pane')
 }
