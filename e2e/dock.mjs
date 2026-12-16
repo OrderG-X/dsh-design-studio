@@ -223,6 +223,21 @@ export async function dockChecks({ lang, dir, html, say, page, until, check, sho
   check(lang + ' 400px 抽屉底边在输入条上面隔一档', drawerGap >= 7 && drawerGap <= 20, String(drawerGap))
   await tabsOk('400px 整套主题页签')
   await snap('drawer-400')
+  // 最窄 280：轮流选中每一个页签，别的再怎么收也看得见两三个字，选中的写全并滚进来
+  await width(280)
+  const thin = []
+  for (let i = 0; i < 5; i++) {
+    await page(`document.querySelectorAll('.dd-pres:not(.out)>.dd-sheet .dd-sh>.dd-tabs>button')[${i}].click()`)
+    await sleep(250)
+    thin.push(await page(`(() => {
+      const bar = document.querySelector('.dd-pres:not(.out)>.dd-sheet .dd-sh>.dd-tabs'), br = bar.getBoundingClientRect(), on = bar.querySelector('.on'), r = on.getBoundingClientRect()
+      return { on:on.textContent.trim(), text:[...bar.querySelectorAll('button>span')].map(s => s.clientWidth), full:on.firstElementChild.scrollWidth <= on.firstElementChild.clientWidth, seen:r.left >= br.left - 1 && r.right <= br.right + 1 }
+    })()`))
+  }
+  check(lang + ' 280px 整套主题页签：没有压成空按钮的，选中的写全、滚得进来', new Set(thin.map(x => x.on)).size === 5 && thin.every(x => x.full && x.seen && Math.min(...x.text) >= 18), JSON.stringify(thin))
+  await snap('drawer-280')
+  await page("document.querySelectorAll('.dd-pres:not(.out)>.dd-sheet .dd-sh>.dd-tabs>button')[0].click()")
+  await width(400)
   await pressKey('Escape', 27)
   await until("!document.querySelector('.dd-pres:not(.out)>.dd-sheet')", 3000)
 

@@ -1178,7 +1178,16 @@ try {
     } finally { await chrome.cdp('Page.setInterceptFileChooserDialog', { enabled: false }, sessionId) }
   }
   const dropAt = async (sel, file, capture) => {
-    const point = await page(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); el.scrollIntoView({block:'nearest'}); const r = el.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2} })()`)
+    // 「更多类型」展开、弹层淡出都会让落点挪动或被盖住：等位置停稳、真的露在最上面再拖
+    const at = () => page(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); el.scrollIntoView({block:'nearest'}); const r = el.getBoundingClientRect(), x = r.x+r.width/2, y = r.y+r.height/2; return {x, y, clear: el.contains(document.elementFromPoint(x, y))} })()`)
+    let spot = await at()
+    for (let i = 0, still = 0; i < 40 && still < 3; i++) {
+      await sleep(80)
+      const next = await at()
+      still = next.clear && next.x === spot.x && next.y === spot.y ? still + 1 : 0
+      spot = next
+    }
+    const point = { x: spot.x, y: spot.y }
     const data = { items: [], files: Array.isArray(file) ? file : [file], dragOperationsMask: 1 }
     const drag = type => chrome.cdp('Input.dispatchDragEvent', { type, ...point, data }, sessionId)
     await drag('dragEnter'); await drag('dragOver')
@@ -1345,7 +1354,11 @@ try {
         return true
       })()`)
       fs.utimesSync(recentPage, originalTime.atime, originalTime.mtime)
-      check('点最近设计卡片直接打开对应作品', clicked && await until("!document.querySelector('.ddp-home') && !document.querySelector('.ddp-addr')?.dataset.src?.includes('drag-home.htm')",8000), JSON.stringify({ clicked, backTitle }))
+      const openedRoot = () => page(`(() => { const u = performance.getEntriesByType('resource').map(r => r.name).filter(n => n.includes('/api/state?session=')).at(-1); return fetch(u).then(r => r.json()).then(s => s.target?.root || '') })()`)
+      const opened = clicked && await until("!document.querySelector('.ddp-home') && !!document.querySelector('.ddp-addr')?.dataset.src",8000)
+      await waitFor(async () => await openedRoot() === backRoot, 8000)
+      const gotRoot = await openedRoot()
+      check('点最近设计卡片直接打开对应作品', opened && gotRoot === backRoot, JSON.stringify({ clicked, backTitle, gotRoot }))
 
       await page("document.querySelector('.dd-navt[data-tab=home]').click()")
       await until("!!document.querySelector('.ddp-home .new-design')",5000)
@@ -1386,12 +1399,29 @@ try {
     const szEsc = await until(`!document.querySelector('.np-sheet .ddp-szrow') && document.activeElement.matches('.np-sheet .np-zc[aria-expanded=false]')`, 2000)
     check('自定义尺寸输入框内 Esc 只收起编辑器，焦点回到自定义按钮', inSize && szEsc, JSON.stringify({ inSize, szEsc, ae: await page(`document.activeElement?.className || ''`), row: await page(`!!document.querySelector('.np-sheet .ddp-szrow')`) }))
     await closeSizes()
+    await until(`document.activeElement.matches('.ddp-newsheet .np-srow')`, 2000) // 弹层下一帧才把焦点还给入口，等它落定再挪走
     await page("document.querySelector('.np-kinds>.np-kd.more[aria-expanded=false]')?.click()")
     await page(`document.querySelector('.ddp-newsheet [data-kind=diagram]')?.click(); document.querySelector('[data-lexical-editor="true"]').focus()`)
     const outside = await page(`document.activeElement.matches('[data-lexical-editor="true"]')`)
     await pressKey('Escape', 27)
     const outEsc = await until(`!document.querySelector('.ddp-newsheet') && document.activeElement.matches('.ddp-newcard')`, 2000)
     check('焦点在面板外时 Esc 关闭新建面板并恢复入口焦点', outside && outEsc, JSON.stringify({ outside, outEsc, sheet: await page(`!!document.querySelector('.ddp-newsheet')`), ae: await page(`document.activeElement?.className || document.activeElement?.tagName || ''`) }))
+    // 退场动画还没放完就又点「新建」：是一张新表单，焦点进得去（不落在还 inert 的旧壳里），「加入对话」可点
+    await openNew()
+    const leaving = await page(`(async () => {
+      const frame = () => new Promise(r => requestAnimationFrame(r))
+      document.querySelector('.ddp-newsheet .np-hd .back').click()
+      await frame(); await frame()
+      const out = !!document.querySelector('.dd-pres.out .ddp-newsheet')
+      document.querySelector('.ddp-home .ddp-newcard').click()
+      return out
+    })()`)
+    const reopened = await until(`(() => {
+      const all = [...document.querySelectorAll('.ddp-newsheet')], s = all[0]
+      return all.length === 1 && !s.closest('[inert],.dd-pres.out') && s.contains(document.activeElement) && !s.querySelector('.start').disabled
+    })()`, 3000)
+    check('新建面板刚关就重开：是新表单，焦点在面板里', leaving && reopened, JSON.stringify({ leaving, reopened, ae: await page(`document.activeElement?.className || document.activeElement?.tagName || ''`) }))
+    await closeNew()
     await page(`document.querySelector('.home-more>button').click()`)
     const picked = await pickFile(`[...document.querySelectorAll('.home-more [role=menuitem]')].find(b => b.textContent === '参考图…')`, path.join(ROOT, 'assets/hero-sm.jpg'))
     check('首页更多菜单添加参考图时采用刚选的图表类型', picked === 'selectSingle' && await until(`(${composerText}).includes('照这张参考图画')`, 6000) && calls() === before,
@@ -1416,7 +1446,7 @@ try {
     check('新建面板参考图直接可见，存放位置收进尺寸与位置弹层', specHasWhere && await page(`!!document.querySelector('.ddp-newsheet .np-drop')`))
     const pngHint = await dropAt('.ddp-newsheet .np-drop', refPng)
     const staged = await until("document.querySelector('.np-rf img')?.naturalWidth > 0",4000)
-    check('新建面板拖 PNG 显示可移除缩略图，草稿尚未改变', pngHint === '松手加入参考' && staged && !(await page(composerText)).trim())
+    check('新建面板拖 PNG 显示可移除缩略图，草稿尚未改变', pngHint === '松手加入参考' && staged && !(await page(composerText)).trim(), JSON.stringify({ pngHint, staged, sheets: await page("[...document.querySelectorAll('.ddp-newsheet')].map(s => s.closest('.dd-pres')?.className + ' ' + (s.querySelector('.np-alert')?.textContent || ''))"), draft: (await page(composerText)).slice(0, 80) }))
     if (staged) {
       await shot('drag-new-reference',await page(pane))
       const countSaved = () => page("fetch('/dsh-design-studio/api/inspire').then(r=>r.json()).then(d=>d.items.filter(it=>it.type==='image' && it.name==='reference.png').length)")
