@@ -6746,5 +6746,88 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
   }
 }
 
+{
+  // #53：DSH 部署在反代子路径下时，客户端 API 前缀应按 document.baseURI 推导
+  const loadWithBase = (baseURI, hasDoc = true) => {
+    const origDoc = Object.getOwnPropertyDescriptor(globalThis, 'document')
+    const origLoader = globalThis.window.__ModuleLoader__
+    let loaded = null
+    try {
+      if (hasDoc) Object.defineProperty(globalThis, 'document', { configurable: true, writable: true, value: { baseURI, addEventListener() {} } })
+      else delete globalThis.document
+      globalThis.window.__ModuleLoader__ = { load: ({ factory }) => { loaded = factory((name) => (name === 'react' ? react : null)) } }
+      new Function(src)()
+      return loaded._test
+    } finally {
+      globalThis.window.__ModuleLoader__ = origLoader
+      if (origDoc) Object.defineProperty(globalThis, 'document', origDoc)
+      else delete globalThis.document
+    }
+  }
+  const origFetch = Object.getOwnPropertyDescriptor(globalThis, 'fetch')
+  const origLoc = Object.getOwnPropertyDescriptor(globalThis, 'location')
+  const origSetT = globalThis.setTimeout
+  const origClrT = globalThis.clearTimeout
+  const probeApi = async (T, locHref) => {
+    const urls = []
+    Object.defineProperty(globalThis, 'fetch', {
+      configurable: true,
+      writable: true,
+      value: async (u) => {
+        urls.push(String(u))
+        return { ok: true, status: 200, text: async () => JSON.stringify({ enabled: false }), json: async () => ({ enabled: false }) }
+      },
+    })
+    Object.defineProperty(globalThis, 'location', { configurable: true, writable: true, value: new URL(locHref || 'http://nas.test:5666/') })
+    globalThis.setTimeout = () => 1
+    globalThis.clearTimeout = () => {}
+    try {
+      const p = T.poller('subpath-probe')
+      p.refs = 1
+      p.start()
+      await T.toggleStore('subpath-probe').set(false)
+      p.refs = 0
+      p.stop()
+      const wt = T.WorkThumbs({ w: { id: 'w1', exists: true, thumb: 't1', updated: 1, screens: 2, kind: 'web', trust: 'market', from: { id: 'tpl1', rev: 'r1' } } })
+      const artTree = T.SingleThumb({ kind: 'web', src: '' })
+      const artSrc = artTree?.children?.[0]?.props?.src || ''
+      const openHref = T.remoteOpenUrl('http://127.0.0.1:41001/index.html', { sid: 's1', root: '/r' })
+      const faceCss = T.sysFaceCss({ family: 'Inter', id: 'inter', weights: [400, 700] })
+      return { urls, workSrc: wt.props.srcs[0], fallbackSrc: wt.props.fallback, artSrc, openHref, faceCss }
+    } finally {
+      globalThis.setTimeout = origSetT
+      globalThis.clearTimeout = origClrT
+      if (origFetch) Object.defineProperty(globalThis, 'fetch', origFetch)
+      else delete globalThis.fetch
+      if (origLoc) Object.defineProperty(globalThis, 'location', origLoc)
+      else delete globalThis.location
+    }
+  }
+  const cases = [
+    ['反代子路径', 'http://nas.test:5666/app/Harness/dsh/', true, '/app/Harness/dsh/dsh-design-studio/api/'],
+    ['根路径', 'http://nas.test:5666/', true, '/dsh-design-studio/api/'],
+    ['index.html 结尾', 'http://nas.test:5666/app/Harness/dsh/index.html', true, '/app/Harness/dsh/dsh-design-studio/api/'],
+    ['双斜杠开头合并为单斜杠', 'http://nas.test:5666//evil.com/dsh/', true, '/evil.com/dsh/dsh-design-studio/api/'],
+    ['没有 document', '', false, '/dsh-design-studio/api/'],
+    ['about:blank', 'about:blank', true, '/dsh-design-studio/api/'],
+    ['桌面版 dsh-app://app/', 'dsh-app://app/', true, '/dsh-design-studio/api/'],
+  ]
+  for (const [label, baseURI, hasDoc, prefix] of cases) {
+    const Tsub = loadWithBase(baseURI, hasDoc)
+    const r = await probeApi(Tsub, 'http://nas.test:5666/app/Harness/dsh/')
+    const stateUrl = r.urls.find((u) => u.includes('state?')) || ''
+    const toggleUrl = r.urls.find((u) => u.endsWith('toggle')) || ''
+    const ok = stateUrl.startsWith(prefix + 'state?') &&
+      toggleUrl === prefix + 'toggle' &&
+      r.workSrc === prefix + 'workthumb?id=w1&v=t1.1' &&
+      r.fallbackSrc === prefix + 'mthumb?id=tpl1&r=r1' &&
+      r.artSrc === prefix + 'art?f=kind-web.webp' &&
+      r.openHref.startsWith(prefix + 'bundle?') &&
+      r.faceCss.includes(`url("${prefix}fonts?id=inter")`) &&
+      !r.workSrc.startsWith('//') && !/^https?:/i.test(r.workSrc)
+    check(`#53 反代子路径 API 推导（${label}）`, ok, JSON.stringify({ prefix, stateUrl, toggleUrl, workSrc: r.workSrc, fallbackSrc: r.fallbackSrc, artSrc: r.artSrc, openHref: r.openHref }))
+  }
+}
+
 console.log(`\n${pass} 通过，${fail} 失败`)
 process.exit(fail ? 1 : 0)
