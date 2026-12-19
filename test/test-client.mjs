@@ -6,6 +6,10 @@
  * 自动弹出只在这个会话正显示时生效；选中内容整理成的文字格式对。
  */
 import fs from 'node:fs'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
+import { createBrowser } from '../lib/browser.js'
 import { versionAction } from '../lib/edits.js'
 import { readDropFolder } from '../lib/drop-folder.js'
 import { STYLE_PROPS as STYLE_PROPS_CORE } from '../lib/core.js'
@@ -6826,6 +6830,169 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
       r.faceCss.includes(`url("${prefix}fonts?id=inter")`) &&
       !r.workSrc.startsWith('//') && !/^https?:/i.test(r.workSrc)
     check(`#53 反代子路径 API 推导（${label}）`, ok, JSON.stringify({ prefix, stateUrl, toggleUrl, workSrc: r.workSrc, fallbackSrc: r.fallbackSrc, artSrc: r.artSrc, openHref: r.openHref }))
+  }
+}
+
+// ── #55 浮窗右下角缩放手柄不被 .ddp 内部层叠盖住；全屏舞台打开时仍盖住全部 ──
+{
+  const S = mod._test.STYLE
+  check('#55 根容器样式：.ddp 默认建立层叠上下文，全屏舞台打开时解除隔离，拖着文件时整块提上来',
+    /\.ddp\{position:relative;outline:none;isolation:isolate\}/.test(S) &&
+    /\.ddp:has\(\.ddp-mkd \.stage\.fit\.full\)\{isolation:auto\}/.test(S) && S.includes('.ddp[data-filedrag]{z-index:1}'))
+  let closed
+  const browser = createBrowser({
+    launch: (...args) => {
+      const child = spawn(...args)
+      closed = once(child, 'close')
+      return child
+    },
+  })
+  if (!browser.available()) {
+    console.log('↷ #55 真实浏览器层叠断言：未安装 Chromium 系浏览器，跳过')
+  } else {
+    const server = createServer((req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+      res.end('<!doctype html><html><head><meta charset="utf-8"><style id="client"></style><style>html,body{margin:0;width:100%;height:100%;overflow:hidden}</style></head><body></body></html>')
+    })
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    try {
+      const url = 'http://127.0.0.1:' + server.address().port
+      await browser.withPage({ url, w: 960, h: 640 }, async (page) => {
+        await page.eval(`document.getElementById('client').textContent = ${JSON.stringify(S)}`)
+        const hit = await page.eval(`(() => {
+          const probeFloat = (inner, opts = {}) => {
+            document.body.innerHTML = ''
+            const fl = document.createElement('div')
+            fl.setAttribute('data-dockkit-float', '')
+            fl.style.cssText = 'position:fixed;left:180px;top:60px;width:420px;height:360px;display:flex;flex-direction:column;z-index:100'
+            const hd = document.createElement('div')
+            hd.style.cssText = 'height:32px;flex:none'
+            const body = document.createElement('div')
+            body.style.cssText = 'flex:1;min-height:0;position:relative;overflow:hidden'
+            body.innerHTML = '<div class="ddp">' + inner + '</div>'
+            const handle = document.createElement('div')
+            handle.setAttribute('data-dockkit-float-resize', '')
+            handle.id = 'resize-handle'
+            handle.style.cssText = 'position:absolute;right:0;bottom:0;width:20px;height:20px'
+            fl.append(hd, body, handle)
+            document.body.appendChild(fl)
+            if (opts.placeFull) {
+              const st = fl.querySelector('.stage.fit.full'), pane = fl.querySelector('.ddp')
+              const a = st.getBoundingClientRect(), p = pane.getBoundingClientRect()
+              if (Math.abs(a.left - p.left) + Math.abs(a.top - p.top) + Math.abs(a.width - p.width) + Math.abs(a.height - p.height) >= 2) {
+                st.style.left = (p.left - a.left) + 'px'
+                st.style.top = (p.top - a.top) + 'px'
+                st.style.width = p.width + 'px'
+                st.style.height = p.height + 'px'
+              }
+            }
+            const r = handle.getBoundingClientRect()
+            const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+            return el?.id || el?.className || ''
+          }
+          const probeDocked = (inner) => {
+            document.body.innerHTML = ''
+            const side = document.createElement('div')
+            side.style.cssText = 'position:fixed;right:0;top:40px;bottom:0;width:420px;display:flex;flex-direction:column'
+            const pane = document.createElement('div')
+            pane.style.cssText = 'flex:1;min-height:0;position:relative'
+            pane.innerHTML = '<div class="ddp">' + inner + '</div>'
+            const sash = document.createElement('div')
+            sash.id = 'sidebar-sash'
+            sash.style.cssText = 'position:absolute;left:0;top:0;bottom:0;width:8px'
+            side.append(pane, sash)
+            document.body.appendChild(side)
+            const r = sash.getBoundingClientRect()
+            const el = document.elementFromPoint(r.left + 4, r.top + 120)
+            return el?.id || el?.className || ''
+          }
+          const home = '<header class="ddp-top dd-bar dd-top solid"></header><main class="ddp-home"><div class="ddp-pages"><div class="ddp-page current"><div class="ddp-homebd"></div></div></div></main>'
+          const sub = '<header class="ddp-top dd-bar dd-top solid"></header><main class="ddp-home"><div class="ddp-pages"><div class="ddp-page current"><div class="ddp-library-page"><div class="ddp-qview"><div class="ddp-qbox"><div class="ddp-mkd dr"></div></div></div></div></div></div></main>'
+          const full = '<header class="ddp-top dd-bar dd-top solid"></header><main class="ddp-home"><div class="ddp-pages"><div class="ddp-page current"><div class="ddp-library-page"><div class="ddp-qview"><div class="ddp-qbox"><div class="ddp-mkd dr"><div class="dr-stage"><div class="stage fit full" id="full-stage"></div></div></div></div></div></div></div></div></main>'
+          return {
+            home: probeFloat(home),
+            homeTour: probeFloat(home + '<div class="dd-tour"><div class="tour-dim"></div></div>'),
+            homeNewpaper: probeFloat(home + '<div class="ddp-newsheet ddp-newpaper"><div class="np-pg"></div></div>'),
+            sub: probeFloat(sub),
+            canvas: probeFloat('<header class="ddp-top dd-bar dd-top glass"></header><div class="ddp-stage"><div class="ddp-canvas"></div><div class="ddp-zoom"></div><div class="ddp-isl dd-isl"></div><div class="ddp-menu ddp-stmenu" style="left:200px;top:160px;height:200px"></div></div>'),
+            canvasWait: probeFloat('<header class="ddp-top dd-bar dd-top glass"></header><div class="ddp-stage bz"><div class="ddp-wait"></div></div>'),
+            canvasLightbox: probeFloat('<header class="ddp-top dd-bar dd-top glass"></header><div class="ddp-stage"></div><div class="ddp-ishot"></div>'),
+            full: probeFloat(full),
+            fullPlaced: probeFloat(full, { placeFull: true }),
+            // 同一个面板反复开关全屏：关掉后手柄要回来；旁边另一个面板开着全屏也不连累这个
+            toggled: (() => {
+              probeFloat(full)
+              const fl = document.querySelector('[data-dockkit-float]'), st = fl.querySelector('.stage'), handle = document.getElementById('resize-handle')
+              const other = document.createElement('div')
+              other.style.cssText = 'position:fixed;left:700px;top:60px;width:200px;height:200px;transform:translateZ(0)'
+              other.innerHTML = '<div class="ddp">' + full + '</div>'
+              document.body.appendChild(other)
+              const at = () => { const r = handle.getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return el?.id || el?.className || '' }
+              const seen = [at()]
+              st.classList.remove('full'); seen.push(at())
+              st.classList.add('full'); seen.push(at())
+              st.classList.remove('full'); seen.push(at())
+              return seen.join()
+            })(),
+            dockedHome: probeDocked(home),
+            dockedFull: probeDocked(full),
+          }
+        })()`)
+        check('#55 Chromium 浮窗：首页 / 弹层 / 子页 / 画布 / 等待态右下角均命中缩放手柄',
+          ['home', 'homeTour', 'homeNewpaper', 'sub', 'canvas', 'canvasWait', 'canvasLightbox'].every((k) => hit[k] === 'resize-handle'),
+          JSON.stringify(hit))
+        // 拖文件：直接进到手柄那一角也归设计台；松手、拖别的东西、0.9 秒没动静、卸载后手柄都要回来
+        const drag = await page.eval(`(async () => {
+          const trackFileDrag = ${mod._test.trackFileDrag.toString()}
+          const run = async (inner) => {
+            document.body.innerHTML = '<div data-dockkit-float style="position:fixed;left:180px;top:60px;width:420px;height:360px;display:flex;flex-direction:column"><div style="flex:1;min-height:0;position:relative"><div class="ddp">' + inner + '</div></div><div id="resize-handle" data-dockkit-float-resize style="position:absolute;right:0;bottom:0;width:20px;height:20px"></div></div>'
+            const pane = document.querySelector('.ddp'), handle = document.getElementById('resize-handle')
+            const at = () => { const r = handle.getBoundingClientRect(); const el = document.elementFromPoint(r.left + 10, r.top + 10); return el === handle ? 'handle' : pane.contains(el) ? 'pane' : 'other' }
+            const fire = (type, file = true) => { const dt = new DataTransfer(); if (file) dt.items.add(new File(['x'], 'a.png', { type: 'image/png' })); else dt.setData('text/plain', 'x'); document.elementFromPoint(590, 410).dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt })) }
+            const stop = trackFileDrag(() => pane), seen = [at()]
+            fire('dragenter', false); seen.push(at())
+            fire('dragenter'); seen.push(at())
+            fire('dragover'); fire('drop'); seen.push(at())
+            fire('dragover'); seen.push(at())
+            await new Promise((r) => setTimeout(r, 1100)); seen.push(at())
+            fire('dragover'); stop(); seen.push(at())
+            fire('dragenter'); seen.push(at())
+            return seen.join()
+          }
+          // 刚碰到手柄、浏览器还没换目标就松手：这一串事件 DSH 一个都不该看到，面板收到一次 drop、文件还在
+          const quick = (inner, target = 'handle', kinds = ['dragenter', 'dragover', 'dragleave', 'dragenter', 'drop']) => {
+            document.body.innerHTML = '<div data-dockkit-float style="position:fixed;left:180px;top:60px;width:420px;height:360px"><div class="ddp">' + inner + '</div><div id="resize-handle" data-dockkit-float-resize style="position:absolute;right:0;bottom:0;width:20px;height:20px"></div></div><div data-dockkit-float style="position:fixed;left:700px;top:60px;width:100px;height:100px"><div id="other" data-dockkit-float-resize style="width:20px;height:20px"></div></div>'
+            const pane = document.querySelector('.ddp'), host = [], got = []
+            const see = (e) => host.push(e.type)
+            for (const k of ['dragenter', 'dragover', 'dragleave', 'drop']) document.addEventListener(k, see)
+            pane.addEventListener('drop', (e) => { e.preventDefault(); e.stopPropagation(); got.push([...e.dataTransfer.files].map((f) => f.name).join()) })
+            const stop = trackFileDrag(() => pane)
+            const dt = new DataTransfer(); dt.items.add(new File(['x'], 'a.png', { type: 'image/png' }))
+            const to = document.getElementById(target === 'handle' ? 'resize-handle' : 'other')
+            for (const k of kinds) to.dispatchEvent(new DragEvent(k, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: 590, clientY: 410 }))
+            stop()
+            for (const k of ['dragenter', 'dragover', 'dragleave', 'drop']) document.removeEventListener(k, see)
+            return 'DSH:' + host.length + ' 面板:' + got.join()
+          }
+          const home = '<main class="ddp-home"><div class="ddp-pages"></div></main>'
+          return { quick: quick(home), quickOther: quick(home, 'other'), dropOnly: quick(home, 'handle', ['drop']), home: await run('<main class="ddp-home"><div class="ddp-pages"></div></main>'), canvas: await run('<div class="ddp-stage"><div class="ddp-canvas"></div></div>') }
+        })()`)
+        check('#55 Chromium 浮窗：拖着文件时右下角也归设计台（首页、画布），松手 / 拖文字 / 没动静 / 卸载后手柄回来',
+          [drag.home, drag.canvas].every((v) => v === 'handle,handle,pane,handle,pane,handle,handle,handle'), JSON.stringify(drag))
+        check('#55 Chromium 浮窗：文件刚碰到手柄就松手也归设计台，DSH 看不到；别的浮窗的手柄不管',
+          drag.quick === 'DSH:0 面板:a.png' && drag.quickOther === 'DSH:5 面板:' && drag.dropOnly === 'DSH:0 面板:a.png', JSON.stringify(drag))
+        check('#55 Chromium 浮窗：反复开关全屏、旁边另有面板全屏，手柄都跟着自己的面板走',
+          hit.toggled === 'full-stage,resize-handle,full-stage,resize-handle', JSON.stringify(hit))
+        check('#55 Chromium 浮窗：全屏舞台打开时盖住手柄（含按面板补齐定位），侧栏停靠正常',
+          hit.full === 'full-stage' && hit.fullPlaced === 'full-stage' && hit.dockedHome === 'sidebar-sash' && hit.dockedFull === 'full-stage',
+          JSON.stringify(hit))
+      })
+    } finally {
+      browser.destroy()
+      server.close()
+      if (closed) await closed
+    }
   }
 }
 

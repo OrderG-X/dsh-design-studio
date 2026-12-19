@@ -110,6 +110,7 @@
 
 | 版本 | 变化 |
 | :--- | :--- |
+| [v2.10.2](CHANGELOG.md#v2102) | 设计台拖成浮窗后，停在首页、素材库时右下角也能拖动改大小（[#55](https://github.com/OrderG-X/dsh-design-studio/issues/55)，感谢 [@MikeTang-1997](https://github.com/MikeTang-1997)）。 |
 | [v2.10.1](CHANGELOG.md#v2101) | DSH 放在带路径的反向代理后面时（比如 NAS），素材库、「我的」和画布不再报 HTTP 404（[#53](https://github.com/OrderG-X/dsh-design-studio/issues/53)，感谢 [@zhong5829](https://github.com/zhong5829)）。 |
 | [v2.10.0](CHANGELOG.md#v2100) | 空首页重做为叠纸插画加一个「新建」主按钮，浅色外壳换成冷灰蓝；修复加入对话后马上再点新建时按钮一直是灰的，以及窄面板里「退出」、名字和标签被挤没。 |
 | [v2.9.1](CHANGELOG.md#v291) | 新增完整俄语界面（1,951 条文案 + 8 份配置、俄语标签与版本标题识别，[#52](https://github.com/OrderG-X/dsh-design-studio/pull/52)，感谢 [@maxadrom](https://github.com/maxadrom)），非中文语言下未翻译素材与点选器统一回退英文。 |
@@ -125,7 +126,7 @@
 
 从 [v2.8.0](CHANGELOG.md#v280) 起，支持无头浏览器配置和侧栏抓图回退。高刷屏连续绘制上限为 60 fps，`lint-design` 静态检查外链、占位内容等问题。
 
-[完整 80 个历史版本](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
+[完整 81 个历史版本](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
 
 <a id="faq"></a>
 
