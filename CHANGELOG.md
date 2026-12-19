@@ -1,14 +1,23 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.10.1`（2026-12-19）的全部 **80** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.10.2`（2026-12-20）的全部 **81** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**80** releases from `v0.3.0` to `v2.10.1`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**81** releases from `v0.3.0` to `v2.10.2`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（30 版）：跳至 [v2.10.1](#v2101)
+- **v2.x 系列**（31 版）：跳至 [v2.10.2](#v2102)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
 
 ---
+
+<a id="v2102"></a>
+## [v2.10.2](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.10.2) (2026-12-20)
+
+**修复浮窗右下角拖不动 / Fix floating-window resize handle being blocked**
+
+- **浮窗缩放**：把设计台拖成浮窗后，在首页、素材库、「我的」以及各类弹层打开时，右下角缩放手柄不再被设计台内部页面盖住，可以拖动改大小；全屏看模板时照旧盖住整个面板；拖文件进来时，松手在右下角也归设计台，画布页以前会漏给 DSH，这次一起修好；停靠在右侧边栏里的行为不变（[#55](https://github.com/OrderG-X/dsh-design-studio/issues/55)，感谢 [@MikeTang-1997](https://github.com/MikeTang-1997) 的定位）。
+
+- **Floating window resize**: When Design Studio is popped out into a floating window, the bottom-right resize handle is no longer covered by the home page, library, **Mine**, or in-panel overlays, so you can drag it to resize. Fullscreen template previews still cover the whole panel. Files dropped on that corner now always go to Design Studio, including on the canvas, where they used to go to DSH; and docked sidebar behavior is unchanged ([#55](https://github.com/OrderG-X/dsh-design-studio/issues/55), thanks [@MikeTang-1997](https://github.com/MikeTang-1997) for pinpointing the cause).
 
 <a id="v2101"></a>
 ## [v2.10.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.10.1) (2026-12-19)
