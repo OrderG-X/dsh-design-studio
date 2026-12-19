@@ -1,14 +1,23 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.10.0`（2026-12-17）的全部 **79** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.10.1`（2026-12-19）的全部 **80** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**79** releases from `v0.3.0` to `v2.10.0`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**80** releases from `v0.3.0` to `v2.10.1`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（29 版）：跳至 [v2.10.0](#v2100)
+- **v2.x 系列**（30 版）：跳至 [v2.10.1](#v2101)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
 
 ---
+
+<a id="v2101"></a>
+## [v2.10.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.10.1) (2026-12-19)
+
+**支持从子路径打开 DSH / Works when DSH is opened under a sub-path**
+
+- **子路径打开**：DSH 放在带路径的反向代理后面时（比如飞牛 NAS 的 `/app/Harness/dsh/`），素材库、「我的」、画布和缩略图不再报 HTTP 404。接口地址改为跟着当前网页地址走，直接用本机地址打开的不受影响（[#53](https://github.com/OrderG-X/dsh-design-studio/issues/53)，感谢 [@zhong5829](https://github.com/zhong5829) 的详细排查）。
+
+- **Sub-path access**: When DSH sits behind a reverse proxy with a path prefix (for example `/app/Harness/dsh/` on a NAS), the library, **Mine**, canvas and thumbnails no longer fail with HTTP 404. API addresses now follow the page address; opening DSH at the root is unchanged ([#53](https://github.com/OrderG-X/dsh-design-studio/issues/53), thanks [@zhong5829](https://github.com/zhong5829) for the detailed report).
 
 <a id="v2100"></a>
 ## [v2.10.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.10.0) (2026-12-17)
