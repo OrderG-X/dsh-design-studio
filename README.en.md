@@ -110,6 +110,7 @@ In **Build as code**, choose the target, folder and screens. The model follows `
 
 | Version | Changes |
 | :--- | :--- |
+| [v2.10.1](CHANGELOG.md#v2101) | The library, **Mine** and canvas no longer fail with HTTP 404 when DSH is opened under a reverse-proxy path prefix ([#53](https://github.com/OrderG-X/dsh-design-studio/issues/53), thanks [@zhong5829](https://github.com/zhong5829)). |
 | [v2.10.0](CHANGELOG.md#v2100) | Redesigned empty home with a layered-paper illustration and one primary **New** button, plus a cooler light chrome. Fixes the disabled **Add to chat** button when New design is reopened right away, and clipped Exit, names and tabs in narrow panels. |
 | [v2.9.1](CHANGELOG.md#v291) | Full Russian (`ru`) interface support (1,951 UI keys, 8 `locale/**/ru.json` manifests, Russian chip/history parsing, [#52](https://github.com/OrderG-X/dsh-design-studio/pull/52), thanks [@maxadrom](https://github.com/maxadrom)), with clean English fallback for non-Chinese locales. |
 | [v2.9.0](CHANGELOG.md#v290) | Strong-model one-shot craft upgrade (neutral starter tokens, `techniques.md`, calibrated lint), new `find_components` tool for the 168 built-in components + component design guide, cleaner style matching, and flagship showcase refresh. |
@@ -124,7 +125,7 @@ In **Build as code**, choose the target, folder and screens. The model follows `
 
 [v2.8.0](CHANGELOG.md#v280) added browser configuration, sidebar capture fallback, a 60 fps cap on continuous drawing and static `lint-design` checks for external links and placeholders.
 
-[Full 79-release history](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
+[Full 80-release history](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
 
 ## FAQ
 
