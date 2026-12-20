@@ -707,8 +707,6 @@ For big clickable prototypes with many pages (#30).
 - Needs cloudflared: uses one already installed (or the Mobile plugin's), or downloads the official release on click (cancellable; gives up after 30 seconds without progress)
 - Tests: test/test-tunnel.mjs (fake tunnel), e2e with a real tunnel (E2E_REAL_TUNNEL=1) including archiving the session
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-
 ---
 
 <a id="v0270"></a>
@@ -722,8 +720,6 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 - Library (strict) screens keep their CSP and stay cross-origin; light/dark, canvas size, history version and unsaved Adjust values are fixed as shown in the sidebar
 - Compare with build: retry once when the preview auto-refresh reloads the page mid-capture
 - Tests: test/test-htmlpack.mjs (pack + real browser from file://), e2e export
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ---
 
@@ -739,8 +735,6 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 - Clicking through to another page in the real app offers "Compare this page"; outside links, scripts and forms are not followed inside the comparison
 - New endpoints /api/impl, /api/implcmp, /api/implshot; addresses limited to this computer, not the design itself or studio/DSH ports, no https
 - Tests: test/test-impl.mjs (records + picker sync in a real browser), implLayout / implAwayUrl, implServe, e2e ⑨y2
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ---
 
