@@ -20,6 +20,8 @@ function check(name, ok, extra = '') {
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ddp-materials-')))
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex')
 const KINDS = Object.keys(MATERIAL_KINDS)
+const lf = (s) => s.replace(/\r\n/g, '\n') // Windows 上检出来是 CRLF
+const doc = lf(fs.readFileSync(new URL('../skills/ui-design/references/materials.md', import.meta.url), 'utf8'))
 const real = loadMaterialIndex()
 const all = KINDS.flatMap((k) => (real ? real[k].photos : []))
 const bad = (list, ok) => list.filter((p) => !ok(p)).map((p) => p.id).join()
@@ -37,7 +39,6 @@ check('每件都有中英文标签和适合的题材', !bad(all, (p) => p.tags.s
 check('实物写明放什么底', !bad(real.object.photos, (p) => ['any', 'dark', 'light'].includes(p.on)))
 check('画写了「空」的，位置、颜色、字色都全', !bad(real.art.photos.filter((p) => p.quiet), (p) => /^(top|bottom|left|right)$/.test(p.quiet.side) && /^#[0-9a-f]{6}$/.test(p.quiet.hex) && /^(dark|light)$/.test(p.quiet.ink)))
 {
-  const doc = fs.readFileSync(new URL('../skills/ui-design/references/materials.md', import.meta.url), 'utf8')
   const lost = all.filter((p) => !doc.includes(p.alt)).map((p) => p.alt)
   check('用法说明里的名单一件不少（模型照着名字搜）', !lost.length && doc.includes(`${all.length} 件`), lost.join())
 }
@@ -52,7 +53,6 @@ for (const [kind, query, re, n] of [
   ['object', '茶叶店海报', /茶|壶|碗/, 1], ['object', 'teapot', /壶/, 1], ['object', '古典吉他', /吉他|琴/, 1], ['art', '下雪 夜晚', /雪/, 1], ['art', '玫瑰', /玫瑰/, 2], ['art', 'ocean', /海|浪/, 1], ['texture', '条纹', /条/, 1],
 ]) check(`「${query}」找得准`, ...has(kind, query, re, n))
 check('说明里举的例子真的搜得到', ...(() => {
-  const doc = fs.readFileSync(new URL('../skills/ui-design/references/materials.md', import.meta.url), 'utf8')
   const words = [...doc.split('## 先想「像什么」')[1].split('搜不到就换说法')[0].matchAll(/→ ([^；\n]+)/g)].flatMap((m) => m[1].split('、')).filter((w) => !w.startsWith('一'))
   const lost = words.filter((w) => !KINDS.some((k) => top(k, w).some((x) => x.includes(w))))
   return [words.length >= 10 && !lost.length, `${words.join()} → ${lost.join()}`]
