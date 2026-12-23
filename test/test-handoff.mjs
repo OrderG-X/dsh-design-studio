@@ -1214,6 +1214,160 @@ else {
   }
 }
 
+// ── Vue 2 / monorepo 子项目 / 后端渲染 ──
+{
+  const mk = (name, files) => {
+    const dir = path.join(tmp, name)
+    for (const [rel, text] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
+      fs.writeFileSync(path.join(dir, rel), typeof text === 'string' ? text : JSON.stringify(text))
+    }
+    return dir
+  }
+
+  // Vue 2：framework 不变，label 写清楚；看不出版本的按 Vue 3
+  const v2cli = detectProject(mk('vue2-cli', { 'package.json': { dependencies: { vue: '^2.6.11', '@vue/cli-service': '5' } } }))
+  check('Vue 2：^2.6 + @vue/cli-service → Vue 2 + Vue CLI', v2cli.framework === 'vue' && v2cli.label === 'Vue 2 + Vue CLI' && Array.isArray(v2cli.apps) && v2cli.server === '', JSON.stringify(v2cli))
+  check('Vue 2：2.7 + vite → Vue 2 + Vite', detectProject(mk('vue2-vite', { 'package.json': { dependencies: { vue: '2.7.16' }, devDependencies: { vite: '5' } } })).label === 'Vue 2 + Vite')
+  check('Vue 3：label 保持原样', detectProject(mk('vue3-cli', { 'package.json': { dependencies: { vue: '^3.4.0', '@vue/cli-service': '5' } } })).label === 'Vue')
+  check('Vue 3：latest / * / workspace:* 当 Vue 3', ['latest', '*', 'workspace:*'].every((v, i) => detectProject(mk(`vue-unknown-${i}`, { 'package.json': { dependencies: { vue: v } } })).label === 'Vue'))
+
+  // monorepo 子项目
+  const wsArray = detectProject(mk('apps-array', {
+    'package.json': { private: true, workspaces: ['apps/*'] },
+    'apps/admin/package.json': { name: 'admin-web', dependencies: { vue: '^2.6.0' }, devDependencies: { '@vue/cli-service': '5' } },
+    'apps/shop/package.json': { name: 'shop-web', dependencies: { react: '18' }, devDependencies: { vite: '5' } },
+    'apps/plain/package.json': { name: 'plain' },
+    'apps/docs/README.md': 'x',
+  }))
+  check('monorepo apps：workspaces 数组，认出前端子项目并按 dir 排序', wsArray.mono && wsArray.framework === '' && JSON.stringify(wsArray.apps) === JSON.stringify([
+    { dir: 'apps/admin', name: 'admin-web', framework: 'vue', label: 'Vue 2 + Vue CLI' },
+    { dir: 'apps/shop', name: 'shop-web', framework: 'react', label: 'React + Vite' },
+  ]), JSON.stringify(wsArray))
+  const wsObj = detectProject(mk('apps-object', {
+    'package.json': { private: true, workspaces: { packages: ['packages/**', 'tools/exact'] } },
+    'packages/ui/package.json': { name: '@acme/ui', dependencies: { vue: '3' } },
+    'tools/exact/package.json': { name: 'tool', devDependencies: { svelte: '5' } },
+  }))
+  check('monorepo apps：workspaces { packages }、** 按一层、精确目录也认', JSON.stringify(wsObj.apps.map((x) => [x.dir, x.name, x.framework, x.label])) === JSON.stringify([
+    ['packages/ui', '@acme/ui', 'vue', 'Vue'],
+    ['tools/exact', 'tool', 'svelte', 'Svelte'],
+  ]), JSON.stringify(wsObj))
+  const fallback = detectProject(mk('apps-fallback', {
+    'package.json': { private: true },
+    'lerna.json': {},
+    'apps/web/package.json': { dependencies: { react: '18' } },
+    'packages/lib/package.json': { name: 'ui-lib', dependencies: { vue: '3' } },
+  }))
+  check('monorepo apps：没有 workspaces / pnpm 配置时试 apps/* 和 packages/*', fallback.mono && fallback.apps.map((x) => x.dir).join() === 'apps/web,packages/lib', JSON.stringify(fallback))
+  const pnpm = detectProject(mk('apps-pnpm', {
+    'package.json': { private: true },
+    'pnpm-workspace.yaml': "# 子项目\npackages:\n  - 'apps/*' # 应用\n  - \"packages/**\"\n  - tools/site\n  - '!apps/legacy'\n",
+    'apps/admin/package.json': { name: 'admin', dependencies: { react: '18' } },
+    'apps/legacy/package.json': { name: 'legacy', dependencies: { react: '18' } },
+    'packages/ui/package.json': { name: 'ui', dependencies: { vue: '3' } },
+    'tools/site/package.json': { name: 'site', dependencies: { svelte: '5' } },
+  }))
+  check('monorepo apps：pnpm-workspace.yaml 解析引号/注释、支持排除项', JSON.stringify(pnpm.apps.map((x) => x.dir)) === JSON.stringify(['apps/admin', 'packages/ui', 'tools/site']), JSON.stringify(pnpm))
+
+  const outside = mk('outside-app', { 'package.json': { name: 'outside', dependencies: { react: '18' } } })
+  const safeRoot = mk('apps-safe', {
+    'package.json': { private: true, workspaces: ['apps/*', '!apps/skip', '../outside-app', '/tmp/outside-app', 'apps/../outside-app', 'apps/*/deep'] },
+    'apps/ok/package.json': { name: 'ok', dependencies: { react: '18' } },
+    'apps/skip/package.json': { name: 'skip', dependencies: { react: '18' } },
+  })
+  let linked = false
+  if (process.platform !== 'win32') {
+    try {
+      fs.symlinkSync(outside, path.join(safeRoot, 'apps', 'link-out'))
+      fs.symlinkSync(path.join(safeRoot, 'apps', 'ok'), path.join(safeRoot, 'apps', 'link-in'))
+      linked = true
+    } catch { /* 没权限建软链接：只测路径越界 */ }
+  }
+  const safe = detectProject(safeRoot)
+  check('monorepo apps：排除项、.. / 绝对路径 / 嵌套通配都跳过；软链接不算', JSON.stringify(safe.apps) === JSON.stringify([{ dir: 'apps/ok', name: 'ok', framework: 'react', label: 'React' }]) && (!linked || !safe.apps.some((x) => x.dir.includes('link'))), JSON.stringify(safe.apps))
+
+  const rootFw = detectProject(mk('apps-root-fw', {
+    'package.json': { private: true, workspaces: ['apps/*'], dependencies: { react: '18' } },
+    'apps/admin/package.json': { name: 'admin', dependencies: { vue: '3' } },
+  }))
+  check('monorepo apps：依赖提到根上、根自己没有页面：照样列出子项目', rootFw.framework === 'react' && rootFw.apps.length === 1 && rootFw.apps[0].dir === 'apps/admin', JSON.stringify(rootFw))
+  const rootApp = detectProject(mk('apps-root-app', {
+    'package.json': { private: true, workspaces: ['packages/*'], dependencies: { react: '18' } },
+    'src/main.jsx': '', 'packages/ui/package.json': { name: 'ui', dependencies: { react: '18' } },
+  }))
+  check('monorepo apps：根自己就是个应用（有 src）时不列，直接改根', rootApp.framework === 'react' && rootApp.apps.length === 0, JSON.stringify(rootApp))
+
+  const hoist = detectProject(mk('apps-hoisted', {
+    'package.json': { private: true, workspaces: ['apps/*', 'packages/*'], dependencies: { vue: '^3.4.0', vite: '5' } },
+    'apps/admin/package.json': { name: 'admin', scripts: { dev: 'vite' } }, 'apps/admin/index.html': '<div id=app>',
+    'packages/ui/package.json': { name: 'ui' }, 'packages/ui/src/index.ts': '',
+  }))
+  check('monorepo apps：框架只写在根上的，按子项目自己有没有页面入口认；公共组件包不算', JSON.stringify(hoist.apps.map((x) => [x.dir, x.framework, x.label])) === '[["apps/admin","vue","Vue + Vite"]]', JSON.stringify(hoist))
+  {
+    const root = hoist.dir, admin = path.join(root, 'apps/admin'), one = projectFor(admin), ui = projectFor(path.join(root, 'packages/ui'))
+    fs.mkdirSync(path.join(admin, 'src'), { recursive: true })
+    const inside = projectFor(path.join(admin, 'src'))
+    check('monorepo apps：挑了框架只写在根上的子项目：还认得是什么（不当成纯 HTML 打开），公共组件包照旧不算', one.framework === 'vue' && one.label === 'Vue + Vite' && one.name === 'admin' && one.site && path.basename(one.dir) === 'admin' && defaultFramework(one) === 'same' && inside.framework === 'vue' && path.basename(inside.dir) === 'admin' && !ui.framework, JSON.stringify([one, inside, ui]))
+  }
+  const mixed = mk('apps-api', { 'package.json': { private: true, workspaces: ['web/*'] }, 'web/admin/package.json': { name: 'admin', dependencies: { react: '18' } }, 'api/manage.py': '', 'site/index.php': '' })
+  const api = projectFor(path.join(mixed, 'api'))
+  check('选了仓库里单独一块后端：要改的就是它，不往上找到根', api.server === 'Django' && !api.framework && path.basename(api.dir) === 'api' && !api.apps.length, JSON.stringify(api))
+
+  const many = { 'package.json': { private: true, workspaces: ['apps/*'] } }
+  for (let i = 0; i < 15; i++) many[`apps/app-${String(i).padStart(2, '0')}/package.json`] = { name: `app-${i}`, dependencies: { react: '18' } }
+  const capped = detectProject(mk('apps-many', many))
+  check('monorepo apps：按 dir 排序最多 12 个', capped.apps.length === 12 && capped.apps[0].dir === 'apps/app-00' && capped.apps[11].dir === 'apps/app-11', JSON.stringify(capped.apps.map((x) => x.dir)))
+
+  const scanCap = { 'package.json': { private: true, workspaces: ['apps/*'] } }
+  for (let i = 0; i < 201; i++) scanCap[`apps/d${String(i).padStart(3, '0')}/package.json`] = { name: `d${i}` }
+  scanCap['apps/d200/package.json'] = { name: 'late', dependencies: { react: '18' } }
+  const capScan = detectProject(mk('apps-scan-cap', scanCap))
+  check('monorepo apps：子目录扫描总数最多 200 个', capScan.apps.length === 0, JSON.stringify(capScan.apps))
+
+  const none = detectProject(path.join(tmp, 'no-such-project-xyz'))
+  check('detectProject：不存在的目录不抛错，apps 空、server 空', none.framework === '' && none.apps.length === 0 && none.server === '', JSON.stringify(none))
+
+  // 后端渲染：命中只填 server，framework 仍是 ''
+  const srv = (name, files) => detectProject(mk(`server-${name}`, files))
+  const springTh = srv('spring-th', { 'pom.xml': '<project/>', 'src/main/resources/templates/home.html': '<h1>x</h1>' })
+  check('后端：Spring Boot + Thymeleaf（pom + templates，无 .ftl）', springTh.framework === '' && springTh.server === 'Spring Boot + Thymeleaf' && springTh.apps.length === 0, JSON.stringify(springTh))
+  const springFt = srv('spring-ft', { 'build.gradle.kts': '', 'src/main/resources/templates/mail/a.ftlh': '<p>' })
+  const springFtl = srv('spring-ftl', { 'build.gradle': '', 'src/main/resources/templates/a/b.ftl': '<p>' })
+  check('后端：Spring Boot + FreeMarker（gradle / kts，两层内 .ftl / .ftlh）', springFt.server === 'Spring Boot + FreeMarker' && springFtl.server === 'Spring Boot + FreeMarker', JSON.stringify([springFt.server, springFtl.server]))
+  const springDeep = srv('spring-deep', { 'pom.xml': '', 'src/main/resources/templates/a/b/c.ftl': '' })
+  check('后端：Spring 模板只看到两层，三层外 .ftl 不算 FreeMarker', springDeep.server === 'Spring Boot + Thymeleaf', JSON.stringify(springDeep))
+  const jsp = srv('jsp', { 'pom.xml': '', 'src/main/webapp/WEB-INF/views/order.jsp': '<% %>' })
+  check('后端：Java + JSP（webapp 三层内 .jsp）', jsp.server === 'Java + JSP', JSON.stringify(jsp))
+  const jspDeep = srv('jsp-deep', { 'pom.xml': '', 'src/main/webapp/a/b/c/d.jsp': '' })
+  check('后端：JSP 只看到三层以内', jspDeep.server === '', JSON.stringify(jspDeep))
+  check('后端：Laravel（artisan + resources/views）', srv('laravel', { 'artisan': '#!/usr/bin/env php', 'resources/views/welcome.blade.php': '' }).server === 'Laravel')
+  check('后端：Django（manage.py）', srv('django', { 'manage.py': '#!/usr/bin/env python' }).server === 'Django')
+  check('后端：Ruby on Rails（config.ru / Gemfile + app/views）', srv('rails', { 'config.ru': '', 'app/views/home.html.erb': '' }).server === 'Ruby on Rails' && srv('rails-gem', { 'Gemfile': '', 'app/views/home.html.erb': '' }).server === 'Ruby on Rails')
+  check('后端：Flask（app.py / wsgi.py + templates）', srv('flask', { 'app.py': '', 'templates/index.html': '' }).server === 'Flask' && srv('flask-wsgi', { 'wsgi.py': '', 'templates/index.html': '' }).server === 'Flask')
+  check('后端：ASP.NET（*.csproj + Views 或 Pages）', srv('aspnet', { 'Web.csproj': '<Project/>', 'Views/Home/Index.cshtml': '' }).server === 'ASP.NET' && srv('aspnet-pages', { 'Web.csproj': '<Project/>', 'Pages/Index.cshtml': '' }).server === 'ASP.NET')
+  const node = srv('node', { 'package.json': { dependencies: { express: '4' } }, 'views/index.ejs': '<%= title %>' })
+  check('后端：Node.js 模板（express 等 + views，framework 仍为空）', node.framework === '' && node.server === 'Node.js 模板', JSON.stringify(node))
+  const php = srv('php', { 'index.php': '<?php' })
+  const phpPub = srv('php-pub', { 'composer.json': { require: {} }, 'public/index.php': '<?php' })
+  check('后端：PHP（index.php / composer.json + public/*.php）', php.server === 'PHP' && phpPub.server === 'PHP', JSON.stringify([php.server, phpPub.server]))
+  const siteOnly = srv('site-only', { 'index.html': '<h1>Hi</h1>', 'README.md': 'x' })
+  check('后端：纯 HTML 站点（只有 index.html）不误认，新字段为空', siteOnly.site && siteOnly.framework === '' && siteOnly.server === '' && siteOnly.apps.length === 0, JSON.stringify(siteOnly))
+  const appsVsServer = detectProject(mk('apps-be', {
+    'package.json': { private: true, workspaces: ['apps/*'] },
+    'manage.py': '',
+    'apps/web/package.json': { dependencies: { react: '18' } },
+  }))
+  check('后端：有 monorepo 子项目时不再判后端', appsVsServer.apps.length === 1 && appsVsServer.server === '', JSON.stringify(appsVsServer))
+  const fwVsServer = detectProject(mk('fw-be', { 'package.json': { dependencies: { vue: '3' } }, 'manage.py': '' }))
+  check('后端：前端框架和后端都有时两样都认出来', fwVsServer.framework === 'vue' && fwVsServer.server === 'Django', JSON.stringify(fwVsServer))
+  const laravelVue = detectProject(mk('fw-laravel', { 'package.json': { devDependencies: { vue: '3', vite: '5' } }, artisan: '', 'resources/views/app.blade.php': '' }))
+  const phpVue = detectProject(mk('fw-php', { 'package.json': { dependencies: { vue: '3' } }, 'index.php': '' }))
+  check('后端：Laravel + Vue 两样都说；光一个 index.php 不算', laravelVue.label === 'Vue + Vite' && laravelVue.server === 'Laravel' && phpVue.server === '', JSON.stringify([laravelVue, phpVue]))
+  const fl = detectProject(path.join(tmp, 'flutter-app'))
+  check('新字段：Flutter 等提前返回的识别结果也有 apps / server', Array.isArray(fl.apps) && fl.apps.length === 0 && fl.server === '', JSON.stringify([fl.apps, fl.server]))
+}
+
 fs.rmSync(tmp, { recursive: true, force: true })
 console.log(`\n${pass} 通过，${fail} 失败`)
 process.exit(fail ? 1 : 0)

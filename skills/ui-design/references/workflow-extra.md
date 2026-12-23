@@ -49,5 +49,5 @@
 
 ## 改现有的前端项目与原生小程序
 
-- **已有 Web / React / Vue 项目**：直接改原仓库源码；起本地开发服务器后用 `preview_page` 打开地址/端口（可传 `screens` 路由），按〔选中元素〕/〔选中区域〕精准修改，用 `check_design`/`look_design` 验收；需与设计稿比对时先 `preview_page` 打开设计 HTML 再调 `compare_design`。
+- **已有 Web / React / Vue 项目**：照 `references/existing-project.md` 直接改原仓库源码；需与设计稿比对时先 `preview_page` 打开设计 HTML 再调 `compare_design`。
 - **原生小程序（WXML / WXSS）改版**：先请用户发各屏截图（`read_image` 看图）→ 在 `design/` 按 `references/miniprogram.md` 重建 HTML 设计稿并改到满意 → 调 `handoff_design`（`framework` 填 `same`）生成 `HANDOFF.md` 后逐屏写回 WXML/WXSS；uni-app 直接走「转成代码」。

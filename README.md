@@ -110,6 +110,7 @@
 
 | 版本 | 变化 |
 | :--- | :--- |
+| [v2.12.0](CHANGELOG.md#v2120) | 手上的旧项目也能直接改好看：首页给「改这个项目」，要登录的页面登录一次就能截图和检查，「改前」拖着对比，弹窗可以先点开再看，会改数据的按钮和请求不碰。 |
 | [v2.11.0](CHANGELOG.md#v2110) | 新增 199 件博物馆真素材（实物、织物、名画，CC0），`find_photos` 传 `kind` 就能拿来当主视觉；离线自带的模板换成近期重做的，风格卡带全 54 张，风格样板全部重拍。 |
 | [v2.10.2](CHANGELOG.md#v2102) | 设计台拖成浮窗后，停在首页、素材库时右下角也能拖动改大小（[#55](https://github.com/OrderG-X/dsh-design-studio/issues/55)，感谢 [@MikeTang-1997](https://github.com/MikeTang-1997)）。 |
 | [v2.10.1](CHANGELOG.md#v2101) | DSH 放在带路径的反向代理后面时（比如 NAS），素材库、「我的」和画布不再报 HTTP 404（[#53](https://github.com/OrderG-X/dsh-design-studio/issues/53)，感谢 [@zhong5829](https://github.com/zhong5829)）。 |
@@ -127,7 +128,7 @@
 
 从 [v2.8.0](CHANGELOG.md#v280) 起，支持无头浏览器配置和侧栏抓图回退。高刷屏连续绘制上限为 60 fps，`lint-design` 静态检查外链、占位内容等问题。
 
-[完整 82 个历史版本](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
+[完整 83 个历史版本](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
 
 <a id="faq"></a>
 

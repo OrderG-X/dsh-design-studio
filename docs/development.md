@@ -4,7 +4,7 @@
 
 For development, enter the absolute path of a local checkout under **Add plugin**; it installs as a `link:`. Client changes still need a restart. `lib/picker.js` is served fresh on every request, so it doesn't.
 
-After a change run `npm test` (54 test files, see Tests below). CI (`.github/workflows/ci.yml`) runs `npm test` on macOS for pushes and PRs (a first failure is retried once automatically) and again on Windows, then packs the plugin and installs it in a fresh DSH (pinned 0.3.0-rc.1 and rc.2 plus latest and next resolved once and deduplicated) to see that it boots without errors; a scheduled run does the same every day. Changes limited to the docs, the READMEs and llms.txt don't trigger it. CI also runs the focused `--compat-smoke` browser check with the same artifact against each of those hosts. Run the other end-to-end cases locally as needed.
+After a change run `npm test` (58 test files, see Tests below). CI (`.github/workflows/ci.yml`) runs `npm test` on macOS for pushes and PRs (a first failure is retried once automatically) and again on Windows, then packs the plugin and installs it in a fresh DSH (pinned 0.3.0-rc.1 and rc.2 plus latest and next resolved once and deduplicated) to see that it boots without errors; a scheduled run does the same every day. Changes limited to the docs, the READMEs and llms.txt don't trigger it. CI also runs the focused `--compat-smoke` browser check with the same artifact against each of those hosts. Run the other end-to-end cases locally as needed.
 
 ## Architecture
 
@@ -82,6 +82,8 @@ The plugin has no third-party dependencies, and every file under `lib/` opens wi
 **Modules behind the tools the model uses**
 
 - `lib/browser.js` — the headless browser: finds the local Chrome / Edge / Chromium / Brave, talks over `--remote-debugging-pipe` (no port opened), temporary profile, closes itself when idle
+- `lib/dev-login.js` — when a connected dev server needs a login, carries the state the user signed in with inside the panel over to background screenshots and checks: accepted only from the panel's own page, kept in memory, no read endpoint, a separate browser identity per page; `strayOf` recognises a page that was sent to the login screen
+- `lib/before.js` — the “Before” look when changing an existing project: whether any source changed since the page was first opened (the image is taken by the side panel from the frame on screen and stays in the user's own browser)
 - `lib/look.js` — measuring and shooting for `check_design` / `look_design`: picking screens, parsing sizes, opening a page per size to measure problems and metrics, choosing serious problems for close-up crops (2 at most), shooting the top / scrolled to the bottom / the whole page in parts / one element (the WeChat capsule is drawn into mini program shots), scaling the long edge to about 1024 pixels, and formatting the text handed to the model
 - `lib/system.js` — design guidelines: collects colors / fonts / radii / shadows / components from the live page, scans the project folder, clusters colors by OKLab to assign roles (contrast counts too), writes tokens.css / components.css / the specimen / DESIGN.md, the library (the default set) and the section added to the skill
 - `lib/handoff.js` — build as code: recognizes an existing project (nine frameworks it can hand off to, and it also detects the likes of Taro, Nuxt, Svelte, Astro, Angular and React Native), the handoff notes and screenshots, the pixel comparison of `compare_design` (difference computed in the headless browser, contiguous difference blocks found, the composite image); `lib/handoff-embedded.js` — embedded project detection and the LVGL / QML handoff notes, icon export (A8 arrays and PNGs)
@@ -108,7 +110,7 @@ The plugin has no third-party dependencies, and every file under `lib/` opens wi
 
 **Skill and assets**
 
-- `skills/ui-design/` — the built-in design guide (a DSH skill) in two layers: `SKILL.md` is the compact sheet sent every time (no more than 4000 characters); the 24 documents under `references/` are read on demand (`craft.md`, `materials.md`, `workflow-extra.md`, `homeassistant.md`, `diagram-fx.md`, and one per design type); plus `tokens.css`, `tokens-ha.css`, `diagram.css` and `frames/dsh/`. test-skill keeps the links from breaking
+- `skills/ui-design/` — the built-in design guide (a DSH skill) in two layers: `SKILL.md` is the compact sheet sent every time (no more than 4000 characters); the 25 documents under `references/` are read on demand (`craft.md`, `materials.md`, `existing-project.md` for changing an existing project, `workflow-extra.md`, `homeassistant.md`, `diagram-fx.md`, and one per design type); plus `tokens.css`, `tokens-ha.css`, `diagram.css` and `frames/dsh/`. test-skill keeps the links from breaking
 - `assets/` — `hero.jpg`, `hero-sm.jpg` and `demo.gif` for the front page (recorded in a fresh DSH web build with the plugin installed, a fake model producing screens from a script; the designs themselves were made by a real model), `showcase.jpg` as a sample exported showcase; `motion/` (168 components), `showcase/` (style wall samples), `art/` (flat transparent illustrations for empty states, new-design type cards, markup guidance and the like), `market/` (screenshots for the READMEs)
 - `tools/` — maintenance scripts: `build-icons.mjs` and `icon-catalog.mjs` generate the icon catalog and the extension package, `showcase-shots.mjs` shoots the samples for the style wall
 - `gallery-seed/` — 12 templates and 54 style cards for offline use, 6 MB at most, generated by `scripts/fetch-seed.py` and `scripts/build-seed.mjs` in the gallery repository. The full [public gallery](https://github.com/OrderG-X/dsh-design-gallery) has 130 templates, 54 style cards and 14 design systems. Count `design.json` manifests in the three content directories when refreshing these figures.
@@ -117,7 +119,7 @@ The plugin has no third-party dependencies, and every file under `lib/` opens wi
 
 ## Tests
 
-54 `test-*.mjs` files under `test/` (including `test-lint-design.mjs`, `test-docs-sync.mjs`, and `test-template-trial.mjs`), all on Node's built-in `node:test`, no DSH needed:
+58 `test-*.mjs` files under `test/` (including `test-lint-design.mjs`, `test-docs-sync.mjs`, and `test-template-trial.mjs`), all on Node's built-in `node:test`, no DSH needed:
 
 ```sh
 npm test                    # run them all (node --test --test-concurrency=1 test/*.mjs, one after another)
@@ -171,6 +173,10 @@ node test/test-skill.mjs          # skill, the switchable rows, Design mode: eve
 # Client and page script
 node test/test-client.mjs         # sidebar smoke test: tab / header button registration, auto-open only for the current session, the text a pick is turned into, page meta, canvas layout, design token groups, prototype lines, multi-size layout, reference image colors, style cards and HMI styles identical to styles.js, the routing for Open existing project
 node test/test-picker-react19.mjs # source location in the picker: React 18 _debugSource as before; React 19 _debugStack / _debugOwner giving the first business source file, skipping runtime, bundles and browser frames
+node test/test-picker-vue.mjs     # source location in the picker: Vue 2 $vnode / $options.__file, Vue 3 __file, skipping files of component libraries and walking up to the business component
+node test/test-dev-login.mjs      # carrying a login when changing an existing project: accepted only from the panel's page, other origins and phones refused; a dev page sent to the login screen is recognised; a real browser shoots the signed-in page and identities never mix
+node test/test-login-owner.mjs    # which project a login belongs to: after switching project or session on one port, stale pages are refused and nobody gets another project's login; the same project keeps it
+node test/test-before.mjs         # the “Before” look: whether source changed; dependencies, build output and generated files do not count, pages, styles and server templates do; says “unsure” when it cannot finish
 node test/test-picker-touch.mjs  # mouse drag = finger swipe when presenting phone-class designs: takes over past 5px, 1:1 tracking, release inertia, snap scrollers land on a snap point with inline styles restored, no stray click after a drag, full cleanup when the demo ends
 node test/test-market-live.mjs    # Live preview in gallery details: after switching to a new version or another design, a late old reply never writes the old page back
 node test/test-motion.mjs         # home component library: every component in assets/motion follows the writing rules (meta, no network, reduced motion, size, source whitelist), and open-source rewrites are credited with source and license in THIRD_PARTY_NOTICES.md

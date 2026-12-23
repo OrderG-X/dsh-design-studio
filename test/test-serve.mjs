@@ -326,7 +326,7 @@ const dev = http.createServer((req, res) => {
   if (req.url.startsWith('/.well-known/')) { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end('{"well":"known"}') }
   if (req.url.startsWith('/node_modules/.bin/')) { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('BIN') }
   res.writeHead(200, { 'Content-Type': 'text/html', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "frame-ancestors 'none'" })
-  res.end('<html><body><div id="app">dev</div></body></html>')
+  res.end(`<html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src 'none'"><meta name="keep" content="1"></head><body><div id="app">dev</div></body></html>`)
 })
 dev.on('upgrade', (req, socket) => {
   const key = req.headers['sec-websocket-key']
@@ -344,6 +344,7 @@ r = await get(b.origin + '/', { headers: { accept: 'text/html', origin: b.origin
 check('代理：HTML 转发过来并注入脚本', r.status === 200 && r.body.includes('dev') && r.body.includes('picker.js'))
 check('代理：拆掉 X-Frame-Options 和 CSP（能嵌进右侧栏）', !r.headers['x-frame-options'] && !r.headers['content-security-policy'])
 const seen = upstreamSeen[upstreamSeen.length - 1]
+check('代理：写在 <meta> 里的 CSP 也去掉（会挡住注入的脚本），别的 meta 不动', !/script-src/.test(r.body) && r.body.includes('<meta name="keep" content="1">') && r.body.includes('charset="utf-8"'))
 check('代理：Host / Origin 换成开发服务器自己的', seen.host === `localhost:${devPort}` && seen.origin === `http://localhost:${devPort}`, JSON.stringify(seen))
 check('代理：要 HTML 时让上游别压缩', seen.ae === 'identity')
 r = await get(b.origin + '/api')

@@ -147,6 +147,24 @@ await wait()
 s = tracker.snapshot(SID)
 check('自动预览的文件 → 开发服务器起来后换成开发服务器', s.target.kind === 'proxy' && s.target.port === 5173 && s.openRev === 2, JSON.stringify(s))
 
+// 改现有项目：正看着某一页时，再读到启动日志不跳回首页；项目部署在子目录下就照启动信息里的地址开
+{
+  const n = s.openRev
+  await tracker.setTarget(SID, { kind: 'proxy', port: 5173, path: '/' }, { source: 'auto', routes: ['/#/login', '/#/dashboard'] })
+  let x = tracker.snapshot(SID)
+  check('只传端口、另外列了路由：就摆这几屏，不多摆一个首页', x.screens.map((k) => k.key).join() === '/#/login,/#/dashboard' && x.target.path === '/#/login', JSON.stringify(x.screens))
+  bash('npm run dev', '  ➜  Local:   http://localhost:5173/')
+  await wait()
+  x = tracker.snapshot(SID)
+  check('已经开着这个端口：又读到一遍启动信息也不跳走', x.target.path === '/#/login' && x.screens.length === 2, JSON.stringify({ n, now: x.openRev, t: x.target }))
+  bash('npm run dev', '  App running at:\n  - Local:   http://localhost:9528/admin/')
+  await wait()
+  check('部署在子目录下的项目：照启动信息里的地址开', tracker.snapshot(SID).target.port === 9528 && tracker.snapshot(SID).target.path === '/admin/')
+  bash('npm run dev', 'ready http://localhost:9529/graphql')
+  await wait()
+  check('带的是接口地址（不以 / 结尾）：还是开首页', tracker.snapshot(SID).target.port === 9529 && tracker.snapshot(SID).target.path === '/')
+}
+
 // 模型明确调了工具：自动发现不再改它
 await tracker.setTarget(SID, parseTarget(index), { source: 'tool' })
 bash('npm run dev', '  ➜  Local:   http://localhost:3000/')
@@ -475,6 +493,35 @@ check('模型出错 → end=error', tracker.snapshot(SID).end === 'error', track
   await tk.setTarget('dev', { kind: 'proxy', port: 5173, path: '/r65' }, { source: 'tool', routes })
   snap = tk.snapshot('dev')
   check('路由超过上限：60 个，正看的在，报收起 10 个', snap.screens.length === 60 && snap.screens.some((x) => x.key === '/r65') && snap.hidden === 10, `${snap.hidden}/${snap.screens.length}`)
+}
+
+// 「改前」从哪算起：页面打开那一刻；这一轮已经开工了就从开工算（模型可能先改了代码才打开页面）
+{
+  let clock = Date.now()
+  const tk = createTracker({ open: async (t) => ({ origin: `http://127.0.0.1:${t.port + 1}` }), now: () => clock })
+  const at = () => tk.stateOf('since').openedAt
+  const go = (port, p = '/') => tk.setTarget('since', { kind: 'proxy', port, path: p }, { source: 'tool' })
+  const t0 = clock
+  await go(5173); const opened0 = at()
+  clock += 1000; await go(5173, '/list'); const same = at()
+  clock += 1000; tk.observe('since', { type: 'turn/start', seq: 1, time: clock, data: {} })
+  const began = clock
+  clock += 60000; await go(9527); const inTurn = at()
+  check('改前的起点：页面打开时；同一个开发服务器换页不重算；模型干活途中打开的从这一轮开工算',
+    opened0 === t0 && same === t0 && inTurn === began && tk.stateOf('since').turnSeen === began, JSON.stringify([t0, opened0, same, began, inTurn]))
+  tk.forgetOpened('since')
+  const gone = at()
+  tk.observe('since', { type: 'turn/end', seq: 2, time: clock, data: {} })
+  clock += 1000; await go(9527)
+  check('改前的起点：换了个项目就作废，同一个端口再打开时重新记', gone === 0 && at() === clock, JSON.stringify([gone, at(), clock]))
+  // DSH 重启：沿用原来记的；老版本存的没有这一项 → 不知道，不能拿重启那一刻冒充
+  const boot = async (rec) => {
+    const again = createTracker({ open: async () => ({ origin: 'http://127.0.0.1:9' }), now: () => clock + 9e6, store: { load: () => ({ s: rec }), save() {} } })
+    await again.readySnapshot('s')
+    return again.stateOf('s').openedAt
+  }
+  const rec = { target: { kind: 'proxy', port: 9527, path: '/' }, source: 'tool', design: true, at: clock }
+  check('改前的起点：DSH 重启后沿用原来的，没记过就是不知道', await boot({ ...rec, openedAt: t0 }) === t0 && await boot(rec) === 0)
 }
 
 // 重放历史：老事件不动手

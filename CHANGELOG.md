@@ -1,14 +1,35 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.11.0`（2026-12-23）的全部 **82** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.12.0`（2026-12-23）的全部 **83** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**82** releases from `v0.3.0` to `v2.11.0`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**83** releases from `v0.3.0` to `v2.12.0`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（32 版）：跳至 [v2.11.0](#v2110)
+- **v2.x 系列**（33 版）：跳至 [v2.12.0](#v2120)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
 
 ---
+
+<a id="v2120"></a>
+## [v2.12.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.12.0) (2026-12-23)
+
+**手上的旧项目也能直接改好看 / Restyle the project you already have**
+
+- **入口**：会话开在项目里时，首页直接给「改这个项目」；一个仓库里有好几个应用的，先列出来让你挑。Laravel、Django、Rails、Spring、Flask 这类后端渲染的项目现在也认得出。
+- **要登录的页面**：在右侧栏里登录一次，之后模型截图和检查都带着登录状态。只放本机内存，换项目、关预览就清掉，不写文件、不进对话。
+- **改前对比**：页面打开时的样子自动留一张，顶栏「改前」拖着分界线就能对比，也能存成一张对比图。源码动过之后才第一次看到的页面，不会冒充「改前」。
+- **收工自动刷新**：模型改完源码，开着的页面会重新载一遍，停在你原来看的位置，不再停在热更新只换了一半的样子。你正在页面里操作、表单填了一半时不打扰。
+- **检查更准**：一排同样的毛病合成一条，不再刷屏；按钮被压扁会报；行距够宽的文字链接不再误报。页面还蒙着「加载中」时，等它收掉再拍再量。原来就有、和这次无关的问题只列给你，不顺手改。
+- **弹窗也看得到**：`look_design` 和 `check_design` 可以先点开弹窗、下拉、标签页再截再量。连着真项目时，删除、提交、支付这类按钮不会替你点；字上看不出来的，点开后要改数据的请求也会拦在浏览器里，不发出去。弹系统确认框时不再卡住，会告诉你它问了什么。
+- **改法说明**：内置技能新增 `references/existing-project.md`：只换样子，功能、文案、接口、路由都不动，收尾时说清改了哪些文件、怎么退回。
+
+- **Entry point**: When the session already sits in a project, the home page offers **Edit this project**. Repositories with several apps list them first. Server-rendered projects (Laravel, Django, Rails, Spring, Flask) are now recognized.
+- **Pages behind a login**: Sign in once in the sidebar, and the model's screenshots and checks use that session. It stays in local memory, is cleared when you switch projects or close the preview, and never goes into a file or the chat.
+- **Before / after**: Each page is captured as it looked when first opened. **Before** in the top bar lets you drag a divider to compare, or save a comparison image. A page first seen after the source changed is never passed off as "before".
+- **Refresh when done**: After the model edits source files, open pages reload when it finishes and stay where you were, instead of sitting on a half-applied hot update. A page you are using, or a half-filled form, is left alone.
+- **More accurate checks**: A row of identical problems is reported once, squashed buttons are caught, and well-spaced text links are no longer flagged. Captures wait for loading overlays to clear. Problems that were already there are listed for you instead of being changed.
+- **Dialogs included**: `look_design` and `check_design` can open a dialog, menu or tab before capturing or measuring. On a running project they refuse buttons that look like they change data, such as delete, submit or pay, and any write request sent after the click is blocked in the browser. Native confirm boxes no longer stall the capture; you are told what they asked.
+- **Guidance**: The built-in skill adds `references/existing-project.md`: only the look changes, while features, copy, APIs and routes stay. It ends by listing the changed files and how to revert.
 
 <a id="v2110"></a>
 ## [v2.11.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.11.0) (2026-12-23)
