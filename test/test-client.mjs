@@ -1499,6 +1499,7 @@ const winSt = { target: { kind: 'file', file: 'C:\\Users\\me\\我的 站\\index.
 check('whereOf：Windows 路径用反斜杠拼', whereOf('http://127.0.0.1:9/%E5%85%B3%E4%BA%8E.html', winSt) === '文件：C:\\Users\\me\\我的 站\\关于.html'
   && whereOf('http://127.0.0.1:9/sub/a.html', winSt) === '文件：C:\\Users\\me\\我的 站\\sub\\a.html' && whereOf('http://127.0.0.1:9/', winSt) === '文件：C:\\Users\\me\\我的 站\\index.html', whereOf('http://127.0.0.1:9/sub/a.html', winSt))
 check('whereOf：开发服务器给 localhost 地址', whereOf('http://127.0.0.1:9/about?x=1', proxySt) === '页面：http://localhost:5173/about?x=1')
+check('whereOf：hash 路由留着 #/…，普通锚点不带', whereOf('http://127.0.0.1:9/#/example/list?page=2', proxySt) === '页面：http://localhost:5173/#/example/list?page=2' && whereOf('http://127.0.0.1:9/about#top', proxySt) === '页面：http://localhost:5173/about')
 
 const el = {
   kind: 'element',
@@ -2188,7 +2189,13 @@ check('插入：直接发的字不加空行', pi('〔选定方向〕…\n', '', 
 // ── 点选标签（DSH 0.2.1 起：输入框里一个短标签，悬停看详情，发出去是整段） ──
 const { pickInfo, pickLabel, pickRule } = mod._test
 const src0 = sources[0]
-check('标签：每种图标注册一个 @ 的来源，不出候选、不占菜单标题', sources.length === 13 && src0.name === 'dsh-design-studio' && sources.every((x) => x.name.startsWith('dsh-design-studio') && x.trigger === '@' && x.showGroupTitle === false) && new Set(sources.map((x) => x.name)).size === 13 && (await src0.candidates()).length === 0, sources.map((x) => x.name).join(','))
+check('标签：每种图标注册一个 @ 的来源，不出候选、不占菜单标题', sources.length === 14 && src0.name === 'dsh-design-studio' && sources.every((x) => x.name.startsWith('dsh-design-studio') && x.trigger === '@' && x.showGroupTitle === false) && new Set(sources.map((x) => x.name)).size === 14 && (await src0.candidates()).length === 0, sources.map((x) => x.name).join(','))
+{
+  // 标签用了没登记的图标，DSH 会把整条消息拦下（「打开现有项目」从 2.5.0 起一直发不出去）：按源码里实际用到的逐个核对，不写死个数
+  const used = new Set([...src.matchAll(/\{ i: '([a-z-]+)'/g)].map((m) => m[1]))
+  const have = new Set(sources.map((x) => x.name === 'dsh-design-studio' ? 'pick' : x.name.replace(/^dsh-design-studio-/, '')))
+  check('标签：用到的每种图标都登记过来源，消息发得出去', used.size > 10 && [...used].every((i) => have.has(i)), [...used].filter((i) => !have.has(i)).join(' '))
+}
 check('点选标签：复制出来、发给模型都是整段，前后空一行', src0.codec.clipboardText('〔选中元素〕a') === '\n\n〔选中元素〕a\n\n' && (await src0.codec.serialize('〔选中元素〕a')) === '\n\n〔选中元素〕a\n\n')
 check('点选标签：消息里的规则和标签都注册了', rules.length === 1 && rules[0].id === 'ddp-pick' && slots.some((s) => s.opts.name === 'conversation.user.text.node' && s.opts.key === 'ddp-pick'))
 const PK = formatPick(el, fileSt).trim()
@@ -2425,6 +2432,7 @@ for (const [tt, lang] of [[tZ, '中文'], [tE, '英文'], [tR, 'Русский']
     ['folder', 'chipEditProj', tt('projEmbedText', { dir: '/d/my-lvgl', fw: tt('hoLvgl') })],
     ['folder', 'chipEditProj', tt('projFlutterText', { dir: '/d/my-flutter', fw: tt('hoFlutter') })],
     ['folder', 'chipEditProj', tt('projNativeText', { dir: '/d/my-rn', fw: 'React Native' })],
+    ['folder', 'chipEditProj', tt('projServerText', { dir: '/d/my-spring', fw: 'Spring Boot + Thymeleaf' })],
     ['image', 'chipRef', formatRef(tt, { path: '/d/refs/a.png', w: 1280, h: 800, palette: { light: true, colors: [{ hex: '#F4EDE4', share: 0.7 }, { hex: '#E8572A', share: 0.004, accent: true }] }, hasDesign: true })],
     ['image', 'chipRef', formatRef(tt, { path: '/d/refs/a.png', w: 1280, h: 800, palette: { light: false, colors: [] }, hasDesign: false })],
     ['image', 'chipRef', formatRef(tt, { path: '/d/refs/a.png', w: 1279, h: 1554, palette: { light: true, colors: [{ hex: '#7C5CC4', share: 0.3 }] }, hasDesign: false, kind: 'diagram' })],
@@ -6484,7 +6492,7 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
       src.includes("const singleId = singleOne ? JSON.stringify([site, targetKey, ver ? `${ver.n}:${ver.at || ''}` : '', singleOne.key, singleOne.url]) : ''") &&
       src.includes('useEffect(() => { setFrameHref(null) }, [singleId])') &&
       src.includes('const one = singleOne || singleOf()') && src.includes('renderScreen(one, z, fill, flipR.current.dir, singleId)') &&
-      src.includes('onActiveHref: track ? (href) => setFrameHref((o) => (o && o.id === track && o.href === href ? o : { id: track, href })) : undefined') &&
+      /onActiveHref: track \? \(href\) => \{\s*setFrameHref\(\(o\) => \(o && o\.id === track && o\.href === href \? o : \{ id: track, href \}\)\)/.test(src) &&
       (src.match(/renderScreen\(sc, z, false\)/g) || []).length === 2 &&
       src.indexOf('const openUrl = url ? remoteOpenUrl(activeHref, remote') < src.indexOf("ext: openUrl,") && src.includes('a.href = openUrl'))
   }
@@ -6994,6 +7002,486 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
       if (closed) await closed
     }
   }
+}
+
+// ── 改现有项目入口：工作区探测、首页 / ＋菜单、面板预填全选、多项目仓库、后端渲染、三语文案 ──
+{
+  const T = mod._test
+  const tZ = T.makeT({}), tE = T.makeT({ locale: { bind: () => (k) => T.EN[k] } }), tR = T.makeT({ locale: { bind: () => (k) => T.RU[k] } })
+
+  // 1. 三语文案与既有文案守门
+  const keys = ['homeEditProj', 'editThisProj', 'projAppsPick', 'projServerText', 'projInserted', 'openProjNone']
+  check('改现有项目三语文案齐全，中文精确匹配，insertedSend 原样未动',
+    keys.every((k) => [T.ZH, T.EN, T.RU].every((d) => typeof d[k] === 'string' && d[k].length > 0)) &&
+    T.ZH.homeEditProj === '改现有项目…' &&
+    T.ZH.editThisProj === '改这个项目：{name}' &&
+    T.ZH.projInserted === '已加入对话。写上想改什么，再发送' &&
+    T.ZH.openProjNone === '没认出这是什么项目。先把它跑起来，再把本机地址（如 localhost:5173）贴到「打开 HTML…」里' &&
+    T.ZH.projServerText === '〔改现有项目〕我要直接修改已有项目的界面：\n- 项目：{dir}\n- 框架：{fw}（页面由后端渲染）\n先加载 ui-design 技能，照 references/existing-project.md 来：按项目自己的方式启动，再调 preview_page 打开本机地址；启动不了就先告诉我缺什么。' &&
+    T.ZH.insertedSend === '已加入对话，发出去就行' &&
+    T.EN.insertedSend === 'Added to chat. Just send it' &&
+    T.RU.insertedSend === 'Добавлено в чат. Просто отправьте' &&
+    [T.ZH, T.EN, T.RU].every((d) => d.openProjNone.includes('localhost:5173') && d.editThisProj.includes('{name}') && d.projServerText.includes('{dir}') && d.projServerText.includes('{fw}')),
+    JSON.stringify(keys.map((k) => [k, T.ZH[k], T.EN[k], T.RU[k]])))
+
+  // 2. 纯函数：工作区项目判定、apps 归一化、跨平台路径拼接
+  check('wsProjectOf / projAppsOf / joinProjectDir：识别前端、后端渲染与多项目仓库，忽略纯静态与非项目',
+    T.wsProjectOf({ dir: '/p/shop', project: { name: 'shop', framework: 'react', label: 'React + Vite' } })?.name === 'shop' &&
+    T.wsProjectOf({ dir: '/p/my-app', project: { framework: 'vue' } })?.name === 'my-app' &&
+    T.wsProjectOf({ dir: '/p/spring', project: { name: 'spring-web', framework: '', server: 'Spring Boot + Thymeleaf' } })?.name === 'spring-web' &&
+    T.wsProjectOf({ dir: '/p/mono', project: { name: 'mono', framework: '', apps: [{ dir: 'apps/web', name: 'web', label: 'React' }] } })?.name === 'mono' &&
+    T.wsProjectOf({ dir: '/p/site', project: { name: 'site', framework: '', site: true } }) === null &&
+    T.wsProjectOf({ dir: '/p/lib', project: { name: 'lib', framework: '', pkg: true } }) === null &&
+    T.projAppsOf({}).length === 0 &&
+    T.projAppsOf({ apps: [{ dir: 'apps/admin', label: 'Vue 3' }, { dir: '' }] }).map((a) => `${a.name}:${a.label}:${a.dir}`).join() === 'admin:Vue 3:apps/admin' &&
+    T.joinProjectDir('/Users/me/mono', 'apps/admin') === '/Users/me/mono/apps/admin' &&
+    T.joinProjectDir('/Users/me/mono/', './apps/admin') === '/Users/me/mono/apps/admin' &&
+    T.joinProjectDir('C:\\work\\mono\\', 'apps/admin') === 'C:\\work\\mono\\apps\\admin' &&
+    T.joinProjectDir('/Users/me/mono', '/abs/app') === '/abs/app')
+
+  // 3. HomeWorks 空首页与有最近设计首页的入口形态 + 省略号样式
+  {
+    const prevHw = T.hwStore.list
+    const findAll = (el, ok, out = []) => { findEl(el, (x) => { if (ok(x)) out.push(x); return false }); return out }
+    try {
+      T.hwStore.list = []
+      let projClicks = 0, wsClicks = 0
+      const emptyNoWs = T.HomeWorks({ t: tZ, cur: '', onNew: () => {}, onTemplates: () => {}, onHtml: () => {}, onProject: () => projClicks++, wsProj: null, onWsProject: () => wsClicks++ })
+      const btnsNo = findAll(emptyNoWs, (el) => el.type === 'button' && /\bhome-starter\b/.test(el.props?.className || ''))
+      btnsNo[2]?.props.onClick()
+      const longName = 'very-long-enterprise-frontend-application-workspace-name'
+      const emptyWithWs = T.HomeWorks({ t: tZ, cur: '', onNew: () => {}, onTemplates: () => {}, onHtml: () => {}, onProject: () => projClicks++, wsProj: { dir: '/p/long', name: longName, data: {} }, onWsProject: () => wsClicks++ })
+      const btnsYes = findAll(emptyWithWs, (el) => el.type === 'button' && /\bhome-starter\b/.test(el.props?.className || ''))
+      btnsYes[0]?.props.onClick()
+      // 有最近设计时保持干净：不加卡片、横幅、模板墙或 .fr-more
+      T.hwStore.list = [{ id: 'w1', title: '既有设计', dir: '/d/w1', kind: 'web', screens: 2, exists: true, updated: Date.now() }]
+      const withWorks = T.HomeWorks({ t: tZ, cur: '', onOpen: () => {}, onAll: () => {}, onBack: () => {}, onNew: () => {}, onTemplates: () => {}, onHtml: () => {}, onProject: () => {}, wsProj: { dir: '/p/long', name: longName, data: {} }, onWsProject: () => {} })
+      check('空首页无工作区项目：「改现有项目…」排第 3、用 I.code 图标与 home-starter 样式；有工作区项目：「改这个项目：{name}」排第 1、带省略号样式且直走 onWsProject',
+        btnsNo.map(text).join('|') === '从模板开始|打开 HTML…|改现有项目…' &&
+        btnsNo[2].children[0].type === T.KIND_ICON.code && projClicks === 1 &&
+        btnsYes.map(text).join('|') === `改这个项目：${longName}|从模板开始|打开 HTML…` &&
+        btnsYes[0].children[0].type === T.KIND_ICON.code && /\bproj\b/.test(btnsYes[0].props.className) &&
+        btnsYes[0].children[1].type === 'span' && wsClicks === 1 &&
+        /\.ddp \.home-starter>span\{min-width:0;overflow:hidden;text-overflow:ellipsis\}/.test(T.STYLE) &&
+        /\.ddp \.home-starter\.proj\{[^}]*max-width:min\(var\(--fr-w\),100%\)/.test(T.STYLE) &&
+        !findEl(withWorks, (el) => /\b(fr-more|home-starter)\b/.test(el.props?.className || '')) &&
+        findAll(withWorks, (el) => /\bddp-recentcard\b/.test(el.props?.className || '')).length === 1,
+        JSON.stringify({ no: btnsNo.map(text), yes: btnsYes.map(text), projClicks, wsClicks }))
+    } finally {
+      T.hwStore.list = prevHw
+    }
+  }
+
+  // 4. OpenHtmlPanel：预填并全选、多项目列表渲染与键盘 ↑↓/Home/End/Esc
+  {
+    const prevDoc = globalThis.document
+    let focused = 0, selected = 0, closed = 0, picked = null
+    const fakeInput = { focus: () => focused++, select: () => selected++ }
+    const fakeBtns = [0, 1, 2].map((i) => ({ id: i, focus() { globalThis.document.activeElement = this }, getClientRects: () => [{ width: 100 }] }))
+    globalThis.document = { activeElement: fakeBtns[0] }
+    try {
+      const box = { states: [], at: 0 }, refs = [], fx = { deps: [], at: 0, queue: [] }
+      const renderPanel = (props) => {
+        const prev = [keptRefs, keptAt]
+        box.at = 0; hookRun = box; keptRefs = refs; keptAt = 0; fx.at = 0; fxRun = fx
+        let out
+        try { out = T.OpenHtmlPanel(props) } finally { hookRun = null; fxRun = null; [keptRefs, keptAt] = prev }
+        return out
+      }
+      // 4a. 预填工作区路径并全选
+      const filledTree = renderPanel({ t: tZ, sid: 's', browse: null, title: tZ('openProject'), placeholder: tZ('projPlaceholder'), initial: '/Users/me/shop', selectInitial: true, onClose: () => {} })
+      const formEl = findComp(filledTree, 'AddressForm')
+      const fBox = { states: [], at: 0 }, fRefs = [], fFx = { deps: [], at: 0, queue: [] }
+      const prev = [keptRefs, keptAt]
+      hookRun = fBox; keptRefs = fRefs; keptAt = 0; fxRun = fFx
+      let formOut
+      try { formOut = formEl.type(formEl.props) } finally { hookRun = null; fxRun = null; [keptRefs, keptAt] = prev }
+      const inp = findEl(formOut, (el) => el.type === 'input')
+      fRefs[0].current = fakeInput
+      for (const fn of fFx.queue.splice(0)) fn()
+      // 空路径时不全选
+      const emptyTree = T.OpenHtmlPanel({ t: tZ, sid: 's', browse: null, title: tZ('openProject'), initial: '', selectInitial: false, onClose: () => {} })
+      const emptyInp = findEl(emptyTree, (el) => el.type === 'input')
+      check('OpenHtmlPanel：工作区为项目时预填路径并全选，非项目保持空',
+        inp?.props.value === '/Users/me/shop' && focused === 1 && selected === 1 && emptyInp?.props.value === '',
+        JSON.stringify({ val: inp?.props.value, focused, selected, emptyVal: emptyInp?.props.value }))
+
+      // 4b. 多项目列表：名字 + 框架 + 相对路径、最多 12 行可滚动样式、键盘 ↑↓/Home/End、Esc 收起
+      const apps = [
+        { dir: 'apps/admin', name: 'admin', label: 'Vue 3' },
+        { dir: 'apps/web', name: 'web', label: 'React + Vite' },
+        { dir: 'apps/docs', name: 'docs', label: 'Next.js' },
+      ]
+      const listTree = T.OpenHtmlPanel({
+        t: tZ, sid: 's', browse: null, title: tZ('openProject'),
+        apps, appsDir: '/Users/me/mono', hideForm: true,
+        onPickApp: (a) => { picked = a },
+        onClose: () => { closed++ },
+      })
+      const listbox = findEl(listTree, (el) => el.props?.role === 'listbox')
+      const rows = []
+      findEl(listbox, (el) => { if (el.props?.role === 'option') rows.push(el); return false })
+      const nav = (key) => {
+        let prevented = false
+        listbox.props.onKeyDown({ key, preventDefault: () => { prevented = true }, currentTarget: { querySelectorAll: () => fakeBtns } })
+        return { prevented, at: globalThis.document.activeElement.id }
+      }
+      const k1 = nav('ArrowDown'), k2 = nav('End'), k3 = nav('ArrowUp'), k4 = nav('Home')
+      let escStopped = false
+      listTree.props.onKeyDown({ key: 'Escape', preventDefault: () => {}, stopPropagation: () => { escStopped = true } })
+      await rows[1].props.onClick()
+      check('OpenHtmlPanel 多项目列表：每行含名字 + 框架 + 相对路径、12 行滚动样式、方向键 / Home / End 选行、Esc 收起、点选回调',
+        !findEl(listTree, (el) => el.type === 'form') &&
+        rows.length === 3 &&
+        rows.map((r) => [findEl(r, (x) => x.props?.className === 'nm'), findEl(r, (x) => x.props?.className === 'fw'), findEl(r, (x) => x.props?.className === 'dir')].map(text).join('|')).join(';') ===
+          'admin|Vue 3|apps/admin;web|React + Vite|apps/web;docs|Next.js|apps/docs' &&
+        k1.prevented && k1.at === 1 && k2.at === 2 && k3.at === 1 && k4.at === 0 &&
+        closed === 1 && escStopped && picked?.dir === 'apps/web' &&
+        /\.ddp \.ddp-apps\{[^}]*max-height:calc\(12 \* 36px \+ 11 \* 2px\);overflow-y:auto/.test(T.STYLE),
+        JSON.stringify({ rows: rows.map(text), k1, k2, k3, k4, closed, picked }))
+    } finally {
+      if (prevDoc === undefined) delete globalThis.document
+      else globalThis.document = prevDoc
+    }
+  }
+
+  // 5. Panel 端到端行为：工作区探测、空首页 / ＋菜单点击直插、旧会话晚到结果作废、单/多子项目（含桌面文件夹选择器）、后端渲染文案
+  {
+    const prevFetch = globalThis.fetch
+    const prevDoc = globalThis.document
+    const prevPicker = globalThis.__DSH_DIRECTORY_PICKER__
+    const prevHw = T.hwStore.list
+    const prevAdd = globalThis.window.addEventListener
+    const prevRm = globalThis.window.removeEventListener
+    const fakeEd = { querySelector: () => null, children: [{ textContent: '' }] }
+    globalThis.document = {
+      querySelectorAll: () => [fakeEd],
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      hasFocus: () => true,
+      activeElement: null,
+    }
+    globalThis.window.addEventListener = () => {}
+    globalThis.window.removeEventListener = () => {}
+    T.hwStore.list = []
+    const findRawComp = (el, name) => {
+      if (el == null || el === false || typeof el !== 'object') return null
+      if (Array.isArray(el)) { for (const x of el) { const r = findRawComp(x, name); if (r) return r } return null }
+      if (typeof el.type === 'function' && el.type.name === name) return el
+      return findRawComp(el.props?.content, name) || findRawComp(el.props?.children, name) || findRawComp(el.children, name)
+    }
+    const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve() }
+    const makePanel = (initialSid) => {
+      const box = { states: [], at: 0 }, refs = [], fx = { deps: [], at: 0, queue: [] }
+      const inserted = []
+      let curSid = initialSid
+      const ia = { captureInsertion: () => ({ start: 0, end: 0 }), insertText: (x) => { inserted.push(x); return true }, submit: () => inserted.push('<submit>') }
+      const render = (nextSid) => {
+        if (nextSid !== undefined) curSid = nextSid
+        T.poller(curSid).state = { url: '' }
+        T.toggleStore(curSid).sync(true)
+        const prev = [keptRefs, keptAt]
+        box.at = 0; hookRun = box; keptRefs = refs; keptAt = 0; fx.at = 0; fxRun = fx
+        let out
+        try { out = body.comp({ ...body.opts.inject(curSid), inputActions: ia }) } finally { hookRun = null; fxRun = null; [keptRefs, keptAt] = prev }
+        for (const fn of fx.queue.splice(0)) fn()
+        return out
+      }
+      return { render, inserted }
+    }
+    const jsonResp = (obj) => new Response(JSON.stringify(obj), { status: 200, headers: { 'content-type': 'application/json' } })
+    try {
+      // 5a. 工作区不是项目 + 探测失败静默降级
+      {
+        const calls = []
+        globalThis.fetch = async (u) => {
+          const s = String(u)
+          if (s.includes('project?')) { calls.push(s); return jsonResp({ dir: '/Users/me/notes', entry: '', project: { dir: '/Users/me/notes', empty: false, site: false, framework: '' } }) }
+          return jsonResp({ works: [] })
+        }
+        const p = makePanel('sProjNone')
+        let tree = p.render()
+        await flush()
+        tree = p.render()
+        tree = p.render() // 再次渲染不再重复请求
+        const probeCalls = [...calls]
+        const hw = findComp(tree, 'HomeWorks')
+        const more = findComp(tree, 'HomeMore')
+        const openItems = more.props.groups[0][1]
+        // 点击「改现有项目…」打开空路径面板
+        await hw.props.onProject()
+        tree = p.render()
+        const panel = findRawComp(tree, 'OpenHtmlPanel')
+        let noneErr = ''
+        try { await panel.props.onSubmit('/Users/me/notes') } catch (e) { noneErr = e.message }
+        check('工作区非项目：首页只探测一次、＋菜单维持 4 项、打开面板路径为空、认不出时报有出路的提示',
+          probeCalls.length === 1 && probeCalls[0].includes('session=sProjNone') && probeCalls[0].includes('inspect=1') && probeCalls[0].includes('dest=.') &&
+          calls.length === 2 &&
+          hw.props.wsProj === null &&
+          openItems.map((x) => x[1]).join('|') === '打开 HTML…|打开设计文件夹|打开现有项目|导入设计包（zip）' &&
+          panel?.props.title === '打开现有项目' && panel?.props.initial === '' && panel?.props.selectInitial === false &&
+          noneErr === T.ZH.openProjNone,
+          JSON.stringify({ probeCalls, calls, openItems: openItems.map((x) => x[1]), initial: panel?.props.initial, noneErr }))
+
+        // 探测接口失败：静默降级，不弹错、不挡首页
+        globalThis.fetch = async (u) => {
+          if (String(u).includes('project?')) throw new Error('network down')
+          return jsonResp({ works: [] })
+        }
+        const pFail = makePanel('sProjErr')
+        let fTree = pFail.render()
+        await flush()
+        fTree = pFail.render()
+        check('工作区探测失败：静默当没有，不报错也不挡首页出现',
+          findComp(fTree, 'HomeWorks')?.props.wsProj === null && !findComp(fTree, 'ToastSlot')?.props.toast)
+      }
+
+      // 5b. 工作区是前端项目：首页排第 1 + ＋菜单排第 1 且保留打开现有项目 + 点了直插并提示 projInserted + 面板预填
+      {
+        globalThis.fetch = async (u) => {
+          const s = String(u)
+          if (s.includes('project?')) return jsonResp({ dir: '/Users/me/shop', entry: '', project: { dir: '/Users/me/shop', name: 'shop-ui', framework: 'react', label: 'React + Vite', site: false } })
+          return jsonResp({ works: [] })
+        }
+        const p = makePanel('sProjReact')
+        let tree = p.render()
+        await flush()
+        tree = p.render()
+        const hw = findComp(tree, 'HomeWorks')
+        const more = findComp(tree, 'HomeMore')
+        const openItems = more.props.groups[0][1]
+        let menuOpenUi
+        hookRun = { states: [true], at: 0 }
+        try { menuOpenUi = T.HomeMore({ t: tZ, groups: more.props.groups }) } finally { hookRun = null }
+        const firstMenuBtn = findRawComp({ children: [menuOpenUi] }, 'Presence')
+        const menuFirstItem = findEl(firstMenuBtn?.children, (el) => el.props?.role === 'menuitem')
+        // 点击首页「改这个项目：shop-ui」直插对话
+        await hw.props.onWsProject()
+        tree = p.render()
+        const toast = findComp(tree, 'ToastSlot')?.props.toast
+        // 点＋菜单里的「打开现有项目」（选别的文件夹）→ 面板预填工作区路径并全选
+        await openItems[3][2]()
+        tree = p.render()
+        const panel = findRawComp(tree, 'OpenHtmlPanel')
+        check('工作区是前端项目：首页和＋菜单均排第 1（＋菜单保留「打开现有项目」），点了直插文案并用 projInserted 提示，打开面板预填并全选工作区路径',
+          hw.props.wsProj?.name === 'shop-ui' &&
+          openItems.map((x) => x[1]).join('|') === '改这个项目：shop-ui|打开 HTML…|打开设计文件夹|打开现有项目|导入设计包（zip）' &&
+          menuFirstItem?.children[1]?.type === 'span' && text(menuFirstItem) === '改这个项目：shop-ui' &&
+          p.inserted.length === 1 && p.inserted[0].includes('/Users/me/shop') && p.inserted[0].includes('React + Vite') &&
+          toast?.text === T.ZH.projInserted && !toast?.err &&
+          panel?.props.initial === '/Users/me/shop' && panel?.props.selectInitial === true &&
+          /\.ddp \.home-more \.ddp-menu\{[^}]*max-width:min\(280px,calc\(100cqw - 16px\)\)/.test(T.STYLE),
+          JSON.stringify({ ws: hw.props.wsProj?.name, openItems: openItems.map((x) => x[1]), inserted: p.inserted, toast, init: panel?.props.initial }))
+      }
+
+      // 5c. 旧会话晚到的工作区结果必须作废
+      {
+        let resolveOld
+        globalThis.fetch = async (u) => {
+          const s = String(u)
+          if (s.includes('session=sOldWs')) return new Promise((r) => { resolveOld = () => r(jsonResp({ dir: '/old/app', entry: '', project: { name: 'old-app', framework: 'vue', label: 'Vue 3' } })) })
+          if (s.includes('session=sNewWs')) return jsonResp({ dir: '/new/empty', entry: '', project: { name: 'empty', framework: '', site: false } })
+          return jsonResp({ works: [] })
+        }
+        const p = makePanel('sOldWs')
+        p.render() // 发起 sOldWs 探测（尚未返回）
+        let tree = p.render('sNewWs') // 切到 sNewWs
+        await flush()
+        tree = p.render('sNewWs')
+        resolveOld() // sOldWs 晚到
+        await flush()
+        tree = p.render('sNewWs')
+        check('会话切换后旧会话晚到的工作区结果作废，不污染新会话首页和＋菜单',
+          findComp(tree, 'HomeWorks')?.props.wsProj === null &&
+          findComp(tree, 'HomeMore')?.props.groups[0][1].map((x) => x[1]).join('|') === '打开 HTML…|打开设计文件夹|打开现有项目|导入设计包（zip）')
+      }
+
+      // 5d. 多项目仓库：单子项目直进 + 多子项目列表选中走通 + 桌面系统文件夹选择器弹出列表 + 后端渲染 projServerText
+      {
+        const reqs = []
+        globalThis.fetch = async (u) => {
+          const s = String(u)
+          if (!s.includes('project?')) return jsonResp({ works: [] })
+          const dest = new URL(s, 'http://x').searchParams.get('dest')
+          reqs.push(dest)
+          if (dest === '.') return jsonResp({ dir: '/Users/me/plain', entry: '', project: { framework: '', site: false } })
+          if (dest === '/Users/me/one-mono') return jsonResp({ dir: '/Users/me/one-mono', entry: '', project: { name: 'one-mono', framework: '', apps: [{ dir: 'apps/web', name: 'web', label: 'React + Vite' }] } })
+          if (dest === '/Users/me/one-mono/apps/web') return jsonResp({ dir: '/Users/me/one-mono/apps/web', entry: '', project: { name: 'web', framework: 'react', label: 'React + Vite' } })
+          if (dest === '/Users/me/mono') return jsonResp({ dir: '/Users/me/mono', entry: '', project: { name: 'mono', framework: '', apps: [{ dir: 'apps/admin', name: 'admin', label: 'Vue 3' }, { dir: 'apps/web', name: 'web', label: 'React + Vite' }] } })
+          if (dest === '/Users/me/mono/apps/admin') return jsonResp({ dir: '/Users/me/mono/apps/admin', entry: '', project: { name: 'admin', framework: 'vue', label: 'Vue 3' } })
+          if (dest === '/Users/me/mono/apps/web') return jsonResp({ dir: '/Users/me/mono/apps/web', entry: '', project: { name: 'web', framework: 'react', label: 'React + Vite' } })
+          if (dest === '/Users/me/spring-shop') return jsonResp({ dir: '/Users/me/spring-shop', entry: '', project: { name: 'spring-shop', framework: '', server: 'Spring Boot + Thymeleaf' } })
+          return jsonResp({ dir: dest, entry: '', project: { framework: '', site: false } })
+        }
+        const p = makePanel('sProjFlows')
+        let tree = p.render()
+        await flush()
+        tree = p.render()
+
+        // 单子项目：直接拼绝对路径继续 inspectProject，不弹列表
+        await findComp(tree, 'HomeWorks').props.onProject()
+        tree = p.render()
+        const okSingle = await findRawComp(tree, 'OpenHtmlPanel').props.onSubmit('/Users/me/one-mono')
+        tree = p.render()
+        const singleText = p.inserted.at(-1)
+        const singleToast = findComp(tree, 'ToastSlot')?.props.toast?.text
+
+        // 多子项目（网页版面板提交）：保留面板并列出子项目，选中后拼绝对路径走 inspectProject 并收起面板
+        const keepMulti = await findRawComp(tree, 'OpenHtmlPanel').props.onSubmit('/Users/me/mono')
+        tree = p.render()
+        const multiPanel = findRawComp(tree, 'OpenHtmlPanel')
+        const listedApps = multiPanel?.props.apps || []
+        const okPicked = await multiPanel.props.onPickApp(listedApps[0])
+        tree = p.render()
+        const pickedText = p.inserted.at(-1)
+        const pickedToast = findComp(tree, 'ToastSlot')?.props.toast?.text
+        const closedAfterPick = !findRawComp(tree, 'OpenHtmlPanel')
+
+        // 多子项目（桌面版系统文件夹选择器）：也能弹出列表，选中后走通
+        globalThis.__DSH_DIRECTORY_PICKER__ = { pick: async () => '/Users/me/mono' }
+        await findComp(tree, 'HomeWorks').props.onProject()
+        tree = p.render()
+        const deskPanel = findRawComp(tree, 'OpenHtmlPanel')
+        const deskApps = deskPanel?.props.apps || []
+        const deskHideForm = deskPanel?.props.hideForm === true
+        await deskPanel.props.onPickApp(deskApps[1])
+        tree = p.render()
+        const deskText = p.inserted.at(-1)
+        delete globalThis.__DSH_DIRECTORY_PICKER__
+
+        // 后端渲染项目：插入 projServerText + projInserted 提示
+        await findComp(tree, 'HomeWorks').props.onProject()
+        tree = p.render()
+        const okServer = await findRawComp(tree, 'OpenHtmlPanel').props.onSubmit('/Users/me/spring-shop')
+        tree = p.render()
+        const serverText = p.inserted.at(-1)
+        const serverToast = findComp(tree, 'ToastSlot')?.props.toast?.text
+
+        check('多项目仓库（单子项目直进 + 网页/桌面版多子项目选行走通）与后端渲染项目文案全部走通',
+          okSingle === true && singleText?.includes('/Users/me/one-mono/apps/web') && singleToast === T.ZH.projInserted &&
+          keepMulti === false && listedApps.length === 2 && listedApps[0].dir === 'apps/admin' &&
+          okPicked === true && pickedText?.includes('/Users/me/mono/apps/admin') && pickedText?.includes('Vue 3') && pickedToast === T.ZH.projInserted && closedAfterPick &&
+          deskHideForm && deskApps.length === 2 && deskText?.includes('/Users/me/mono/apps/web') && deskText?.includes('React + Vite') &&
+          okServer === true && serverText === T.ZH.projServerText.replace('{dir}', '/Users/me/spring-shop').replace('{fw}', 'Spring Boot + Thymeleaf') && serverToast === T.ZH.projInserted,
+          JSON.stringify({ reqs, okSingle, keepMulti, listedApps, okPicked, closedAfterPick, deskHideForm, okServer, serverToast }))
+      }
+    } finally {
+      globalThis.fetch = prevFetch
+      if (prevDoc === undefined) delete globalThis.document
+      else globalThis.document = prevDoc
+      if (prevPicker === undefined) delete globalThis.__DSH_DIRECTORY_PICKER__
+      else globalThis.__DSH_DIRECTORY_PICKER__ = prevPicker
+      globalThis.window.addEventListener = prevAdd
+      globalThis.window.removeEventListener = prevRm
+      T.hwStore.list = prevHw
+    }
+  }
+}
+
+// ── 改现有项目：改前的样子 ──
+{
+  const T = mod._test
+  const r = T.preRouteOf
+  check('改前：按路由记——# 路由、参数都算；登录页带的「登录后回哪」不算，同一页不会记成好几页',
+    r('http://127.0.0.1:5/') === '/' && r('http://127.0.0.1:5/#/') === '/' && r('http://127.0.0.1:5/#/dashboard') === '/#/dashboard' &&
+    r('http://127.0.0.1:5/#/login?redirect=%2Fdashboard') === '/#/login' && r('http://127.0.0.1:5/#/login') === '/#/login' &&
+    r('http://127.0.0.1:5/index.php?page=users&back=%2Fa') === '/index.php?page=users' && r('http://127.0.0.1:5/users/') === '/users' && r('不是地址') === '')
+
+  const prevFetch = globalThis.fetch, prevTimer = globalThis.setTimeout
+  const said = { since: 100, touched: false }, asked = []
+  const box = { states: [], at: 0 }, refs = [], fx = { deps: [], at: 0, queue: [] }
+  const page = { href: 'http://127.0.0.1:5/#/list', n: 0 }
+  let refreshed = 0
+  const api = { refreshPage: () => { refreshed++ }, ready: () => true, capture: async () => ({ png: { n: ++page.n }, w: 800, h: 600, vw: page.vw || 815, vh: 600, href: page.href }) }
+  const apis = { current: new Map([['s|/', api]]) }
+  const use = (over = {}) => {
+    const prev = [keptRefs, keptAt]
+    box.at = 0; hookRun = box; keptRefs = refs; keptAt = 0; fx.at = 0; fxRun = fx
+    try { return T.useBefore({ sid: 'S', on: true, targetKey: 'proxy|5', dark: false, apis, route: '/#/list', look: false, ...over }) } finally { hookRun = null; fxRun = null; [keptRefs, keptAt] = prev }
+  }
+  const kept = (route = '/#/list') => T.beforeStore.get('S|proxy|5|0|' + route)
+  globalThis.fetch = async (url, init) => { asked.push(JSON.parse(init.body)); if (asked.at(-1).reset) Object.assign(said, { since: Date.now(), touched: false }); return { ok: true, status: 200, json: async () => ({ ...said }), text: async () => JSON.stringify(said) } }
+  try {
+    const b = use()
+    await b.take('s|/')
+    const first = await kept()
+    said.since = first.at - 1
+    await b.take('s|/')
+    const better = await kept()
+    check('改前：源码没动过时，后截的（数据载全了）换掉先截的；宽高记页面视口的',
+      first?.blob.n === 1 && first.w === 815 && first.h === 600 && better.blob.n === 2 && asked.length === 2, JSON.stringify({ first, better, asked }))
+    check('改前：问的时候带上手上最早那张的时间（DSH 重启过也接得上）；第一次没有就不带', !('since' in asked[0]) && asked[1].since === first.at, JSON.stringify(asked))
+    page.vw = 400
+    await b.take('s|/')
+    check('改前：画布上按电脑宽度截的那张，不被面板里窄的换掉', (await kept()).blob.n === 2 && page.n === 3)
+    page.vw = 815; page.n = 2
+    said.touched = null; said.since = 0
+    await b.take('s|/')
+    const unsure = await kept()
+    page.href = 'http://127.0.0.1:5/#/new'
+    await b.take('s|/')
+    check('改前：说不准动没动过——不覆盖留过的，也不拿这张冒充改前', unsure.blob.n === 2 && !(await kept('/#/new')))
+    said.touched = true
+    page.href = 'http://127.0.0.1:5/#/late'
+    await b.take('s|/')
+    const n = page.n
+    await b.take('s|/')
+    check('改前：源码动过以后才第一次看到的页面不冒充改前，而且不再白截', !(await kept('/#/late')) && page.n === n)
+    await b.reset(['s|/'])
+    check('改前：点「把现在当改前」——旧的全清掉，现在的样子留下，之后又能自动留',
+      asked.some((x) => x.reset === true) && !(await kept()) && !(await kept('/#/new')) && (await kept('/#/late'))?.blob.n === page.n)
+    said.touched = true
+    const turn = await b.touchedInTurn()
+    check('改前：收工时只问这一轮动没动过源码', turn === true && asked.at(-1).turn === true && !('since' in asked.at(-1)), JSON.stringify(asked.at(-1)))
+    // 正在留的那一张还没写进去就换了项目：不能在清掉之后又写回来
+    said.switched = true; said.touched = false; said.since = 0
+    page.href = 'http://127.0.0.1:5/#/racing'
+    let free; const gate = new Promise((r) => { free = r }), real = api.capture
+    api.capture = async () => { await gate; return real() }
+    const racing = b.take('s|/'), swapping = b.picked('/p/z')
+    await new Promise((r) => prevTimer(r, 20)); free()
+    await Promise.all([racing, swapping])
+    api.capture = real
+    check('改前：截到一半换了项目，这张不写回来', !(await kept('/#/racing')) && refreshed === 1)
+    // 正在截的时候点了「把现在当改前」：重新算起之前的那张不能又写回来
+    said.touched = false
+    page.href = 'http://127.0.0.1:5/#/stale'
+    let free2; const gate2 = new Promise((r) => { free2 = r })
+    api.capture = async () => { await gate2; return real() }
+    const early = b.take('s|/'), again = b.reset([])
+    await new Promise((r) => prevTimer(r, 20)); free2()
+    await Promise.all([early, again])
+    api.capture = real
+    check('改前：截到一半点了「把现在当改前」，之前那张不写回来', !(await kept('/#/stale')))
+    // 反过来：重新算起的话还没问完就换了项目，这一轮不再截旧项目的
+    const fetchWas = globalThis.fetch
+    let free3; const gate3 = new Promise((r) => { free3 = r })
+    globalThis.fetch = async (url, init) => { if (JSON.parse(init.body).reset) await gate3; return fetchWas(url, init) }
+    page.href = 'http://127.0.0.1:5/#/cross'
+    const rs = b.reset(['s|/']), pk = b.picked('/p/y')
+    await new Promise((r) => prevTimer(r, 20)); free3()
+    await Promise.all([rs, pk])
+    globalThis.fetch = fetchWas
+    check('改前：重新算起的半道上换了项目，旧项目的不留', !(await kept('/#/cross')))
+    page.href = 'http://127.0.0.1:5/#/late'; await b.reset(['s|/']); said.touched = true
+    said.switched = false
+    await b.picked('/p/a')
+    const stay = !!(await kept('/#/late'))
+    said.switched = true
+    await b.picked('/p/b')
+    check('改前：挑的还是原来的项目，留着；换了个项目，以前留的清掉', asked.at(-1).project === '/p/b' && stay && !(await kept('/#/late')))
+    const off = use({ on: false })
+    const n2 = page.n
+    await off.take('s|/')
+    check('改前：本地文件的设计、看旧版本时不截', page.n === n2)
+  } finally { globalThis.fetch = prevFetch; globalThis.setTimeout = prevTimer }
+
+  check('模型收工：切到一个本来就闲着的会话不算收工；问的这一会儿里换了会话也不载', src.includes('wasBusy.current === sid && !busy') && src.includes('calmR.current !== `${sid}|${targetKey}`') && /\}, \[busy, sid\]\)/.test(src))
+  check('模型收工：这一轮动过源码才重新载；用户正在页面里操作的不打扰；停在原来的位置和路由',
+    /before\.touchedInTurn\(\)[\s\S]{0,420}document\.activeElement[\s\S]{0,80}refreshPage/.test(src) && /refreshPage: \(gentle\) => \{ if \(curRef\.current\) postTo\(curRef\.current, \{ type: 'snapshot', gentle: !!gentle \}\)/.test(src))
+  check('改前：开发服务器的页面，「版本」那格、窄栏菜单、命令面板都换成「改前」；三种语言都有文案；Esc 能退',
+    src.includes("!fileTarget && url ? h('button', { key: 'pre'") && src.includes("add('pre', I.splitV, t('pre'), togglePre") && src.includes("['', I.splitV, t('pre'), preOn, false, fromMore(togglePre)]") && src.includes('else if (preOn) setPre(false)') &&
+    [T.ZH, T.EN, T.RU].every((d) => ['pre', 'preAfter', 'dPre', 'preAt', 'preNone', 'preSave', 'dPreSave', 'preReset', 'dPreReset', 'preResetDone', 'preFail'].every((k) => d[k])))
 }
 
 console.log(`\n${pass} 通过，${fail} 失败`)

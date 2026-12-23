@@ -3,7 +3,7 @@
 用真实 HTML/CSS 交付完整界面。让人一眼认出这款产品，交互稿能亲手走完关键流程。
 
 > **术语**：对用户称路线图与导图、检查、演示、尺寸、设计规范、需求说明、设备框/自定义外壳；工具栏三个工具是文字 / 样式 / 标注。消息里的旧叫法照认不对用户说。
-> **边界**：修改开发好的前端代码且未要求先出设计稿时直接改代码；纯一次性回答展示页且有 `show_page` 时直接调它。
+> **边界**：在现有工程里加功能、修问题，直接改代码。**把已有项目改好看**（〔改现有项目〕、改版、美化）：只读 ★ `references/existing-project.md` 照它直接改源码，下面的流程是给新设计的。纯一次性回答展示页且有 `show_page` 时直接调它。
 
 ## 流程
 
@@ -41,6 +41,6 @@
 ## 按需细则（`references/`）
 
 - 视觉功底与材质动效：★ `references/craft.md`、`references/techniques.md`；真素材（实物、织物、名画）：`references/materials.md`
-- 可选三方向、多设备、页面状态、配图字体、标记补充、转代码与现有项目：`references/workflow-extra.md`
+- 可选三方向、多设备、页面状态、配图字体、标记补充、转代码：`references/workflow-extra.md`
 - 组件 / 模拟数据 / 调节滑块 / 业务标注：`references/components.md`、`references/mock.md`、`references/tweaks.md`、`references/annotations.md`
 - 申报书炫酷图解部件：`references/diagram-fx.md`

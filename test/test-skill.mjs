@@ -463,8 +463,12 @@ studio.tracker = saved
     check('会话级开关：关闭后 agent/pre-step 不注入设计上下文，重开恢复；会话归档保留开关',
       preOff.messages.length === 1 && preOn.messages.length > 1 && stArc.body.enabled === false && stArc.body.enabledBy === 'manual')
     const patchText = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'cordis.patch.yml'), 'utf8')
-    check('触发词收紧：designSkill、SKILL.md 和设计模式人设均明确改已有前端项目或开关关闭时不启动设计台',
-      designSkill.description.includes('已有前端工程代码') && body.includes('修改开发好的前端') && patchText.includes('disabled by the user'))
+    check('触发词收紧：在已有工程里加功能、修问题不启动设计台（#37），把老项目改好看才加载，而且只走 existing-project.md；开关关闭时不启动',
+      /在已有前端工程里加功能、修问题[^。]*不加载/.test(designSkill.description) && /把已有项目的界面改好看/.test(designSkill.description) &&
+      body.includes('在现有工程里加功能、修问题，直接改代码') && /把已有项目改好看[^\n]*references\/existing-project\.md/.test(body) && patchText.includes('disabled by the user'))
+    const old = fs.readFileSync(path.join(dir, 'references', 'existing-project.md'), 'utf8')
+    check('改已有项目的细则：不动功能文案和依赖，登录请用户来、不绕过去，改了公共样式要抽查别的页面，说清怎么退回',
+      ['不加依赖', '不加临时登录页', '没点名', '怎么退回', '/#/login', 'BROWSER=none'].every((x) => old.includes(x)))
   }
   studio.tracker = { snapshot: () => ({ url: 'http://127.0.0.1:9/home.html' }) }
   const t0 = Date.now()

@@ -102,6 +102,25 @@ check('问题细节：缺样式表', /样式表 a\.css 载不出来/.test(detail
     { key: 'home.html', w: 390, h: 844, issues: [], metrics: m(844) },
     { key: 'home.html', w: 375, h: 667, issues: [{ type: 'tight', sel: 'li:last-child', text: '最后一本', edge: 'bottom', bar: 'nav', px: 4 }], metrics: m(744) },
   ], { sizes: [[390, 844], [375, 667]], prev })
+  {
+    const row = (sel, like, extra = {}) => ({ key: '/#/list', w: 1440, h: 900, issues: [{ type: 'contrast', sel, text: 'Delete', fg: '#FFFFFF', bg: '#EF4444', ratio: 3.76, need: 4.5, ...(like ? { like, likeText: ['Publish'] } : {}), ...extra }], metrics: { w: 1440, h: 900, page: 900, bars: [] } })
+    const rep = formatMeasure([row('tr:nth-of-type(1) > button.danger', 7)], { sizes: [[1440, 900]], existing: true })
+    check('体检文字：一排同样的问题写成一条「同样的还有 N 处」；现成的项目不提 tokens.css', rep.includes('发现 1 个问题') && rep.includes('同样的还有 7 处（「Publish」…）') && rep.includes('改项目里定义这个颜色的变量') && !rep.includes('tokens.css'), rep)
+    const left = formatMeasure([row('tr:nth-of-type(3) > button.danger', 5)], { sizes: [[1440, 900]], existing: true, prev: issueSnapshot([row('tr:nth-of-type(1) > button.danger', 7)]) })
+    check('复查：同一条样式的问题换了个打头的，不算修好也不算新出', left.includes('修好 0 个，新出 0 个') && !left.includes('[新]'), left)
+    const one = (n, extra) => row(`tr:nth-of-type(${n}) > button.danger`, 0, extra).issues[0]
+    const page = (w, ...issues) => ({ key: '/#/list', w, h: 900, issues, metrics: { w, h: 900, page: 900, bars: [] } })
+    const two = formatMeasure([page(1440, one(1), one(2)), page(1280, one(1)), page(390)], { sizes: [[1440, 900], [1280, 900], [390, 900]], existing: true })
+    check('体检文字：没合成一条的两处各说各的，尺寸不重复', two.includes('发现 2 个问题') && two.includes('[1440×900、1280×900] 对比度不够：tr:nth-of-type(1)') && two.includes('[1440×900] 对比度不够：tr:nth-of-type(2)'), two)
+    const tapAt = (w, h) => ({ type: 'tap', sel: 'nav > a:nth-of-type(1)', text: '更多', w, h, min: 24 })
+    const wrap = formatMeasure([page(390, tapAt(80, 20)), page(375, tapAt(40, 18))], { sizes: [[390, 900], [375, 900]] })
+    check('体检文字：同一个按钮在两种尺寸上大小不同，还是一个问题', wrap.includes('发现 1 个问题'), wrap)
+    const red = { fg: '#FF9999' }
+    const fixedOne = formatMeasure([page(1440, one(2, red))], { sizes: [[1440, 900]], prev: issueSnapshot([page(1440, one(1), one(2, red))]) })
+    check('复查：两种颜色修好一种，算修好 1 个、没有新出', fixedOne.includes('修好 1 个，新出 0 个'), fixedOne)
+    const rest = formatMeasure([page(1440, one(1), one(2))], { sizes: [[1440, 900]], prev: issueSnapshot([row('tr:nth-of-type(1) > button.danger', 7)]) })
+    check('复查：上次一排、这次剩两处单独报，不算新出', rest.includes('新出 0 个') && !rest.includes('[新]'), rest)
+  }
   check('复查：比上次修好 2 个（点击区两种尺寸算一个 + 压住），新出 1 个，新的标「新」', again.includes('比上次（同样的屏和尺寸）：修好 2 个，新出 1 个') && /\[新\] \[375×667\] 离固定栏太近/.test(again), again)
   check('复查：第一次量没有「比上次」', !text.includes('比上次'), text)
   const partly = formatMeasure([
@@ -913,6 +932,13 @@ nav{position:fixed;bottom:0;left:0;right:0;height:83px;background:#fafafa}.add{p
   // 拉丁字母紧排：É 的重音、y p 的下伸会出行框，照 1.0.1 原样比（第 6 轮 Sol 的例子）
   fs.writeFileSync(path.join(site, 'latin.html'), `<!doctype html><html><head><meta charset="utf-8"><title>拉丁紧排</title>
 <style>body{margin:40px}p{font:italic 600 30px/1 Georgia,serif;margin:0}h1{font:900 140px/1 Arial,sans-serif;margin:0}</style></head><body><p>Typography</p><h1>ÉVÉNEMENT</h1></body></html>`)
+  // 表格里一行省略号的长标题：看不见的那截伸到隔壁列，不算叠字；省略号露着的那截真压上了、没定位的外层裁不到绝对定位的字，照样报
+  const ellipPage = (css, more = '') => `<!doctype html><html><head><meta charset="utf-8"><title>省略</title>
+<style>body{margin:0;font:16px/1.5 sans-serif;padding:40px}.row{display:flex;width:420px;position:relative}.t{width:260px;overflow:hidden}.t a{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.op{width:120px;${css}}</style></head>
+<body><div class="row"><div class="t"><a><span>一个特别特别长的文章标题一直写到隔壁那一列下面去还没写完</span></a></div><div class="op">编辑</div>${more}</div></body></html>`
+  fs.writeFileSync(path.join(site, 'ellip.html'), ellipPage(''))
+  fs.writeFileSync(path.join(site, 'ellip-hit.html'), ellipPage('margin-left:-120px'))
+  fs.writeFileSync(path.join(site, 'ellip-abs.html'), ellipPage('', '<div style="overflow:hidden;width:0"><b style="position:absolute;left:4px;top:0">新文章</b></div>'))
   fs.writeFileSync(path.join(site, 'over.html'), `<!doctype html><html><head><meta charset="utf-8"><title>叠字</title>
 <style>body{margin:0;font:16px/1.4 sans-serif;padding:24px}.card{position:relative;height:120px;border:1px solid #ddd;padding:16px;margin-top:900px}
 .price{position:absolute;right:16px;top:20px;font-size:28px;font-weight:700}.name{font-size:22px}
@@ -1485,13 +1511,14 @@ document.getElementById('f').src = q.get('src')
     const negLocate = (items) => items.map((it) => { const f = decodeURIComponent(new URL(it.href).pathname.slice(1)); return { file: f, line: findRule(fs.readFileSync(path.join(site, f), 'utf8'), it.sel, it.n) } })
     const neg = await measureAll(b, { screens: [{ key: 'neg.html', url: `${entry.origin}/neg.html`, label: 'neg' }, { key: 'over.html', url: `${entry.origin}/over.html`, label: 'over' }], sizes: [[390, 844]], kind: 'app', locate: negLocate })
     const negOv = neg[0].issues.find((x) => x.type === 'overlap'), absOv = neg[1].issues.find((x) => x.type === 'overlap')
-    const tight = await measureAll(b, { screens: ['ruby', 'squash', 'ruby2x', 'squash2x', 'tight60', 'vert', 'negm60', 'negm100', 'negm60y', 'latin'].map((k) => ({ key: k + '.html', url: `${entry.origin}/${k}.html`, label: k })), sizes: [[1280, 720]], kind: 'slides' })
+    const tight = await measureAll(b, { screens: ['ruby', 'squash', 'ruby2x', 'squash2x', 'tight60', 'vert', 'negm60', 'negm100', 'negm60y', 'latin', 'ellip', 'ellip-hit', 'ellip-abs'].map((k) => ({ key: k + '.html', url: `${entry.origin}/${k}.html`, label: k })), sizes: [[1280, 720]], kind: 'slides' })
     const ovOf = (r) => r.issues.some((x) => x.type === 'overlap')
     check('真浏览器：大字行高收得紧、拼音紧贴在上面不算叠字；行高 0.7 两段大字压在一起照样报', !ovOf(tight[0]) && ovOf(tight[1]), JSON.stringify(tight.map((r) => r.issues.map((x) => x.type))))
     check('真浏览器：整张幻灯片 transform 放大两倍也一样（拼音不报、真压在一起的报）', !ovOf(tight[2]) && ovOf(tight[3]), JSON.stringify(tight.map((r) => r.issues.map((x) => x.type))))
     check('真浏览器：行高 0.75 的两行大标题、竖排标题上压了字，照样报叠字', ovOf(tight[4]) && ovOf(tight[5]), JSON.stringify(tight.map((r) => r.issues.map((x) => x.type))))
     check('真浏览器：行高 1 的大字负 margin 往上拽（60px -16px、100px -25px），照样报叠字', ovOf(tight[6]) && ovOf(tight[7]), JSON.stringify(tight.map((r) => r.issues.map((x) => x.type))))
     check('真浏览器：标题组只往竖向拉（scaleY 1.3）、负 margin 叠在一起，照样报叠字', ovOf(tight[8]), JSON.stringify(tight.map((r) => r.issues.map((x) => x.type))))
+    check('真浏览器：省略号后面看不见的字伸到隔壁列不算叠字；露着的真压上了、绝对定位的字盖在上面，照样报', !ovOf(tight[10]) && ovOf(tight[11]) && ovOf(tight[12]), JSON.stringify(tight.slice(10).map((r) => r.issues.map((x) => x.type))))
     check('真浏览器：拉丁字母紧排（小标题贴着带重音的大写标题），照样报叠字', ovOf(tight[9]), JSON.stringify(tight.map((r) => r.issues.map((x) => x.type))))
     check('真浏览器：叠字找到原因——价格行的负 margin，规则在 neg.css 第 3 行', negOv && negOv.cause && negOv.cause.prop === 'margin-top' && negOv.cause.value === '-24px' && /div\.row/.test(negOv.cause.sel) && negOv.rule && negOv.rule.sel === '.row' && negOv.rule.file === 'neg.css' && negOv.rule.line === 3, JSON.stringify(negOv))
     check('真浏览器：叠字找到原因——价格是绝对定位；量出叠了多少 px', absOv && absOv.px > 0 && absOv.cause && absOv.cause.prop === 'position' && absOv.cause.value === 'absolute' && /price/.test(absOv.cause.sel), JSON.stringify(absOv))
@@ -1524,6 +1551,13 @@ document.getElementById('f').src = q.get('src')
     check('真浏览器：透明弹层里的同样文字不抢', anOf.clear && anOf.clear.how === 'text', JSON.stringify(anOf.clear))
     check('真浏览器：字只在透明子元素里，不算找到', anOf.clearKid && anOf.clearKid.how === '', JSON.stringify(anOf.clearKid))
     check('真浏览器：同样的文字取最靠前最小的元素', anOf.first && anOf.first.how === 'text')
+    fs.writeFileSync(path.join(site, 'rows.html'), `<!doctype html><meta charset="utf-8"><style>body{margin:0;font:14px/16px Arial}td{padding:16px 12px}a{color:#1d4ed8;line-height:16px}.del{background:#ef4444;color:#fff;border:0;height:32px;padding:0 12px}.near a{display:block}.flat{font-size:12px;line-height:1;padding:0 12px;border:1px solid #ccc;background:#fff;color:#333}</style><div style="padding:30px"><button class="flat">Edit</button></div><table style="font-size:11px"><tr>${[1, 2, 3, 4].map((n) => `<th class="col_1_${n}">表头${n}</th>`).join('')}</tr></table><table>${['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'].map((x) => `<tr><td><a href="#x">很长很长的标题${x}</a></td><td><button class="del">Delete</button></td></tr>`).join('')}</table><nav class="near"><a href="#a">链接一一</a><a href="#b">链接二二</a><a href="#c">链接三三</a></nav><p style="color:#bbb">很淡的说明文字</p>`)
+    const rowsOf = (await measureAll(b, { screens: [{ key: 'rows.html', url: `${entry.origin}/rows.html`, label: 'rows' }], sizes: [[1280, 900]], kind: 'web' }))[0].issues
+    const del = rowsOf.filter((x) => x.type === 'contrast'), taps = rowsOf.filter((x) => x.type === 'tap')
+    check('真浏览器体检：十行同样的按钮只报一条（同样的还有 9 处），别的对比度问题照样报', del.length === 2 && del.some((x) => x.text === 'Delete' && x.like === 9) && del.some((x) => x.text === '很淡的说明文字' && !x.like), JSON.stringify(rowsOf.map((x) => [x.type, x.text, x.like])))
+    check('真浏览器体检：行距宽的文字链接不报点击区太小；挤在一起的照报，也合成一条', taps.length === 2 && taps.some((x) => x.text.startsWith('链接') && x.like === 2 && !x.flat), JSON.stringify(taps.map((x) => [x.text, x.w, x.h, x.like])))
+    check('真浏览器体检：有边框的按钮被压扁了要报，周围再空也不放过', taps.some((x) => x.text === 'Edit' && x.flat && x.sev === 2), JSON.stringify(taps))
+    check('真浏览器体检：组件库给每列编了号的类名，同样的毛病也合成一条', rowsOf.filter((x) => x.type === 'tiny').length === 1 && rowsOf.find((x) => x.type === 'tiny').like === 3, JSON.stringify(rowsOf.filter((x) => x.type === 'tiny')))
     const overScreens = [{ key: 'over.html', url: `${entry.origin}/over.html`, label: 'over' }]
     for (const dk of [false, true]) {
       const ov = await measureAll(b, { screens: overScreens, sizes: [[390, 844]], kind: 'app', dark: dk })
