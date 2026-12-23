@@ -1304,6 +1304,12 @@ else {
     'packages/ui/package.json': { name: 'ui' }, 'packages/ui/src/index.ts': '',
   }))
   check('monorepo apps：框架只写在根上的，按子项目自己有没有页面入口认；公共组件包不算', JSON.stringify(hoist.apps.map((x) => [x.dir, x.framework, x.label])) === '[["apps/admin","vue","Vue + Vite"]]', JSON.stringify(hoist))
+  {
+    const root = hoist.dir, admin = path.join(root, 'apps/admin'), one = projectFor(admin), ui = projectFor(path.join(root, 'packages/ui'))
+    fs.mkdirSync(path.join(admin, 'src'), { recursive: true })
+    const inside = projectFor(path.join(admin, 'src'))
+    check('monorepo apps：挑了框架只写在根上的子项目：还认得是什么（不当成纯 HTML 打开），公共组件包照旧不算', one.framework === 'vue' && one.label === 'Vue + Vite' && one.name === 'admin' && one.site && path.basename(one.dir) === 'admin' && defaultFramework(one) === 'same' && inside.framework === 'vue' && path.basename(inside.dir) === 'admin' && !ui.framework, JSON.stringify([one, inside, ui]))
+  }
   const mixed = mk('apps-api', { 'package.json': { private: true, workspaces: ['web/*'] }, 'web/admin/package.json': { name: 'admin', dependencies: { react: '18' } }, 'api/manage.py': '', 'site/index.php': '' })
   const api = projectFor(path.join(mixed, 'api'))
   check('选了仓库里单独一块后端：要改的就是它，不往上找到根', api.server === 'Django' && !api.framework && path.basename(api.dir) === 'api' && !api.apps.length, JSON.stringify(api))

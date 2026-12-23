@@ -81,6 +81,9 @@ const dev = http.createServer((req, res) => {
   if (u.pathname === '/change') return res.end(PAGE(`<h1>改密码</h1>${PW}${PW}${PW}`))
   if (u.pathname === '/hidden') return res.end(PAGE(`<h1>列表</h1><div style="opacity:0">${PW}</div><div style="visibility:hidden">${PW}</div>`))
   if (u.pathname === '/keep') return res.end(PAGE(`<h1 id=k></h1><script>document.getElementById('k').textContent=localStorage.getItem('left')||'干净';localStorage.setItem('left','上一页留的');document.cookie='left=1'</script>`))
+  // 后端渲染的登录：表单整页提交，成了跳走，密码错了跳回来
+  if (u.pathname === '/signin') return res.end(PAGE(`<h1>登录</h1><form method=post action="/enter"><input name=pw type=password style="width:200px;height:32px"><button>登录</button></form>`))
+  if (u.pathname === '/enter') { let b = ''; req.on('data', (d) => { b += d }); return req.on('end', () => { res.writeHead(302, { Location: b === 'pw=right' ? '/hidden' : '/signin' }); res.end() }) }
   if (u.pathname === '/login') return res.end(u.search ? PAGE('<script src="/slow.js"></script><h1>登录</h1>' + PW) : PAGE('<h1>登录</h1><input type=text style="width:200px;height:32px"><input type=password style="width:200px;height:32px">'))
   if (!authed) { res.writeHead(302, { Location: '/login' }); return res.end() }
   res.end(PAGE(`<h1 id=t>加载中</h1><p id=who></p><script>
@@ -195,6 +198,22 @@ try {
       })
       check('收工重新载：填了一半（点到聊天框去了、提交被拦下了、旁边点了查询、在 Shadow DOM 里）不冲掉；清空了、查过了、不在了的照常载', JSON.stringify([inPanel.idle, inPanel.half, inPanel.refused, inPanel.beside, inPanel.again, inPanel.searched, inPanel.seek, inPanel.shadow, inPanel.gone]) === '[1,0,0,0,0,1,1,0,1]', JSON.stringify(inPanel))
       check('换了项目：还开着的旧页面自己请求重新载，不会一直登录不上', inPanel.old >= 1, JSON.stringify(inPanel))
+
+      // 后端渲染的项目登录完整页跳走：新的一页报「不是登录页」；密码错了又回到登录页的不报
+      const jumped = await b.withPage({ url: `http://127.0.0.1:${panel.address().port}/?${encodeURIComponent(origin + '/signin')}`, w: 800, h: 600, store: true }, async (page) => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+        const until = async (js, ms) => { for (let i = 0; i < ms / 50; i++) { if (await page.eval(js)) return true; await wait(50) } return false }
+        const send = async (pw) => { await page.eval('got.length=0'); await page.frameEval(`(()=>{const i=document.querySelector('input[type=password]');i.value='${pw}';i.form.requestSubmit()})()`) }
+        const out = { gate: await until(`got.some((x)=>x.type==='gate'&&x.on)`, 5000) }
+        await send('wrong')
+        out.again = await until(`got.some((x)=>x.type==='gate'&&x.on)`, 5000)
+        await wait(3500)
+        out.wrong = await page.eval(`got.filter((x)=>x.type==='inside').length`)
+        await send('right')
+        out.right = await until(`got.some((x)=>x.type==='inside')`, 8000)
+        return out
+      })
+      check('整页跳转的登录：进去了报一声，密码错了回到登录页的不报', jumped.gate && jumped.again && jumped.wrong === 0 && jumped.right, JSON.stringify(jumped))
       await give()
 
       // 量和截：没登录的说清楚，不拿登录页充数

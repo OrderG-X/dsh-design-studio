@@ -7025,6 +7025,24 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     JSON.stringify(keys.map((k) => [k, T.ZH[k], T.EN[k], T.RU[k]])))
 
   // 2. 纯函数：工作区项目判定、apps 归一化、跨平台路径拼接
+  {
+    let now = 0
+    const book = T.loginBook(() => now), all = ['/a', '/b', '/c'], J = (x) => x.join()
+    for (const k of all) book.gate(k)
+    const first = J(book.inside('/a', all)) // 在 /a 登录进去（整页跳转）：/b /c 重新载
+    book.gate('/b') // 旧的那一页临走又报了一次
+    now = 3000
+    const back = J(book.inside('/b', all)) + J(book.inside('/c', all)) + J(book.loggedIn('/c', all)), idle = J(book.inside('/a', all))
+    now = 60000
+    book.gate('/a') // 退出了、再登录
+    const again = J(book.inside('/a', all))
+    now = 120000
+    book.gate('/b')
+    const spa = J(book.loggedIn('/b', all)), dup = J(book.inside('/b', all))
+    now = 180000
+    book.gate('/a'); book.clear()
+    check('在一屏登录进去：别的屏重新载一遍，跟着进去的不反过来再带一轮；没停在登录页的不算', first === '/b,/c' && back === '' && idle === '' && again === '/b,/c' && spa === '/a,/c' && dup === '' && J(book.inside('/a', all)) === '', JSON.stringify([first, back, idle, again, spa, dup]))
+  }
   check('wsProjectOf / projAppsOf / joinProjectDir：识别前端、后端渲染与多项目仓库，忽略纯静态与非项目',
     T.wsProjectOf({ dir: '/p/shop', project: { name: 'shop', framework: 'react', label: 'React + Vite' } })?.name === 'shop' &&
     T.wsProjectOf({ dir: '/p/my-app', project: { framework: 'vue' } })?.name === 'my-app' &&
