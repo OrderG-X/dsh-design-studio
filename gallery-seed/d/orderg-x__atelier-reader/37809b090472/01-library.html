@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="dsh-design" content="tablet">
+<title>书库 · 卷册</title>
+<link rel="stylesheet" href="lightbox.css">
+</head>
+<body>
+<div class="lightbox lib-root">
+  <input class="sr-radio" type="radio" name="st" id="st-all" checked>
+  <input class="sr-radio" type="radio" name="st" id="st-reading">
+  <input class="sr-radio" type="radio" name="st" id="st-done">
+  <input class="sr-radio" type="radio" name="st" id="st-unread">
+
+  <input class="sr-radio" type="radio" name="cl" id="cl-all" checked>
+  <input class="sr-radio" type="radio" name="cl" id="cl-y">
+  <input class="sr-radio" type="radio" name="cl" id="cl-c">
+  <input class="sr-radio" type="radio" name="cl" id="cl-r">
+
+  <div class="bed">
+    <header class="lb-bar">
+      <div class="lb-brand">
+        <svg class="lb-wordmark" viewBox="0 0 90 44" fill="currentColor" role="img" aria-label="卷册"><path d="M28.2 25.1 29.3 23.8 32.1 26Q31.6 26.4 30.4 26.6Q30.4 29.7 30.1 31.6Q29.7 33.5 28.9 34.3Q28.3 34.7 27.3 35Q26.4 35.2 25.5 35.2Q25.5 34.8 25.3 34.5Q25.2 34.1 24.7 33.8Q24.3 33.6 23.2 33.4Q22.1 33.1 21.1 33L21.1 32.3Q21.9 32.3 23 32.4Q24.1 32.5 25.1 32.5Q26.1 32.6 26.5 32.6Q27.4 32.6 27.8 32.3Q28.2 31.9 28.4 30.1Q28.6 28.2 28.6 25.1ZM12.8 24V23.9L15.2 25.1H14.7V38.2Q14.7 38.8 15.2 39Q15.7 39.2 17.7 39.2H25.3Q28 39.2 30 39.2Q31.9 39.2 32.6 39.1Q33.1 39.1 33.3 38.9Q33.5 38.8 33.7 38.5Q33.9 37.9 34.2 36.3Q34.5 34.7 34.8 32.7H35.4L35.5 38.7Q36.2 38.9 36.5 39.1Q36.7 39.2 36.7 39.6Q36.7 40 36.3 40.3Q35.9 40.6 34.8 40.8Q33.6 40.9 31.3 41Q29 41.1 25.3 41.1H17.7Q15.7 41.1 14.6 40.8Q13.5 40.6 13.1 40Q12.8 39.5 12.8 38.4V25.1ZM29.7 25.1V26.4H13.5V25.1ZM33.5 5.3Q33.4 5.6 33 5.8Q32.6 6 31.9 5.9Q31 7.5 29.6 9.3Q28.3 11 27 12.3L26.2 11.9Q26.9 10.9 27.7 9.5Q28.4 8.1 29.1 6.7Q29.8 5.2 30.4 3.9ZM9.8 4.2Q11.7 5.1 12.8 6Q14 6.9 14.6 7.7Q15.2 8.5 15.3 9.2Q15.4 9.9 15.2 10.3Q15 10.7 14.6 10.8Q14.2 11 13.7 10.6Q13.4 9.6 12.6 8.5Q11.9 7.4 11 6.4Q10.1 5.3 9.3 4.6ZM29.1 18.6Q29.9 19.8 31.4 21.3Q33 22.8 35.8 24.3Q38.5 25.8 42.7 27L42.6 27.5Q41.9 27.5 41.4 27.7Q41 27.9 40.8 28.6Q36.7 27.3 34.2 25.6Q31.7 23.8 30.4 22Q29 20.2 28.3 18.9ZM24 2.9Q23.9 3.3 23.5 3.5Q23.1 3.7 22.2 3.7Q21.4 7.7 20 11.7Q18.5 15.6 16.2 19.1Q13.9 22.6 10.6 25.4Q7.2 28.3 2.5 30.3L2 29.7Q6.3 27.6 9.4 24.7Q12.6 21.7 14.7 18.1Q16.9 14.5 18.2 10.5Q19.5 6.4 20.2 2.2ZM38.8 16.3Q38.8 16.3 39.1 16.5Q39.4 16.8 39.9 17.2Q40.4 17.6 41 18.1Q41.6 18.6 42.1 19.1Q41.9 19.8 41 19.8H2.6L2.2 18.5H36.9ZM36.4 9.5Q36.4 9.5 36.7 9.8Q37 10 37.4 10.4Q37.9 10.7 38.4 11.2Q38.9 11.6 39.2 12Q39.1 12.7 38.2 12.7H5.2L4.8 11.4H35ZM52.9 4.8V4.4V3.6L55.3 4.8H54.8V16.6Q54.8 19.5 54.7 22.7Q54.5 26 54 29.4Q53.4 32.7 52.2 35.9Q51.1 39.1 49 41.9L48.2 41.4Q50.4 37.8 51.3 33.6Q52.3 29.5 52.6 25.2Q52.9 20.9 52.9 16.6ZM54 4.8H63.6V6.1H54ZM62.7 4.8H62.2L63.4 3.3L66.6 5.6Q66.4 5.9 65.8 6.2Q65.3 6.4 64.7 6.5V37.7Q64.7 38.6 64.4 39.4Q64.2 40.1 63.4 40.6Q62.5 41.1 60.7 41.3Q60.6 40.8 60.4 40.4Q60.2 40 59.7 39.8Q59.2 39.5 58.3 39.2Q57.3 39 55.8 38.9V38.1Q55.8 38.1 56.6 38.2Q57.3 38.2 58.3 38.3Q59.4 38.4 60.3 38.4Q61.2 38.5 61.6 38.5Q62.2 38.5 62.4 38.3Q62.7 38 62.7 37.4ZM70.1 4.8V4.4V3.6L72.5 4.8H72V15.7Q72 18.6 71.9 22Q71.8 25.3 71.3 28.8Q70.7 32.3 69.6 35.6Q68.5 39 66.5 41.9L65.7 41.4Q67.7 37.5 68.7 33.2Q69.6 29 69.8 24.5Q70.1 20 70.1 15.8ZM71 4.8H81.9V6.1H71ZM80.8 4.8H80.4L81.5 3.3L84.7 5.6Q84.5 5.9 84 6.2Q83.4 6.4 82.7 6.5V38.3Q82.7 39.2 82.5 39.9Q82.3 40.7 81.5 41.1Q80.6 41.6 78.8 41.8Q78.7 41.4 78.5 41Q78.3 40.6 77.8 40.3Q77.3 40 76.3 39.8Q75.3 39.6 73.8 39.4V38.7Q73.8 38.7 74.6 38.7Q75.3 38.8 76.4 38.9Q77.4 38.9 78.3 39Q79.3 39.1 79.6 39.1Q80.3 39.1 80.6 38.8Q80.8 38.6 80.8 38ZM47.9 19.9H83.5L85.3 17.7Q85.3 17.7 85.8 18.1Q86.4 18.6 87.1 19.3Q87.9 19.9 88.5 20.5Q88.4 20.9 88.2 21.1Q87.9 21.3 87.4 21.3H48.3Z"/></svg>
+        <span class="lb-date">2026 年 12 月 23 日 周三</span>
+      </div>
+      <nav class="lb-nav" aria-label="主导航">
+        <a href="01-library.html" aria-current="page">书库</a>
+        <a href="02-reader.html">精读批注</a>
+        <a href="03-excerpts.html">摘录卡片</a>
+      </nav>
+    </header>
+
+    <div class="lib-controls" aria-label="文献筛选">
+      <div class="flt-group" role="group" aria-label="按阅读状态筛选">
+        <span class="flt-label">状态</span>
+        <label class="st-tab" for="st-all">全部 <b>18</b></label>
+        <label class="st-tab" for="st-reading">在读 <b>4</b></label>
+        <label class="st-tab" for="st-done">读完 <b>9</b></label>
+        <label class="st-tab" for="st-unread">没读 <b>5</b></label>
+      </div>
+      <div class="flt-group" role="group" aria-label="按透明片颜色筛选">
+        <span class="flt-label">片子</span>
+        <label class="cl-tab cl-all" for="cl-all">不限</label>
+        <label class="cl-tab cl-y" for="cl-y">黄片 核心结论</label>
+        <label class="cl-tab cl-c" for="cl-c">青片 实验数据</label>
+        <label class="cl-tab cl-r" for="cl-r">红片 存疑</label>
+      </div>
+    </div>
+
+    <div class="lib-status">
+      <p class="status-line sl-all-all">共 <b>18</b> 篇。纸边露出的彩片越多，读得越细。</p>
+      <p class="status-line sl-all-y">筛出 <b>10</b> 篇压过黄片（核心结论）的论文：在读 3 篇、读完 7 篇。</p>
+      <p class="status-line sl-all-c">筛出 <b>10</b> 篇压过青片（实验数据）的论文：在读 3 篇、读完 7 篇。</p>
+      <p class="status-line sl-all-r">筛出 <b>8</b> 篇压过红片（存疑）的论文：在读 3 篇、读完 5 篇。</p>
+      <p class="status-line sl-reading-all">在读 <b>4</b> 篇，最近停在《稀疏注意力机制在长序列建模中的边界分析》第 11 页。</p>
+      <p class="status-line sl-reading-y">在读的 4 篇里有 <b>3</b> 篇压过黄片（核心结论），另一篇目前只标了数据和存疑。</p>
+      <p class="status-line sl-reading-c">在读的 4 篇里有 <b>3</b> 篇压过青片（实验数据），另一篇还没读到实验那一节。</p>
+      <p class="status-line sl-reading-r">在读的 4 篇里有 <b>3</b> 篇压过红片（存疑），准备带去下周组会逐条对。</p>
+      <p class="status-line sl-done-all">读完 <b>9</b> 篇，写开题综述时照着彩片回头找。</p>
+      <p class="status-line sl-done-y">已读完的 9 篇里有 <b>7</b> 篇压过黄片（核心结论）。</p>
+      <p class="status-line sl-done-c">已读完的 9 篇里有 <b>7</b> 篇压过青片（实验数据）。</p>
+      <p class="status-line sl-done-r">已读完的 9 篇里有 <b>5</b> 篇留着红片（存疑），后面复现实验时再核。</p>
+      <p class="status-line sl-unread-all">还有 <b>5</b> 篇没读，纸边上还没有彩片。</p>
+      <p class="status-line sl-unread-y">筛出 <b>0</b> 篇：没读的论文还没有压过黄片。</p>
+      <p class="status-line sl-unread-c">筛出 <b>0</b> 篇：没读的论文还没有压过青片。</p>
+      <p class="status-line sl-unread-r">筛出 <b>0</b> 篇：没读的论文还没有压过红片。</p>
+    </div>
+
+    <main class="bed-scroll lib-desk">
+      <div class="sheet-grid">
+
+        <article class="paper-item is-featured" data-st="reading" data-y="1" data-c="1" data-r="1">
+          <div class="paper-slips" aria-label="这篇压过的彩片">
+            <span class="slip-tab sy len-3">黄 6</span>
+            <span class="slip-tab sc len-3">青 5</span>
+            <span class="slip-tab sr len-2">红 3</span>
+          </div>
+          <div class="paper-sheet">
+            <div class="p-head"><span>2026 序列建模</span><span class="p-state">在读</span></div>
+            <h2 class="p-title">稀疏注意力机制<wbr>在长序列建模中的<wbr>边界分析</h2>
+            <p class="p-author">林致远、沈南溪</p>
+            <p class="p-abstract">在 8K 至 128K 上下文实测分段稀疏与稠密基线，证明块内保留容量决定长程召回下界。</p>
+            <svg class="p-mini-fig" viewBox="0 0 220 40" aria-hidden="true">
+              <line x1="8" y1="34" x2="212" y2="34" stroke="rgba(17,19,22,0.22)" stroke-width="1"/>
+              <polyline points="12,8 62,10 112,13 162,19 208,31" fill="none" stroke="#4A4F57" stroke-width="1.4" stroke-dasharray="4 3"/>
+              <polyline points="12,7 62,10 112,13 162,21 208,24" fill="none" stroke="#1848A8" stroke-width="1.8"/>
+              <circle cx="208" cy="24" r="2.4" fill="#1848A8"/>
+              <circle cx="208" cy="31" r="2.2" fill="#4A4F57"/>
+            </svg>
+            <div class="p-foot">
+              <div class="p-prog-row"><span>读到第 11 / 16 页</span><b>69%</b></div>
+              <div class="p-rule" aria-hidden="true"><i style="width:69%"></i></div>
+              <div class="p-actions">
+                <a class="action-link is-primary" href="02-reader.html">打开第 11 页</a>
+                <a class="action-link" href="03-excerpts.html">14 张摘录</a>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="paper-item" data-st="reading" data-y="1" data-c="1" data-r="0">
+          <div class="paper-slips" aria-label="这篇压过的彩片">
+            <span class="slip-tab sy len-1">黄 2</span>
+            <span class="slip-tab sc len-2">青 3</span>
+          </div>
+          <div class="paper-sheet">
+            <div class="p-head"><span>2025 序列建模</span><span class="p-state">在读</span></div>
+            <h2 class="p-title">线性注意力与<wbr>软最大近似的<wbr>误差界</h2>
+            <p class="p-author">顾行舟、陆知微</p>
+            <p class="p-abstract">给出核函数近似替代标准注意力时的谱范数上界，并比较 16K 与 64K 下的梯度漂移。</p>
+            <div class="p-foot">
+              <div class="p-prog-row"><span>读到第 6 / 14 页</span><b>43%</b></div>
+              <div class="p-rule" aria-hidden="true"><i style="width:43%"></i></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="paper-item" data-st="reading" data-y="1" data-c="0" data-r="1">
+          <div class="paper-slips" aria-label="这篇压过的彩片">
+            <span class="slip-tab sy len-1">黄 2</span>
+            <span class="slip-tab sr len-1">红 1</span>
+          </div>
+          <div class="paper-sheet">
+            <div class="p-head"><span>2026 高效推理</span><span class="p-state">在读</span></div>
+            <h2 class="p-title">键值缓存压缩<wbr>对长文推理的<wbr>影响</h2>
+            <p class="p-author">周牧远、韩青禾</p>
+            <p class="p-abstract">追踪按历史权重淘汰键值后多步推理链的断裂位置，重点看前两层与深层淘汰的差异。</p>
+            <div class="p-foot">
+              <div class="p-prog-row"><span>读到第 4 / 18 页</span><b>22%</b></div>
+              <div class="p-rule" aria-hidden="true"><i style="width:22%"></i></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="paper-item" data-st="reading" data-y="0" data-c="1" data-r="1">
+          <div class="paper-slips" aria-label="这篇压过的彩片">
+            <span class="slip-tab sc len-2">青 4</span>
+            <span class="slip-tab sr len-1">红 2</span>
+          </div>
+          <div class="paper-sheet">
+            <div class="p-head"><span>2025 高效推理</span><span class="p-state">在读</span></div>
+            <h2 class="p-title">流式场景下的<wbr>分块注意力调度</h2>
+            <p class="p-author">苏晚晴、程一苇</p>
+            <p class="p-abstract">针对连续输入对话流设计异步换页表，在不打断首字响应的前提下维持固定显存上限。</p>
+            <div class="p-foot">
+              <div class="p-prog-row"><span>读到第 9 / 12 页</span><b>75%</b></div>
+              <div class="p-rule" aria-hidden="true"><i style="width:75%"></i></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="paper-item" data-st="done" data-y="1" data-c="1" data-r="1">
+          <div class="paper-slips" aria-label="这篇压过的彩片">
+            <span class="slip-tab sy len-2">黄 4</span>
+            <span class="slip-tab sc len-2">青 3</span>
+            <span class="slip-tab sr len-1">红 2</span>
+          </div>
+          <div class="paper-sheet">
+            <div class="p-head"><span>2024 评测基准</span><span class="p-state">读完</span></div>
+            <h2 class="p-title">长上下文检索评测的<wbr>噪声敏感性</h2>
+            <p class="p-author">沈南溪、林致远</p>
+            <p class="p-abstract">往长文档里混入近义干扰句，测试模型定位单条事实的稳健度，并给出抗干扰评分表。</p>
+            <div class="p-foot">
+              <div class="p-prog-row"><span>读完 15 / 15 页</span><b>100%</b></div>
+              <div class="p-rule" aria-hidden="true"><i style="width:100%"></i></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="paper-item" data-st="done" data-y="1" data-c="1" data-r="1">
+          <div class="paper-slips" aria-label="这篇压过的彩片">
+            <span class="slip-tab sy len-3">黄 5</span>
+            <span class="slip-tab sc len-2">青 4</span>
+            <span class="slip-tab sr len-1">红 2</span>
+          </div>
+          <div class="paper-sheet">
+            <div class="p-head"><span>2024 序列建模</span><span class="p-state">读完</span></div>
+            <h2 class="p-title">混合专家模型的<wbr>路由稀疏性综述</h2>
+            <p class="p-author">江叙白、闻人夏</p>
+            <p class="p-abstract">梳理四类门控负载均衡策略的收敛代价，统计词元丢弃率对长尾知识回忆的实际影响。</p>
+            <div class="p-foot">
+              <div class="p-prog-row"><span>读完 22 / 22 页</span><b>100%</b></div>
+              <div class="p-rule" aria-hidden="true"><i style="width:100%"></i></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="paper-item" data-st="done" data-y="1" data-c="1" data-r="0">
+          <div class="paper-slips" aria-label="这篇压过的彩片">
+            <span class="slip-tab sy len-2">黄 4</span>
+            <span class="slip-tab sc len-2">青 3</span>
+          </div>
+          <div class="paper-sheet">
+            <div class="p-head"><span>2025 序列建模</span><span class="p-state">读完</span></div>
+            <h2 class="p-title">旋转位置编码<wbr>在外推长度下的<wbr>频谱衰减</h2>
+            <p class="p-author">叶清辞、许望舒</p>
+            <p class="p-abstract">拆解高频与低频旋转维度的相位折叠现象，说明基频拉大后为何仍需短步微调校准。</p>
+            <div class="p-foot">
+              <div class="p-prog-row"><span>读完 16 / 16 页</span><b>100%</b></div>
+              <div class="p-rule" aria-hidden="true"><i style="width:100%"></i></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="paper-item" data-st="done" data-y="1" data-c="1" data-r="0">
+          <div class="paper-slips" aria-label="这篇压过的彩片">
+            <span class="slip-tab sy len-1">黄 2</span>
+            <span class="slip-tab sc len-2">青 4</span>
+          </div>
+          <div class="paper-sheet">
+            <div class="p-head"><span>2025 高效推理</span><span class="p-state">读完</span></div>
+            <h2 class="p-title">低比特量化<wbr>对长程依赖保持度的<wbr>影响</h2>
+            <p class="p-author">陈泊舟、宋微凉</p>
+            <p class="p-abstract">比较 4 比特与 2 比特键值缓存量化在 64K 长度下的误差累积，指出键向量通道异常值。</p>
+            <div class="p-foot">
+              <div class="p-prog-row"><span>读完 14 / 14 页</span><b>100%</b></div>
+              <div class="p-rule" aria-hidden="true"><i style="width:100%"></i></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="paper-item" data-st="done" data-y="0" data-c="1" data-r="0">
+          <div class="paper-slips" aria-label="这篇压过的彩片">
+            <span class="slip-tab sc len-3">青 5</span>
+          </div>
+          <div class="paper-sheet">
+            <div class="p-head"><span>2026 高效推理</span><span class="p-state">读完</span></div>
+            <h2 class="p-title">分块预填充与<wbr>解码显存占用<wbr>实测</h2>
+            <p class="p-author">方既明、徐知夏</p>
+            <p class="p-abstract">记录 48GB 与 80GB 单卡在不同块长切分下的峰值显存和首字延迟，给出实操对照表。</p>
+            <div class="p-foot">
+              <div class="p-prog-row"><span>读完 12 / 12 页</span><b>100%</b></div>
+              <div class="p-rule" aria-hidden="true"><i style="width:100%"></i></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="paper-item" data-st="done" data-y="1" data-c="0" data-r="1">
+          <div class="paper-slips" aria-label="这篇压过的彩片">
+            <span class="slip-tab sy len-2">黄 4</span>
+            <span class="slip-tab sr len-1">红 2</span>
+          </div>
+          <div class="paper-sheet">
+            <div class="p-head"><span>2024 序列建模</span><span class="p-state">读完</span></div>
+            <h2 class="p-title">多查询注意力头的<wbr>冗余度聚类分析</h2>
+            <p class="p-author">贺承宇、梁思远</p>
+            <p class="p-abstract">按注意力分布余弦相似度给各层头分组，发现近三成注意力头只盯着相邻三个词元。</p>
+            <div class="p-foot">
+              <div class="p-prog-row"><span>读完 18 / 18 页</span><b>100%</b></div>
+              <div class="p-rule" aria-hidden="true"><i style="width:100%"></i></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="paper-item" data-st="done" data-y="1" data-c="0" data-r="0">
+          <div class="paper-slips" aria-label="这篇压过的彩片">
+            <span class="slip-tab sy len-2">黄 4</span>
+          </div>
+          <div class="paper-sheet">
+            <div class="p-head"><span>2025 评测基准</span><span class="p-state">读完</span></div>
+            <h2 class="p-title">长文档摘要任务中的<wbr>位置偏置测量</h2>
+            <p class="p-author">谢知行、唐沐言</p>
+            <p class="p-abstract">把关键段落依次挪到文档开头、中段与末尾，量化模型遗漏中段论点的比例变化。</p>
+            <div class="p-foot">
+              <div class="p-prog-row"><span>读完 15 / 15 页</span><b>100%</b></div>
+              <div class="p-rule" aria-hidden="true"><i style="width:100%"></i></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="paper-item" data-st="done" data-y="1" data-c="1" data-r="1">
+          <div class="paper-slips" aria-label="这篇压过的彩片">
+            <span class="slip-tab sy len-2">黄 3</span>
+            <span class="slip-tab sc len-2">青 3</span>
+            <span class="slip-tab sr len-1">红 1</span>
+          </div>
+          <div class="paper-sheet">
+            <div class="p-head"><span>2026 序列建模</span><span class="p-state">读完</span></div>
+            <h2 class="p-title">滑窗机制与<wbr>全局锚点词元的<wbr>协同实验</h2>
+            <p class="p-author">温景和、白露生</p>
+            <p class="p-abstract">测试每 512 词元插入 4 个汇总锚点后的跨段回忆增益，并分析锚点密度上限。</p>
+            <div class="p-foot">
+              <div class="p-prog-row"><span>读完 16 / 16 页</span><b>100%</b></div>
+              <div class="p-rule" aria-hidden="true"><i style="width:100%"></i></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="paper-item" data-st="done" data-y="0" data-c="1" data-r="1">
+          <div class="paper-slips" aria-label="这篇压过的彩片">
+            <span class="slip-tab sc len-2">青 3</span>
+            <span class="slip-tab sr len-1">红 1</span>
+          </div>
+          <div class="paper-sheet">
+            <div class="p-head"><span>2025 高效推理</span><span class="p-state">读完</span></div>
+            <h2 class="p-title">推理延迟下界与<wbr>访存带宽的<wbr>屋顶线校准</h2>
+            <p class="p-author">杜衡、黎安之</p>
+            <p class="p-abstract">建立批量大小与序列长度共同决定的算术强度模型，标出计算受限与访存受限分界线。</p>
+            <div class="p-foot">
+              <div class="p-prog-row"><span>读完 11 / 11 页</span><b>100%</b></div>
+              <div class="p-rule" aria-hidden="true"><i style="width:100%"></i></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="paper-item" data-st="unread" data-y="0" data-c="0" data-r="0">
+          <div class="paper-sheet">
+            <div class="p-head"><span>2026 高效推理</span><span class="p-state is-unread">没读</span></div>
+            <h2 class="p-title">解码阶段<wbr>显存带宽的<wbr>瓶颈分析</h2>
+            <p class="p-author">祁云帆、裴照野</p>
+            <p class="p-abstract">拆解逐字生成阶段读取权重与键值缓存的带宽占比，讨论投机采样能省出多少时间。</p>
+            <div class="p-foot">
+              <div class="p-prog-row"><span>还没开读，共 13 页</span><b>0%</b></div>
+              <div class="p-rule" aria-hidden="true"><i style="width:0%"></i></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="paper-item" data-st="unread" data-y="0" data-c="0" data-r="0">
+          <div class="paper-sheet">
+            <div class="p-head"><span>2026 序列建模</span><span class="p-state is-unread">没读</span></div>
+            <h2 class="p-title">基于状态空间模型的<wbr>长文本吞吐评测</h2>
+            <p class="p-author">孟星河、秦舒白</p>
+            <p class="p-abstract">把循环状态模型与分段稀疏注意力放进同一组 128K 基准里，对比吞吐和精确复制能力。</p>
+            <div class="p-foot">
+              <div class="p-prog-row"><span>还没开读，共 17 页</span><b>0%</b></div>
+              <div class="p-rule" aria-hidden="true"><i style="width:0%"></i></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="paper-item" data-st="unread" data-y="0" data-c="0" data-r="0">
+          <div class="paper-sheet">
+            <div class="p-head"><span>2025 评测基准</span><span class="p-state is-unread">没读</span></div>
+            <h2 class="p-title">跨层键值共享<wbr>在多轮对话中的<wbr>退化测试</h2>
+            <p class="p-author">严令仪、陶景澄</p>
+            <p class="p-abstract">测量相邻两层共用同一份键值缓存后，在三十轮以上技术问答里指代消解的掉点情况。</p>
+            <div class="p-foot">
+              <div class="p-prog-row"><span>还没开读，共 14 页</span><b>0%</b></div>
+              <div class="p-rule" aria-hidden="true"><i style="width:0%"></i></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="paper-item" data-st="unread" data-y="0" data-c="0" data-r="0">
+          <div class="paper-sheet">
+            <div class="p-head"><span>2026 高效推理</span><span class="p-state is-unread">没读</span></div>
+            <h2 class="p-title">动态剪枝掩码的<wbr>硬件访存对齐方法</h2>
+            <p class="p-author">高见深、柳絮白</p>
+            <p class="p-abstract">把零散的词元保留掩码重排成连续 64 宽区块，减少片上缓存读取时的无效空转。</p>
+            <div class="p-foot">
+              <div class="p-prog-row"><span>还没开读，共 15 页</span><b>0%</b></div>
+              <div class="p-rule" aria-hidden="true"><i style="width:0%"></i></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="paper-item" data-st="unread" data-y="0" data-c="0" data-r="0">
+          <div class="paper-sheet">
+            <div class="p-head"><span>2026 评测基准</span><span class="p-state is-unread">没读</span></div>
+            <h2 class="p-title">长上下文合成基准的<wbr>泄漏检测框架</h2>
+            <p class="p-author">卢怀瑾、段青川</p>
+            <p class="p-abstract">设计随机替换实体与数值的对照题集，排查模型是靠长程读取还是靠训练记忆猜答案。</p>
+            <div class="p-foot">
+              <div class="p-prog-row"><span>还没开读，共 19 页</span><b>0%</b></div>
+              <div class="p-rule" aria-hidden="true"><i style="width:0%"></i></div>
+            </div>
+          </div>
+        </article>
+
+      </div>
+
+      <section class="lib-empty" aria-live="polite">
+        <h2>没有这样的论文</h2>
+        <p>
+          <span class="empty-msg em-y">这 5 篇还没开读，纸边上没有黄片（核心结论）。挑一篇翻开，或者看全部 18 篇里压过黄片的 10 篇。</span>
+          <span class="empty-msg em-c">这 5 篇还没开读，纸边上没有青片（实验数据）。挑一篇翻开，或者看全部 18 篇里压过青片的 10 篇。</span>
+          <span class="empty-msg em-r">这 5 篇还没开读，纸边上没有红片（存疑）。挑一篇翻开，或者看全部 18 篇里压过红片的 8 篇。</span>
+        </p>
+        <div class="empty-actions">
+          <label class="empty-btn primary" for="cl-all">不限片子，看这 5 篇没读的</label>
+          <label class="empty-btn" for="st-all">切回全部 18 篇</label>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+</body>
+</html>

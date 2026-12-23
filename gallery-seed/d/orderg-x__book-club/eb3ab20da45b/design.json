@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "type": "template",
+  "title": {
+    "zh": "书友会",
+    "en": "Book Club"
+  },
+  "description": {
+    "zh": "一本藏蓝布面书立在番茄红桌上，五个人的书签插在各自读到的那一页：票根、银杏叶、丝带、发卡、糖纸。位置按页码算，点哪根抽高哪根，换成那个人写的话。书页能点划线看批注，读书会来几个人桌上就立几本书",
+    "en": "One blue cloth book, five bookmarks, each placed by page number. Tap one and it slides up with that reader's note. Tap underlined lines on the page, or join Thursday and add your copy"
+  },
+  "kind": "app",
+  "screens": [
+    {
+      "file": "feed.html",
+      "title": {
+        "zh": "动态",
+        "en": "Feed"
+      }
+    },
+    {
+      "file": "book.html",
+      "title": {
+        "zh": "书页",
+        "en": "Book"
+      }
+    },
+    {
+      "file": "club.html",
+      "title": {
+        "zh": "读书会",
+        "en": "Club"
+      }
+    }
+  ],
+  "style": "playful",
+  "categories": [
+    "social",
+    "media"
+  ],
+  "tags": [
+    "feed",
+    "detail",
+    "article",
+    "booking",
+    "tactile"
+  ],
+  "lang": "zh",
+  "license": "CC0-1.0",
+  "assets": [
+    {
+      "path": "assets/book-bot.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/book-mid.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/book-top.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/leaf.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/my-book.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/page.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/paper.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/pin.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/ribbon.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/stub.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/table-14.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/table.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/wrapper.webp",
+      "source": "self"
+    }
+  ],
+  "author": {
+    "login": "orderg-x",
+    "id": 271418316
+  },
+  "ai": {
+    "generated": true,
+    "tool": "claude-opus-5-6"
+  }
+}

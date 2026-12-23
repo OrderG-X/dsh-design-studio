@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="dsh-design" content="tablet">
+<title>摘录卡片 · 卷册</title>
+<link rel="stylesheet" href="lightbox.css">
+</head>
+<body>
+<div class="lightbox ex-root">
+  <input class="sr-radio" type="radio" name="ef" id="ef-all" checked>
+  <input class="sr-radio" type="radio" name="ef" id="ef-y">
+  <input class="sr-radio" type="radio" name="ef" id="ef-c">
+  <input class="sr-radio" type="radio" name="ef" id="ef-r">
+
+  <input class="sr-radio rad-y" type="radio" name="ex" id="ex-1">
+  <input class="sr-radio rad-y" type="radio" name="ex" id="ex-2">
+  <input class="sr-radio rad-y" type="radio" name="ex" id="ex-3">
+  <input class="sr-radio rad-y" type="radio" name="ex" id="ex-4" checked>
+  <input class="sr-radio rad-y" type="radio" name="ex" id="ex-5">
+  <input class="sr-radio rad-y" type="radio" name="ex" id="ex-6">
+
+  <input class="sr-radio rad-c" type="radio" name="ex" id="ex-7">
+  <input class="sr-radio rad-c" type="radio" name="ex" id="ex-8">
+  <input class="sr-radio rad-c" type="radio" name="ex" id="ex-9">
+  <input class="sr-radio rad-c" type="radio" name="ex" id="ex-10">
+  <input class="sr-radio rad-c" type="radio" name="ex" id="ex-11">
+
+  <input class="sr-radio rad-r" type="radio" name="ex" id="ex-12">
+  <input class="sr-radio rad-r" type="radio" name="ex" id="ex-13">
+  <input class="sr-radio rad-r" type="radio" name="ex" id="ex-14">
+
+  <div class="bed">
+    <header class="lb-bar">
+      <div class="lb-brand">
+        <svg class="lb-wordmark" viewBox="0 0 90 44" fill="currentColor" role="img" aria-label="卷册"><path d="M28.2 25.1 29.3 23.8 32.1 26Q31.6 26.4 30.4 26.6Q30.4 29.7 30.1 31.6Q29.7 33.5 28.9 34.3Q28.3 34.7 27.3 35Q26.4 35.2 25.5 35.2Q25.5 34.8 25.3 34.5Q25.2 34.1 24.7 33.8Q24.3 33.6 23.2 33.4Q22.1 33.1 21.1 33L21.1 32.3Q21.9 32.3 23 32.4Q24.1 32.5 25.1 32.5Q26.1 32.6 26.5 32.6Q27.4 32.6 27.8 32.3Q28.2 31.9 28.4 30.1Q28.6 28.2 28.6 25.1ZM12.8 24V23.9L15.2 25.1H14.7V38.2Q14.7 38.8 15.2 39Q15.7 39.2 17.7 39.2H25.3Q28 39.2 30 39.2Q31.9 39.2 32.6 39.1Q33.1 39.1 33.3 38.9Q33.5 38.8 33.7 38.5Q33.9 37.9 34.2 36.3Q34.5 34.7 34.8 32.7H35.4L35.5 38.7Q36.2 38.9 36.5 39.1Q36.7 39.2 36.7 39.6Q36.7 40 36.3 40.3Q35.9 40.6 34.8 40.8Q33.6 40.9 31.3 41Q29 41.1 25.3 41.1H17.7Q15.7 41.1 14.6 40.8Q13.5 40.6 13.1 40Q12.8 39.5 12.8 38.4V25.1ZM29.7 25.1V26.4H13.5V25.1ZM33.5 5.3Q33.4 5.6 33 5.8Q32.6 6 31.9 5.9Q31 7.5 29.6 9.3Q28.3 11 27 12.3L26.2 11.9Q26.9 10.9 27.7 9.5Q28.4 8.1 29.1 6.7Q29.8 5.2 30.4 3.9ZM9.8 4.2Q11.7 5.1 12.8 6Q14 6.9 14.6 7.7Q15.2 8.5 15.3 9.2Q15.4 9.9 15.2 10.3Q15 10.7 14.6 10.8Q14.2 11 13.7 10.6Q13.4 9.6 12.6 8.5Q11.9 7.4 11 6.4Q10.1 5.3 9.3 4.6ZM29.1 18.6Q29.9 19.8 31.4 21.3Q33 22.8 35.8 24.3Q38.5 25.8 42.7 27L42.6 27.5Q41.9 27.5 41.4 27.7Q41 27.9 40.8 28.6Q36.7 27.3 34.2 25.6Q31.7 23.8 30.4 22Q29 20.2 28.3 18.9ZM24 2.9Q23.9 3.3 23.5 3.5Q23.1 3.7 22.2 3.7Q21.4 7.7 20 11.7Q18.5 15.6 16.2 19.1Q13.9 22.6 10.6 25.4Q7.2 28.3 2.5 30.3L2 29.7Q6.3 27.6 9.4 24.7Q12.6 21.7 14.7 18.1Q16.9 14.5 18.2 10.5Q19.5 6.4 20.2 2.2ZM38.8 16.3Q38.8 16.3 39.1 16.5Q39.4 16.8 39.9 17.2Q40.4 17.6 41 18.1Q41.6 18.6 42.1 19.1Q41.9 19.8 41 19.8H2.6L2.2 18.5H36.9ZM36.4 9.5Q36.4 9.5 36.7 9.8Q37 10 37.4 10.4Q37.9 10.7 38.4 11.2Q38.9 11.6 39.2 12Q39.1 12.7 38.2 12.7H5.2L4.8 11.4H35ZM52.9 4.8V4.4V3.6L55.3 4.8H54.8V16.6Q54.8 19.5 54.7 22.7Q54.5 26 54 29.4Q53.4 32.7 52.2 35.9Q51.1 39.1 49 41.9L48.2 41.4Q50.4 37.8 51.3 33.6Q52.3 29.5 52.6 25.2Q52.9 20.9 52.9 16.6ZM54 4.8H63.6V6.1H54ZM62.7 4.8H62.2L63.4 3.3L66.6 5.6Q66.4 5.9 65.8 6.2Q65.3 6.4 64.7 6.5V37.7Q64.7 38.6 64.4 39.4Q64.2 40.1 63.4 40.6Q62.5 41.1 60.7 41.3Q60.6 40.8 60.4 40.4Q60.2 40 59.7 39.8Q59.2 39.5 58.3 39.2Q57.3 39 55.8 38.9V38.1Q55.8 38.1 56.6 38.2Q57.3 38.2 58.3 38.3Q59.4 38.4 60.3 38.4Q61.2 38.5 61.6 38.5Q62.2 38.5 62.4 38.3Q62.7 38 62.7 37.4ZM70.1 4.8V4.4V3.6L72.5 4.8H72V15.7Q72 18.6 71.9 22Q71.8 25.3 71.3 28.8Q70.7 32.3 69.6 35.6Q68.5 39 66.5 41.9L65.7 41.4Q67.7 37.5 68.7 33.2Q69.6 29 69.8 24.5Q70.1 20 70.1 15.8ZM71 4.8H81.9V6.1H71ZM80.8 4.8H80.4L81.5 3.3L84.7 5.6Q84.5 5.9 84 6.2Q83.4 6.4 82.7 6.5V38.3Q82.7 39.2 82.5 39.9Q82.3 40.7 81.5 41.1Q80.6 41.6 78.8 41.8Q78.7 41.4 78.5 41Q78.3 40.6 77.8 40.3Q77.3 40 76.3 39.8Q75.3 39.6 73.8 39.4V38.7Q73.8 38.7 74.6 38.7Q75.3 38.8 76.4 38.9Q77.4 38.9 78.3 39Q79.3 39.1 79.6 39.1Q80.3 39.1 80.6 38.8Q80.8 38.6 80.8 38ZM47.9 19.9H83.5L85.3 17.7Q85.3 17.7 85.8 18.1Q86.4 18.6 87.1 19.3Q87.9 19.9 88.5 20.5Q88.4 20.9 88.2 21.1Q87.9 21.3 87.4 21.3H48.3Z"/></svg>
+        <span class="lb-date">2026 年 12 月 23 日 周三</span>
+      </div>
+      <nav class="lb-nav" aria-label="主导航">
+        <a href="01-library.html">书库</a>
+        <a href="02-reader.html">精读批注</a>
+        <a href="03-excerpts.html" aria-current="page">摘录卡片</a>
+      </nav>
+    </header>
+
+    <div class="ex-top">
+      <div>
+        <h1 class="ex-paper-name">稀疏注意力机制在长序列建模中的边界分析</h1>
+        <p class="ex-paper-sub">林致远、沈南溪（2026）读到第 11 / 16 页（69%），剪下 14 张透明片</p>
+      </div>
+      <div class="ex-filters" role="group" aria-label="按颜色只看一堆">
+        <label class="ex-flt ef-all" for="ef-all">全部 14</label>
+        <label class="ex-flt ef-y" for="ef-y">黄片 核心结论 6</label>
+        <label class="ex-flt ef-c" for="ef-c">青片 实验数据 5</label>
+        <label class="ex-flt ef-r" for="ef-r">红片 存疑 3</label>
+      </div>
+    </div>
+
+    <main class="ex-main">
+      <section class="ex-board" aria-label="灯箱上的 14 张透明片">
+        <p class="ex-summary">
+          <span class="es-line es-all">点一张，右边看批注和出处。</span>
+          <span class="es-line es-y">只看黄片（核心结论），共 6 张，来自第 2 至 11 页。</span>
+          <span class="es-line es-c">只看青片（实验数据），共 5 张，来自第 5 至 11 页。</span>
+          <span class="es-line es-r">只看红片（存疑），共 3 张，来自第 7 至 11 页，留到下周组会逐条对。</span>
+        </p>
+
+        <div class="piles-wrap">
+        <div class="pile-section pile-y">
+          <h2 class="pile-title"><span class="pile-title-left"><i class="gel-swatch sw-y" aria-hidden="true"></i>核心结论</span><small>6 张</small></h2>
+          <div class="pile-grid">
+            <label class="gel-card gc-y tilt-a" for="ex-4">
+              <p class="gc-text">分段稀疏在 128K 上下文下仍保持 91% 以上的召回率，衰减斜率明显缓于稠密基线。</p>
+              <span class="gc-meta"><span>第 11 页</span><span>主结论</span></span>
+            </label>
+            <label class="gel-card gc-y tilt-b" for="ex-1">
+              <p class="gc-text">分段稀疏的召回边界由每块保留的键值对数量决定，并不取决于注意力头数。</p>
+              <span class="gc-meta"><span>第 2 页</span><span>中心论点</span></span>
+            </label>
+            <label class="gel-card gc-y tilt-c" for="ex-2">
+              <p class="gc-text">上下文超过 64K 以后，稠密注意力的权重分布趋平，远距关键信息被噪声淹没。</p>
+              <span class="gc-meta"><span>第 4 页</span><span>机理分析</span></span>
+            </label>
+            <label class="gel-card gc-y tilt-d" for="ex-3">
+              <p class="gc-text">块长取 512 时，分段稀疏在长程召回率与单步计算量之间拿到最稳的折中。</p>
+              <span class="gc-meta"><span>第 8 页</span><span>块长选择</span></span>
+            </label>
+            <label class="gel-card gc-y tilt-a" for="ex-5">
+              <p class="gc-text">仅靠局部滑窗无法跨过 32K 之后的记忆断崖，必须配少量全局锚点词元兜底。</p>
+              <span class="gc-meta"><span>第 9 页</span><span>锚点作用</span></span>
+            </label>
+            <label class="gel-card gc-y tilt-b" for="ex-6">
+              <p class="gc-text">块内筛选开销只占单层前向耗时的 3.8%，随着序列变长几乎不额外膨胀。</p>
+              <span class="gc-meta"><span>第 10 页</span><span>耗时占比</span></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="pile-section pile-c">
+          <h2 class="pile-title"><span class="pile-title-left"><i class="gel-swatch sw-c" aria-hidden="true"></i>实验数据</span><small>5 张</small></h2>
+          <div class="pile-grid">
+            <label class="gel-card gc-c tilt-c" for="ex-11">
+              <p class="gc-text">每块保留 64 个键值对时，128K 处分段稀疏召回率达到 91.4%，比稠密基线的 85.7% 高 5.7 个百分点。</p>
+              <span class="gc-meta"><span>第 11 页</span><span>图 4 关键数</span></span>
+            </label>
+            <label class="gel-card gc-c tilt-d" for="ex-7">
+              <p class="gc-text">在 32K 长度下，分段稀疏的推理吞吐量达到稠密基线的 1.4 倍，显存降到 24%。</p>
+              <span class="gc-meta"><span>第 5 页</span><span>吞吐实测</span></span>
+            </label>
+            <label class="gel-card gc-c tilt-a" for="ex-8">
+              <p class="gc-text">从 8K 拉长到 64K，分段稀疏召回率只从 99.6% 缓降到 95.4%，掉幅不到 4.5 个百分点。</p>
+              <span class="gc-meta"><span>第 6 页</span><span>中短程区间</span></span>
+            </label>
+            <label class="gel-card gc-c tilt-b" for="ex-9">
+              <p class="gc-text">128K 长度下，分段稀疏的键值缓存显存只占稠密基线的 14%，能稳跑 4 路并发。</p>
+              <span class="gc-meta"><span>第 9 页</span><span>显存配额</span></span>
+            </label>
+            <label class="gel-card gc-c tilt-c" for="ex-10">
+              <p class="gc-text">全部对照统一块长 512、每块保留 64 个键值对，跑三次独立随机种子取均值。</p>
+              <span class="gc-meta"><span>第 10 页</span><span>对照条件</span></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="pile-section pile-r">
+          <h2 class="pile-title"><span class="pile-title-left"><i class="gel-swatch sw-r" aria-hidden="true"></i>存疑</span><small>3 张</small></h2>
+          <div class="pile-grid">
+            <label class="gel-card gc-r tilt-d" for="ex-14">
+              <p class="gc-text">上述结果均基于续写任务测得，在精确检索式任务上是否依然成立，仍需补充对照实验。</p>
+              <span class="gc-meta"><span>第 11 页</span><span>组会待议</span></span>
+            </label>
+            <label class="gel-card gc-r tilt-a" for="ex-12">
+              <p class="gc-text">块内打分阈值只在长篇小说续写集上调过，代码和表格混排文本尚未验证。</p>
+              <span class="gc-meta"><span>第 7 页</span><span>语料局限</span></span>
+            </label>
+            <label class="gel-card gc-r tilt-b" for="ex-13">
+              <p class="gc-text">表中只列三次种子的均值，标准差从略，128K 样本里最长依赖跨了多少块也未作统计。</p>
+              <span class="gc-meta"><span>第 10 页</span><span>缺方差</span></span>
+            </label>
+          </div>
+        </div>
+        </div>
+      </section>
+
+      <aside class="ex-inspector" aria-label="选中的摘录详情">
+
+        <article class="ex-detail ed-1">
+          <div class="ed-banner eb-y"><span>黄片 核心结论</span><span>第 2 页 / 共 16 页</span></div>
+          <p class="ed-quote">“分段稀疏的召回边界由每块保留的键值对数量决定，并不取决于注意力头数。”</p>
+          <div>
+            <p class="ed-section-label">我的批注</p>
+            <p class="ed-note">全文的中心论点。读到第 11 页再回头看这句，前面铺的推导全都串起来了。</p>
+          </div>
+          <p class="ed-source">出处：第 1 章引言，第 2 页。与第 11 页图 4 及第 12 页消融表直接呼应。</p>
+          <a class="ex-back" href="02-reader.html">打开论文，停在第 11 页</a>
+        </article>
+
+        <article class="ex-detail ed-2">
+          <div class="ed-banner eb-y"><span>黄片 核心结论</span><span>第 4 页 / 共 16 页</span></div>
+          <p class="ed-quote">“上下文超过 64K 以后，稠密注意力的权重分布趋平，远距关键信息被噪声淹没。”</p>
+          <div>
+            <p class="ed-section-label">我的批注</p>
+            <p class="ed-note">解释了为什么图 4 里稠密基线在 64K 之后突然往下掉，重点不在显存不够，是注意力权重被海量词元摊薄了。</p>
+          </div>
+          <p class="ed-source">出处：第 2 章边界推导，第 4 页。</p>
+          <a class="ex-back" href="02-reader.html">打开论文，停在第 11 页</a>
+        </article>
+
+        <article class="ex-detail ed-3">
+          <div class="ed-banner eb-y"><span>黄片 核心结论</span><span>第 8 页 / 共 16 页</span></div>
+          <p class="ed-quote">“块长取 512 时，分段稀疏在长程召回率与单步计算量之间拿到最稳的折中。”</p>
+          <div>
+            <p class="ed-section-label">我的批注</p>
+            <p class="ed-note">作者试过 256、512、1024 三档，512 既不把整段切碎，又把访存压在一半以下。</p>
+          </div>
+          <p class="ed-source">出处：第 3.3 节块长选择，第 8 页。</p>
+          <a class="ex-back" href="02-reader.html">打开论文，停在第 11 页</a>
+        </article>
+
+        <article class="ex-detail ed-4">
+          <div class="ed-banner eb-y"><span>黄片 核心结论</span><span>第 11 页 / 共 16 页</span></div>
+          <p class="ed-quote">“分段稀疏在 128K 上下文下仍保持 91% 以上的召回率，衰减斜率明显缓于稠密基线。”</p>
+          <div>
+            <p class="ed-section-label">我的批注</p>
+            <p class="ed-note">第 4 章最硬的结论句，和第 2 页的中心论点首尾对上了，写进开题综述的“分段稀疏”小节。</p>
+          </div>
+          <p class="ed-source">出处：第 4.2 节，第 11 页（本页第 1 条彩片）。</p>
+          <a class="ex-back" href="02-reader.html#m1">回到原文（第 11 页第 1 条）</a>
+        </article>
+
+        <article class="ex-detail ed-5">
+          <div class="ed-banner eb-y"><span>黄片 核心结论</span><span>第 9 页 / 共 16 页</span></div>
+          <p class="ed-quote">“仅靠局部滑窗无法跨过 32K 之后的记忆断崖，必须配少量全局锚点词元兜底。”</p>
+          <div>
+            <p class="ed-section-label">我的批注</p>
+            <p class="ed-note">和我们上个月跑崩的纯滑窗基线完全对得上，缺的就是每块留出来的全局锚点词元。</p>
+          </div>
+          <p class="ed-source">出处：第 3.4 节锚点设计，第 9 页。</p>
+          <a class="ex-back" href="02-reader.html">打开论文，停在第 11 页</a>
+        </article>
+
+        <article class="ex-detail ed-6">
+          <div class="ed-banner eb-y"><span>黄片 核心结论</span><span>第 10 页 / 共 16 页</span></div>
+          <p class="ed-quote">“块内筛选开销只占单层前向耗时的 3.8%，随着序列变长几乎不额外膨胀。”</p>
+          <div>
+            <p class="ed-section-label">我的批注</p>
+            <p class="ed-note">说明筛键值对这一步本身不拖后腿，算力大头还是在后面算注意力分数。</p>
+          </div>
+          <p class="ed-source">出处：第 4.1 节，第 10 页。</p>
+          <a class="ex-back" href="02-reader.html#page-10">回到原文（第 10 页）</a>
+        </article>
+
+        <article class="ex-detail ed-7">
+          <div class="ed-banner eb-c"><span>青片 实验数据</span><span>第 5 页 / 共 16 页</span></div>
+          <p class="ed-quote">“在 32K 长度下，分段稀疏的推理吞吐量达到稠密基线的 1.4 倍，显存降到 24%。”</p>
+          <div>
+            <p class="ed-section-label">我的批注</p>
+            <p class="ed-note">实测环境是单卡 80GB，批大小设 4。和第 10 页表 2 里 32K 那行的 24% 显存占比完全一致。</p>
+          </div>
+          <p class="ed-source">出处：第 2.3 节复杂度测算，第 5 页。</p>
+          <a class="ex-back" href="02-reader.html">打开论文，停在第 11 页</a>
+        </article>
+
+        <article class="ex-detail ed-8">
+          <div class="ed-banner eb-c"><span>青片 实验数据</span><span>第 6 页 / 共 16 页</span></div>
+          <p class="ed-quote">“从 8K 拉长到 64K，分段稀疏召回率只从 99.6% 缓降到 95.4%，掉幅不到 4.5 个百分点。”</p>
+          <div>
+            <p class="ed-section-label">我的批注</p>
+            <p class="ed-note">这四个点都在图 4 的前半段。到 32K 为止和稠密基线几乎贴着走，64K 才差出 1.4 个百分点。</p>
+          </div>
+          <p class="ed-source">出处：第 3.1 节阶段实测，第 6 页。</p>
+          <a class="ex-back" href="02-reader.html">打开论文，停在第 11 页</a>
+        </article>
+
+        <article class="ex-detail ed-9">
+          <div class="ed-banner eb-c"><span>青片 实验数据</span><span>第 9 页 / 共 16 页</span></div>
+          <p class="ed-quote">“128K 长度下，分段稀疏的键值缓存显存只占稠密基线的 14%，能稳跑 4 路并发。”</p>
+          <div>
+            <p class="ed-section-label">我的批注</p>
+            <p class="ed-note">14% 这个数很实用，实验室 48GB 卡跑 128K 一直爆显存，复现时直接按这个配额改。</p>
+          </div>
+          <p class="ed-source">出处：第 3.5 节显存分析，第 9 页。</p>
+          <a class="ex-back" href="02-reader.html">打开论文，停在第 11 页</a>
+        </article>
+
+        <article class="ex-detail ed-10">
+          <div class="ed-banner eb-c"><span>青片 实验数据</span><span>第 10 页 / 共 16 页</span></div>
+          <p class="ed-quote">“全部对照统一块长 512、每块保留 64 个键值对，跑三次独立随机种子取均值。”</p>
+          <div>
+            <p class="ed-section-label">我的批注</p>
+            <p class="ed-note">对照条件卡得很齐，后面表 2 和图 4 用的都是这套配置，方便照着复现。</p>
+          </div>
+          <p class="ed-source">出处：第 4.1 节，第 10 页（表 2 所在页）。</p>
+          <a class="ex-back" href="02-reader.html#page-10">回到原文（第 10 页）</a>
+        </article>
+
+        <article class="ex-detail ed-11">
+          <div class="ed-banner eb-c"><span>青片 实验数据</span><span>第 11 页 / 共 16 页</span></div>
+          <p class="ed-quote">“每块保留 64 个键值对时，128K 处分段稀疏召回率达到 91.4%，比稠密基线的 85.7% 高 5.7 个百分点。”</p>
+          <div>
+            <p class="ed-section-label">我的批注</p>
+            <p class="ed-note">5.7 个百分点的优势集中在 73K 交叉之后，正文没给三次运行的方差，要去附录 B 查单次种子。</p>
+          </div>
+          <p class="ed-source">出处：第 4.2 节，第 11 页（本页第 2 条彩片，图 4 放大镜对应处）。</p>
+          <a class="ex-back" href="02-reader.html#m2">回到原文（第 11 页第 2 条）</a>
+        </article>
+
+        <article class="ex-detail ed-12">
+          <div class="ed-banner eb-r"><span>红片 存疑</span><span>第 7 页 / 共 16 页</span></div>
+          <p class="ed-quote">“块内打分阈值只在长篇小说续写集上调过，代码和表格混排文本尚未验证。”</p>
+          <div>
+            <p class="ed-section-label">我的批注</p>
+            <p class="ed-note">代码里跨文件引用的位置更分散，按段落分块会不会把函数定义直接筛掉？下周自己测一组。</p>
+          </div>
+          <p class="ed-source">出处：第 3.2 节阈值标定，第 7 页。</p>
+          <a class="ex-back" href="02-reader.html">打开论文，停在第 11 页</a>
+        </article>
+
+        <article class="ex-detail ed-13">
+          <div class="ed-banner eb-r"><span>红片 存疑</span><span>第 10 页 / 共 16 页</span></div>
+          <p class="ed-quote">“表中只列三次种子的均值，标准差从略，128K 样本里最长依赖跨了多少块也未作统计。”</p>
+          <div>
+            <p class="ed-section-label">我的批注</p>
+            <p class="ed-note">如果关键信息大多落在最后两块里，91.4% 可能会虚高，下周把跨度分布画出来看看。</p>
+          </div>
+          <p class="ed-source">出处：第 4.1 节，第 10 页。</p>
+          <a class="ex-back" href="02-reader.html#page-10">回到原文（第 10 页）</a>
+        </article>
+
+        <article class="ex-detail ed-14">
+          <div class="ed-banner eb-r"><span>红片 存疑</span><span>第 11 页 / 共 16 页</span></div>
+          <p class="ed-quote">“上述结果均基于续写任务测得，在精确检索式任务上是否依然成立，仍需补充对照实验。”</p>
+          <div>
+            <p class="ed-section-label">我的批注</p>
+            <p class="ed-note">续写允许模糊语义接龙，大海捞针式精确检索丢掉一个词元就判错。下周组会提议补这组实验。</p>
+          </div>
+          <p class="ed-source">出处：第 4.2 节，第 11 页（本页第 3 条彩片）。</p>
+          <a class="ex-back" href="02-reader.html#m3">回到原文（第 11 页第 3 条）</a>
+        </article>
+
+        <img class="desk-scissors" src="assets/scissors.webp" alt="">
+      </aside>
+    </main>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,85 @@
+{
+  "format": 1,
+  "type": "template",
+  "title": {
+    "zh": "电驿快充 EV-120 充电桩",
+    "en": "EV-120 charger HMI"
+  },
+  "description": {
+    "zh": "充电桩小屏：一辆白车横满屏，充到多少，车身就从尾到头亮到哪。启停屏拿走哪把枪，照片里就少哪把，四种停法写清几点好、多少度、多少钱；充电屏点车身看各时刻的功率、度数和花费，停止要按两下；结算屏逐项算账，付完车开走，只剩空位",
+    "en": "EV charger panel: a white car spans the screen and lights up tail to nose as it charges. Pick a gun and it leaves the photo; compare four stop limits, tap the car for live figures, settle the bill."
+  },
+  "kind": "embedded",
+  "size": "800x480",
+  "screens": [
+    {
+      "file": "charge.html",
+      "title": {
+        "zh": "实时充电",
+        "en": "Live charging"
+      }
+    },
+    {
+      "file": "start.html",
+      "title": {
+        "zh": "启停与枪口",
+        "en": "Start and ports"
+      }
+    },
+    {
+      "file": "bill.html",
+      "title": {
+        "zh": "结算账单",
+        "en": "Billing"
+      }
+    }
+  ],
+  "style": "tech",
+  "categories": [
+    "travel",
+    "saas"
+  ],
+  "tags": [
+    "dashboard",
+    "checkout",
+    "dark-mode",
+    "detail"
+  ],
+  "lang": "zh",
+  "dark": true,
+  "license": "CC0-1.0",
+  "author": {
+    "login": "orderg-x",
+    "id": 271418316
+  },
+  "ai": {
+    "generated": true,
+    "tool": "claude-opus-5-6"
+  },
+  "assets": [
+    {
+      "path": "assets/car-dark.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/car-lit.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/gun-left-out.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/gun-right-out.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/bay-empty.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/car-tail.webp",
+      "source": "self"
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="dsh-design" content="app">
+<title>书页 · 书友会</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+.phone{min-height:max(100dvh,calc(690 * var(--u) + 146px));font-size:calc(16 * var(--u))}
+.top{position:relative;z-index:3;display:flex;justify-content:space-between;align-items:center;height:44px;padding:0 18px 0 24px;color:var(--cream)}
+.word{display:block;height:28px;width:auto}
+.seg{display:flex;gap:4px}
+.seg label{display:grid;place-items:center;height:44px;padding:0 10px;font-size:15px;font-weight:600;cursor:pointer;border-radius:3px}
+.phone:has(#all:checked) [for=all],.phone:has(#mine:checked) [for=mine]{background:var(--cream);color:var(--ink)}
+/* 书页照片 900 宽，按 424 摆，字排在真纸的版心里 */
+.sheet{position:relative;height:calc(576 * var(--u));margin-top:-6px;background:url(assets/page.webp) calc(-16 * var(--u)) 0/calc(424 * var(--u)) auto no-repeat}
+.txt{position:absolute;left:calc(49 * var(--u));width:calc(289 * var(--u));top:calc(46 * var(--u));font:500 calc(17 * var(--u))/calc(28 * var(--u)) var(--serif);color:#1d1a16;text-align:justify}
+.txt p{text-indent:2em}
+.ln{cursor:pointer;padding:.24em 0 .3em;background:var(--st) 0 100%/60px 5px repeat-x;-webkit-box-decoration-break:clone;box-decoration-break:clone;transition:background-color .2s}
+.xu{--st:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 5'%3E%3Cpath d='M0 2.600Q15 1.400 30 2.500T60 2.600' fill='none' stroke='%237a4d14' stroke-width='1.500'/%3E%3C/svg%3E");--tint:rgb(158 103 30/.24)}
+.dou{--st:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 5'%3E%3Cpath d='M0 2.500Q5 0 10 2.500T20 2.500T30 2.500T40 2.500T50 2.500T60 2.500' fill='none' stroke='%23b3301d' stroke-width='1.500'/%3E%3C/svg%3E");--tint:rgb(190 50 30/.18)}
+.me{--st:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 5'%3E%3Cpath d='M0 2.300Q20 3.200 38 2.200T60 2.300' fill='none' stroke='%231c5b3b' stroke-width='2.400'/%3E%3C/svg%3E");--tint:rgb(28 110 70/.2)}
+.phone:has(#l1:checked) .n1,.phone:has(#l2:checked) .n2,.phone:has(#l3:checked) .n3,.phone:has(#l4:checked) .n4{background-color:var(--tint)}
+.phone:has(#l1:focus-visible) .n1,.phone:has(#l2:focus-visible) .n2,.phone:has(#l3:focus-visible) .n3,.phone:has(#l4:focus-visible) .n4,.phone:has(#all:focus-visible) [for=all],.phone:has(#mine:focus-visible) [for=mine]{outline:3px solid var(--ink);outline-offset:1px}
+.phone:has(#all:focus-visible) [for=all],.phone:has(#mine:focus-visible) [for=mine]{outline-color:var(--cream)}
+.phone:has(#mine:checked) :is(.xu,.dou){background:none;cursor:text;pointer-events:none}
+.phone:has(#mine:checked) :is(#l1,#l3){visibility:hidden}
+.notes{position:absolute;left:calc(49 * var(--u));width:calc(289 * var(--u));top:calc(436 * var(--u));height:calc(100 * var(--u));border-top:1px solid #a89878}
+.note{position:absolute;inset:calc(9 * var(--u)) 0 0;padding-left:calc(46 * var(--u));visibility:hidden;color:var(--c)}
+.note b{display:block;font-size:max(13px,calc(14 * var(--u)));line-height:1.5}
+.note span{display:block;font:calc(17 * var(--u))/1.45 "Kaiti SC",STKaiti,KaiTi,var(--serif);color:#1d1a16}
+.note img{position:absolute;left:calc(12 * var(--u));top:calc(4 * var(--u));height:calc(74 * var(--u));width:auto;rotate:-9deg;filter:drop-shadow(2px 2px 2px rgb(60 40 10/.35))}
+.phone:has(#l1:checked):has(#all:checked) .k1,.phone:has(#l2:checked) .k2,.phone:has(#l3:checked):has(#all:checked) .k3,.phone:has(#l4:checked) .k4,.phone:has(#mine:checked):has(:is(#l1,#l3):checked) .k0{visibility:visible}
+.fol{position:absolute;left:calc(49 * var(--u));width:calc(289 * var(--u));top:calc(540 * var(--u));font:calc(13 * var(--u))/1 var(--serif);text-align:center;color:#4b4335}
+/* 底下是同一本书合起来看的样子，跟动态那屏一个量法 */
+.dock{position:absolute;left:0;right:0;bottom:0;height:calc(90 * var(--u) + 76px);z-index:4}
+.dock .clip{position:absolute;inset:calc(-43 * var(--u)) 0 0;overflow:hidden;z-index:2;pointer-events:none}
+.dock .marks{position:absolute;left:0;right:0;top:0;z-index:1}
+.dock .mk{bottom:auto;top:calc(-1 * var(--v,40) * var(--u))}
+.dock .slits{position:absolute;left:0;right:0;top:calc(-43 * var(--u));z-index:3}
+.dock .slit{height:calc(18 * var(--u))}
+.mine{--p:214;--v:48}
+.phone:has(#read:checked) .mine{--p:235}
+.now{position:absolute;z-index:4;left:calc(46 * var(--u));right:calc(40 * var(--u));top:calc(18 * var(--u));display:flex;justify-content:space-between;align-items:center;gap:10px}
+.now p{font-size:14px;line-height:1.4;color:#33384a}
+.now p b{display:block;font-size:22px;line-height:1.3;color:var(--ink);font-variant-numeric:tabular-nums}
+.now .btn{padding:0 16px;flex:none}
+.on,.phone:has(#read:checked) .off{display:none}
+.phone:has(#read:checked) .on{display:inline}
+.phone:has(#read:checked) p .on{display:block}
+.phone:has(#read:checked) .btn{background:none;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.phone:has(#read:focus-visible) .btn{outline:3px solid var(--ink);outline-offset:3px}
+.dock .tabs{color:var(--ink)}
+.dock .tabs a[aria-current]{background:var(--ink);color:var(--cream)}
+</style>
+</head>
+<body>
+<main class="phone">
+<div class="bar" aria-hidden="true"><span>21:36</span><svg viewBox="0 0 66 12" fill="currentColor"><path d="M0 8h3v4H0zM5 5.5h3V12H5zM10 3h3v9h-3zM15 0h3v12h-3z"/><path d="M31 1.2c3 0 5.700 1.200 7.700 3.100l-1.500 1.600A8.900 8.900 0 0 0 31 3.500a8.900 8.900 0 0 0-6.200 2.400l-1.500-1.600A11 11 0 0 1 31 1.200zm0 4.200c1.900 0 3.500.7 4.700 1.900L34.200 8.900A4.600 4.600 0 0 0 31 7.700c-1.200 0-2.300.5-3.200 1.200l-1.500-1.600A6.700 6.700 0 0 1 31 5.400zm0 4.100 1.700 1L31 12.200l-1.700-1.700z"/><path fill-rule="evenodd" d="M45 1h16a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H45a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2zm0 1.300a.7.7 0 0 0-.7.7v6c0 .4.3.7.7.7h16a.7.7 0 0 0 .7-.7V3a.7.7 0 0 0-.7-.7zM45.500 3.500h11v5h-11zM64 4.200c.9.3 1.500 1 1.500 1.800S64.900 7.500 64 7.800z"/></svg></div>
+<h1 class="vh">《借来的渔船》第 235 页</h1>
+<input class="vh" type="radio" name="see" id="all" checked aria-label="看大家划的，4 句">
+<input class="vh" type="radio" name="see" id="mine" aria-label="只看我划的，2 句">
+<header class="top"><svg class="word" viewBox="0 0 400 100" fill="currentColor" role="img" aria-label="借来的渔船"><path d="M20.4 96H12L18.3 39.7Q17 42.2 15.7 44.7Q14.3 47.2 12.9 49.7L6.5 45.1Q13 34.9 18.1 22.8Q23.2 10.8 26.9 -1L34.6 1.7Q33.3 5.9 31.8 10Q30.2 14.2 28.4 18.4ZM75.3 34.4 74.5 42.1H30.2L31.1 34.4H40.9L42.3 20.7H33.8L34.6 13H43.1L44.4 0.7H52.7L51.4 13H60.8L62.1 0.7H70.4L69.1 13H76.7L75.9 20.7H68.3L66.8 34.4ZM49.1 34.4H58.6L60 20.7H50.6ZM69.3 57 65.3 94H29.5L34.2 49.1H62.4Q66.2 49.1 67.9 51.3Q69.6 53.6 69.3 57ZM40.7 67.9H59.7L60.8 57.5H41.8ZM38.8 85.6H57.8L58.9 75.5H39.9ZM112.3 96 117 51.2H116.4Q112.9 61 106.2 70.3Q99.4 79.7 87.7 89.9L81.1 81.9Q91.7 73.5 98 66.1Q104.2 58.7 107.8 51.2H89.2L90.1 42.4H117.9L120.4 19.5H95L95.9 10.7H121.3L122.5 -0.8H131.3L130.1 10.7H156L155.1 19.5H129.2L126.7 42.4H155.3L154.4 51.2H134.4Q136.9 59.2 141.8 66.6Q146.7 74 154.5 82.3L146.4 90Q138.1 79.5 133.3 70.3Q128.5 61.1 126.4 51.2H125.8L121.1 96ZM113.6 38.4 105.7 41Q104.5 35.9 103 31.7Q101.4 27.5 99.7 23.9L107.6 21.1Q109.2 24.6 110.8 29.1Q112.4 33.7 113.6 38.4ZM132.1 37.4Q134.7 33.7 136.8 29.8Q139 26 140.8 21.3L148.5 24.4Q146.5 29.2 144.2 33.4Q142 37.6 139.1 41.4ZM173.8 94.8H165.4L173.8 15.2H180.8Q184.6 7.1 186.7 -0.8L195.1 0.7Q194.1 4.3 192.9 7.9Q191.7 11.6 190.1 15.2H194.4Q198.2 15.2 199.9 17.5Q201.7 19.9 201.3 23.4L194.3 87.2H174.6ZM208.6 79Q209.4 83 210.9 85Q212.3 87.1 214.8 87.1Q217.6 87.1 219.4 84.9Q221.3 82.7 222 75.8L227.5 23.9H216.1Q214.5 27.7 212.6 31.5Q210.7 35.3 208.6 38.8L201.2 34.7Q206.2 26.4 209.9 16.8Q213.6 7.3 216.1 -0.8L224.3 1.1Q223.4 4.4 222.2 8Q221 11.7 219.5 15.5H228.6Q232.4 15.5 234.7 17.5Q237 19.5 236.6 23.2L230.9 77.5Q230.1 85.3 227.6 89.2Q225.1 93.2 221.7 94.6Q218.2 96 214.6 96Q208.9 96 205.1 92.3Q201.2 88.6 200.1 81ZM178.9 45.9H190.6L193 23.6H181.2ZM218.1 66.8 209.6 69Q208.8 61.8 207.6 55.5Q206.3 49.2 204.7 43.8L212.9 41.6Q214.6 47.1 215.9 53.4Q217.3 59.7 218.1 66.8ZM175.5 78.8H187L189.7 53.8H178.1ZM261.4 29.3Q266.8 24.7 271.5 19.3Q276.1 13.9 279.6 8.5Q283.1 3.1 284.9 -1.3L293.6 1.4Q292 5.1 289.8 8.8H302.3Q306.7 8.8 307.9 11.5Q309.1 14.3 307.4 17.4Q306.2 19.6 304.5 21.8Q302.8 24.1 300.9 26.4H305.9Q310.2 26.4 311.7 28.7Q313.2 31.1 312.9 34.3L308.3 76.8H266.2L271 32.3Q269 34.3 266.8 36.3ZM267.7 19.7 259.6 23.2Q257.9 17.6 255.9 12.7Q253.9 7.9 251.6 3.8L259.5 0.2Q261.8 4.4 263.9 9.2Q266 14.1 267.7 19.7ZM276.7 26.4H291Q295.1 21.6 298.1 16.8H284.5Q281 21.6 276.7 26.4ZM265.4 46.1 257.5 49.6Q255.9 44.4 253.9 39.6Q251.8 34.8 249.2 30.4L256.8 26.5Q262.1 35.5 265.4 46.1ZM277.8 47.5H286.2L287.5 34.8H279.1ZM294.2 47.5H302.9L304.3 34.8H295.5ZM275.6 68.4H283.9L285.4 54.9H277ZM291.9 68.4H300.7L302.1 54.9H293.4ZM250.4 96.4 242.8 91.9Q247.7 83.2 250.8 74.2Q254 65.1 256.1 55.3L264.6 57.7Q262.4 68 258.9 77.8Q255.5 87.5 250.4 96.4ZM313 86.8 312.1 95.4H259.8L260.7 86.8ZM334.8 80.8 341.3 79.8Q341.5 83.5 341.9 85.7Q342.2 87.8 343.1 87.8Q344 87.8 344.6 85.6Q345.2 83.4 345.7 77.9L346.2 73.1L340.2 75.1Q339.7 71.5 338.9 67.5Q338 63.4 336.8 59.3Q335 70.3 332.5 79.3Q330 88.3 327.2 96.2L319.5 92.3Q322.5 84.5 325.3 74Q328.1 63.5 330.1 51.4H326.8L327.7 43.3H331.3Q331.3 42.8 331.4 42.2L335.3 11.4H342.7Q344 8.6 345.1 5.6Q346.2 2.6 347.1 -0.8L354.9 0.7Q353.3 6.2 351.2 11.4H353.1Q356.3 11.4 358.3 13.6Q360.3 15.8 360 19L353.4 81.5Q352.7 88.7 350.5 92.3Q348.3 96 343.6 96Q341.4 96 339.4 94.8Q337.5 93.5 336.2 90.2Q335 86.9 334.8 80.8ZM398.6 43.6Q396.7 44.4 395 44.7Q393.4 45 390.9 45Q385.1 45 383.1 41.8Q381.1 38.6 381.8 31.3L383.8 12.4H376.1L375.8 15.3Q374.9 24.4 372.5 32Q370.2 39.7 365.5 46L358.3 41.3Q361.9 36.6 364.2 29.9Q366.5 23.2 367.5 12.5L368.4 3.4H385Q393.3 3.4 392.4 11.6L390.4 30.7Q390.1 33.8 390.5 35.3Q390.9 36.9 392.6 36.9Q393.7 36.9 394.8 36.6Q395.9 36.4 397.3 35.7ZM346.7 23.4Q347.9 26.5 348.8 29.6Q349.6 32.8 350.1 36L351.8 19.7H342.1L341.4 25.1ZM344.4 39.7Q343.9 36.7 343.1 33.2Q342.4 29.8 341.3 26.4L339.1 43.3H349.3L349.9 38.1ZM390.9 57.5 386.9 94.7H356.9L361.7 49.6H383.5Q387.9 49.6 389.6 51.8Q391.3 54 390.9 57.5ZM342.7 55.6Q343.9 59.4 344.9 63.3Q345.9 67.3 346.4 71.3L348.5 51.4H338.1Q337.6 54.5 337.1 57.5ZM366.4 86.4H379.1L382.2 57.9H369.4Z"/></svg><div class="seg"><label for="all">大家划的 4</label><label for="mine">我划的 2</label></div></header>
+<input class="vh" type="radio" name="ln" id="l1" checked aria-label="许棠划的句子">
+<input class="vh" type="radio" name="ln" id="l2" aria-label="我划的第一句">
+<input class="vh" type="radio" name="ln" id="l3" aria-label="豆子划的句子">
+<input class="vh" type="radio" name="ln" id="l4" aria-label="我划的第二句">
+<section class="sheet">
+<div class="txt">
+<p>后半夜风停了，海生关掉机器，让船自己漂。舱里只剩一盏灯，灯一晃，门边的木柱上露出一道道刀印，从他腰那么高，一直排到胸口。</p>
+<p>最矮的那道旁边刻着“三”，往上是“四”，是“五”。<label class="ln xu n1" for="l1">“六”刻歪了，像刻的时候有人在笑，碰了刀。</label></p>
+<p><label class="ln me n2" for="l2">他记得有只手按在他头顶，有个声音说别踮脚，踮脚不算。</label></p>
+<p>他背贴着柱子站直。最高的那道停在胸口，<label class="ln dou n3" for="l3">再往上，木头是干净的。</label></p>
+<p>老蔡扔钥匙时说过：<label class="ln me n4" for="l4">“拿去用，不用急着还。”</label></p>
+</div>
+<div class="notes">
+<div class="note k0" style="--c:var(--green)"><img src="assets/ribbon.webp" width="102" height="560" alt=""><b>你在这页划了 2 句</b><span>点画绿线的句子，看你当时写了什么。</span></div>
+<div class="note k1" style="--c:var(--bronze)"><img src="assets/pin.webp" width="57" height="560" alt=""><b>许棠划的，今天 00:20</b><span>就这句，我起来去倒了杯水，站着看完这一页。</span></div>
+<div class="note k2" style="--c:var(--green)"><img src="assets/ribbon.webp" width="102" height="560" alt=""><b>你划的，刚刚</b><span>我家门框上也有一排。搬家那年刷白了。</span></div>
+<div class="note k3" style="--c:var(--stamp)"><img src="assets/wrapper.webp" width="105" height="540" alt=""><b>豆子划的，11 月 8 日</b><span>这句先记着，读到第 290 页再翻回来。</span></div>
+<div class="note k4" style="--c:var(--green)"><img src="assets/ribbon.webp" width="102" height="560" alt=""><b>你划的，刚刚</b><span>第 41 页他就这么说。原来不是客气话。</span></div>
+</div>
+<p class="fol">235</p>
+</section>
+<div class="dock">
+<input class="vh" type="checkbox" id="read" aria-label="把我的书签挪到第 235 页">
+<div class="marks"><img class="mk at" src="assets/stub.webp" width="136" height="520" alt="" style="--p:41;--h:62;--r:-8deg"><img class="mk at" src="assets/leaf.webp" width="425" height="520" alt="" style="--p:118;--h:66;--r:4deg"><img class="mk at mine" src="assets/ribbon.webp" width="102" height="560" alt="" style="--h:86;--r:-3deg"><img class="mk at" src="assets/pin.webp" width="57" height="560" alt="" style="--p:258;--h:70;--r:7deg"><img class="mk at" src="assets/wrapper.webp" width="105" height="540" alt="" style="--p:301;--h:66;--r:3deg"></div>
+<div class="clip"><div class="book"><i class="b-top"></i></div></div>
+<div class="slits"><b class="slit at" style=--p:41;--e:36.2></b><b class="slit at" style=--p:118;--e:43.2></b><b class="slit at mine"></b><b class="slit at" style=--p:258;--e:41></b><b class="slit at" style=--p:301;--e:34.6></b></div>
+<div class="now"><p><b><span class="off">书签在 214 页</span><span class="on">书签在 235 页</span></b><span class="off">今晚翻到了 235，<br>书签还没挪</span><span class="on">读了 75.3%，<br>离许棠还差 23 页</span></p><label class="btn" for="read"><span class="off">读到这儿了</span><span class="on">退回 214 页</span></label></div>
+<nav class="tabs" aria-label="主导航"><a href="feed.html">动态</a><a href="book.html" aria-current=page>书页</a><a href="club.html">读书会</a></nav>
+</div>
+</main>
+</body>
+</html>

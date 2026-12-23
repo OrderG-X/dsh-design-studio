@@ -1,0 +1,14 @@
+* { box-sizing:border-box; margin:0; padding:0 }
+body { background:#202220; color:#131715; font-family:"PingFang SC","Microsoft YaHei",sans-serif }
+main { width:min(100%,1080px); aspect-ratio:4/5; position:relative; margin:auto; container-type:inline-size }
+img { display:block; width:100% }
+header { position:absolute; top:6.5%; right:5.8%; display:flex; align-items:flex-start; gap:1.3cqw; flex-direction:column; writing-mode:vertical-rl }
+time { font:600 2.32cqw/1.25 "Songti SC",serif; letter-spacing:.25em }
+strong { font:900 5.3cqw/1 "Songti SC",serif; letter-spacing:.12em }
+footer { position:absolute; bottom:0; width:100%; padding:2.8cqw 6cqw 3cqw; background:#1b1f1e; border-top:.6cqw solid #343735; color:#f6f6ef; box-shadow:0 -.8cqw 2cqw #0c140f22 }
+footer div,p,li { display:flex; justify-content:space-between; align-items:center }
+b { font:700 4.65cqw/1.33 "Songti SC","STSong",serif; letter-spacing:.025em }
+ul { width:31%; font:500 2.87cqw/1.52 "PingFang SC",sans-serif; letter-spacing:.11em }
+em { font:500 3.05cqw/1.2 "Helvetica Neue",Arial,sans-serif; letter-spacing:.02em }
+em::before { content:"¥"; font-size:.75em; margin-right:.25em }
+p { margin-top:2cqw; padding-top:1.6cqw; border-top:1px solid #989e9b; font-size:2.42cqw; letter-spacing:.07em }

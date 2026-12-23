@@ -23,7 +23,7 @@ try {
   const pkg = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8'))
   check('种子跟着插件包发出去', pkg.files.includes('gallery-seed'))
   const size = (d) => fs.readdirSync(d, { withFileTypes: true }).reduce((n, x) => n + (x.isDirectory() ? size(path.join(d, x.name)) : fs.statSync(path.join(d, x.name)).size), 0)
-  check('种子不超过 2MB', size(seedDir) <= 2 * 1024 * 1024, `${size(seedDir)}`)
+  check('种子不超过 6MB', size(seedDir) <= 6 * 1024 * 1024, `${size(seedDir)}`)
 
   // 断网、没有签名钥匙、没有缓存：只能用种子
   const market = createMarket({ cacheDir: path.join(tmp, 'cache'), stateDir: path.join(tmp, 'state'), version: pkg.version, registries: [], keys: [], seedDir, online: () => false })

@@ -1,0 +1,175 @@
+/* 电驿快充 EV-120，屏幕 800×480。
+   亮到哪 = 电量：车尾在照片的 98/1615 处，车头在 1531/1615 处，
+   亮边 x = (98 + 1433 × 电量) / 1615 × 屏宽，两边各 12px 过渡。
+   只有 100% 例外：亮边推到屏幕外，车头和前面的地一起亮。 */
+@view-transition{navigation:auto}
+@property --at{syntax:"<number>";inherits:true;initial-value:62}
+@property --to{syntax:"<number>";inherits:true;initial-value:80}
+:root{color-scheme:dark;--red:#a1160d}
+*{box-sizing:border-box;margin:0;padding:0}
+html{overflow:auto;background:#000}
+body{position:relative;width:800px;height:480px;margin:0 auto;overflow:hidden;background:#000;color:#fff;
+  font:500 16px/22px "Helvetica Neue",Arial,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;user-select:none}
+main,section{position:absolute;inset:0}
+a{color:inherit;text-decoration:none}
+b,h1,em{font-weight:700;font-style:normal}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);opacity:0}
+.logo{display:block;fill:#fff;height:24px;aspect-ratio:3.060}
+header{position:absolute;left:16px;top:12px;z-index:2}
+header p{font-size:15px;line-height:20px;white-space:nowrap}
+header .logo{margin-bottom:6px}
+
+/* 车：暗的垫底，亮的按电量露出来 */
+.car{position:absolute;inset:0;background:url(assets/car-dark.webp) 0 0/800px 480px no-repeat}
+.lit,.plan{background-image:url(assets/car-lit.webp);--edge:calc((98 + 14.33*var(--at))/1615*var(--w));
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(var(--edge) - var(--soft)),transparent calc(var(--edge) + var(--soft)));
+  mask-image:linear-gradient(90deg,#000 calc(var(--edge) - var(--soft)),transparent calc(var(--edge) + var(--soft)))}
+
+/* 按钮：白的是选中或下一步，描边的是次要，红的是停 */
+.btn{display:flex;align-items:center;justify-content:center;height:50px;border:2px solid #fff;background:#000;font-size:20px;font-weight:700;white-space:nowrap}
+.btn.keep,.btn.pay,.btn.next{background:#fff;color:#000}
+.btn.red{background:var(--red);border-color:var(--red)}
+.btn:active{transform:translateY(1px)}
+a:focus-visible,input:focus-visible+label{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 3px #000}
+
+/* ---------- 启停与枪口 ---------- */
+.post,.post i{position:absolute;left:0;top:0;width:400px;height:480px}
+.post i{background:url(assets/gun-left-out.webp) 0 0/400px 480px;transition:opacity .35s}
+.post .pr{background-image:url(assets/gun-right-out.webp);opacity:0}
+.start:has(#gr:checked) .pr{opacity:1}
+.start header{left:20px;top:18px}
+.start header .logo{height:42px;margin:0 0 8px -2px}
+.start header p{font-size:16px;line-height:22px}
+.guns label{position:absolute;top:166px;width:184px;height:300px;padding-top:240px;cursor:pointer;white-space:nowrap}
+.guns label[for=gl]{left:12px}
+.guns label[for=gr]{left:204px}
+.guns label::before{content:"";position:absolute;inset:236px 0 0;border:2px solid #fff;background:#000}
+.guns label>*{position:relative;display:inline-block;padding-left:14px;line-height:56px}
+.guns b{font-size:24px}
+.guns span{font-size:16px;padding-left:10px!important}
+.guns .on,.guns :checked+label .off{display:none}
+.guns :checked+label .on{display:inline-block}
+.guns :checked+label{color:#000}
+.guns :checked+label::before{background:#fff}
+.guns input:focus-visible+label{outline-offset:0}
+.mini{position:absolute;left:400px;top:0;width:400px;height:168px;overflow:hidden;--w:400px;--soft:6px}
+
+.mini .car{inset:-29px 0 auto;height:240px;background-size:400px 240px}
+.mini .plan{--at:var(--aim);opacity:.3;transition:--at .5s}
+.start:has(#t100:checked) .plan{--at:106}
+.mini .lit{--at:21}
+.now,.aim{position:absolute;top:167px;font-size:15px;line-height:22px;white-space:nowrap}
+.now::before,.aim::before{content:"";position:absolute;left:50%;top:-5px;width:2px;height:7px;margin-left:-1px;background:#fff}
+.now{left:498.8px;transform:translateX(-50%)}
+.aim{display:none;font-weight:700;transform:translateX(-50%);left:calc(400px + (98 + 14.33*var(--aim))/1615*400px)}
+.aim.a90,.aim.a100{transform:none;left:auto;right:10px}
+.aim.a90::before{left:auto;right:45.3px}
+.aim.a100::before{left:auto;right:9.8px}
+.stops{position:absolute;left:412px;top:193px;width:376px}
+.stops label{display:grid;grid-template-columns:98px 60px 64px 80px;justify-content:space-between;align-items:center;height:48px;margin-bottom:5px;padding:0 12px;border:2px solid #8a8a8a;cursor:pointer;white-space:nowrap}
+.stops b{font-size:18px}
+.stops em{font-size:20px;text-align:right}
+.stops :checked+label{background:#fff;border-color:#fff;color:#000}
+.go{position:absolute;display:none;left:412px;top:412px;width:376px;height:56px;background:#fff;color:#000;align-items:center;justify-content:center;flex-direction:column}
+.go b{font-size:24px;line-height:27px}
+.go span{font-size:15px;line-height:20px;white-space:nowrap}
+
+/* ---------- 实时充电 ---------- */
+.charge{--soc:62}
+.scene{position:absolute;inset:0;--w:800px;--soft:12px}
+.scene .lit{--at:var(--soc);transition:--at .9s cubic-bezier(.3,.6,.3,1)}
+.charge section,.bill section{display:none}
+.charge section:target,.charge section:has(:target),.charge:not(:has(:target)) .def,
+.bill section:target,.bill section:has(:target),.bill:not(:has(:target)) .def{display:block}
+.charge h1{position:absolute;right:14px;top:4px;font-size:118px;line-height:104px;letter-spacing:-3px}
+.charge h1 small{font-size:78px;letter-spacing:0;margin-left:6px}
+.left{position:absolute;left:204px;top:6px;height:52px;display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.left i{font-style:normal;font-size:20px}
+.left b{font-size:60px;line-height:52px;letter-spacing:-2px}
+.left .zh{font-size:36px;letter-spacing:0}
+.left span{align-self:center;margin-left:8px;font-size:16px;line-height:21px}
+.say{position:absolute;left:630px;top:106px;font-size:16px;line-height:21px;white-space:nowrap}
+nav a{position:absolute;top:127px;width:64px;height:292px;margin-left:-32px}
+nav span{position:absolute;left:4px;right:4px;bottom:0;font-size:14px;line-height:15px;text-align:center;color:#ddd}
+nav span::before{content:"";display:block;width:2px;height:6px;margin:0 auto 2px;background:#ddd}
+nav b{display:block;font-size:15px;line-height:16px}
+nav [aria-current] span{color:#fff}
+nav [aria-current] span::before{width:6px;background:#fff}
+nav [aria-current] b{font-size:18px}
+nav a:focus-visible{outline:0;box-shadow:none}
+nav a:focus-visible span{outline:3px solid #fff}
+.run,.ask{position:absolute;left:16px;right:16px;top:428px;height:48px;display:flex}
+.run .btn,.ask .btn{width:148px;height:48px}
+.run{display:grid;grid-template-columns:148px 1fr 1fr 1fr;column-gap:36px}
+.run p{padding-top:2px;font-size:17px;line-height:28px;white-space:nowrap}
+.run p b{font-size:32px;line-height:0;letter-spacing:-.5px}
+.run p span{display:block;font-size:14px;line-height:16px;color:#ddd}
+.ask{display:none}
+.ask:target{display:flex}
+.ask:target~.run{display:none}
+.ask .red{margin-left:24px}
+.ask p{margin-left:20px;font-size:17px;line-height:48px;white-space:nowrap}
+
+/* ---------- 结算账单 ---------- */
+.bay{position:absolute;inset:0;background:url(assets/bay-empty.webp) 0 0/800px 480px}
+.tail{position:absolute;left:456.9px;top:0;width:357.2px;height:480px;background:url(assets/car-tail.webp) 0 0/357.2px 480px no-repeat;transition:transform 1.5s cubic-bezier(.6,.05,.75,.5)}
+.bill:has(.paid:target) .tail{transform:translateX(400px)}
+.bill header{display:flex;gap:14px;align-items:center;top:12px}
+.bill header .logo{margin:0}
+.bill .paid,.bill .paid:target~.due{display:none}
+.bill .paid:target{display:block}
+.bill section>div>.how:first-of-type{position:absolute}
+.bill h1{position:absolute;left:16px;top:62px;font-size:84px;line-height:76px;letter-spacing:-3px;white-space:nowrap}
+.bill h1 small{font-size:26px;letter-spacing:0;margin-left:8px}
+.bill .paid>.how,.bill .due>.how:not(.btn){position:absolute;left:18px;top:42px;font-size:17px;font-weight:700}
+.span{position:absolute;left:286px;top:66px;font-size:16px;line-height:23px;white-space:nowrap}
+dl{position:absolute;left:18px;top:148px;width:418px;display:grid;grid-template-columns:64px 1fr auto;border-top:1px solid #fff}
+dt,dd{height:34px;line-height:33px;font-size:17px;border-bottom:1px solid #8a8a8a}
+dd:nth-of-type(even){font-weight:700;font-size:20px;text-align:right}
+fieldset{position:absolute;z-index:3;left:18px;top:232px;width:418px;border:0;display:grid;grid-template-columns:repeat(3,132px);gap:11px}
+fieldset label{height:50px;border:2px solid #fff;background:#000;text-align:center;font-size:19px;font-weight:700;line-height:46px;cursor:pointer}
+fieldset :checked+label{background:#fff;color:#000}
+.bill:has(.paid:target) fieldset{visibility:hidden}
+.after{position:absolute;left:18px;top:292px;width:418px;font-size:17px;line-height:24px}
+.how{display:none}
+.bill:has(#card:checked) .how.card,.bill:has(#bal:checked) .how.bal,.bill:has(#unit:checked) .how.unit{display:block}
+.bill .btn.pay{position:absolute;left:18px;top:352px;width:418px;height:60px;font-size:25px;line-height:56px;text-align:center}
+.move{position:absolute;left:18px;top:430px;font-size:18px;font-weight:700}
+.paid .after{top:240px}
+.paid .after p{margin-bottom:6px}
+.empty{position:absolute;left:500px;top:150px;width:284px;font-size:20px;line-height:30px}
+.empty b{display:block;font-size:42px;line-height:54px}
+.next{position:absolute;left:18px;top:352px;width:418px;height:60px;font-size:25px}
+
+.charge nav .p21{left:197.6px}
+.charge nav .p40{left:332.5px}
+.charge nav .p62{left:488.6px}
+.charge nav .p72{left:562.4px}
+.charge nav .p80{left:616.4px}
+.charge nav .p90{left:687.4px}
+.charge nav .p100{left:758.4px}
+.charge:has(.m21:target,.m21 :target){--soc:21}
+.charge:has(.m40:target,.m40 :target){--soc:40}
+.charge:has(.m72:target,.m72 :target){--soc:72.39}
+.charge:has(.m80:target,.m80 :target){--soc:80}
+.charge:has(.m90:target,.m90 :target){--soc:90}
+.charge:has(.m100:target,.m100 :target){--soc:106}
+.start:has(#t80:checked){--aim:80.00}
+.start:has(#t90:checked){--aim:90.00}
+.start:has(#t100:checked){--aim:100.00}
+.start:has(#t50:checked){--aim:72.39}
+.start:has(#t80:checked) .a80{display:block}
+.start:has(#t90:checked) .a90{display:block}
+.start:has(#t100:checked) .a100{display:block}
+.start:has(#t50:checked) .a50{display:block}
+.start:has(#gl:checked):has(#t80:checked) .l80{display:flex}
+.start:has(#gl:checked):has(#t90:checked) .l90{display:flex}
+.start:has(#gl:checked):has(#t100:checked) .l100{display:flex}
+.start:has(#gl:checked):has(#t50:checked) .l50{display:flex}
+.start:has(#gr:checked):has(#t80:checked) .r80{display:flex}
+.start:has(#gr:checked):has(#t90:checked) .r90{display:flex}
+.start:has(#gr:checked):has(#t100:checked) .r100{display:flex}
+.start:has(#gr:checked):has(#t50:checked) .r50{display:flex}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}

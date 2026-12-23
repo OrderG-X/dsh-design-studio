@@ -25,7 +25,7 @@
 </picture>
 
 <table><tr>
-<td align="center" width="210"><strong>155</strong><br><sub>模板</sub></td>
+<td align="center" width="210"><strong>130</strong><br><sub>模板</sub></td>
 <td align="center" width="210"><strong>54</strong><br><sub>风格卡</sub></td>
 <td align="center" width="210"><strong>14</strong><br><sub>设计规范</sub></td>
 <td align="center" width="210"><strong>168</strong><br><sub>交互组件</sub></td>
@@ -85,7 +85,7 @@
 | [密纹黑胶 · Miwen Vinyl](https://github.com/OrderG-X/dsh-design-gallery/tree/main/templates/orderg-x__miwen-vinyl) | 换唱片时唱臂抬起，下一张转起来再落针。 |
 | [步单 · PaceSlip](https://github.com/OrderG-X/dsh-design-gallery/tree/main/templates/orderg-x__paceslip) | 小票分十步吐出，签名后沿锯齿撕下。 |
 
-素材库还提供 **1,506 个图标**（110 个离线内置）、**18 款字体** 和 **64 张 AI 占位图**。设计规范可新建、编辑、复制、删除，也能从现有项目提取。
+素材库还提供 **1,506 个图标**（110 个离线内置）、**18 款字体**、**199 件博物馆真素材**（抠底实物、织物花砖、名画版画，CC0，可直接上线）和 **64 张 AI 占位图**。不会画图的模型也能挑一件当主视觉。设计规范可新建、编辑、复制、删除，也能从现有项目提取。
 
 <a id="handoff"></a>
 
@@ -110,6 +110,7 @@
 
 | 版本 | 变化 |
 | :--- | :--- |
+| [v2.11.0](CHANGELOG.md#v2110) | 新增 199 件博物馆真素材（实物、织物、名画，CC0），`find_photos` 传 `kind` 就能拿来当主视觉；离线自带的模板换成近期重做的，风格卡带全 54 张，风格样板全部重拍。 |
 | [v2.10.2](CHANGELOG.md#v2102) | 设计台拖成浮窗后，停在首页、素材库时右下角也能拖动改大小（[#55](https://github.com/OrderG-X/dsh-design-studio/issues/55)，感谢 [@MikeTang-1997](https://github.com/MikeTang-1997)）。 |
 | [v2.10.1](CHANGELOG.md#v2101) | DSH 放在带路径的反向代理后面时（比如 NAS），素材库、「我的」和画布不再报 HTTP 404（[#53](https://github.com/OrderG-X/dsh-design-studio/issues/53)，感谢 [@zhong5829](https://github.com/zhong5829)）。 |
 | [v2.10.0](CHANGELOG.md#v2100) | 空首页重做为叠纸插画加一个「新建」主按钮，浅色外壳换成冷灰蓝；修复加入对话后马上再点新建时按钮一直是灰的，以及窄面板里「退出」、名字和标签被挤没。 |
@@ -126,7 +127,7 @@
 
 从 [v2.8.0](CHANGELOG.md#v280) 起，支持无头浏览器配置和侧栏抓图回退。高刷屏连续绘制上限为 60 fps，`lint-design` 静态检查外链、占位内容等问题。
 
-[完整 81 个历史版本](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
+[完整 82 个历史版本](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
 
 <a id="faq"></a>
 
@@ -156,7 +157,7 @@
 <details>
 <summary><b>断网后还能用哪些素材？</b></summary>
 
-插件自带 12 套模板、50 张风格卡和全部 168 个组件。启用 **素材库不联网** 后仍可用本地缓存。此开关只控制素材访问。
+插件自带 12 套模板、全部 54 张风格卡和 168 个组件。启用 **素材库不联网** 后仍可用本地缓存。此开关只控制素材访问。
 
 </details>
 

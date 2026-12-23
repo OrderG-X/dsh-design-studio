@@ -1,0 +1,366 @@
+/* 甲上：苔绿纸底、一只手、一串色卡。整套只有一个会变的颜色 --c，就是选中的那片甲油。 */
+@property --P { syntax: "<integer>"; inherits: true; initial-value: 0; }
+@property --D { syntax: "<integer>"; inherits: true; initial-value: 0; }
+@property --EH { syntax: "<integer>"; inherits: true; initial-value: 0; }
+@property --EM { syntax: "<integer>"; inherits: true; initial-value: 0; }
+@property --day { syntax: "<number>"; inherits: true; initial-value: 18; }
+@property --dn { syntax: "<integer>"; inherits: true; initial-value: 18; }
+@property --mt { syntax: "<integer>"; inherits: true; initial-value: 21; }
+@property --mi { syntax: "<integer>"; inherits: true; initial-value: 2; }
+@property --ph { syntax: "<integer>"; inherits: true; initial-value: 1; }
+:root {
+  --moss: #66752f;       /* 纸底 */
+  --moss-d: #414c1c;     /* 卡槽 */
+  --ink: #1a1d0e;
+  --pale: #eef0e2;
+  --c: #7a0f21; --on: #fff; --dim: #fff;
+  --fm: 60; --fp: 148; --sm: 0; --sp: 0; --rmm: 0; --rmp: 0; --tp: 0; --st: 0;
+  --px: 1.4;             /* 时间板：一分钟多高 */
+  --num: "DIN Condensed", "Bahnschrift SemiCondensed", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", sans-serif;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+@view-transition { navigation: auto; }
+* { box-sizing: border-box; margin: 0; }
+html { -webkit-text-size-adjust: 100%; background: var(--ink); }
+body { position: relative; max-width: 430px; min-height: 100vh; margin: 0 auto; background: var(--moss); color: #fff; font: 400 15px/1.5 -apple-system, "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei", system-ui, sans-serif; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; --P: calc(var(--fp) + var(--sp) + var(--rmp) + var(--tp)); --D: calc(var(--fm) + var(--sm) + var(--rmm)); }
+a { color: inherit; text-decoration: none; }
+label { cursor: pointer; }
+fieldset { min-width: 0; padding: 0; border: 0; }
+u { text-decoration: none; }
+i, em { font-style: normal; }
+svg, img { display: block; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; opacity: 0; }
+.defs { position: absolute; width: 0; height: 0; }
+.n { font-family: var(--num); font-weight: 700; letter-spacing: .01em; }
+.ic { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+label:has(input:focus-visible), a:focus-visible, .ruler:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.cn-p::before { counter-reset: p var(--P); content: counter(p); }
+.cn-m::before { counter-reset: m var(--D); content: counter(m); }
+
+.top { position: relative; z-index: 6; }
+.status { height: 44px; padding: 0 22px 0 32px; display: flex; align-items: center; justify-content: space-between; font: 600 15px/1 -apple-system, "PingFang SC", sans-serif; }
+.status i { display: flex; gap: 5px; align-items: center; }
+.status svg { fill: currentColor; }
+.nav { height: 44px; padding: 0 104px 0 16px; display: flex; align-items: center; }
+.brand { display: grid; align-items: center; height: 44px; }
+.word { height: 34px; width: auto; }
+.back { width: 44px; height: 44px; margin-left: -12px; display: grid; place-items: center; }
+.nav h1 { font-size: 19px; font-weight: 600; }
+
+/* 甲片和色卡棒：亮面、磨砂、猫眼用三个开关变量，能传进 <use> */
+.tg { opacity: var(--g, 1); } .tm { opacity: var(--m, 0); } .tb { opacity: var(--bo, 0); }
+.f-g, .f-t { --g: 1; --m: 0; --bo: 0; } .f-m { --g: 0; --m: 1; --bo: 0; } .f-c { --g: 1; --m: 0; --bo: 1; }
+
+/* —— 款式：手在上，色卡扇在下 —— */
+.p-gal main { height: 100vh; height: 100svh; min-height: 660px; margin-top: -88px; display: flex; flex-direction: column; }
+.stage { position: relative; z-index: 2; flex: 1; min-height: 0; }
+.p-gal .hand { position: absolute; left: calc(50% - 311px); top: -4px; width: 600px; height: 720px; }
+.scene { position: absolute; inset: 0; overflow: hidden; }
+.stage { overflow-x: clip; }
+.sk { display: none; }
+body:has(#sk-m:checked) .sk-m, body:has(#sk-d:checked) .sk-d, body:has(#sk-f:checked) .sk-f { display: block; }
+.nl, .cat, .edge, .mat { display: none; }
+.po { fill: var(--c); transition: fill .3s; }
+body:has(.fm:checked) .mat, body:has(.fc:checked) .cat, body:has(.ft:checked) .edge { display: block; }
+body:has(.fm:checked) .gls { display: none; }
+.b1, .b2 { fill: none; stroke: var(--b, #fff); filter: blur(5px); }
+.b1 { stroke-width: 20; opacity: .55; } .b2 { stroke-width: 8; opacity: .95; filter: blur(2.500px); }
+.mv { transition: transform .5s var(--ease); }
+body:has(#mg-l:checked) .mv { transform: translateX(-13px); }
+body:has(#mg-r:checked) .mv { transform: translateX(13px); }
+
+.skin { position: absolute; left: 6px; top: 92px; display: grid; }
+.skin label { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
+.skin i { width: 24px; height: 24px; border-radius: 50%; box-shadow: 0 0 0 1.500px rgb(255 255 255/.35); transition: box-shadow .2s; }
+.skin label:has(:checked) i { box-shadow: 0 0 0 3px var(--moss), 0 0 0 5px #fff; }
+.sw-f { background: #ecc0a2; } .sw-m { background: #d29a72; } .sw-d { background: #80482a; }
+.shape { position: absolute; right: 4px; top: 94px; display: grid; }
+.shape label { width: 60px; height: 74px; display: grid; justify-items: center; align-content: center; gap: 3px; font-size: 13px; line-height: 1.2; color: #fff; }
+.shape svg { width: 30px; height: 48px; fill: none; stroke: #fff; stroke-width: 3.500; }
+.shape label:has(:checked) { font-weight: 600; }
+.shape label:has(:checked) svg { fill: var(--c); transition: fill .3s; }
+
+.fanbox { position: absolute; left: 0; right: 0; bottom: 0; height: 262px; container-type: inline-size; }
+.fan { height: 100%; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.fan::-webkit-scrollbar { display: none; }
+.track { width: max-content; height: 100%; padding: 0 calc(50cqi - 15px); display: flex; overflow: clip; }
+.s { position: relative; flex: 0 0 30px; scroll-snap-align: center; view-timeline: --s inline; }
+.sp { position: absolute; inset: 0; display: block; transform-origin: 50% 244px; }
+.s .in { position: absolute; left: -12px; top: 43px; width: 54px; height: 234px; transform-origin: 26px 201px; transition: transform .35s var(--ease); display: block; }
+.s .stk { width: 54px; height: 234px; }
+.s b, .s em { position: absolute; left: 9px; color: var(--ink); line-height: 1; }
+.s b { top: 95px; font: 700 15px/1 var(--num); }
+.s em { top: 113px; left: 10px; width: 14px; font-weight: 600; font-size: 12px; line-height: 1.100; writing-mode: vertical-rl; text-orientation: upright; text-align: left; white-space: nowrap; }
+.s:has(:checked) { z-index: 9; }
+.s:has(:checked) .in { transform: scale(1.160); }
+.s:has(input:focus-visible) { outline: 0; }
+.s:has(input:focus-visible) .stk { filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #fff); }
+.ring { position: absolute; pointer-events: none; }
+.fanbox .ring { left: calc(50% - 30px); top: 240px; width: 60px; height: 60px; z-index: 3; }
+/* 横着滑，每片绕着圈转：离中线多远就转多少度 */
+@keyframes fan { from { opacity: 0; transform: translateX(calc(-50cqi - 15px)) rotate(94.5deg); } 6%, 94% { opacity: 1; } to { opacity: 0; transform: translateX(calc(50cqi + 15px)) rotate(-94.5deg); } }
+@keyframes hold { from, to { scroll-snap-align: none; } }
+.s:not(.start) { animation: hold .08s; }
+@supports (animation-timeline: view()) { .sp { animation: fan linear both; animation-timeline: --s; } }
+@supports not (animation-timeline: view()) { .s { flex-basis: 46px; } .fanbox .ring { display: none; } }
+
+.slab { position: relative; z-index: 1; background: var(--c); color: var(--on); padding: 16px 16px 22px; transition: background-color .3s, color .3s; }
+.k, .go { display: none; }
+.r1 { display: flex; justify-content: space-between; align-items: baseline; }
+.nm h1 { font-size: 26px; line-height: 34px; font-weight: 600; }
+.nm b { margin-right: 8px; font-size: 30px; }
+.pr { justify-self: end; font-size: 34px; line-height: 34px; } .pr small { font-size: 20px; margin-right: 2px; }
+.r2 { min-height: 44px; display: flex; justify-content: space-between; align-items: center; }
+.ds p { font-size: 14px; line-height: 20px; color: var(--dim); } .ds b { color: var(--on); font-weight: 600; }
+.mag { display: none; }
+body:has(.fc:checked) .mag { display: flex; align-items: center; margin-right: -8px; }
+.mag legend { float: left; padding-right: 4px; font-size: 14px; }
+.mag label { width: 40px; height: 44px; display: grid; place-items: center; }
+.mag i { width: 20px; height: 28px; border-radius: 9px 9px 8px 8px; border: 1.500px solid currentColor; background: linear-gradient(var(--b), var(--b)) no-repeat 50% 0/4px 100%; opacity: .62; }
+.mag .m-l { background-position: 2px 0; } .mag .m-r { background-position: 11px 0; }
+.mag label:has(:checked) i { opacity: 1; outline: 2px solid currentColor; outline-offset: 2px; }
+.r3 { display: flex; gap: 10px; }
+.gos { flex: 1; }
+.go, .cta { height: 50px; align-items: center; justify-content: center; gap: 10px; background: var(--on); color: var(--c); font-size: 17px; font-weight: 600; border-radius: 4px; }
+.go .n { font-size: 19px; }
+.mine { height: 50px; padding: 0 14px; display: grid; place-items: center; border: 1.500px solid currentColor; border-radius: 4px; font-size: 15px; white-space: nowrap; }
+.go:active, .cta:active, .mine:active { opacity: .85; }
+
+/* —— 约时间：色卡棒多长，就要多久 —— */
+.t { position: fixed; top: 0; left: 0; width: 0; height: 0; }
+body:has(.f-g:target, .f-t:target) { --g: 1; --m: 0; --bo: 0; } body:has(.f-m:target) { --g: 0; --m: 1; --bo: 0; } body:has(.f-c:target) { --g: 1; --m: 0; --bo: 1; }
+.p-bk:has(#rm:checked) { --rmm: 15; --rmp: 30; }
+.p-bk .top { position: sticky; top: 0; z-index: 20; background: var(--moss); }
+.days { display: grid; grid-template-columns: repeat(6, 1fr); padding: 2px 10px 0; }
+.days label { height: 58px; display: grid; justify-items: center; align-content: center; font-size: 13px; line-height: 1.3; }
+.days b { font-size: 25px; line-height: 27px; }
+.days label:has(:checked) { background: #fff; color: var(--ink); }
+.who { display: grid; grid-template-columns: 38px repeat(3, 1fr); gap: 6px; padding: 10px 10px 8px; font-size: 16px; line-height: 20px; }
+.who small { margin-left: 5px; font-size: 12px; }
+.who .mo { font-size: 13px; }
+.board { display: grid; grid-template-columns: 38px 1fr; gap: 6px; padding: 0 10px 240px; }
+.hours { position: relative; font-size: 15px; font-weight: 400; }
+.hours span { position: absolute; top: calc(var(--at) * var(--px) * 1px); line-height: 1; transform: translateY(-1px); }
+.day { display: none; grid-template-columns: repeat(3, 1fr); gap: 6px; height: calc(540px * var(--px)); }
+.col { position: relative; background: var(--moss-d); box-shadow: inset 3px 4px 6px rgb(0 0 0/.35); }
+.rest { padding: 14px 10px; color: #cfd6b0; }
+.busy, .me { position: absolute; left: 6px; width: 34px; }
+.busy { top: calc(var(--at) * var(--px) * 1px + 2px); height: calc(var(--l) * var(--px) * 1px - 4px); }
+.busy svg, .me svg { position: absolute; left: 0; top: 0; width: 34px; height: 60px; }
+.bd { position: absolute; left: 0; right: 0; top: 53px; bottom: 0; border-style: solid; border-width: 10px 7px 27px 7px; border-image: url(body.webp) 56 38 146 38 fill stretch; }
+.gap { position: absolute; left: 0; right: 0; top: calc(var(--at) * var(--px) * 1px); height: calc(var(--l) * var(--px) * 1px); padding: 8px 0 0 45px; white-space: nowrap; display: block; background: var(--moss); font-size: 13px; line-height: 1.35; }
+.gap b { display: block; font-size: 20px; line-height: 21px; }
+.gap::before { content: ""; position: absolute; left: 9px; top: 3px; width: 26px; height: calc(var(--D) * var(--px) * 1px - 6px); border: 1.500px dashed #fff; opacity: var(--gh, 1); border-radius: 7px 7px 3px 3px; }
+.no, .til, .me { display: none; }
+.no { color: #f7f8ee; }
+.gap[style] { --gh: calc(1 - var(--bad, 0) * .5); }
+.gap:has(:checked) { z-index: 5; }
+.gap:has(:checked) .me, .gap:has(:checked) .til { display: block; }
+.gap:has(:checked) .fit { display: none; }
+.gap:has(:checked)::before { display: none; }
+.fit { font-weight: 600; }
+.me { top: 2px; height: calc(var(--D) * var(--px) * 1px - 4px); filter: drop-shadow(2px 3px 3px rgb(0 0 0/.45)); animation: drop .4s var(--ease); transition: height .3s var(--ease); }
+@keyframes drop { from { transform: translateY(-26px); opacity: 0; } }
+.gap, .p-bk .slab { --EH: calc((var(--st) + var(--D) - 30) / 60); --EM: calc(var(--st) + var(--D) - var(--EH) * 60); }
+.cn-e::before { counter-reset: eh var(--EH) em var(--EM); content: counter(eh) ":" counter(em, decimal-leading-zero); }
+.cn-s::before { counter-reset: s calc(var(--D) - var(--l)); content: counter(s); }
+.til { font-size: 16px; font-weight: 400; }
+.p-bk .slab { position: fixed; z-index: 30; bottom: 0; left: 50%; width: 100%; max-width: 430px; transform: translateX(-50%); padding: 4px 16px 22px; display: grid; grid-template-columns: 1fr auto; align-items: center; }
+.off { grid-column: 1/-1; height: 44px; display: flex; align-items: center; gap: 9px; font-size: 15px; border-bottom: 1px solid color-mix(in srgb, currentColor 28%, transparent); }
+.off .n { margin-left: auto; font-size: 16px; font-weight: 400; }
+.box { width: 22px; height: 22px; border: 1.500px solid currentColor; border-radius: 3px; }
+.box svg { width: 19px; height: 19px; fill: none; stroke: var(--c); stroke-width: 3.200; opacity: 0; }
+.off:has(:checked) .box { background: currentColor; } .off:has(:checked) .box svg { opacity: 1; }
+.sum { padding: 9px 0 8px; }
+.what { font-size: 14px; color: var(--dim); } .what .n { font-size: 16px; }
+.kn::before { content: "09"; } .km::before { content: "车厘子"; } .ks::before { content: "短圆"; }
+.when { display: none; font-size: 18px; line-height: 26px; font-weight: 600; } .when .n { font-size: 22px; }
+.when.none { display: block; }
+.cta { display: none; grid-column: 1/-1; position: relative; }
+.cta .b, .done { display: none; }
+.p-bk:not(:has(.q:checked)) .cta { display: none; }
+.tn { display: none; }
+.p-bk:has(#ok:checked) .off, .p-bk:has(#ok:checked) .cta .a { display: none; }
+.p-bk:has(#ok:checked) .cta .b { display: block; }
+.p-bk:has(#ok:checked) .cta { background: none; color: var(--on); border: 1.500px solid currentColor; }
+.p-bk:has(#ok:checked) .slab { padding-top: 18px; animation: rise .4s var(--ease); }
+.done { grid-column: 1/-1; order: -1; }
+.p-bk:has(#ok:checked) .cta { grid-column: 1; margin-right: 10px; }
+.p-bk:has(#ok:checked) :is(.board, .days, .who) { pointer-events: none; }
+@keyframes rise { from { transform: translate(-50%, 90px); } }
+.done .big { font-size: 40px; line-height: 50px; font-weight: 600; }
+.done p + p { margin-top: 6px; }
+.mine.go2 { display: none; background: none; color: inherit; font-weight: 400; }
+
+/* —— 我的：拖日期，甲油被指甲顶出去 —— */
+.p-me { timeline-scope: --ruler; background: var(--ink); --dn: calc(var(--day)); --mt: calc(var(--day) * 1.140); --mi: calc((var(--day) * 1.140 - 4.500) / 10); }
+.p-me .top { position: absolute; left: 0; right: 0; }
+.now { position: relative; height: 408px; overflow: hidden; background: var(--moss); }
+.p-me .hand { position: absolute; left: calc(50% - 503px); top: -88px; width: 900px; height: 1080px; }
+.n5 { transform: translate(calc(var(--dx) * var(--day) * 1px), calc(var(--dy) * var(--day) * 1px)); }
+.bare { fill: #dda49c; }
+.led { fill: #3a1610; opacity: .5; transform: translate(1px, 1.800px); }
+.dd { position: absolute; right: 14px; top: 92px; font-size: 18px; line-height: 64px; white-space: nowrap; } .dd .n { font-size: 74px; line-height: 64px; margin-right: 3px; }
+.gauge { position: absolute; left: calc(50% - 9px); top: 171px; font-size: 13px; line-height: 16px; }
+.gauge i { position: absolute; left: 0; top: 0; width: 26px; height: 2px; background: #fff; }
+.gauge .g0::before { content: ""; position: absolute; left: 0; bottom: 0; width: 2px; height: calc(var(--day) * .41px + 2px); background: #fff; }
+.gauge .g1 { transform: translateY(calc(var(--day) * -.41px)); }
+.gauge b { display: block; margin-top: 7px; font-size: 26px; line-height: 25px; }
+.cn-d::before { counter-reset: d var(--dn); content: counter(d); }
+.cn-mm::before { counter-reset: a var(--mi) b calc(var(--mt) - var(--mi) * 10); content: counter(a) "." counter(b); }
+.ruler { position: relative; height: 66px; overflow: auto hidden; scrollbar-width: none; background: var(--ink); scroll-timeline: --ruler inline; scroll-snap-type: x mandatory; container-type: size; cursor: grab; }
+.ruler::-webkit-scrollbar { display: none; }
+.tape { position: relative; width: calc(35 * 18px + 100cqi); height: 100%; }
+.tape i { position: absolute; top: 0; left: calc(50cqi + var(--i) * 18px); width: 2px; height: 14px; margin-left: -1px; background: #8f985f; }
+.tape .w { height: 26px; background: #fff; }
+.tape b { position: absolute; top: 32px; left: 50%; transform: translateX(-50%); font-size: 14px; font-weight: 400; line-height: 20px; white-space: nowrap; }
+@keyframes unsnap { to { scroll-snap-align: none; } }
+.tape .snap { left: calc(18 * 18px); width: 100cqi; margin: 0; background: none; scroll-snap-align: center; animation: unsnap .12s forwards; }
+.tape .today { background: none; } .tape .today b { top: 32px; padding: 0 8px; background: #fff; color: var(--ink); font-weight: 600; }
+.rbox { position: relative; }
+.needle { position: absolute; left: calc(50% - 1.500px); top: -10px; width: 3px; height: 38px; background: var(--c); outline: 1.500px solid #fff; pointer-events: none; }
+.grow { position: relative; }
+.say { height: 50px; overflow: hidden; }
+.roll { transform: translateY(calc(var(--ph) * -50px)); transition: transform .3s var(--ease); }
+.roll p { height: 50px; padding: 0 16px; font-size: 16px; line-height: 46px; text-align: center; white-space: nowrap; }
+@keyframes days { from { --day: 0; } to { --day: 35; } }
+@keyframes phase { 0%, 39.9% { --ph: 0; } 40%, 59.9% { --ph: 1; } 60%, 79.9% { --ph: 2; } 80%, 100% { --ph: 3; } }
+@supports (animation-timeline: --ruler) { .p-me { animation: days linear both, phase linear both; animation-timeline: --ruler, --ruler; } }
+.chain { position: relative; padding: 22px 0 34px; background: var(--moss); }
+.chain h2 { padding: 0 16px; font-size: 19px; line-height: 28px; font-weight: 600; }
+
+.hang { --rot: 0deg; position: relative; height: 296px; overflow: hidden; }
+.hang .ring { left: calc(50% - 36px); top: 6px; width: 72px; height: 72px; z-index: 8; }
+.hang label { position: absolute; left: calc(50% - 26px); top: 74px; width: 54px; height: 0; transform: rotate(calc(180deg + var(--a) + var(--rot))); transform-origin: 26px 0; transition: transform .5s var(--ease); }
+.hang .in { position: absolute; left: 0; top: -201px; width: 54px; height: 234px; transform-origin: 26px 201px; transition: transform .35s var(--ease); }
+.hang .stk { width: 54px; height: 234px; }
+.hang b { position: absolute; left: 9px; top: 96px; width: 34px; font-size: 17px; line-height: 1; text-align: center; color: var(--ink); transform: rotate(180deg); }
+.hang label:has(:checked) { z-index: 7; } .hang label:has(:checked) .in { transform: scale(1.080); }
+.hang label:has(input:focus-visible) { outline: 0; } .hang label:has(input:focus-visible) .stk { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #fff); }
+.v { display: none; position: relative; padding: 0 16px; }
+.v h3 { font-size: 26px; line-height: 36px; font-weight: 600; } .v h3 b { margin-right: 8px; font-size: 30px; }
+.v .vd { font-size: 14px; }
+.v a { margin-top: 14px; height: 50px; display: flex; align-items: center; justify-content: center; gap: 10px; background: #fff; color: var(--ink); font-size: 17px; font-weight: 600; border-radius: 4px; }
+.v .sub { position: absolute; right: 16px; top: 0; font-size: 14px; }
+
+@media (min-height: 880px) { .p-gal .hand { width: 648px; height: 778px; left: calc(50% - 337px); } }
+@media (max-height: 740px) { .p-gal .hand { top: -40px; } .skin { top: 84px; } }
+@media (prefers-reduced-motion: reduce) { *, ::before { transition: none !important; } .me, .slab { animation: none !important; } @view-transition { navigation: none; } }
+
+/* —— 每个颜色、甲型、空档各自的状态 —— */
+body:has(#k01:checked,#k01-r:target,#k01-s:target,#k01-a:target){--c:#E2BFA8;--on:#1A1D0E;--dim:#1a1d0e;--fm:45;--fp:128}
+.p-gal:has(#k01:checked) .i01{display:block}
+.p-bk:has(#k01-r:target,#k01-s:target,#k01-a:target) .kn::before{content:"01"}.p-bk:has(#k01-r:target,#k01-s:target,#k01-a:target) .km::before{content:"米汤"}
+body:has(#k02:checked,#k02-r:target,#k02-s:target,#k02-a:target){--c:#D9978A;--on:#1A1D0E;--dim:#1a1d0e;--fm:45;--fp:128}
+.p-gal:has(#k02:checked) .i02{display:block}
+.p-bk:has(#k02-r:target,#k02-s:target,#k02-a:target) .kn::before{content:"02"}.p-bk:has(#k02-r:target,#k02-s:target,#k02-a:target) .km::before{content:"藕粉"}
+body:has(#k03:checked,#k03-r:target,#k03-s:target,#k03-a:target){--c:#9C5D40;--on:#fff;--dim:#fff;--fm:45;--fp:128}
+.p-gal:has(#k03:checked) .i03{display:block}
+.p-bk:has(#k03-r:target,#k03-s:target,#k03-a:target) .kn::before{content:"03"}.p-bk:has(#k03-r:target,#k03-s:target,#k03-a:target) .km::before{content:"焦茶"}
+body:has(#k05:checked,#k05-r:target,#k05-s:target,#k05-a:target){--c:#F0E9DB;--on:#1A1D0E;--dim:#1a1d0e;--fm:60;--fp:148}
+.p-gal:has(#k05:checked) .i05{display:block}
+.p-bk:has(#k05-r:target,#k05-s:target,#k05-a:target) .kn::before{content:"05"}.p-bk:has(#k05-r:target,#k05-s:target,#k05-a:target) .km::before{content:"牛乳"}
+body:has(#k06:checked,#k06-r:target,#k06-s:target,#k06-a:target){--c:#DDA526;--on:#1A1D0E;--dim:#1a1d0e;--fm:60;--fp:148}
+.p-gal:has(#k06:checked) .i06{display:block}
+.p-bk:has(#k06-r:target,#k06-s:target,#k06-a:target) .kn::before{content:"06"}.p-bk:has(#k06-r:target,#k06-s:target,#k06-a:target) .km::before{content:"鸡油黄"}
+body:has(#k07:checked,#k07-r:target,#k07-s:target,#k07-a:target){--c:#D9611F;--on:#1A1D0E;--dim:#1a1d0e;--fm:60;--fp:148}
+.p-gal:has(#k07:checked) .i07{display:block}
+.p-bk:has(#k07-r:target,#k07-s:target,#k07-a:target) .kn::before{content:"07"}.p-bk:has(#k07-r:target,#k07-s:target,#k07-a:target) .km::before{content:"柿子"}
+body:has(#k08:checked,#k08-r:target,#k08-s:target,#k08-a:target){--c:#C02A1C;--on:#fff;--dim:#fff;--fm:60;--fp:148}
+.p-gal:has(#k08:checked) .i08{display:block}
+.p-bk:has(#k08-r:target,#k08-s:target,#k08-a:target) .kn::before{content:"08"}.p-bk:has(#k08-r:target,#k08-s:target,#k08-a:target) .km::before{content:"番茄"}
+body:has(#k09:checked,#k09-r:target,#k09-s:target,#k09-a:target){--c:#7A0F21;--on:#fff;--dim:#fff;--fm:60;--fp:148}
+.p-gal:has(#k09:checked) .i09{display:block}
+.p-bk:has(#k09-r:target,#k09-s:target,#k09-a:target) .kn::before{content:"09"}.p-bk:has(#k09-r:target,#k09-s:target,#k09-a:target) .km::before{content:"车厘子"}
+body:has(#k10:checked,#k10-r:target,#k10-s:target,#k10-a:target){--c:#7FA79B;--on:#1A1D0E;--dim:#1a1d0e;--fm:60;--fp:148}
+.p-gal:has(#k10:checked) .i10{display:block}
+.p-bk:has(#k10-r:target,#k10-s:target,#k10-a:target) .kn::before{content:"10"}.p-bk:has(#k10-r:target,#k10-s:target,#k10-a:target) .km::before{content:"青瓷"}
+body:has(#k21:checked,#k21-r:target,#k21-s:target,#k21-a:target){--c:#A1482E;--on:#fff;--dim:#fff;--fm:60;--fp:158}
+.p-gal:has(#k21:checked) .i21{display:block}
+.p-bk:has(#k21-r:target,#k21-s:target,#k21-a:target) .kn::before{content:"21"}.p-bk:has(#k21-r:target,#k21-s:target,#k21-a:target) .km::before{content:"砖"}
+body:has(#k22:checked,#k22-r:target,#k22-s:target,#k22-a:target){--c:#29443A;--on:#fff;--dim:#fff;--fm:60;--fp:158}
+.p-gal:has(#k22:checked) .i22{display:block}
+.p-bk:has(#k22-r:target,#k22-s:target,#k22-a:target) .kn::before{content:"22"}.p-bk:has(#k22-r:target,#k22-s:target,#k22-a:target) .km::before{content:"松针"}
+body:has(#k23:checked,#k23-r:target,#k23-s:target,#k23-a:target){--c:#5B6973;--on:#fff;--dim:#fff;--fm:60;--fp:158}
+.p-gal:has(#k23:checked) .i23{display:block}
+.p-bk:has(#k23-r:target,#k23-s:target,#k23-a:target) .kn::before{content:"23"}.p-bk:has(#k23-r:target,#k23-s:target,#k23-a:target) .km::before{content:"石板"}
+body:has(#k24:checked,#k24-r:target,#k24-s:target,#k24-a:target){--c:#4B3026;--on:#fff;--dim:#fff;--fm:60;--fp:158}
+.p-gal:has(#k24:checked) .i24{display:block}
+.p-bk:has(#k24-r:target,#k24-s:target,#k24-a:target) .kn::before{content:"24"}.p-bk:has(#k24-r:target,#k24-s:target,#k24-a:target) .km::before{content:"可可"}
+body:has(#k31:checked,#k31-r:target,#k31-s:target,#k31-a:target){--c:#54200F;--on:#fff;--dim:#fff;--fm:75;--fp:198;--b:#F2A673}
+.p-gal:has(#k31:checked) .i31{display:block}
+.p-bk:has(#k31-r:target,#k31-s:target,#k31-a:target) .kn::before{content:"31"}.p-bk:has(#k31-r:target,#k31-s:target,#k31-a:target) .km::before{content:"铁锈"}
+body:has(#k32:checked,#k32-r:target,#k32-s:target,#k32-a:target){--c:#0C3438;--on:#fff;--dim:#fff;--fm:75;--fp:198;--b:#7FE3D2}
+.p-gal:has(#k32:checked) .i32{display:block}
+.p-bk:has(#k32-r:target,#k32-s:target,#k32-a:target) .kn::before{content:"32"}.p-bk:has(#k32-r:target,#k32-s:target,#k32-a:target) .km::before{content:"孔雀"}
+body:has(#k33:checked,#k33-r:target,#k33-s:target,#k33-a:target){--c:#1B1712;--on:#fff;--dim:#fff;--fm:75;--fp:198;--b:#E9C878}
+.p-gal:has(#k33:checked) .i33{display:block}
+.p-bk:has(#k33-r:target,#k33-s:target,#k33-a:target) .kn::before{content:"33"}.p-bk:has(#k33-r:target,#k33-s:target,#k33-a:target) .km::before{content:"黑金"}
+body:has(#sh-r:checked,.t-r:target){--sm:0;--sp:0}.p-bk:has(.t-r:target) .ks::before{content:"短圆"}.p-gal:has(#sh-r:checked) :is(.nl-r,.go-r){display:flex}
+body:has(#sh-s:checked,.t-s:target){--sm:15;--sp:20}.p-bk:has(.t-s:target) .ks::before{content:"短方"}.p-gal:has(#sh-s:checked) :is(.nl-s,.go-s){display:flex}
+body:has(#sh-a:checked,.t-a:target){--sm:45;--sp:160}.p-bk:has(.t-a:target) .ks::before{content:"长杏仁"}.p-gal:has(#sh-a:checked) :is(.nl-a,.go-a){display:flex}
+.p-bk:is(:has(.t-r.f-t:target):has(#rm:checked),:has(.t-s.f-t:target):not(:has(#rm:checked)),:has(.t-s.f-t:target):has(#rm:checked),:has(.t-a.f-t:target):not(:has(#rm:checked)),:has(.t-a.f-t:target):has(#rm:checked),:has(.t-r.f-g:target):not(:has(#rm:checked)),:not(:has(.t:target)):not(:has(#rm:checked)),:has(.t-r.f-g:target):has(#rm:checked),:not(:has(.t:target)):has(#rm:checked),:has(.t-s.f-g:target):not(:has(#rm:checked)),:has(.t-s.f-g:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-r.f-m:target):not(:has(#rm:checked)),:has(.t-r.f-m:target):has(#rm:checked),:has(.t-s.f-m:target):not(:has(#rm:checked)),:has(.t-s.f-m:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-r.f-c:target):not(:has(#rm:checked)),:has(.t-r.f-c:target):has(#rm:checked),:has(.t-s.f-c:target):not(:has(#rm:checked)),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)) .g45{--bad:1;pointer-events:none}.p-bk:is(:has(.t-r.f-t:target):has(#rm:checked),:has(.t-s.f-t:target):not(:has(#rm:checked)),:has(.t-s.f-t:target):has(#rm:checked),:has(.t-a.f-t:target):not(:has(#rm:checked)),:has(.t-a.f-t:target):has(#rm:checked),:has(.t-r.f-g:target):not(:has(#rm:checked)),:not(:has(.t:target)):not(:has(#rm:checked)),:has(.t-r.f-g:target):has(#rm:checked),:not(:has(.t:target)):has(#rm:checked),:has(.t-s.f-g:target):not(:has(#rm:checked)),:has(.t-s.f-g:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-r.f-m:target):not(:has(#rm:checked)),:has(.t-r.f-m:target):has(#rm:checked),:has(.t-s.f-m:target):not(:has(#rm:checked)),:has(.t-s.f-m:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-r.f-c:target):not(:has(#rm:checked)),:has(.t-r.f-c:target):has(#rm:checked),:has(.t-s.f-c:target):not(:has(#rm:checked)),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)) .g45 input:not(:checked){visibility:hidden}.p-bk:is(:has(.t-r.f-t:target):has(#rm:checked),:has(.t-s.f-t:target):not(:has(#rm:checked)),:has(.t-s.f-t:target):has(#rm:checked),:has(.t-a.f-t:target):not(:has(#rm:checked)),:has(.t-a.f-t:target):has(#rm:checked),:has(.t-r.f-g:target):not(:has(#rm:checked)),:not(:has(.t:target)):not(:has(#rm:checked)),:has(.t-r.f-g:target):has(#rm:checked),:not(:has(.t:target)):has(#rm:checked),:has(.t-s.f-g:target):not(:has(#rm:checked)),:has(.t-s.f-g:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-r.f-m:target):not(:has(#rm:checked)),:has(.t-r.f-m:target):has(#rm:checked),:has(.t-s.f-m:target):not(:has(#rm:checked)),:has(.t-s.f-m:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-r.f-c:target):not(:has(#rm:checked)),:has(.t-r.f-c:target):has(#rm:checked),:has(.t-s.f-c:target):not(:has(#rm:checked)),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)) .g45 .fit{display:none}.p-bk:is(:has(.t-r.f-t:target):has(#rm:checked),:has(.t-s.f-t:target):not(:has(#rm:checked)),:has(.t-s.f-t:target):has(#rm:checked),:has(.t-a.f-t:target):not(:has(#rm:checked)),:has(.t-a.f-t:target):has(#rm:checked),:has(.t-r.f-g:target):not(:has(#rm:checked)),:not(:has(.t:target)):not(:has(#rm:checked)),:has(.t-r.f-g:target):has(#rm:checked),:not(:has(.t:target)):has(#rm:checked),:has(.t-s.f-g:target):not(:has(#rm:checked)),:has(.t-s.f-g:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-r.f-m:target):not(:has(#rm:checked)),:has(.t-r.f-m:target):has(#rm:checked),:has(.t-s.f-m:target):not(:has(#rm:checked)),:has(.t-s.f-m:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-r.f-c:target):not(:has(#rm:checked)),:has(.t-r.f-c:target):has(#rm:checked),:has(.t-s.f-c:target):not(:has(#rm:checked)),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)) .g45 .no{display:block}.p-bk:is(:has(.t-r.f-t:target):has(#rm:checked),:has(.t-s.f-t:target):not(:has(#rm:checked)),:has(.t-s.f-t:target):has(#rm:checked),:has(.t-a.f-t:target):not(:has(#rm:checked)),:has(.t-a.f-t:target):has(#rm:checked),:has(.t-r.f-g:target):not(:has(#rm:checked)),:not(:has(.t:target)):not(:has(#rm:checked)),:has(.t-r.f-g:target):has(#rm:checked),:not(:has(.t:target)):has(#rm:checked),:has(.t-s.f-g:target):not(:has(#rm:checked)),:has(.t-s.f-g:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-r.f-m:target):not(:has(#rm:checked)),:has(.t-r.f-m:target):has(#rm:checked),:has(.t-s.f-m:target):not(:has(#rm:checked)),:has(.t-s.f-m:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-r.f-c:target):not(:has(#rm:checked)),:has(.t-r.f-c:target):has(#rm:checked),:has(.t-s.f-c:target):not(:has(#rm:checked)),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)):is(:has(#d10:checked):has(.q10.q45:checked),:has(#d11:checked):has(.q11.q45:checked),:has(#d12:checked):has(.q12.q45:checked),:has(#d13:checked):has(.q13.q45:checked),:has(#d15:checked):has(.q15.q45:checked),:has(#d16:checked):has(.q16.q45:checked)){--k:0}.p-bk:is(:has(.t-r.f-t:target):has(#rm:checked),:has(.t-s.f-t:target):not(:has(#rm:checked)),:has(.t-s.f-t:target):has(#rm:checked),:has(.t-a.f-t:target):not(:has(#rm:checked)),:has(.t-a.f-t:target):has(#rm:checked),:has(.t-r.f-g:target):not(:has(#rm:checked)),:not(:has(.t:target)):not(:has(#rm:checked)),:has(.t-r.f-g:target):has(#rm:checked),:not(:has(.t:target)):has(#rm:checked),:has(.t-s.f-g:target):not(:has(#rm:checked)),:has(.t-s.f-g:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-r.f-m:target):not(:has(#rm:checked)),:has(.t-r.f-m:target):has(#rm:checked),:has(.t-s.f-m:target):not(:has(#rm:checked)),:has(.t-s.f-m:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-r.f-c:target):not(:has(#rm:checked)),:has(.t-r.f-c:target):has(#rm:checked),:has(.t-s.f-c:target):not(:has(#rm:checked)),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)):is(:has(#d10:checked):has(.q10.q45:checked),:has(#d11:checked):has(.q11.q45:checked),:has(#d12:checked):has(.q12.q45:checked),:has(#d13:checked):has(.q13.q45:checked),:has(#d15:checked):has(.q15.q45:checked),:has(#d16:checked):has(.q16.q45:checked)) :is(.cta,.go2,.done,.til){display:none!important}.p-bk:is(:has(.t-r.f-t:target):has(#rm:checked),:has(.t-s.f-t:target):not(:has(#rm:checked)),:has(.t-s.f-t:target):has(#rm:checked),:has(.t-a.f-t:target):not(:has(#rm:checked)),:has(.t-a.f-t:target):has(#rm:checked),:has(.t-r.f-g:target):not(:has(#rm:checked)),:not(:has(.t:target)):not(:has(#rm:checked)),:has(.t-r.f-g:target):has(#rm:checked),:not(:has(.t:target)):has(#rm:checked),:has(.t-s.f-g:target):not(:has(#rm:checked)),:has(.t-s.f-g:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-r.f-m:target):not(:has(#rm:checked)),:has(.t-r.f-m:target):has(#rm:checked),:has(.t-s.f-m:target):not(:has(#rm:checked)),:has(.t-s.f-m:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-r.f-c:target):not(:has(#rm:checked)),:has(.t-r.f-c:target):has(#rm:checked),:has(.t-s.f-c:target):not(:has(#rm:checked)),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)):is(:has(#d10:checked):has(.q10.q45:checked),:has(#d11:checked):has(.q11.q45:checked),:has(#d12:checked):has(.q12.q45:checked),:has(#d13:checked):has(.q13.q45:checked),:has(#d15:checked):has(.q15.q45:checked),:has(#d16:checked):has(.q16.q45:checked)) .when{display:none!important}.p-bk:is(:has(.t-r.f-t:target):has(#rm:checked),:has(.t-s.f-t:target):not(:has(#rm:checked)),:has(.t-s.f-t:target):has(#rm:checked),:has(.t-a.f-t:target):not(:has(#rm:checked)),:has(.t-a.f-t:target):has(#rm:checked),:has(.t-r.f-g:target):not(:has(#rm:checked)),:not(:has(.t:target)):not(:has(#rm:checked)),:has(.t-r.f-g:target):has(#rm:checked),:not(:has(.t:target)):has(#rm:checked),:has(.t-s.f-g:target):not(:has(#rm:checked)),:has(.t-s.f-g:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-r.f-m:target):not(:has(#rm:checked)),:has(.t-r.f-m:target):has(#rm:checked),:has(.t-s.f-m:target):not(:has(#rm:checked)),:has(.t-s.f-m:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-r.f-c:target):not(:has(#rm:checked)),:has(.t-r.f-c:target):has(#rm:checked),:has(.t-s.f-c:target):not(:has(#rm:checked)),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)):is(:has(#d10:checked):has(.q10.q45:checked),:has(#d11:checked):has(.q11.q45:checked),:has(#d12:checked):has(.q12.q45:checked),:has(#d13:checked):has(.q13.q45:checked),:has(#d15:checked):has(.q15.q45:checked),:has(#d16:checked):has(.q16.q45:checked)) .none{display:block!important}
+.p-bk:is(:has(.t-s.f-t:target):has(#rm:checked),:has(.t-a.f-t:target):not(:has(#rm:checked)),:has(.t-a.f-t:target):has(#rm:checked),:has(.t-r.f-g:target):has(#rm:checked),:not(:has(.t:target)):has(#rm:checked),:has(.t-s.f-g:target):not(:has(#rm:checked)),:has(.t-s.f-g:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-r.f-m:target):has(#rm:checked),:has(.t-s.f-m:target):not(:has(#rm:checked)),:has(.t-s.f-m:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-r.f-c:target):not(:has(#rm:checked)),:has(.t-r.f-c:target):has(#rm:checked),:has(.t-s.f-c:target):not(:has(#rm:checked)),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)) .g60{--bad:1;pointer-events:none}.p-bk:is(:has(.t-s.f-t:target):has(#rm:checked),:has(.t-a.f-t:target):not(:has(#rm:checked)),:has(.t-a.f-t:target):has(#rm:checked),:has(.t-r.f-g:target):has(#rm:checked),:not(:has(.t:target)):has(#rm:checked),:has(.t-s.f-g:target):not(:has(#rm:checked)),:has(.t-s.f-g:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-r.f-m:target):has(#rm:checked),:has(.t-s.f-m:target):not(:has(#rm:checked)),:has(.t-s.f-m:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-r.f-c:target):not(:has(#rm:checked)),:has(.t-r.f-c:target):has(#rm:checked),:has(.t-s.f-c:target):not(:has(#rm:checked)),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)) .g60 input:not(:checked){visibility:hidden}.p-bk:is(:has(.t-s.f-t:target):has(#rm:checked),:has(.t-a.f-t:target):not(:has(#rm:checked)),:has(.t-a.f-t:target):has(#rm:checked),:has(.t-r.f-g:target):has(#rm:checked),:not(:has(.t:target)):has(#rm:checked),:has(.t-s.f-g:target):not(:has(#rm:checked)),:has(.t-s.f-g:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-r.f-m:target):has(#rm:checked),:has(.t-s.f-m:target):not(:has(#rm:checked)),:has(.t-s.f-m:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-r.f-c:target):not(:has(#rm:checked)),:has(.t-r.f-c:target):has(#rm:checked),:has(.t-s.f-c:target):not(:has(#rm:checked)),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)) .g60 .fit{display:none}.p-bk:is(:has(.t-s.f-t:target):has(#rm:checked),:has(.t-a.f-t:target):not(:has(#rm:checked)),:has(.t-a.f-t:target):has(#rm:checked),:has(.t-r.f-g:target):has(#rm:checked),:not(:has(.t:target)):has(#rm:checked),:has(.t-s.f-g:target):not(:has(#rm:checked)),:has(.t-s.f-g:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-r.f-m:target):has(#rm:checked),:has(.t-s.f-m:target):not(:has(#rm:checked)),:has(.t-s.f-m:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-r.f-c:target):not(:has(#rm:checked)),:has(.t-r.f-c:target):has(#rm:checked),:has(.t-s.f-c:target):not(:has(#rm:checked)),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)) .g60 .no{display:block}.p-bk:is(:has(.t-s.f-t:target):has(#rm:checked),:has(.t-a.f-t:target):not(:has(#rm:checked)),:has(.t-a.f-t:target):has(#rm:checked),:has(.t-r.f-g:target):has(#rm:checked),:not(:has(.t:target)):has(#rm:checked),:has(.t-s.f-g:target):not(:has(#rm:checked)),:has(.t-s.f-g:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-r.f-m:target):has(#rm:checked),:has(.t-s.f-m:target):not(:has(#rm:checked)),:has(.t-s.f-m:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-r.f-c:target):not(:has(#rm:checked)),:has(.t-r.f-c:target):has(#rm:checked),:has(.t-s.f-c:target):not(:has(#rm:checked)),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)):is(:has(#d10:checked):has(.q10.q60:checked),:has(#d11:checked):has(.q11.q60:checked),:has(#d12:checked):has(.q12.q60:checked),:has(#d13:checked):has(.q13.q60:checked),:has(#d15:checked):has(.q15.q60:checked),:has(#d16:checked):has(.q16.q60:checked)){--k:0}.p-bk:is(:has(.t-s.f-t:target):has(#rm:checked),:has(.t-a.f-t:target):not(:has(#rm:checked)),:has(.t-a.f-t:target):has(#rm:checked),:has(.t-r.f-g:target):has(#rm:checked),:not(:has(.t:target)):has(#rm:checked),:has(.t-s.f-g:target):not(:has(#rm:checked)),:has(.t-s.f-g:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-r.f-m:target):has(#rm:checked),:has(.t-s.f-m:target):not(:has(#rm:checked)),:has(.t-s.f-m:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-r.f-c:target):not(:has(#rm:checked)),:has(.t-r.f-c:target):has(#rm:checked),:has(.t-s.f-c:target):not(:has(#rm:checked)),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)):is(:has(#d10:checked):has(.q10.q60:checked),:has(#d11:checked):has(.q11.q60:checked),:has(#d12:checked):has(.q12.q60:checked),:has(#d13:checked):has(.q13.q60:checked),:has(#d15:checked):has(.q15.q60:checked),:has(#d16:checked):has(.q16.q60:checked)) :is(.cta,.go2,.done,.til){display:none!important}.p-bk:is(:has(.t-s.f-t:target):has(#rm:checked),:has(.t-a.f-t:target):not(:has(#rm:checked)),:has(.t-a.f-t:target):has(#rm:checked),:has(.t-r.f-g:target):has(#rm:checked),:not(:has(.t:target)):has(#rm:checked),:has(.t-s.f-g:target):not(:has(#rm:checked)),:has(.t-s.f-g:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-r.f-m:target):has(#rm:checked),:has(.t-s.f-m:target):not(:has(#rm:checked)),:has(.t-s.f-m:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-r.f-c:target):not(:has(#rm:checked)),:has(.t-r.f-c:target):has(#rm:checked),:has(.t-s.f-c:target):not(:has(#rm:checked)),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)):is(:has(#d10:checked):has(.q10.q60:checked),:has(#d11:checked):has(.q11.q60:checked),:has(#d12:checked):has(.q12.q60:checked),:has(#d13:checked):has(.q13.q60:checked),:has(#d15:checked):has(.q15.q60:checked),:has(#d16:checked):has(.q16.q60:checked)) .when{display:none!important}.p-bk:is(:has(.t-s.f-t:target):has(#rm:checked),:has(.t-a.f-t:target):not(:has(#rm:checked)),:has(.t-a.f-t:target):has(#rm:checked),:has(.t-r.f-g:target):has(#rm:checked),:not(:has(.t:target)):has(#rm:checked),:has(.t-s.f-g:target):not(:has(#rm:checked)),:has(.t-s.f-g:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-r.f-m:target):has(#rm:checked),:has(.t-s.f-m:target):not(:has(#rm:checked)),:has(.t-s.f-m:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-r.f-c:target):not(:has(#rm:checked)),:has(.t-r.f-c:target):has(#rm:checked),:has(.t-s.f-c:target):not(:has(#rm:checked)),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)):is(:has(#d10:checked):has(.q10.q60:checked),:has(#d11:checked):has(.q11.q60:checked),:has(#d12:checked):has(.q12.q60:checked),:has(#d13:checked):has(.q13.q60:checked),:has(#d15:checked):has(.q15.q60:checked),:has(#d16:checked):has(.q16.q60:checked)) .none{display:block!important}
+.p-bk:is(:has(.t-a.f-t:target):not(:has(#rm:checked)),:has(.t-a.f-t:target):has(#rm:checked),:has(.t-s.f-g:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-s.f-m:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-r.f-c:target):has(#rm:checked),:has(.t-s.f-c:target):not(:has(#rm:checked)),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)) .g75{--bad:1;pointer-events:none}.p-bk:is(:has(.t-a.f-t:target):not(:has(#rm:checked)),:has(.t-a.f-t:target):has(#rm:checked),:has(.t-s.f-g:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-s.f-m:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-r.f-c:target):has(#rm:checked),:has(.t-s.f-c:target):not(:has(#rm:checked)),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)) .g75 input:not(:checked){visibility:hidden}.p-bk:is(:has(.t-a.f-t:target):not(:has(#rm:checked)),:has(.t-a.f-t:target):has(#rm:checked),:has(.t-s.f-g:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-s.f-m:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-r.f-c:target):has(#rm:checked),:has(.t-s.f-c:target):not(:has(#rm:checked)),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)) .g75 .fit{display:none}.p-bk:is(:has(.t-a.f-t:target):not(:has(#rm:checked)),:has(.t-a.f-t:target):has(#rm:checked),:has(.t-s.f-g:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-s.f-m:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-r.f-c:target):has(#rm:checked),:has(.t-s.f-c:target):not(:has(#rm:checked)),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)) .g75 .no{display:block}.p-bk:is(:has(.t-a.f-t:target):not(:has(#rm:checked)),:has(.t-a.f-t:target):has(#rm:checked),:has(.t-s.f-g:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-s.f-m:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-r.f-c:target):has(#rm:checked),:has(.t-s.f-c:target):not(:has(#rm:checked)),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)):is(:has(#d10:checked):has(.q10.q75:checked),:has(#d11:checked):has(.q11.q75:checked),:has(#d12:checked):has(.q12.q75:checked),:has(#d13:checked):has(.q13.q75:checked),:has(#d15:checked):has(.q15.q75:checked),:has(#d16:checked):has(.q16.q75:checked)){--k:0}.p-bk:is(:has(.t-a.f-t:target):not(:has(#rm:checked)),:has(.t-a.f-t:target):has(#rm:checked),:has(.t-s.f-g:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-s.f-m:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-r.f-c:target):has(#rm:checked),:has(.t-s.f-c:target):not(:has(#rm:checked)),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)):is(:has(#d10:checked):has(.q10.q75:checked),:has(#d11:checked):has(.q11.q75:checked),:has(#d12:checked):has(.q12.q75:checked),:has(#d13:checked):has(.q13.q75:checked),:has(#d15:checked):has(.q15.q75:checked),:has(#d16:checked):has(.q16.q75:checked)) :is(.cta,.go2,.done,.til){display:none!important}.p-bk:is(:has(.t-a.f-t:target):not(:has(#rm:checked)),:has(.t-a.f-t:target):has(#rm:checked),:has(.t-s.f-g:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-s.f-m:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-r.f-c:target):has(#rm:checked),:has(.t-s.f-c:target):not(:has(#rm:checked)),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)):is(:has(#d10:checked):has(.q10.q75:checked),:has(#d11:checked):has(.q11.q75:checked),:has(#d12:checked):has(.q12.q75:checked),:has(#d13:checked):has(.q13.q75:checked),:has(#d15:checked):has(.q15.q75:checked),:has(#d16:checked):has(.q16.q75:checked)) .when{display:none!important}.p-bk:is(:has(.t-a.f-t:target):not(:has(#rm:checked)),:has(.t-a.f-t:target):has(#rm:checked),:has(.t-s.f-g:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-s.f-m:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-r.f-c:target):has(#rm:checked),:has(.t-s.f-c:target):not(:has(#rm:checked)),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)):is(:has(#d10:checked):has(.q10.q75:checked),:has(#d11:checked):has(.q11.q75:checked),:has(#d12:checked):has(.q12.q75:checked),:has(#d13:checked):has(.q13.q75:checked),:has(#d15:checked):has(.q15.q75:checked),:has(#d16:checked):has(.q16.q75:checked)) .none{display:block!important}
+.p-bk:is(:has(.t-a.f-t:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)) .g90{--bad:1;pointer-events:none}.p-bk:is(:has(.t-a.f-t:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)) .g90 input:not(:checked){visibility:hidden}.p-bk:is(:has(.t-a.f-t:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)) .g90 .fit{display:none}.p-bk:is(:has(.t-a.f-t:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)) .g90 .no{display:block}.p-bk:is(:has(.t-a.f-t:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)):is(:has(#d10:checked):has(.q10.q90:checked),:has(#d11:checked):has(.q11.q90:checked),:has(#d12:checked):has(.q12.q90:checked),:has(#d13:checked):has(.q13.q90:checked),:has(#d15:checked):has(.q15.q90:checked),:has(#d16:checked):has(.q16.q90:checked)){--k:0}.p-bk:is(:has(.t-a.f-t:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)):is(:has(#d10:checked):has(.q10.q90:checked),:has(#d11:checked):has(.q11.q90:checked),:has(#d12:checked):has(.q12.q90:checked),:has(#d13:checked):has(.q13.q90:checked),:has(#d15:checked):has(.q15.q90:checked),:has(#d16:checked):has(.q16.q90:checked)) :is(.cta,.go2,.done,.til){display:none!important}.p-bk:is(:has(.t-a.f-t:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)):is(:has(#d10:checked):has(.q10.q90:checked),:has(#d11:checked):has(.q11.q90:checked),:has(#d12:checked):has(.q12.q90:checked),:has(#d13:checked):has(.q13.q90:checked),:has(#d15:checked):has(.q15.q90:checked),:has(#d16:checked):has(.q16.q90:checked)) .when{display:none!important}.p-bk:is(:has(.t-a.f-t:target):has(#rm:checked),:has(.t-a.f-g:target):not(:has(#rm:checked)),:has(.t-a.f-g:target):has(#rm:checked),:has(.t-a.f-m:target):not(:has(#rm:checked)),:has(.t-a.f-m:target):has(#rm:checked),:has(.t-s.f-c:target):has(#rm:checked),:has(.t-a.f-c:target):not(:has(#rm:checked)),:has(.t-a.f-c:target):has(#rm:checked)):is(:has(#d10:checked):has(.q10.q90:checked),:has(#d11:checked):has(.q11.q90:checked),:has(#d12:checked):has(.q12.q90:checked),:has(#d13:checked):has(.q13.q90:checked),:has(#d15:checked):has(.q15.q90:checked),:has(#d16:checked):has(.q16.q90:checked)) .none{display:block!important}
+.p-bk:is(:has(.t-a.f-c:target):has(#rm:checked)) .g120{--bad:1;pointer-events:none}.p-bk:is(:has(.t-a.f-c:target):has(#rm:checked)) .g120 input:not(:checked){visibility:hidden}.p-bk:is(:has(.t-a.f-c:target):has(#rm:checked)) .g120 .fit{display:none}.p-bk:is(:has(.t-a.f-c:target):has(#rm:checked)) .g120 .no{display:block}.p-bk:is(:has(.t-a.f-c:target):has(#rm:checked)):is(:has(#d10:checked):has(.q10.q120:checked),:has(#d11:checked):has(.q11.q120:checked),:has(#d12:checked):has(.q12.q120:checked),:has(#d13:checked):has(.q13.q120:checked),:has(#d15:checked):has(.q15.q120:checked),:has(#d16:checked):has(.q16.q120:checked)){--k:0}.p-bk:is(:has(.t-a.f-c:target):has(#rm:checked)):is(:has(#d10:checked):has(.q10.q120:checked),:has(#d11:checked):has(.q11.q120:checked),:has(#d12:checked):has(.q12.q120:checked),:has(#d13:checked):has(.q13.q120:checked),:has(#d15:checked):has(.q15.q120:checked),:has(#d16:checked):has(.q16.q120:checked)) :is(.cta,.go2,.done,.til){display:none!important}.p-bk:is(:has(.t-a.f-c:target):has(#rm:checked)):is(:has(#d10:checked):has(.q10.q120:checked),:has(#d11:checked):has(.q11.q120:checked),:has(#d12:checked):has(.q12.q120:checked),:has(#d13:checked):has(.q13.q120:checked),:has(#d15:checked):has(.q15.q120:checked),:has(#d16:checked):has(.q16.q120:checked)) .when{display:none!important}.p-bk:is(:has(.t-a.f-c:target):has(#rm:checked)):is(:has(#d10:checked):has(.q10.q120:checked),:has(#d11:checked):has(.q11.q120:checked),:has(#d12:checked):has(.q12.q120:checked),:has(#d13:checked):has(.q13.q120:checked),:has(#d15:checked):has(.q15.q120:checked),:has(#d16:checked):has(.q16.q120:checked)) .none{display:block!important}
+.p-bk:has(#d10:checked) .day10{display:grid}
+.p-bk:has(#d11:checked) .day11{display:grid}
+.p-bk:has(#d12:checked) .day12{display:grid}
+.p-bk:has(#d13:checked) .day13{display:grid}
+.p-bk:has(#d15:checked) .day15{display:grid}
+.p-bk:has(#d16:checked) .day16{display:grid}
+.p-bk:has(#d10:checked):has(.q10:checked) .cta{display:flex}.p-bk:has(#d10:checked):has(.q10:checked):has(#ok:checked) .done{display:block}.p-bk:has(#d10:checked):has(.q10:checked):has(#ok:checked) .go2{display:grid}
+.p-bk:has(#d11:checked):has(.q11:checked) .cta{display:flex}.p-bk:has(#d11:checked):has(.q11:checked):has(#ok:checked) .done{display:block}.p-bk:has(#d11:checked):has(.q11:checked):has(#ok:checked) .go2{display:grid}
+.p-bk:has(#d12:checked):has(.q12:checked) .cta{display:flex}.p-bk:has(#d12:checked):has(.q12:checked):has(#ok:checked) .done{display:block}.p-bk:has(#d12:checked):has(.q12:checked):has(#ok:checked) .go2{display:grid}
+.p-bk:has(#d13:checked):has(.q13:checked) .cta{display:flex}.p-bk:has(#d13:checked):has(.q13:checked):has(#ok:checked) .done{display:block}.p-bk:has(#d13:checked):has(.q13:checked):has(#ok:checked) .go2{display:grid}
+.p-bk:has(#d15:checked):has(.q15:checked) .cta{display:flex}.p-bk:has(#d15:checked):has(.q15:checked):has(#ok:checked) .done{display:block}.p-bk:has(#d15:checked):has(.q15:checked):has(#ok:checked) .go2{display:grid}
+.p-bk:has(#d16:checked):has(.q16:checked) .cta{display:flex}.p-bk:has(#d16:checked):has(.q16:checked):has(#ok:checked) .done{display:block}.p-bk:has(#d16:checked):has(.q16:checked):has(#ok:checked) .go2{display:grid}
+.p-bk:is(:has(#d10:checked):has(.q10.q-tang:checked),:has(#d11:checked):has(.q11.q-tang:checked),:has(#d12:checked):has(.q12.q-tang:checked),:has(#d13:checked):has(.q13.q-tang:checked),:has(#d15:checked):has(.q15.q-tang:checked),:has(#d16:checked):has(.q16.q-tang:checked)) .tn-tang{display:inline}.p-bk:is(:has(#d10:checked):has(.q10.q-tang:checked),:has(#d11:checked):has(.q11.q-tang:checked),:has(#d12:checked):has(.q12.q-tang:checked),:has(#d13:checked):has(.q13.q-tang:checked),:has(#d15:checked):has(.q15.q-tang:checked),:has(#d16:checked):has(.q16.q-tang:checked)){--tp:40}
+.p-bk:is(:has(#d10:checked):has(.q10.q-man:checked),:has(#d11:checked):has(.q11.q-man:checked),:has(#d12:checked):has(.q12.q-man:checked),:has(#d13:checked):has(.q13.q-man:checked),:has(#d15:checked):has(.q15.q-man:checked),:has(#d16:checked):has(.q16.q-man:checked)) .tn-man{display:inline}
+.p-bk:is(:has(#d10:checked):has(.q10.q-ning:checked),:has(#d11:checked):has(.q11.q-ning:checked),:has(#d12:checked):has(.q12.q-ning:checked),:has(#d13:checked):has(.q13.q-ning:checked),:has(#d15:checked):has(.q15.q-ning:checked),:has(#d16:checked):has(.q16.q-ning:checked)) .tn-ning{display:inline}
+.p-bk:has(#d10:checked):has(#s10man720:checked){--st:720}.p-bk:has(#d10:checked):has(#s10man720:checked) .w-s10man720{display:block}.p-bk:has(#d10:checked):has(#s10man720:checked) .none{display:none}
+.p-bk:has(#d10:checked):has(#s10man945:checked){--st:945}.p-bk:has(#d10:checked):has(#s10man945:checked) .w-s10man945{display:block}.p-bk:has(#d10:checked):has(#s10man945:checked) .none{display:none}
+.p-bk:has(#d10:checked):has(#s10ning720:checked){--st:720}.p-bk:has(#d10:checked):has(#s10ning720:checked) .w-s10ning720{display:block}.p-bk:has(#d10:checked):has(#s10ning720:checked) .none{display:none}
+.p-bk:has(#d10:checked):has(#s10ning945:checked){--st:945}.p-bk:has(#d10:checked):has(#s10ning945:checked) .w-s10ning945{display:block}.p-bk:has(#d10:checked):has(#s10ning945:checked) .none{display:none}
+.p-bk:has(#d11:checked):has(#s11tang660:checked){--st:660}.p-bk:has(#d11:checked):has(#s11tang660:checked) .w-s11tang660{display:block}.p-bk:has(#d11:checked):has(#s11tang660:checked) .none{display:none}
+.p-bk:has(#d11:checked):has(#s11tang960:checked){--st:960}.p-bk:has(#d11:checked):has(#s11tang960:checked) .w-s11tang960{display:block}.p-bk:has(#d11:checked):has(#s11tang960:checked) .none{display:none}
+.p-bk:has(#d11:checked):has(#s11tang1080:checked){--st:1080}.p-bk:has(#d11:checked):has(#s11tang1080:checked) .w-s11tang1080{display:block}.p-bk:has(#d11:checked):has(#s11tang1080:checked) .none{display:none}
+.p-bk:has(#d11:checked):has(#s11man900:checked){--st:900}.p-bk:has(#d11:checked):has(#s11man900:checked) .w-s11man900{display:block}.p-bk:has(#d11:checked):has(#s11man900:checked) .none{display:none}
+.p-bk:has(#d11:checked):has(#s11man1125:checked){--st:1125}.p-bk:has(#d11:checked):has(#s11man1125:checked) .w-s11man1125{display:block}.p-bk:has(#d11:checked):has(#s11man1125:checked) .none{display:none}
+.p-bk:has(#d11:checked):has(#s11ning660:checked){--st:660}.p-bk:has(#d11:checked):has(#s11ning660:checked) .w-s11ning660{display:block}.p-bk:has(#d11:checked):has(#s11ning660:checked) .none{display:none}
+.p-bk:has(#d11:checked):has(#s11ning780:checked){--st:780}.p-bk:has(#d11:checked):has(#s11ning780:checked) .w-s11ning780{display:block}.p-bk:has(#d11:checked):has(#s11ning780:checked) .none{display:none}
+.p-bk:has(#d12:checked):has(#s12tang735:checked){--st:735}.p-bk:has(#d12:checked):has(#s12tang735:checked) .w-s12tang735{display:block}.p-bk:has(#d12:checked):has(#s12tang735:checked) .none{display:none}
+.p-bk:has(#d12:checked):has(#s12tang945:checked){--st:945}.p-bk:has(#d12:checked):has(#s12tang945:checked) .w-s12tang945{display:block}.p-bk:has(#d12:checked):has(#s12tang945:checked) .none{display:none}
+.p-bk:has(#d12:checked):has(#s12man810:checked){--st:810}.p-bk:has(#d12:checked):has(#s12man810:checked) .w-s12man810{display:block}.p-bk:has(#d12:checked):has(#s12man810:checked) .none{display:none}
+.p-bk:has(#d12:checked):has(#s12man975:checked){--st:975}.p-bk:has(#d12:checked):has(#s12man975:checked) .w-s12man975{display:block}.p-bk:has(#d12:checked):has(#s12man975:checked) .none{display:none}
+.p-bk:has(#d12:checked):has(#s12man1125:checked){--st:1125}.p-bk:has(#d12:checked):has(#s12man1125:checked) .w-s12man1125{display:block}.p-bk:has(#d12:checked):has(#s12man1125:checked) .none{display:none}
+.p-bk:has(#d12:checked):has(#s12ning660:checked){--st:660}.p-bk:has(#d12:checked):has(#s12ning660:checked) .w-s12ning660{display:block}.p-bk:has(#d12:checked):has(#s12ning660:checked) .none{display:none}
+.p-bk:has(#d12:checked):has(#s12ning885:checked){--st:885}.p-bk:has(#d12:checked):has(#s12ning885:checked) .w-s12ning885{display:block}.p-bk:has(#d12:checked):has(#s12ning885:checked) .none{display:none}
+.p-bk:has(#d12:checked):has(#s12ning1140:checked){--st:1140}.p-bk:has(#d12:checked):has(#s12ning1140:checked) .w-s12ning1140{display:block}.p-bk:has(#d12:checked):has(#s12ning1140:checked) .none{display:none}
+.p-bk:has(#d13:checked):has(#s13tang810:checked){--st:810}.p-bk:has(#d13:checked):has(#s13tang810:checked) .w-s13tang810{display:block}.p-bk:has(#d13:checked):has(#s13tang810:checked) .none{display:none}
+.p-bk:has(#d13:checked):has(#s13tang1050:checked){--st:1050}.p-bk:has(#d13:checked):has(#s13tang1050:checked) .w-s13tang1050{display:block}.p-bk:has(#d13:checked):has(#s13tang1050:checked) .none{display:none}
+.p-bk:has(#d13:checked):has(#s13man735:checked){--st:735}.p-bk:has(#d13:checked):has(#s13man735:checked) .w-s13man735{display:block}.p-bk:has(#d13:checked):has(#s13man735:checked) .none{display:none}
+.p-bk:has(#d13:checked):has(#s13man945:checked){--st:945}.p-bk:has(#d13:checked):has(#s13man945:checked) .w-s13man945{display:block}.p-bk:has(#d13:checked):has(#s13man945:checked) .none{display:none}
+.p-bk:has(#d13:checked):has(#s13ning810:checked){--st:810}.p-bk:has(#d13:checked):has(#s13ning810:checked) .w-s13ning810{display:block}.p-bk:has(#d13:checked):has(#s13ning810:checked) .none{display:none}
+.p-bk:has(#d13:checked):has(#s13ning1080:checked){--st:1080}.p-bk:has(#d13:checked):has(#s13ning1080:checked) .w-s13ning1080{display:block}.p-bk:has(#d13:checked):has(#s13ning1080:checked) .none{display:none}
+.p-bk:has(#d15:checked):has(#s15tang735:checked){--st:735}.p-bk:has(#d15:checked):has(#s15tang735:checked) .w-s15tang735{display:block}.p-bk:has(#d15:checked):has(#s15tang735:checked) .none{display:none}
+.p-bk:has(#d15:checked):has(#s15tang930:checked){--st:930}.p-bk:has(#d15:checked):has(#s15tang930:checked) .w-s15tang930{display:block}.p-bk:has(#d15:checked):has(#s15tang930:checked) .none{display:none}
+.p-bk:has(#d15:checked):has(#s15tang1050:checked){--st:1050}.p-bk:has(#d15:checked):has(#s15tang1050:checked) .w-s15tang1050{display:block}.p-bk:has(#d15:checked):has(#s15tang1050:checked) .none{display:none}
+.p-bk:has(#d15:checked):has(#s15man660:checked){--st:660}.p-bk:has(#d15:checked):has(#s15man660:checked) .w-s15man660{display:block}.p-bk:has(#d15:checked):has(#s15man660:checked) .none{display:none}
+.p-bk:has(#d15:checked):has(#s15man900:checked){--st:900}.p-bk:has(#d15:checked):has(#s15man900:checked) .w-s15man900{display:block}.p-bk:has(#d15:checked):has(#s15man900:checked) .none{display:none}
+.p-bk:has(#d15:checked):has(#s15man1065:checked){--st:1065}.p-bk:has(#d15:checked):has(#s15man1065:checked) .w-s15man1065{display:block}.p-bk:has(#d15:checked):has(#s15man1065:checked) .none{display:none}
+.p-bk:has(#d16:checked):has(#s16tang660:checked){--st:660}.p-bk:has(#d16:checked):has(#s16tang660:checked) .w-s16tang660{display:block}.p-bk:has(#d16:checked):has(#s16tang660:checked) .none{display:none}
+.p-bk:has(#d16:checked):has(#s16tang825:checked){--st:825}.p-bk:has(#d16:checked):has(#s16tang825:checked) .w-s16tang825{display:block}.p-bk:has(#d16:checked):has(#s16tang825:checked) .none{display:none}
+.p-bk:has(#d16:checked):has(#s16tang1080:checked){--st:1080}.p-bk:has(#d16:checked):has(#s16tang1080:checked) .w-s16tang1080{display:block}.p-bk:has(#d16:checked):has(#s16tang1080:checked) .none{display:none}
+.p-bk:has(#d16:checked):has(#s16man660:checked){--st:660}.p-bk:has(#d16:checked):has(#s16man660:checked) .w-s16man660{display:block}.p-bk:has(#d16:checked):has(#s16man660:checked) .none{display:none}
+.p-bk:has(#d16:checked):has(#s16man855:checked){--st:855}.p-bk:has(#d16:checked):has(#s16man855:checked) .w-s16man855{display:block}.p-bk:has(#d16:checked):has(#s16man855:checked) .none{display:none}
+.p-bk:has(#d16:checked):has(#s16man1140:checked){--st:1140}.p-bk:has(#d16:checked):has(#s16man1140:checked) .w-s16man1140{display:block}.p-bk:has(#d16:checked):has(#s16man1140:checked) .none{display:none}
+.p-bk:has(#d16:checked):has(#s16ning660:checked){--st:660}.p-bk:has(#d16:checked):has(#s16ning660:checked) .w-s16ning660{display:block}.p-bk:has(#d16:checked):has(#s16ning660:checked) .none{display:none}
+.p-bk:has(#d16:checked):has(#s16ning825:checked){--st:825}.p-bk:has(#d16:checked):has(#s16ning825:checked) .w-s16ning825{display:block}.p-bk:has(#d16:checked):has(#s16ning825:checked) .none{display:none}
+.p-me:has(#v0:checked) .v0{display:block}.p-me:has(#v0:checked) .hang{--rot:-20.2deg}
+.p-me:has(#v1:checked) .v1{display:block}.p-me:has(#v1:checked) .hang{--rot:-12.2deg}
+.p-me:has(#v2:checked) .v2{display:block}.p-me:has(#v2:checked) .hang{--rot:-4.0deg}
+.p-me:has(#v3:checked) .v3{display:block}.p-me:has(#v3:checked) .hang{--rot:4.0deg}
+.p-me:has(#v4:checked) .v4{display:block}.p-me:has(#v4:checked) .hang{--rot:12.2deg}
+.p-me:has(#v5:checked) .v5{display:block}.p-me:has(#v5:checked) .hang{--rot:20.2deg}

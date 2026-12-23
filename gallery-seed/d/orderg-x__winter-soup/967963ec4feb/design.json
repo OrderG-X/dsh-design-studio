@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "type": "template",
+  "title": {
+    "zh": "立冬 · 一碗汤",
+    "en": "Start of Winter Soup"
+  },
+  "description": {
+    "zh": "一扇起雾的汤馆窗子。手指抹出“立冬”，透过笔画看见灯下的萝卜羊肉汤。窗框上写着三款汤的价格和送饺子的日子。",
+    "en": "A finger traces the start of winter on a misted window. The strokes reveal a bowl of lamb and daikon soup. The sill lists three soups and a dumpling special."
+  },
+  "kind": "poster",
+  "size": "1080x1350",
+  "screens": [
+    {
+      "file": "poster.html",
+      "title": {
+        "zh": "海报",
+        "en": "Poster"
+      }
+    }
+  ],
+  "style": "ink",
+  "categories": [
+    "food"
+  ],
+  "tags": [
+    "menu",
+    "tactile",
+    "eastern"
+  ],
+  "lang": "zh",
+  "license": "CC0-1.0",
+  "author": {
+    "login": "orderg-x",
+    "id": 271418316
+  },
+  "ai": {
+    "generated": true,
+    "tool": "gpt-6.3-astra"
+  },
+  "assets": [
+    {
+      "path": "assets/pane.webp",
+      "source": "self"
+    }
+  ]
+}

@@ -298,7 +298,7 @@ const llm = http.createServer((req, res) => {
     if (raw.includes('RULES-PING') && !rulesPing) { rulesPing = raw; return sse(res, [{ type: 'text', text: '好。' }], 'end_turn') }
     if (raw.includes('TUNE-PORT') && !tunePort) { tunePort = raw; return sse(res, [{ type: 'text', text: '好，我先重读文件。' }], 'end_turn') }
     if (raw.includes('TUNE-DESIGN') && !tuneDesign) { tuneDesign = raw; return sse(res, [{ type: 'text', text: '好，我先重读文件。' }], 'end_turn') }
-    if (said.includes('OPEN-SHOWCASE')) return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_open', name: 'preview_page', input: { target: path.join(tmp, 'work', 'alley-noodles', 'menu.html') } }], 'tool_use')
+    if (said.includes('OPEN-SHOWCASE')) return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_open', name: 'preview_page', input: { target: path.join(tmp, 'work', 'nail-booking', 'gallery.html') } }], 'tool_use')
     if (said.includes('OPEN-WEB')) return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_open', name: 'preview_page', input: { target: path.join(WEBD, 'index.html') } }], 'tool_use')
     if (said.includes('OPEN-DIAGRAM')) return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_open', name: 'preview_page', input: { target: path.join(DIAG, 'map.html') } }], 'tool_use')
     if (said.includes('OPEN-DECK')) return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_open', name: 'preview_page', input: { target: path.join(DECK, 's1.html') } }], 'tool_use')
@@ -1255,6 +1255,8 @@ try {
     point = await pointOf()
     await mouse(point.x,point.y)
     await sleep(120)
+    // 卡片挪过位置时扇形会重新展开（320 ms）：等它停稳再量
+    await page(`Promise.race([Promise.allSettled(${card}.getAnimations({subtree:true}).filter(a => a instanceof CSSTransition).map(a => a.finished)), new Promise(r => setTimeout(r, 2000))]).then(() => 1)`)
     const [front, ...back] = await state()
     const hov = await page(`!!${card}?.matches(':hover') || (e => e && e.tagName + '.' + (e.className.baseVal ?? e.className))(document.elementFromPoint(${point.x},${point.y}))`)
     const fixed = front.transform === before[0].transform && ['left','right','top','bottom'].every(k => Math.abs(front[k]-before[0][k]) < 0.5)
@@ -1296,7 +1298,7 @@ try {
     const before = calls()
     check('分栏首页没有大输入框和浮动对话条', await page(`!!document.querySelector('${bar}') && !document.querySelector('.ddp-home textarea, ${floating}')`))
     if (ONLY_POLISH) {
-      const backRoot = path.join(tmp, 'work', 'alley-noodles')
+      const backRoot = path.join(tmp, 'work', 'nail-booking')
       const landing = path.join(tmp, 'drag-home.htm')
       fs.writeFileSync(landing, '<!doctype html><title>拖入验收</title><h1>拖入验收</h1>')
       const second = path.join(tmp, 'second-design.html')
@@ -1336,7 +1338,7 @@ try {
       const htmlHint = await dropAt('.ddp-newcard', landing, 'drag-home-html')
       check('从首页拖入 HTML，在网页版直接打开成设计', htmlHint === '松手打开 HTML' && await until("document.querySelector('.ddp-addr')?.dataset.src?.includes('drag-home.htm') && !document.querySelector('.ddp-home')", 10000))
       // The relocation and canvas fixtures just created newer works. Keep the known target in the six recent cards.
-      const recentPage = path.join(backRoot, 'menu.html')
+      const recentPage = path.join(backRoot, 'gallery.html')
       const originalTime = fs.statSync(recentPage)
       const recentTime = new Date(Date.now() + 30000)
       fs.utimesSync(recentPage, recentTime, recentTime)
@@ -3114,9 +3116,9 @@ try {
     }
     await openAssets('模板')
     const n = await until(`document.querySelectorAll('.ddp-page.current .ddp-library-page .ddp-market .ddp-assetcard').length`, 20000)
-    const posterBounds = await previewBounds('.ddp-market [data-id="orderg-x__moon-fair"] .cover', 'img', { single: true, ratio: 4/5 })
-    check('模板卡保留月满市集完整的 4∶5 画幅', !posterBounds, posterBounds)
-    await checkFan('.ddp-market [data-id="orderg-x__alley-noodles"]', '素材库小程序', 3)
+    const posterBounds = await previewBounds('.ddp-market [data-id="orderg-x__winter-soup"] .cover', 'img', { single: true, ratio: 4/5 })
+    check('模板卡保留立冬海报完整的 4∶5 画幅', !posterBounds, posterBounds)
+    await checkFan('.ddp-market [data-id="orderg-x__nail-booking"]', '素材库小程序', 3)
     await page(`(() => { const im = [...document.querySelectorAll('.ddp-page.current .ddp-library-page .ddp-market img')]; return Promise.all(im.slice(0, 8).map((i) => i.complete ? 1 : new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, 4000) }))).then(() => im.length) })()`)
     await both('19-market')
     const mkTabs = await page(`[...document.querySelectorAll('.ddp-assetseg button')].map((b) => [[...b.childNodes].find((c) => c.textContent.trim())?.textContent, b.querySelector('small')?.textContent])`)
@@ -3428,11 +3430,11 @@ try {
           if(!document.querySelector('.ddp-home')) return !!document.querySelector('.dd-navt[data-tab=canvas][aria-selected=true]') && !!document.querySelector('.dd-cvbar .dd-proj .dd-pj') }
         return false })()`)
     }
-    check('从我的打开另一份设计，直接上画布、顶栏画布页签成当前页',await openMineCard('moon-fair'))
+    check('从我的打开另一份设计，直接上画布、顶栏画布页签成当前页',await openMineCard('winter-soup'))
     await shot('gem-mine-exit',await page(pane))
     await until("!document.querySelector('.ddp-home')",3000)
     await page("document.querySelector('.dd-navt[data-tab=home]').click()")
-    await openMineCard('alley-noodles')
+    await openMineCard('nail-booking')
     await until("!document.querySelector('.ddp-home')",3000)
     await page("document.querySelector('.dd-navt[data-tab=home]').click()")
     await until("!!document.querySelector('.dd-navt[data-tab=canvas]')",2000)
@@ -3503,13 +3505,13 @@ try {
         await theme(wasDark)
       }
     }
-    const poster = { single: true, ratio: 4/5 }, coverMoon = '[data-id="orderg-x__moon-fair"] .cover'
+    const poster = { single: true, ratio: 4/5 }, coverMoon = '[data-id="orderg-x__winter-soup"] .cover'
     check('首页一张新建卡、六张作品卡', await until(`document.querySelectorAll('.ddp-recentcard').length === 6 && !!document.querySelector('.ddp-recent .ddp-newcard:first-child')`, 15000))
     await until(`[...document.querySelectorAll('.ddp-recentcard img')].every(i => i.complete && i.naturalWidth > 0)`, 20000)
     await scrollTo(0); await both('home')
     await checkFan('.ddp-recentcard:has(.ddp-paperstack)', '最近设计')
     // v2.8 起卡片不再带路径 title：按卡内标题文本标注一次，供几何测量定位（只读文本、不写产品行为）
-    const moonTitle = seed.designs.find((it) => it.id === 'orderg-x__moon-fair')?.title.zh || 'moon-fair'
+    const moonTitle = seed.designs.find((it) => it.id === 'orderg-x__winter-soup')?.title.zh || 'winter-soup'
     await page(`[...document.querySelectorAll('.ddp-recentcard')].forEach(c => { const b = c.querySelector('.foot b'); if (b) c.dataset.e2eTitle = b.textContent })`)
     const moonCard = '.ddp-recentcard[data-e2e-title=' + JSON.stringify(moonTitle) + ']'
     if (!await page('!!document.querySelector(' + JSON.stringify(moonCard) + ')')) throw new Error('首页最近设计里找不到 ' + moonTitle)
@@ -3531,14 +3533,14 @@ try {
     // 风格详情：幻灯片和海报那两套（设备框不一样）
     const want = JSON.parse(fs.readFileSync(path.join(ROOT, 'lib', 'showcase.json'), 'utf8'))
     for (const k of ['slides', 'poster', 'email']) {
-      const x = want.find((y) => y.samples[0].kind === k) || want.find((y) => y.samples.some((m) => m.kind === k))
+      const x = (k === 'poster' && want.find((y) => y.samples.some((m) => m.tpl === 'orderg-x__winter-soup'))) || want.find((y) => y.samples[0].kind === k) || want.find((y) => y.samples.some((m) => m.kind === k))
       if (!x) continue
       await click(`.ddp-stylelib .ddp-assetcard[data-id="${x.id}"] .asset-open`)
       await until(`!!document.querySelector('.ddp-page.current .ddp-library-page .ddp-swd .strip .sc')`, 5000)
       if (x.samples.length > 1) await page(`document.querySelectorAll('.ddp-page.current .ddp-library-page .ddp-swseg button')[${x.samples.findIndex((m) => m.kind === k)}].click()`)
       await sleep(800)
       await both('wall-detail-' + k)
-      if (k === 'poster') await matrix('风格详情关联模板', [['.ddp-related .preview:has(img[src*="moon-fair"])', 'img', poster]])
+      if (k === 'poster') await matrix('风格详情关联模板', [['.ddp-related .preview:has(img[src*="winter-soup"])', 'img', poster]])
       await click('.ddp-page.current .ddp-library-page :is(.asset-back,.qback)')
       await until(`!document.querySelector('.ddp-page.current .ddp-library-page .ddp-swd')`, 3000)
     }
@@ -3557,8 +3559,8 @@ try {
     await until(`document.querySelectorAll('.ddp-page.current .ddp-library-page .ddp-assetcard').length`, 20000)
     await page(`[...document.querySelectorAll('.ddp-page.current .ddp-library-page .ddp-assetcard .fav')].slice(0, 2).forEach((b) => b.click()), 1`)
     await sleep(600); await both('market')
-    const multi = '.ddp-market [data-id="orderg-x__alley-noodles"]'
-    for (const id of ['moon-fair', 'alley-noodles']) {
+    const multi = '.ddp-market [data-id="orderg-x__nail-booking"]'
+    for (const id of ['winter-soup', 'nail-booking']) {
       const fav = '.ddp-market [data-id="orderg-x__' + id + '"] .fav'
       if (await page(`document.querySelector('${fav}')?.getAttribute('aria-pressed') === 'false'`)) await click(fav)
       await until(`document.querySelector('${fav}')?.getAttribute('aria-pressed') === 'true'`, 5000)
@@ -3567,8 +3569,8 @@ try {
       ['.ddp-market [data-id="orderg-x__autumn-sale"] .cover', 'img', { single: true }],
       ['.ddp-market ' + coverMoon, 'img', poster],
     ], { capture: 'templates', fan: multi })
-    await checkFan('.ddp-market [data-id="orderg-x__alley-noodles"]', '素材库小程序', 3, true)
-    await checkFan('.ddp-market [data-id="orderg-x__year-review"]', '素材库幻灯片', 3)
+    await checkFan('.ddp-market [data-id="orderg-x__nail-booking"]', '素材库小程序', 3, true)
+    await checkFan('.ddp-market [data-id="orderg-x__lingjing-pitch"]', '素材库幻灯片', 3)
     await checkFan('.ddp-market [data-id="orderg-x__time-bookshop"]', '素材库两页网页', 2)
     await openAssets('设计规范')
     await sleep(800); await both('market-sys')
@@ -3618,7 +3620,7 @@ try {
     check('自己保存的风格在我的风格中使用同款小样卡', !!ownCard && await page(`!!document.querySelector('.ddp-insp .ddp-assetcard>.rm')`))
     await page(`document.querySelectorAll('.dd-msg .dd-x').forEach(b => b.click())`)
     await both('mine-inspire')
-    await matrix('我的收藏', [['.ddp-fav .im:has(img[src*="moon-fair"])', 'img', poster]], { capture: 'favorites' })
+    await matrix('我的收藏', [['.ddp-fav .im:has(img[src*="winter-soup"])', 'img', poster]], { capture: 'favorites' })
     // 窄栏：窗口窄 420，几页各拍一张深色
     const vw = await page('innerWidth')
     const vh = await page('innerHeight')
@@ -4238,28 +4240,31 @@ try {
     const works = createLibrary({ dir: path.join(HOME, '.dsh', 'dsh-design-studio') })
     const seedDir = path.join(ROOT, 'gallery-seed')
     const seed = JSON.parse(fs.readFileSync(path.join(seedDir, 'index.json'), 'utf8'))
-    const brandDir = path.join(HOME, '.dsh', 'design-systems', 'alley-noodles')
+    const brandDir = path.join(HOME, '.dsh', 'design-systems', 'nail-booking')
     fs.mkdirSync(brandDir, { recursive: true })
-    const noodles = seed.designs.find(e => e.id === 'orderg-x__alley-noodles')
-    fs.copyFileSync(path.join(seedDir, 'd', noodles.id, noodles.rev, 'tokens.css'), path.join(brandDir, 'tokens.css'))
-    fs.writeFileSync(path.join(brandDir, 'system.json'), JSON.stringify({ name: noodles.title.zh }))
-    const slugs = ['alley-noodles', 'moon-fair', 'pocket-ledger', 'paw-diary', 'year-review', 'time-bookshop']
+    const nails = seed.designs.find(e => e.id === 'orderg-x__nail-booking')
+    // 自带模板不一定带 tokens.css，这里固定一份
+    const brandTokens = ':root{--color-bg:#F6EFE6;--color-surface:#FFF9F2;--color-text:#2B1D14;--color-muted:#6E5A4B;--color-line:#E7D9C8;--color-primary:#A9542A;--color-on-primary:#FFFFFF;--color-accent:#5E7A4A;--font-sans:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;--text-md:14px;--text-xl:20px;--space-4:16px;--radius-md:16px;--shadow:0 8px 24px rgba(120,72,30,.12)}\n'
+    fs.writeFileSync(path.join(brandDir, 'tokens.css'), brandTokens)
+    fs.writeFileSync(path.join(brandDir, 'system.json'), JSON.stringify({ name: nails.title.zh }))
+    const slugs = ['nail-booking', 'winter-soup', 'mist-writer', 'book-club', 'lingjing-pitch', 'time-bookshop']
     for (const [i, slug] of slugs.entries()) {
       const e = seed.designs.find((it) => it.id === 'orderg-x__' + slug)
       const dir = path.join(tmp, 'work', slug)
       fs.cpSync(path.join(seedDir, 'd', e.id, e.rev), dir, { recursive: true })
-      const updated = new Date(Date.now() + (slug === 'moon-fair' ? 3600000 : -i * 5 * 3600000))
+      const updated = new Date(Date.now() + (slug === 'winter-soup' ? 3600000 : -i * 5 * 3600000))
       for (const screen of e.screens) fs.utimesSync(path.join(dir, screen.file), updated, updated)
       works.put(dir, { title: e.title.zh, kind: e.kind })
     }
-    const designFile = path.join(tmp,'work','alley-noodles','design.json')
+    const designFile = path.join(tmp,'work','nail-booking','design.json')
+    fs.writeFileSync(path.join(path.dirname(designFile), 'tokens.css'), brandTokens)
     const manifest = JSON.parse(fs.readFileSync(designFile,'utf8'))
     fs.writeFileSync(designFile,JSON.stringify({ ...manifest, accent:'#660874' }))
     for (const name of fs.readdirSync(path.dirname(designFile)).filter(n => /\.html$/i.test(n))) {
       const file = path.join(path.dirname(designFile), name)
-      fs.writeFileSync(file, fs.readFileSync(file,'utf8').replace(/<head\b[^>]*>/i, '$&<meta name="dsh-states" content="normal:正常,alarm:报警">'))
+      fs.writeFileSync(file, fs.readFileSync(file,'utf8').replace(/<head\b[^>]*>/i, '$&<meta name="dsh-states" content="normal:正常,alarm:报警"><link rel="stylesheet" href="tokens.css">'))
     }
-    await say('OPEN-SHOWCASE 打开巷口面馆')
+    await say('OPEN-SHOWCASE 打开甲上美甲')
     await until(`!!document.querySelector('.dd-cvbar .dd-proj .dd-pj')`, 30000)
     check('打开设计后清单主色优先于 tokens 主色', await until("document.querySelector('.dd-bar')?.closest('.ddp').style.getPropertyValue('--dd-design-accent') === '#660874'", 5000))
     await onboard.canvas()
@@ -4270,7 +4275,7 @@ try {
     await tabClick('.dd-nav','我的')
     await until("document.querySelectorAll('.ddp-page.current .ddp-works .ddp-work').length>=2",7000)
     await hoverCard('.ddp-page.current .ddp-work.cur','02b-我的当前卡')
-    const pocketTitle = seed.designs.find((it) => it.id === 'orderg-x__pocket-ledger').title.zh
+    const pocketTitle = seed.designs.find((it) => it.id === 'orderg-x__mist-writer').title.zh
     const removal = '.ddp-page.current .ddp-works .ddp-work:has(.th[aria-label=' + JSON.stringify(pocketTitle) + '])'
     await page("document.querySelector('"+removal+" .dd-wkm>button').click()")
     const beforeRemoval = await page("document.querySelectorAll('.ddp-page.current .ddp-works .ddp-work').length")

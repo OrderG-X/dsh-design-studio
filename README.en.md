@@ -25,7 +25,7 @@
 </picture>
 
 <table><tr>
-<td align="center" width="210"><strong>155</strong><br><sub>Templates</sub></td>
+<td align="center" width="210"><strong>130</strong><br><sub>Templates</sub></td>
 <td align="center" width="210"><strong>54</strong><br><sub>Styles</sub></td>
 <td align="center" width="210"><strong>14</strong><br><sub>Systems</sub></td>
 <td align="center" width="210"><strong>168</strong><br><sub>Components</sub></td>
@@ -85,7 +85,7 @@ Search **Library → Templates** by name. Each app has four screens and script-f
 | [Miwen Vinyl](https://github.com/OrderG-X/dsh-design-gallery/tree/main/templates/orderg-x__miwen-vinyl) | The tonearm lifts, the record changes and the needle drops again. |
 | [PaceSlip](https://github.com/OrderG-X/dsh-design-gallery/tree/main/templates/orderg-x__paceslip) | A receipt prints in ten ticks. Sign it and tear it off. |
 
-The library also offers **1,506 icons** (110 built in), **18 fonts** and **64 AI placeholder images**. Create, edit, duplicate or delete design systems, or extract one from an existing project.
+The library also offers **1,506 icons** (110 built in), **18 fonts**, **199 museum pieces** (cut-out objects, textiles and tiles, paintings and prints; CC0, ready to ship) and **64 AI placeholder images**, so a model that cannot draw still has a real centerpiece to work with. Create, edit, duplicate or delete design systems, or extract one from an existing project.
 
 <a id="handoff"></a>
 
@@ -110,6 +110,7 @@ In **Build as code**, choose the target, folder and screens. The model follows `
 
 | Version | Changes |
 | :--- | :--- |
+| [v2.11.0](CHANGELOG.md#v2110) | Adds 199 public-domain museum pieces (objects, textiles, art; CC0). Pass `kind` to `find_photos` to use one as the centerpiece. The offline templates are now recent remakes, all 54 style cards ship with the plugin, and every style sample was reshot. |
 | [v2.10.2](CHANGELOG.md#v2102) | When Design Studio is popped out into a floating window, the bottom-right corner can be dragged to resize it from the home page and library too ([#55](https://github.com/OrderG-X/dsh-design-studio/issues/55), thanks [@MikeTang-1997](https://github.com/MikeTang-1997)). |
 | [v2.10.1](CHANGELOG.md#v2101) | The library, **Mine** and canvas no longer fail with HTTP 404 when DSH is opened under a reverse-proxy path prefix ([#53](https://github.com/OrderG-X/dsh-design-studio/issues/53), thanks [@zhong5829](https://github.com/zhong5829)). |
 | [v2.10.0](CHANGELOG.md#v2100) | Redesigned empty home with a layered-paper illustration and one primary **New** button, plus a cooler light chrome. Fixes the disabled **Add to chat** button when New design is reopened right away, and clipped Exit, names and tabs in narrow panels. |
@@ -126,7 +127,7 @@ In **Build as code**, choose the target, folder and screens. The model follows `
 
 [v2.8.0](CHANGELOG.md#v280) added browser configuration, sidebar capture fallback, a 60 fps cap on continuous drawing and static `lint-design` checks for external links and placeholders.
 
-[Full 81-release history](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
+[Full 82-release history](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
 
 ## FAQ
 
@@ -154,7 +155,7 @@ Set and test a browser path under **More → Headless browser**. If none is avai
 <details>
 <summary><b>Which assets work offline?</b></summary>
 
-The plugin includes 12 templates, 50 style cards and all 168 components. **Design library offline** keeps cached resources available and only controls asset access.
+The plugin includes 12 templates, all 54 style cards and all 168 components. **Design library offline** keeps cached resources available and only controls asset access.
 
 </details>
 

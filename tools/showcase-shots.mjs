@@ -45,7 +45,7 @@ try {
       await cdp('Page.navigate', { url: 'file://' + path.join(dir, s.file) }, sessionId)
       await sleep(900)
       await cdp('Runtime.evaluate', { expression: 'document.fonts ? document.fonts.ready.then(() => 1) : 1', awaitPromise: true }, sessionId)
-      const { data } = await cdp('Page.captureScreenshot', { format: 'webp', quality: 74, clip: { x: 0, y: 0, width: w, height: h, scale: 1 } }, sessionId)
+      const { data } = await cdp('Page.captureScreenshot', { format: 'webp', quality: 56, clip: { x: 0, y: 0, width: w, height: h, scale: 1 } }, sessionId)
       const name = `${x.tpl.replace(/^orderg-x__/, '')}-${i + 1}.webp`
       const f = path.join(stage, name)
       fs.writeFileSync(f, Buffer.from(data, 'base64'))
@@ -61,6 +61,8 @@ try {
   console.log(`共 ${(total / 1024).toFixed(0)} KB → ${OUT}`)
 } finally {
   proc.kill('SIGKILL')
-  fs.rmSync(udd, { recursive: true, force: true })
+  // Chrome 退出要一小会儿，这时删它的目录会撞上还在写的文件
+  await sleep(500)
+  fs.rmSync(udd, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   fs.rmSync(stage, { recursive: true, force: true })
 }

@@ -1,0 +1,118 @@
+{
+  "format": 1,
+  "type": "template",
+  "title": {
+    "zh": "拾光书店",
+    "en": "Shiguang Books"
+  },
+  "description": {
+    "zh": "独立书店官网：首屏是夜里的橱窗，六本布面书立在台上，点哪本，射灯就移过去，书名、价钱和店员纸条跟着换；往下翻新书、上楼梯看推荐，到二楼长桌占一把椅子；详情页能翻封面、封底和内页，留书后纸条夹进书里",
+    "en": "A bookshop window at night. Tap one of six cloth-bound books and the spotlight moves to it, with price and staff note. Take a chair at the reading table, turn a book over, have it held three days"
+  },
+  "kind": "web",
+  "screens": [
+    {
+      "file": "home.html",
+      "title": {
+        "zh": "首页",
+        "en": "Home"
+      }
+    },
+    {
+      "file": "book.html",
+      "title": {
+        "zh": "书籍详情",
+        "en": "Book detail"
+      }
+    }
+  ],
+  "style": "editorial",
+  "categories": [
+    "retail",
+    "media"
+  ],
+  "tags": [
+    "landing",
+    "detail",
+    "article",
+    "tactile",
+    "booking",
+    "list"
+  ],
+  "lang": "zh",
+  "license": "CC0-1.0",
+  "assets": [
+    {
+      "path": "assets/c-north.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/c-plant.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/c-salt.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/c-watch.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/c-whale.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/card-you.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/card.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/fog-back.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/fog-front.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/fog-open.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/note.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/stairs.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/table.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/window-day.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/window-light.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/window-night.webp",
+      "source": "self"
+    }
+  ],
+  "author": {
+    "login": "orderg-x",
+    "id": 271418316
+  },
+  "ai": {
+    "generated": true,
+    "tool": "claude-opus-5-6"
+  }
+}

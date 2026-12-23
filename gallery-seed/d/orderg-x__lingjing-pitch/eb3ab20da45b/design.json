@@ -1,0 +1,149 @@
+{
+  "format": 1,
+  "type": "template",
+  "title": {
+    "zh": "棱境智造融资路演",
+    "en": "Lingjing Robotics Pitch Deck"
+  },
+  "description": {
+    "zh": "120 颗螺丝里藏着一颗裂纹件。九页虚构工业质检路演，同一盘螺丝分组、排柱、拆分融资款，切换三种成像，最后回到原位揭晓裂纹。",
+    "en": "Find one cracked screw among 120. This nine-slide fictional inspection pitch uses the same red tray for counts, revenue and funding, compares three views and ends with a close-up."
+  },
+  "kind": "slides",
+  "screens": [
+    {
+      "file": "01-cover.html",
+      "title": {
+        "zh": "路演封面",
+        "en": "Cover"
+      }
+    },
+    {
+      "file": "02-agenda.html",
+      "title": {
+        "zh": "路演目录",
+        "en": "Agenda"
+      }
+    },
+    {
+      "file": "03-quote.html",
+      "title": {
+        "zh": "行业宣言",
+        "en": "Manifesto"
+      }
+    },
+    {
+      "file": "04-metrics.html",
+      "title": {
+        "zh": "核心指标",
+        "en": "Key metrics"
+      }
+    },
+    {
+      "file": "05-compare.html",
+      "title": {
+        "zh": "方案对比",
+        "en": "Comparison"
+      }
+    },
+    {
+      "file": "06-chart.html",
+      "title": {
+        "zh": "营收增长",
+        "en": "Revenue chart"
+      }
+    },
+    {
+      "file": "07-timeline.html",
+      "title": {
+        "zh": "发展路线",
+        "en": "Roadmap"
+      }
+    },
+    {
+      "file": "08-funding.html",
+      "title": {
+        "zh": "融资规划",
+        "en": "Funding plan"
+      }
+    },
+    {
+      "file": "09-closing.html",
+      "title": {
+        "zh": "预约交流",
+        "en": "Next steps"
+      }
+    }
+  ],
+  "style": "swiss",
+  "categories": [
+    "business",
+    "saas"
+  ],
+  "tags": [
+    "cover",
+    "report",
+    "chart",
+    "data-dense"
+  ],
+  "lang": "zh",
+  "license": "CC0-1.0",
+  "author": {
+    "login": "orderg-x",
+    "id": 271418316
+  },
+  "ai": {
+    "generated": true,
+    "tool": "gpt-6.3-astra"
+  },
+  "assets": [
+    {
+      "path": "assets/bright-8.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/part-0.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/part-1.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/part-2.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/part-3.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/part-4.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/part-5.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/part-6.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/part-7.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/part-8.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/row.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/tray.webp",
+      "source": "self"
+    }
+  ]
+}

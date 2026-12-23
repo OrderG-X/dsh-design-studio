@@ -1,0 +1,90 @@
+{
+  "format": 1,
+  "type": "template",
+  "title": {
+    "zh": "衡金私行季度投研与对账套件",
+    "en": "Bullion Quarterly Report & Statement"
+  },
+  "description": {
+    "zh": "私行季报三张 A4。四类资产是四只黄铜、铸铁、金、钢砝码，占多少就多大。持仓页点一类，砝码、持仓行、赚的钱一起亮，六条风险线各称一次。对账单是一架放平的天平，点一笔流水，看漏了它往哪边歪。",
+    "en": "Three A4 pages for a private bank. Four assets are metal weights sized by share; pick one and its holdings and profit light up. The statement is a scale that tips when you drop an entry."
+  },
+  "kind": "document",
+  "screens": [
+    {
+      "file": "01-brief.html",
+      "title": {
+        "zh": "季度报告封面与摘要",
+        "en": "Quarterly Report Cover & Summary"
+      }
+    },
+    {
+      "file": "02-attribution.html",
+      "title": {
+        "zh": "持仓与收益归因",
+        "en": "Holdings & Attribution"
+      }
+    },
+    {
+      "file": "03-statement.html",
+      "title": {
+        "zh": "季度托管对账单",
+        "en": "Quarterly Custody Statement"
+      }
+    }
+  ],
+  "style": "editorial",
+  "categories": [
+    "finance",
+    "business"
+  ],
+  "tags": [
+    "report",
+    "chart",
+    "detail",
+    "data-dense",
+    "tactile",
+    "business"
+  ],
+  "lang": "zh",
+  "dark": false,
+  "license": "CC0-1.0",
+  "author": {
+    "login": "orderg-x",
+    "id": 271418316
+  },
+  "ai": {
+    "generated": true,
+    "tool": "claude-opus-5-6"
+  },
+  "assets": [
+    {
+      "path": "assets/beam.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/pan.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/stand.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/w-brass.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/w-gold.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/w-iron.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/w-steel.webp",
+      "source": "self"
+    }
+  ]
+}

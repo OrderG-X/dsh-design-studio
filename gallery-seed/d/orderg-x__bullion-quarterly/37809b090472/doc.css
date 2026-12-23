@@ -1,0 +1,415 @@
+/* 衡金季报。--u 是纸上的 1 毫米：打印时就等于 1mm，屏幕上按纸宽缩放 */
+@property --a { syntax: "<angle>"; inherits: true; initial-value: 0deg }
+:root {
+  color-scheme: light;
+  --u: calc(100cqw / 210);
+  --t: calc(3.5*var(--u));
+  --s2: calc(3.2*var(--u));
+  --paper: #f3f4f5;
+  --ink: #1a1c1f;
+  --grey: #545a61;
+  --line: #b9bec3;
+  --brass: #a07a34;
+}
+* { box-sizing: border-box; margin: 0; padding: 0 }
+html { background: #c8cdd1; -webkit-text-size-adjust: 100% }
+body { color: var(--ink); font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif; line-height: 1.55 }
+img, svg { display: block }
+svg { fill: currentColor }
+ul { list-style: none }
+i, em { font-style: normal }
+table { border-collapse: collapse; width: 100% }
+th { font-weight: inherit; text-align: left }
+h1, h2, h3 { font-weight: 700; line-height: 1.3; text-wrap: balance }
+p, h2 { word-break: keep-all; overflow-wrap: break-word }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px }
+.n, .sum td, dd, .names, .chart { font-variant-numeric: tabular-nums }
+.n { text-align: right; white-space: nowrap }
+
+/* 三张纸：砝码立在哪张上，看的就是哪张 */
+nav { display: flex; gap: 34px; max-width: 1240px; margin: 0 auto; padding: 0 clamp(16px, 6.2vw, 77px); font-size: 16px }
+nav a { display: flex; align-items: flex-end; gap: 6px; min-height: 52px; margin: 0 -10px; padding: 0 10px 11px; color: var(--ink); text-decoration: none }
+nav a:hover { text-decoration: underline; text-underline-offset: .3em }
+nav a[aria-current] { font-weight: 700 }
+nav a:focus-visible { outline-offset: -4px }
+nav img { width: 27px; height: auto; margin: 0 -2px -13px -4px }
+
+main { container-type: inline-size; width: min(100%, 1240px); margin: 0 auto }
+.sheet { display: flex; flex-direction: column; min-height: calc(297*var(--u)); padding: calc(10*var(--u)) calc(13*var(--u)) calc(8*var(--u)); background: var(--paper); font-size: var(--t) }
+.top { display: flex; align-items: flex-end; justify-content: space-between; gap: calc(6*var(--u)) }
+.logo { height: calc(6.4*var(--u)); flex: none }
+.meta { display: flex; gap: calc(7*var(--u)); font-size: var(--s2); line-height: 1.3 }
+.meta div { display: flex; gap: calc(1.6*var(--u)) }
+dt { color: var(--grey) }
+.legal { margin-top: auto; padding-top: calc(3*var(--u)); font-size: var(--s2); line-height: 1.5; color: var(--grey) }
+
+/* 砝码：--s 是柱宽，图里四周多出来的是影子 */
+.w { position: relative; display: block; flex: none; width: calc(var(--s)*var(--m, var(--u))); aspect-ratio: 770 / 1278 }
+.w img { position: absolute; left: -14.94%; top: -1.72%; width: 129.87%; height: 106.42% }
+.eng { position: absolute; left: 17%; top: 59%; width: 66%; fill: #33220a }
+.eng .lo { fill: #f6dca6; opacity: .6 }
+.iron .eng { fill: #dfe2e4 }
+.iron .eng .lo { fill: #000; opacity: .7 }
+.gold .eng { fill: #3a2200 }
+.gold .eng .lo { fill: #fff3cf; opacity: .85 }
+.steel .eng { fill: #1f2226 }
+.steel .eng .lo { fill: #fff; opacity: .7 }
+
+/* 天平：--p 是照片里的 1 像素，--a 是横梁转的角度。支点 (797,170)，吊点左右各 473、474 */
+.bal { --m: var(--p); position: relative; width: calc(1600*var(--p)); height: calc(925*var(--p)); flex: none }
+.bal > img { position: absolute; height: auto }
+.bal .stand { left: calc(430*var(--p)); top: calc(4*var(--p)); width: calc(762*var(--p)) }
+.bal .beam { left: calc(276*var(--p)); top: calc(72*var(--p)); width: calc(1046*var(--p)); transform-origin: 49.81% 49.15%; transform: rotate(var(--a)) }
+.pan { position: absolute; top: calc(122*var(--p)); width: calc(578*var(--p)); height: calc(538*var(--p)) }
+.pan > img { position: relative; width: 100%; height: 100% }
+.pan.l { left: calc(36*var(--p)); transform: translate(calc(473*var(--p)*(1 - cos(var(--a)))), calc(-473*var(--p)*sin(var(--a)))) }
+.pan.r { left: calc(983*var(--p)); transform: translate(calc(-474*var(--p)*(1 - cos(var(--a)))), calc(474*var(--p)*sin(var(--a)))) }
+.on { position: absolute; inset: auto 0 calc(24*var(--p)); display: flex; align-items: flex-end; justify-content: center; gap: calc(7*var(--p)) }
+
+/* 一、季度报告 */
+.hero { position: relative; margin-top: calc(6*var(--u)) }
+.brief h1 { font-size: calc(9.6*var(--u)); line-height: 1.16; letter-spacing: -.01em }
+.brief h1 span { display: block }
+.ttl p { margin-top: calc(1.6*var(--u)); line-height: 1.45 }
+.sum { position: absolute; right: 0; top: calc(1.2*var(--u)); width: calc(110*var(--u)); font-size: calc(4.2*var(--u)); line-height: 1.6 }
+.sum div { display: flex; justify-content: space-between }
+.sum dt { color: inherit }
+.sum .end { display: block; margin-top: calc(1.8*var(--u)); padding-top: calc(1.6*var(--u)); border-top: calc(.5*var(--u)) solid }
+.sum .end dt { line-height: 1.3 }
+.sum .end dd { font-size: calc(16.8*var(--u)); line-height: 1.1; font-weight: 700; letter-spacing: -.02em; margin-left: -.03em; white-space: nowrap }
+.brief .row { display: flex; align-items: flex-end; justify-content: space-between; margin-top: calc(3.6*var(--u)) }
+.names { display: flex; justify-content: space-between; margin-top: calc(3*var(--u)) }
+.names li { width: calc(var(--s)*var(--u)); line-height: 1.4; white-space: nowrap }
+.names b { display: block; font-size: calc(4.4*var(--u)) }
+.names i { display: none }
+.scale-note { position: absolute; right: 0; top: calc(51*var(--u)); font-size: var(--s2) }
+.trend { margin-top: calc(5*var(--u)) }
+.trend h2 { font-size: calc(4.6*var(--u)) }
+.trend h2 span { display: inline-block }
+.trend > p { font-size: var(--s2); color: var(--grey) }
+.chart { width: 100%; height: auto; overflow: visible }
+.nar { display: none }
+.wid { font-size: 3.2px }
+.grid { stroke: var(--line); stroke-width: .18; fill: none }
+.tick { stroke: var(--grey); stroke-width: .25; fill: none }
+.ax { fill: var(--grey) }
+.nav { stroke: var(--ink); stroke-width: .65; fill: none; stroke-linejoin: round }
+.dd { stroke: var(--brass); stroke-width: 1.5; stroke-linecap: round; fill: none }
+.dot { fill: var(--ink); stroke: var(--paper); stroke-width: .4 }
+.lb { paint-order: stroke; stroke: var(--paper); stroke-width: .3em; stroke-linejoin: round }
+.lb .n, .tip .n { font-weight: 700 }
+.hit { fill: transparent }
+.tip > g { visibility: hidden; pointer-events: none }
+.tip:hover > g { visibility: visible }
+.tip rect { fill: var(--ink) }
+.tip text { fill: #fff }
+.grid2 { stroke: var(--ink); stroke-width: .2 }
+.say { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(8*var(--u)); margin-top: calc(4*var(--u)) }
+.say h2 { font-size: calc(4.2*var(--u)); margin-bottom: calc(1*var(--u)) }
+
+/* 两张表的行：底线画在版心里，底色往两边多出 1.6 毫米 */
+:is(.hold, .flow) tr { --bl: calc(1.6*var(--u)); --rw: calc(.18*var(--u)); margin: 0 calc(-1*var(--bl)); padding: 0 var(--bl); background: linear-gradient(var(--rule, var(--line)), var(--rule, var(--line))) center bottom / calc(100% - 2*var(--bl)) var(--rw) no-repeat }
+
+/* 二、持仓归因 */
+.attr .top, .stmt .top { align-items: flex-end; justify-content: flex-start }
+.attr h1, .stmt h1 { font-size: calc(8*var(--u)); line-height: 1 }
+.attr .logo, .stmt .logo { order: 1; margin-left: auto; height: calc(5*var(--u)) }
+.attr .top p { font-size: var(--s2); line-height: 1.35 }
+.shelves { display: flex; justify-content: space-between; margin-top: calc(5*var(--u)) }
+.shelf { display: flex; flex-direction: column; justify-content: space-between }
+.shelf h2 { font-size: calc(5.6*var(--u)); margin-bottom: calc(2.4*var(--u)); white-space: nowrap }
+small { font-size: var(--s2); font-weight: 400 }
+.shelf small { margin-left: calc(1.4*var(--u)) }
+.shelf .row { justify-content: space-between; width: calc(88*var(--u)) }
+.shelf .row { display: flex; align-items: flex-end }
+.shelf label { display: flex; flex-direction: column; justify-content: flex-end; cursor: pointer }
+.cap { display: block; margin-top: calc(1.8*var(--u)); padding-bottom: calc(.8*var(--u)); font-size: var(--s2); line-height: 1.35; white-space: nowrap; border-bottom: calc(.9*var(--u)) solid transparent }
+.cap b, .cap i { display: block }
+.pick { position: relative; display: flex; border: 0; margin-top: calc(1.5*var(--u)); border-block: calc(.25*var(--u)) solid var(--ink) }
+.pick legend { float: left; font-size: var(--s2); line-height: calc(9.4*var(--u)); margin-right: calc(5*var(--u)); color: var(--grey) }
+input { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); appearance: none }
+.pick label { display: flex; align-items: center; min-height: calc(9.4*var(--u)); padding: 0 calc(5*var(--u)); cursor: pointer }
+.pick label:hover { background: #e2e5e8 }
+.pick label:has(:checked) { background: var(--ink); color: #fff; font-weight: 700 }
+.pick label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; z-index: 1 }
+.told { margin-top: calc(2.4*var(--u)); font-size: calc(4*var(--u)); line-height: 1.5; min-height: 3em; font-weight: 600 }
+.told span:not(.s-all) { display: none }
+.hold { display: block; margin-top: calc(1.5*var(--u)); font-size: var(--s2); line-height: 1.3 }
+.hold :is(thead, tbody, tfoot) { display: block }
+.hold tr { display: grid; grid-template-columns: 24fr 17fr 7.4fr 20.2fr 12.1fr 22.5fr 14.7fr 19.8fr 22.9fr 23.1fr; align-items: center; min-height: calc(6*var(--u)) }
+.hold :is(td, thead th) { white-space: nowrap }
+.hold thead tr { color: var(--grey); --rule: var(--ink) }
+.hold tbody th { display: flex; align-items: center; gap: calc(1.8*var(--u)); font-weight: 600; white-space: nowrap }
+.hold tbody th .w { margin-left: calc((3.2 - var(--s))*var(--u)/2 + .6*var(--u)); margin-right: calc((3.2 - var(--s))*var(--u)/2) }
+.hold tbody tr:last-child, .hold .fee { --rule: var(--ink) }
+.pl { font-weight: 700 }
+.hold tfoot th { grid-column: span 5 }
+.hold .fee th, .hold .net th { grid-column: span 9 }
+.hold .net { --rw: 0; font-weight: 700; font-size: calc(4*var(--u)) }
+.risk { margin-top: calc(5*var(--u)) }
+.risk h2 { font-size: calc(5*var(--u)) }
+.risk ul { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(4.5*var(--u)) calc(2*var(--u)); margin-top: calc(2.2*var(--u)) }
+.risk li { --p: calc(44.5*var(--u)/1600); position: relative; text-align: center; line-height: 1.35 }
+.lim { display: flex; justify-content: space-between; margin-top: calc(-5*var(--u)); padding: 0 calc(1*var(--u)); font-size: var(--s2); line-height: 1.3; font-variant-numeric: tabular-nums; white-space: nowrap }
+.lim b { display: block }
+.risk h3 { margin-top: calc(.3*var(--u)); font-size: var(--t) }
+.risk .how { grid-column: span 2; text-align: left; align-self: center; padding-left: calc(5*var(--u)); font-size: var(--s2); line-height: 1.55 }
+.how p + p { margin-top: calc(1.5*var(--u)) }
+
+/* 三、托管对账 */
+.stmt { --wi: 146; --wo: 139.84 }
+.stmt .meta { flex-direction: column; gap: 0 }
+.stmt .wi { --s: var(--wi) !important }
+.stmt .wo { --s: var(--wo) !important }
+.v:not(.v0) { display: none }
+.scene { position: relative; margin: calc(6*var(--u)) calc(-9*var(--u)) 0 }
+.verdict { position: relative; text-align: center; margin-bottom: calc(1*var(--u)) }
+.told, .legal, .how p, .say p { text-wrap: pretty }
+.verdict p { text-wrap: balance }
+.verdict h2 { font-size: calc(9.4*var(--u)); line-height: 1.2 }
+.big { --p: calc(180*var(--u)/1600); margin: 0 auto }
+.big em { position: absolute; inset: 58% 0 auto; text-align: center; font-size: calc(4.2*var(--u)); font-weight: 700; line-height: 1.2; color: #17191c }
+.sides { display: flex; justify-content: space-between; margin-top: calc(-22*var(--u)); padding: 0 calc(19*var(--u)) }
+.side { position: relative; width: calc(53*var(--u)); line-height: 1.45 }
+.side div { display: flex; justify-content: space-between }
+.side .t { align-items: baseline; margin-top: calc(1*var(--u)); padding-top: calc(.6*var(--u)); border-top: calc(.4*var(--u)) solid; font-size: calc(6.2*var(--u)); line-height: 1.3; font-weight: 700 }
+.side .t dt { font-size: var(--t); color: inherit }
+.flow { margin-top: calc(5*var(--u)) }
+.flow h2 { font-size: calc(5*var(--u)) }
+.flow small { color: var(--grey) }
+.flow table { display: block; margin-top: calc(1*var(--u)); font-size: var(--s2); line-height: 1.3 }
+.flow :is(thead, tbody, tfoot) { display: block }
+.flow tr { position: relative; display: grid; grid-template-columns: 26fr 46fr 32fr 27fr 27fr 26fr; align-items: center; min-height: calc(5.7*var(--u)) }
+.flow thead tr { color: var(--grey); --rule: var(--ink) }
+.flow tbody tr:last-child { --rule: var(--ink) }
+.flow tfoot tr { font-weight: 700; --rw: 0 }
+.flow tfoot th { grid-column: span 3 }
+.flow label { cursor: pointer }
+.flow tbody label::after { content: ""; position: absolute; inset: 0 }
+.flow tbody tr:has(label):hover { background-color: #e2e5e8 }
+.flow tr:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 0; z-index: 1 }
+.ask { display: flex; align-items: center; gap: calc(4*var(--u)); min-height: calc(10*var(--u)); background: var(--paper); border-block: calc(.25*var(--u)) solid var(--ink) }
+.tiny { --p: calc(14*var(--u)/1600) }
+.ask p { flex: 1 }
+.back { display: flex; align-items: center; min-height: calc(9.4*var(--u)); padding: 0 calc(4*var(--u)); font-weight: 600; cursor: pointer }
+.again { display: none }
+.back:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px }
+.sign { display: grid; grid-template-columns: 1fr 1fr calc(22*var(--u)); gap: 0 calc(8*var(--u)); margin-top: auto; padding-top: calc(3*var(--u)); font-size: var(--s2); position: relative }
+.hand { height: calc(8*var(--u)); margin: calc(1*var(--u)) 0 }
+.sign div p:last-child { border-top: calc(.25*var(--u)) solid }
+.chop { width: 100%; color: #84621f; transform: rotate(-9deg) }
+.chop circle { fill: none; stroke: currentColor; stroke-width: 2.4 }
+.chop circle + circle { stroke-width: 1 }
+.sign .legal { grid-column: 1 / -1 }
+.sign .legal + .legal { padding: 0 }
+
+/* 点了以后的样子只管屏幕，打印永远是没点过的原件 */
+@media screen {
+  .attr:has(#p-fi:checked) .s-fi,
+  .attr:has(#p-eq:checked) .s-eq,
+  .attr:has(#p-cm:checked) .s-cm,
+  .attr:has(#p-ca:checked) .s-ca { display: inline }
+
+  .attr:not(:has(#p-all:checked)) .s-all { display: none }
+  .attr:has(#p-fi:checked) :is(.shelf label, .hold tbody tr, .risk li):not(.c-fi, .how),
+  .attr:has(#p-eq:checked) :is(.shelf label, .hold tbody tr, .risk li):not(.c-eq, .how),
+  .attr:has(#p-cm:checked) :is(.shelf label, .hold tbody tr, .risk li):not(.c-cm, .how),
+  .attr:has(#p-ca:checked) :is(.shelf label, .hold tbody tr, .risk li):not(.c-ca, .how) { color: var(--grey) }
+  .attr:has(#p-fi:checked) :is(.shelf label, .hold tbody tr, .risk li):not(.c-fi, .how) :is(.w img, .bal > img, .pan > img),
+  .attr:has(#p-eq:checked) :is(.shelf label, .hold tbody tr, .risk li):not(.c-eq, .how) :is(.w img, .bal > img, .pan > img),
+  .attr:has(#p-cm:checked) :is(.shelf label, .hold tbody tr, .risk li):not(.c-cm, .how) :is(.w img, .bal > img, .pan > img),
+  .attr:has(#p-ca:checked) :is(.shelf label, .hold tbody tr, .risk li):not(.c-ca, .how) :is(.w img, .bal > img, .pan > img) { opacity: .22 }
+  .attr:has(#p-fi:checked) .hold tbody .c-fi,
+  .attr:has(#p-eq:checked) .hold tbody .c-eq,
+  .attr:has(#p-cm:checked) .hold tbody .c-cm,
+  .attr:has(#p-ca:checked) .hold tbody .c-ca { background-color: #e6d9bd }
+  .attr:has(#p-fi:checked) .shelf .c-fi .cap,
+  .attr:has(#p-eq:checked) .shelf .c-eq .cap,
+  .attr:has(#p-cm:checked) .shelf .c-cm .cap,
+  .attr:has(#p-ca:checked) .shelf .c-ca .cap { border-color: var(--brass) }
+  .stmt:has(#m1:checked) { --a: 8.00deg; --wi: 122.57 }
+  .stmt:has(#m2:checked) { --a: -7.10deg; --wo: 122.65 }
+  .stmt:has(#m3:checked) { --a: 3.20deg; --wi: 144.71 }
+  .stmt:has(#m4:checked) { --a: -6.68deg; --wo: 125.85 }
+  .stmt:has(#m5:checked) { --a: 3.76deg; --wi: 143.9 }
+  .stmt:has(#m6:checked) { --a: -6.21deg; --wo: 128.9 }
+  .stmt:has(#m7:checked) { --a: 7.27deg; --wi: 129.25 }
+  .stmt:has(#m8:checked) { --a: -3.28deg; --wo: 138.33 }
+  .stmt:has(#m9:checked) { --a: 6.46deg; --wi: 134.71 }
+  .stmt:has(#m10:checked) { --a: -5.55deg; --wo: 132.21 }
+  .stmt:has(#m11:checked) { --a: 1.41deg; --wi: 145.89 }
+
+  .stmt:has(#m1:checked) .v1,
+  .stmt:has(#m2:checked) .v2,
+  .stmt:has(#m3:checked) .v3,
+  .stmt:has(#m4:checked) .v4,
+  .stmt:has(#m5:checked) .v5,
+  .stmt:has(#m6:checked) .v6,
+  .stmt:has(#m7:checked) .v7,
+  .stmt:has(#m8:checked) .v8,
+  .stmt:has(#m9:checked) .v9,
+  .stmt:has(#m10:checked) .v10,
+  .stmt:has(#m11:checked) .v11 { display: inline }
+  .stmt:not(:has(#m0:checked)) :is(.verdict, .ask) .v0,
+  .stmt:has(#m1:checked) .sl .v0,
+  .stmt:has(#m3:checked) .sl .v0,
+  .stmt:has(#m5:checked) .sl .v0,
+  .stmt:has(#m7:checked) .sl .v0,
+  .stmt:has(#m9:checked) .sl .v0,
+  .stmt:has(#m11:checked) .sl .v0,
+  .stmt:has(#m2:checked) .sr .v0,
+  .stmt:has(#m4:checked) .sr .v0,
+  .stmt:has(#m6:checked) .sr .v0,
+  .stmt:has(#m8:checked) .sr .v0,
+  .stmt:has(#m10:checked) .sr .v0 { display: none }
+  .stmt:has(#m1:checked) .r1,
+  .stmt:has(#m2:checked) .r2,
+  .stmt:has(#m3:checked) .r3,
+  .stmt:has(#m4:checked) .r4,
+  .stmt:has(#m5:checked) .r5,
+  .stmt:has(#m6:checked) .r6,
+  .stmt:has(#m7:checked) .r7,
+  .stmt:has(#m8:checked) .r8,
+  .stmt:has(#m9:checked) .r9,
+  .stmt:has(#m10:checked) .r10,
+  .stmt:has(#m11:checked) .r11 { background-color: #e6d9bd }
+  .stmt:not(:has(#m0:checked)) .back { background: var(--ink); color: #fff }
+  .stmt:not(:has(#m0:checked)) .back:hover { background: #3a3f45 }
+  .stmt:not(:has(#m0:checked)) .again { display: inline }
+  .stmt:not(:has(#m0:checked)) .ask { position: sticky; bottom: 0; z-index: 2 }
+  .stmt { transition: --a .7s cubic-bezier(.3, 1.5, .5, 1) }
+  .wi, .wo { transition: width .4s }
+  .w img, .bal > img, .pan > img { transition: opacity .25s }
+}
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important } }
+
+@page { size: A4 portrait; margin: 0 }
+@media print {
+  :root { --u: 1mm; --paper: #fff }
+  html, body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact }
+  nav, .pick, .ask, .tip { display: none }
+  main { width: 210mm; margin: 0 }
+  .sheet { height: 297mm; min-height: 0; overflow: hidden }
+}
+
+/* 手机：排成一列，字按像素走 */
+@media screen and (max-width: 787px) {
+  :root { --t: 16px; --s2: 14px }
+  nav { gap: 24px }
+  .sheet { min-height: 0; padding: 22px 16px 28px }
+  .legal { margin-top: 28px; padding: 0 }
+  .logo { height: 22px }
+  .top { flex-wrap: wrap; gap: 14px 20px }
+  .meta { gap: 2px 18px; flex-wrap: wrap }
+  .meta div { gap: 6px }
+  .hero { display: flex; flex-direction: column; margin-top: 24px }
+  .brief h1 { font-size: 34px }
+  .ttl p { margin-top: 8px }
+  .sum { position: static; width: 100%; margin-top: 24px }
+  .sum { font-size: 16px }
+  .sum .end { margin-top: 8px; padding-top: 8px; border-width: 2px }
+  .sum .end dd { font-size: min(56px, 14vw) }
+  .brief .row { --m: calc((100cqw - 56px)/165.4); order: 1; margin-top: 26px }
+  .names { order: 2; display: block; margin-top: 18px }
+  .names li { display: grid; grid-template-columns: 1fr auto 9em; width: auto; min-height: 40px; align-items: center; border-bottom: 1px solid var(--line); font-size: 16px }
+  .names b { font-size: 16px }
+  .names i { display: inline }
+  .names span { text-align: right }
+  .scale-note { order: 3; position: static; margin-top: 10px }
+  .trend { margin-top: 34px }
+  .trend h2 { font-size: 20px }
+  .wid { display: none }
+  .nar { display: block; font-size: 15.4px }
+  .nar .grid { stroke-width: 1 } .nar .tick, .nar .grid2 { stroke-width: 1 } .nar .nav { stroke-width: 2.4 } .nar .dd { stroke-width: 6 } .nar .dot { stroke-width: 1.5 }
+  .say { display: block; margin-top: 24px }
+  .say section + section { margin-top: 22px }
+  .say h2 { font-size: 18px; margin-bottom: 4px }
+
+  .attr h1, .stmt h1 { font-size: 30px; order: 2; width: 100% }
+  .attr .logo, .stmt .logo { order: 0; margin: 0; height: 22px }
+  .attr .top p { order: 3 }
+  .stmt .meta { order: 3 }
+  .shelves { display: block; margin-top: 26px }
+  .shelf + .shelf { margin-top: 30px }
+  .shelves .shelf h2 { font-size: 22px; margin-bottom: 14px; white-space: normal }
+  .shelf small { display: block; margin: 0 }
+  .shelf .row { --m: calc((100cqw - 32px)/92); width: 100% }
+  .shelf label { min-width: 44px }
+  .cap { margin-top: 8px; padding-bottom: 5px; border-width: 4px }
+  .pick { position: sticky; top: 0; z-index: 3; margin: 20px -16px 0; padding: 0 6px; background: var(--paper); border-width: 1px }
+  .pick legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .pick label { flex: 1 1 auto; justify-content: center; min-height: 48px; padding: 0 6px; white-space: nowrap }
+  .pick label:has(:focus-visible) { outline-color: #fff; outline-offset: -8px }
+  .told { margin-top: 16px; font-size: 17px; min-height: 4.5em }
+  .hold { margin-top: 10px; font-size: 14px }
+  .hold thead { display: none }
+  :is(.hold, .flow) tr { --bl: 16px; --rw: 1px }
+  .hold tbody tr { grid-template-columns: 1fr 1fr; gap: 2px 22px; padding-block: 12px }
+  .hold tbody th { --m: 6px; grid-column: 1 / -1; font-size: 17px; gap: 10px; margin-bottom: 4px }
+  .hold tbody th .w { margin: 0 }
+  .hold td { display: flex; justify-content: space-between; gap: 8px }
+  .hold td::before { content: attr(data-l); color: var(--grey); font-weight: 400 }
+  .hold tfoot tr { display: block; padding-block: 12px; font-size: 16px }
+  .hold tfoot th { font-weight: 700; margin-bottom: 4px }
+  .hold tfoot :is(.fee, .net) td::before { content: none }
+  .hold tfoot :is(.fee, .net) td { justify-content: flex-end }
+  .hold .net { font-size: 16px }
+  .hold .net td { font-size: 24px }
+  .risk { margin-top: 26px }
+  .risk h2 { font-size: 21px }
+  .risk ul { grid-template-columns: 1fr 1fr; gap: 26px 14px; margin-top: 16px }
+  .risk li { --p: calc((100cqw - 46px)/3200) }
+  .lim { margin-top: -10px; padding: 0 4px }
+  .risk h3 { margin-top: 4px; font-size: 16px }
+  .risk h3 small { display: block }
+  .risk .how { padding: 0; font-size: 16px }
+  .how p + p { margin-top: 8px }
+
+  .big { --p: calc((100cqw - 12px)/1600) }
+  .scene { margin: 26px -10px 0 }
+  .verdict { margin: 0 10px 10px; min-height: 104px }
+  .told, .legal, .how p, .say p { text-wrap: pretty }
+.verdict p { text-wrap: balance }
+.verdict h2 { font-size: min(30px, 7.7vw) }
+  .big em { font-size: 14px; inset: 54% -6px auto }
+  .sides { margin-top: 10px; padding: 0 10px; gap: 20px }
+  .side { flex: 1; width: auto; font-size: 14px }
+  .side div { display: block }
+  .side dd { font-size: 16px }
+  .side .t { margin-top: 6px; padding-top: 4px; border-width: 2px }
+  .side .t dt { font-size: 14px }
+  .side .t dd { font-size: min(21px, 5.3vw) }
+  .flow { margin-top: 30px }
+  .flow h2 { font-size: 21px }
+  .flow table { font-size: 14px }
+  .flow thead { display: none }
+  .flow tr { grid-template-columns: auto 1fr auto; gap: 2px 12px; padding-block: 9px }
+  .flow td:first-child, .flow .vno { grid-row: 2; color: var(--grey) }
+  .flow td:nth-child(2) { grid-area: 1 / 1 / 2 / 3; font-size: 16px; font-weight: 600 }
+  .flow td:empty { display: none }
+  .flow :is(.in, .out) { grid-area: 1 / 3; font-size: 16px; font-weight: 600 }
+  .flow .in::before { content: "+" }
+  .flow .out::before { content: "−" }
+  .flow .b { grid-area: 2 / 3 }
+  .flow .b::before { content: "余额 "; color: var(--grey) }
+  .flow tfoot tr { display: block; font-size: 16px }
+  .flow tfoot td { display: flex; justify-content: space-between; margin-top: 4px }
+  .flow tfoot .in::before { content: "收进"; font-weight: 400 }
+  .flow tfoot .out::before { content: "付出"; font-weight: 400 }
+  .flow tfoot .b::before { content: "余额"; font-weight: 400; color: inherit }
+  .ask { gap: 12px; min-height: 60px; margin: 0 -16px; padding: 6px 16px; border-width: 1px; font-size: 15px; line-height: 1.4 }
+  .tiny { --p: calc(64px/1600) }
+  .back { min-height: 48px; padding: 0 12px; font-size: 15px }
+  .sign { grid-template-columns: 1fr 1fr; gap: 20px 18px; padding-top: 26px }
+  .hand { height: 38px; margin: 6px 0 }
+  .chop { width: 96px; grid-area: 2 / 2; justify-self: end; margin-right: 8px }
+  .sign .legal { margin: 0; grid-row: 2; grid-column: 1; margin-right: -46px }
+  .sign .legal + .legal { grid-row: 3; grid-column: 1 / -1; margin: 0 }
+}
+/* 平板用手指点：行放高，纸在屏幕上可以长一点 */
+@media screen and (pointer: coarse) and (min-width: 788px) {
+  .flow tbody tr, .pick label, .back { min-height: 46px }
+  .pick legend { line-height: 46px }
+  .shelf label { min-width: 44px }
+}
+@media (hover: none) { .flow tbody tr:has(label):hover, .pick label:hover:not(:has(:checked)) { background-color: transparent } }

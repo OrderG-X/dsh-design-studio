@@ -1,0 +1,152 @@
+{
+  "format": 1,
+  "type": "template",
+  "title": {
+    "zh": "甲上美甲",
+    "en": "Jiashang Nails"
+  },
+  "description": {
+    "zh": "美甲小程序：拿一串色卡在自己手上比。点一片，照片里五个指甲跟着换色换质地，猫眼光带能挪，还能换甲型和肤色；约时间时色卡棒的长短就是时长，塞不进的空档一眼看出；我的页拖日期尺，看甲油被指甲顶出去多少毫米",
+    "en": "Nail salon app: fan out swatches and try them on a real hand. Color, finish, shape and skin tone all change. Each swatch stick is as long as its appointment, and a day ruler shows your gel growing out"
+  },
+  "kind": "miniprogram",
+  "screens": [
+    {
+      "file": "gallery.html",
+      "title": {
+        "zh": "款式",
+        "en": "Designs"
+      }
+    },
+    {
+      "file": "booking.html",
+      "title": {
+        "zh": "预约",
+        "en": "Booking"
+      }
+    },
+    {
+      "file": "me.html",
+      "title": {
+        "zh": "我的",
+        "en": "Me"
+      }
+    }
+  ],
+  "style": "playful",
+  "categories": [
+    "beauty"
+  ],
+  "tags": [
+    "gallery",
+    "booking",
+    "calendar",
+    "profile",
+    "tactile",
+    "trendy"
+  ],
+  "lang": "zh",
+  "license": "CC0-1.0",
+  "assets": [
+    {
+      "path": "body.webp",
+      "source": "self"
+    },
+    {
+      "path": "edge-almond.webp",
+      "source": "self"
+    },
+    {
+      "path": "edge-round.webp",
+      "source": "self"
+    },
+    {
+      "path": "edge-square.webp",
+      "source": "self"
+    },
+    {
+      "path": "glit-almond.webp",
+      "source": "self"
+    },
+    {
+      "path": "glit-round.webp",
+      "source": "self"
+    },
+    {
+      "path": "glit-square.webp",
+      "source": "self"
+    },
+    {
+      "path": "gloss-almond.webp",
+      "source": "self"
+    },
+    {
+      "path": "gloss-round.webp",
+      "source": "self"
+    },
+    {
+      "path": "gloss-square.webp",
+      "source": "self"
+    },
+    {
+      "path": "hand-deep.webp",
+      "source": "self"
+    },
+    {
+      "path": "hand-fair.webp",
+      "source": "self"
+    },
+    {
+      "path": "hand-mid.webp",
+      "source": "self"
+    },
+    {
+      "path": "matte-almond.webp",
+      "source": "self"
+    },
+    {
+      "path": "matte-round.webp",
+      "source": "self"
+    },
+    {
+      "path": "matte-square.webp",
+      "source": "self"
+    },
+    {
+      "path": "ring.webp",
+      "source": "self"
+    },
+    {
+      "path": "shade-almond.webp",
+      "source": "self"
+    },
+    {
+      "path": "shade-square.webp",
+      "source": "self"
+    },
+    {
+      "path": "stick.webp",
+      "source": "self"
+    },
+    {
+      "path": "tip-gloss.webp",
+      "source": "self"
+    },
+    {
+      "path": "tip-matte.webp",
+      "source": "self"
+    },
+    {
+      "path": "tip-shade.webp",
+      "source": "self"
+    }
+  ],
+  "author": {
+    "login": "orderg-x",
+    "id": 271418316
+  },
+  "ai": {
+    "generated": true,
+    "tool": "claude-opus-5-6"
+  }
+}

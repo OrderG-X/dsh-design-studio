@@ -1,0 +1,78 @@
+{
+  "format": 1,
+  "type": "template",
+  "title": {
+    "zh": "卷册 · Atelier Reader",
+    "en": "Atelier Reader"
+  },
+  "description": {
+    "zh": "通电看片灯箱上的平板论文精读工作台：书库摊开 18 篇描图纸首页并支持状态与彩片双筛；精读页用透明彩片压字、实拍放大镜看曲线且可翻页改色；摘录板把 14 张彩片分三堆摊开回跳原文。",
+    "en": "An illuminated lightbox tablet desk for reading papers: 18 tracing-sheet papers with dual filters, a 3-page reader with recolorable gel strips and a loupe, and 14 cut-out acetate excerpts."
+  },
+  "kind": "tablet",
+  "size": "1180x820",
+  "screens": [
+    {
+      "file": "01-library.html",
+      "title": {
+        "zh": "书库",
+        "en": "Library"
+      }
+    },
+    {
+      "file": "02-reader.html",
+      "title": {
+        "zh": "精读批注",
+        "en": "Reader"
+      }
+    },
+    {
+      "file": "03-excerpts.html",
+      "title": {
+        "zh": "摘录卡片",
+        "en": "Excerpts"
+      }
+    }
+  ],
+  "style": "editorial",
+  "categories": [
+    "education",
+    "saas"
+  ],
+  "tags": [
+    "article",
+    "detail",
+    "list",
+    "chart",
+    "empty-state",
+    "tactile"
+  ],
+  "lang": "zh",
+  "license": "CC0-1.0",
+  "assets": [
+    { "path": "assets/box.webp", "source": "self" },
+    { "path": "assets/box-tall.webp", "source": "self" },
+    { "path": "assets/paper.webp", "source": "self" },
+    { "path": "assets/tape.webp", "source": "self" },
+    { "path": "assets/gel-y1.webp", "source": "self" },
+    { "path": "assets/gel-y2.webp", "source": "self" },
+    { "path": "assets/gel-c1.webp", "source": "self" },
+    { "path": "assets/gel-c2.webp", "source": "self" },
+    { "path": "assets/gel-r1.webp", "source": "self" },
+    { "path": "assets/gel-r2.webp", "source": "self" },
+    { "path": "assets/card-y.webp", "source": "self" },
+    { "path": "assets/card-c.webp", "source": "self" },
+    { "path": "assets/card-r.webp", "source": "self" },
+    { "path": "assets/loupe.webp", "source": "self" },
+    { "path": "assets/pencil.webp", "source": "self" },
+    { "path": "assets/scissors.webp", "source": "self" }
+  ],
+  "author": {
+    "login": "orderg-x",
+    "id": 271418316
+  },
+  "ai": {
+    "generated": true,
+    "tool": "gemini-4-neon"
+  }
+}

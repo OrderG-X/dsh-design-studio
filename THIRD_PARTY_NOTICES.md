@@ -628,3 +628,13 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Cleveland Museum of Art Open Access
+
+- Source: https://www.clevelandart.org/open-access
+- License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
+- Used in: `lib/materials-index.json` and the npm packages `dsh-design-materials-object`, `dsh-design-materials-texture` and `dsh-design-materials-art` (199 images, resized; objects have their backgrounds removed). Every entry links to its museum page. CC0 asks for no credit; the source is listed here so anyone can check it.
+
+真素材库的 199 张图来自克利夫兰艺术博物馆的公开藏品（CC0），缩小过尺寸，实物抠掉了背景；目录里每件都有馆藏页网址。博物馆没有参与或认可本项目。
+
+The museum is not affiliated with and does not endorse this project.

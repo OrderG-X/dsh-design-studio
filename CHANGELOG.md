@@ -1,14 +1,29 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.10.2`（2026-12-20）的全部 **81** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.11.0`（2026-12-23）的全部 **82** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**81** releases from `v0.3.0` to `v2.10.2`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**82** releases from `v0.3.0` to `v2.11.0`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（31 版）：跳至 [v2.10.2](#v2102)
+- **v2.x 系列**（32 版）：跳至 [v2.11.0](#v2110)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
 
 ---
+
+<a id="v2110"></a>
+## [v2.11.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.11.0) (2026-12-23)
+
+**199 件博物馆真素材，不会画图的模型也能有主视觉 / 199 museum pieces, so any model can have a real centerpiece**
+
+- **真素材**：`find_photos` 多了 `kind`，能直接拿克利夫兰艺术博物馆的公开藏品（CC0，可直接上线、不用署名）：抠好底的实物 108 件（茶壶、座钟、乐器、椅子、首饰、古钱币…），织物花砖 25 件，画和版画 66 件（浮世绘、水墨、植物图版、油画）。返回里写明每件长什么样、主色、放什么底、哪边能压字、纸底是什么颜色，看不见图的模型也能照着摆。
+- **按需下载**：目录随插件发，搜索不联网；图分三个 npm 包，用到哪类才下哪类，逐张核对 SHA-256。文件名带 `museum-` 前缀，分享设计包时自动登记出处，没用上的不带。
+- **用法说明**：内置技能新增 `references/materials.md`，教模型先想「这件事像哪样东西」再去找（记账找古金币、助眠找睡猫），并写明四种摆法和别踩的坑。
+- **自带素材换新**：断网也能用的 12 套模板换成近期重做的，风格卡从 50 张带到全部 54 张，风格墙的样板全部重拍。
+
+- **Museum pieces**: `find_photos` gains `kind` and can now fetch public-domain works from the Cleveland Museum of Art (CC0, ready to ship, no credit required): 108 cut-out objects (teapots, clocks, instruments, chairs, jewelry, old coins…), 25 textiles and tiles, and 66 paintings and prints (ukiyo-e, ink painting, botanical plates, oils). Each result describes the piece, its main colors, which background suits it, where text can sit and the color of its paper, so models without vision can place it too.
+- **Downloaded on demand**: the catalog ships with the plugin and searching stays offline; images live in three npm packages, fetched only when that kind is used and checked file by file against SHA-256. File names start with `museum-`; shared design packages record the source automatically and leave out unused pieces.
+- **Guidance**: the built-in skill adds `references/materials.md`, which has the model think about what the subject resembles before searching (an old coin for bookkeeping, a sleeping cat for a sleep app), with four ways to place a piece and mistakes to avoid.
+- **Fresh bundled assets**: the 12 offline templates are now recent remakes, all 54 style cards ship with the plugin instead of 50, and every sample on the style wall was reshot.
 
 <a id="v2102"></a>
 ## [v2.10.2](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.10.2) (2026-12-20)

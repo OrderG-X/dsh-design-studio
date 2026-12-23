@@ -4,7 +4,7 @@
 
 For development, enter the absolute path of a local checkout under **Add plugin**; it installs as a `link:`. Client changes still need a restart. `lib/picker.js` is served fresh on every request, so it doesn't.
 
-After a change run `npm test` (53 test files, see Tests below). CI (`.github/workflows/ci.yml`) runs `npm test` on macOS for pushes and PRs (a first failure is retried once automatically) and again on Windows, then packs the plugin and installs it in a fresh DSH (pinned 0.3.0-rc.1 and rc.2 plus latest and next resolved once and deduplicated) to see that it boots without errors; a scheduled run does the same every day. Changes limited to the docs, the READMEs and llms.txt don't trigger it. CI also runs the focused `--compat-smoke` browser check with the same artifact against each of those hosts. Run the other end-to-end cases locally as needed.
+After a change run `npm test` (54 test files, see Tests below). CI (`.github/workflows/ci.yml`) runs `npm test` on macOS for pushes and PRs (a first failure is retried once automatically) and again on Windows, then packs the plugin and installs it in a fresh DSH (pinned 0.3.0-rc.1 and rc.2 plus latest and next resolved once and deduplicated) to see that it boots without errors; a scheduled run does the same every day. Changes limited to the docs, the READMEs and llms.txt don't trigger it. CI also runs the focused `--compat-smoke` browser check with the same artifact against each of those hosts. Run the other end-to-end cases locally as needed.
 
 ## Architecture
 
@@ -26,7 +26,7 @@ Server    preview_page tool / auto-discovery (session/event: HTML written, addre
           (65 routes in all, 58 in the routes table at the end of index.js, 7 for the gallery in gallery/market-routes.js)
           check_design / look_design → headless browser (browser.js) opens pages at real size, measured and shot by the picker (look.js) + static rule lint (lint-design.js)
           extract_design_system → system.js; handoff_design / compare_design → handoff.js (embedded rendering → embedded-shot.js)
-          find_icons / use_icons → icons.js; find_components → motion.js; use_fonts → fonts.js; find_photos → photos.js; pick_style → styles.js; save_frame → frames.js
+          find_icons / use_icons → icons.js; find_components → motion.js; use_fonts → fonts.js; find_photos → photos.js, materials.js; pick_style → styles.js; save_frame → frames.js
 Page      picker.js injected into the HTML: hover outlines, click / drag picking, links between screens, catching navigation while presenting, in-place text edit, postMessage back to the sidebar, reload on change
 Client    sidebar tab (sidebarRightTabs) + header button (session.header.utilities)
 ```
@@ -88,7 +88,7 @@ The plugin has no third-party dependencies, and every file under `lib/` opens wi
 - `lib/embedded-shot.js`, `lib/embedded-trust.js`, `lib/embedded/` — rendering an embedded UI on the computer: LVGL compiles a shooting program with gcc / clang (`lvgl_shot.c`), QML renders offscreen with PySide6 (`qml_shot.py`); only projects inside the workspace, a copy is what gets compiled, and you confirm in the sidebar
 - `lib/frames.js`, `lib/slot.js` — the frame library (`save_frame`); how the main content slot of a framed design is measured (compare_design and the picker share one expression)
 - `lib/styles.js` — style cards (`pick_style`, including the 5 embedded HMI styles; client.js keeps an identical copy, compared by test-client); `lib/motion.js` — the home component library catalog (`assets/motion/`, 168 components)
-- `lib/icons.js` — the icon library (`find_icons` / `use_icons`); `lib/fonts.js` — the font library (`use_fonts`); `lib/photos.js` — the photo library (`find_photos`): the catalog ships with the plugin, the files live in their own npm packages and are downloaded on first use, checked one by one against sha256
+- `lib/icons.js` — the icon library (`find_icons` / `use_icons`); `lib/fonts.js` — the font library (`use_fonts`); `lib/photos.js` — the photo library (`find_photos`); `lib/materials.js` — the museum pieces (same tool with `kind`; the catalog is `lib/materials-index.json`, search, download and checks are shared with photos.js): the catalog ships with the plugin, the files live in their own npm packages and are downloaded on first use, checked one by one against sha256
 - Data shipped with the package: `lib/icons-index.json` (1,506 icons), `lib/icons-builtin.json` (the 110 built-in ones), `lib/fonts-index.json` (18 fonts), `lib/fonts-preview.json`, `lib/photos-index.json` (64 AI placeholder images), `lib/showcase.json` (samples for the home style wall)
 
 **Library and gallery** — `lib/gallery/`
@@ -108,16 +108,16 @@ The plugin has no third-party dependencies, and every file under `lib/` opens wi
 
 **Skill and assets**
 
-- `skills/ui-design/` — the built-in design guide (a DSH skill) in two layers: `SKILL.md` is the compact sheet sent every time (no more than 4000 characters); the 22 documents under `references/` are read on demand (`craft.md`, `workflow-extra.md`, `homeassistant.md`, `diagram-fx.md`, and one per design type); plus `tokens.css`, `tokens-ha.css`, `diagram.css` and `frames/dsh/`. test-skill keeps the links from breaking
+- `skills/ui-design/` — the built-in design guide (a DSH skill) in two layers: `SKILL.md` is the compact sheet sent every time (no more than 4000 characters); the 24 documents under `references/` are read on demand (`craft.md`, `materials.md`, `workflow-extra.md`, `homeassistant.md`, `diagram-fx.md`, and one per design type); plus `tokens.css`, `tokens-ha.css`, `diagram.css` and `frames/dsh/`. test-skill keeps the links from breaking
 - `assets/` — `hero.jpg`, `hero-sm.jpg` and `demo.gif` for the front page (recorded in a fresh DSH web build with the plugin installed, a fake model producing screens from a script; the designs themselves were made by a real model), `showcase.jpg` as a sample exported showcase; `motion/` (168 components), `showcase/` (style wall samples), `art/` (flat transparent illustrations for empty states, new-design type cards, markup guidance and the like), `market/` (screenshots for the READMEs)
 - `tools/` — maintenance scripts: `build-icons.mjs` and `icon-catalog.mjs` generate the icon catalog and the extension package, `showcase-shots.mjs` shoots the samples for the style wall
-- `gallery-seed/` — 12 templates and 50 style cards for offline use. The full [public gallery](https://github.com/OrderG-X/dsh-design-gallery) has 155 templates, 54 style cards and 14 design systems. Count `design.json` manifests in the three content directories when refreshing these figures.
+- `gallery-seed/` — 12 templates and 54 style cards for offline use, 6 MB at most, generated by `scripts/fetch-seed.py` and `scripts/build-seed.mjs` in the gallery repository. The full [public gallery](https://github.com/OrderG-X/dsh-design-gallery) has 130 templates, 54 style cards and 14 design systems. Count `design.json` manifests in the three content directories when refreshing these figures.
 - `docs/assets/` — light and dark workflow diagrams for both READMEs, outside the npm package.
 - `e2e/`, `test/` — see below
 
 ## Tests
 
-53 `test-*.mjs` files under `test/` (including `test-lint-design.mjs`, `test-docs-sync.mjs`, and `test-template-trial.mjs`), all on Node's built-in `node:test`, no DSH needed:
+54 `test-*.mjs` files under `test/` (including `test-lint-design.mjs`, `test-docs-sync.mjs`, and `test-template-trial.mjs`), all on Node's built-in `node:test`, no DSH needed:
 
 ```sh
 npm test                    # run them all (node --test --test-concurrency=1 test/*.mjs, one after another)

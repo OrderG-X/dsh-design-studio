@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="dsh-design" content="tablet">
+<title>精读批注 · 卷册</title>
+<link rel="stylesheet" href="lightbox.css">
+</head>
+<body>
+<div class="lightbox reader-root">
+
+  <input class="sr-radio" type="radio" name="sel" id="sel-0" checked aria-label="展开链接指的那条，没有就展开第 1 条">
+  <input class="sr-radio" type="radio" name="sel" id="sel-1">
+  <input class="sr-radio" type="radio" name="sel" id="sel-2">
+  <input class="sr-radio" type="radio" name="sel" id="sel-3">
+
+  <input class="sr-radio" type="radio" name="c1" id="c1-y" checked>
+  <input class="sr-radio" type="radio" name="c1" id="c1-c">
+  <input class="sr-radio" type="radio" name="c1" id="c1-r">
+
+  <input class="sr-radio" type="radio" name="c2" id="c2-y">
+  <input class="sr-radio" type="radio" name="c2" id="c2-c" checked>
+  <input class="sr-radio" type="radio" name="c2" id="c2-r">
+
+  <input class="sr-radio" type="radio" name="c3" id="c3-y">
+  <input class="sr-radio" type="radio" name="c3" id="c3-c">
+  <input class="sr-radio" type="radio" name="c3" id="c3-r" checked>
+
+  <div class="bed">
+    <header class="lb-bar">
+      <div class="lb-brand">
+        <svg class="lb-wordmark" viewBox="0 0 90 44" fill="currentColor" role="img" aria-label="卷册"><path d="M28.2 25.1 29.3 23.8 32.1 26Q31.6 26.4 30.4 26.6Q30.4 29.7 30.1 31.6Q29.7 33.5 28.9 34.3Q28.3 34.7 27.3 35Q26.4 35.2 25.5 35.2Q25.5 34.8 25.3 34.5Q25.2 34.1 24.7 33.8Q24.3 33.6 23.2 33.4Q22.1 33.1 21.1 33L21.1 32.3Q21.9 32.3 23 32.4Q24.1 32.5 25.1 32.5Q26.1 32.6 26.5 32.6Q27.4 32.6 27.8 32.3Q28.2 31.9 28.4 30.1Q28.6 28.2 28.6 25.1ZM12.8 24V23.9L15.2 25.1H14.7V38.2Q14.7 38.8 15.2 39Q15.7 39.2 17.7 39.2H25.3Q28 39.2 30 39.2Q31.9 39.2 32.6 39.1Q33.1 39.1 33.3 38.9Q33.5 38.8 33.7 38.5Q33.9 37.9 34.2 36.3Q34.5 34.7 34.8 32.7H35.4L35.5 38.7Q36.2 38.9 36.5 39.1Q36.7 39.2 36.7 39.6Q36.7 40 36.3 40.3Q35.9 40.6 34.8 40.8Q33.6 40.9 31.3 41Q29 41.1 25.3 41.1H17.7Q15.7 41.1 14.6 40.8Q13.5 40.6 13.1 40Q12.8 39.5 12.8 38.4V25.1ZM29.7 25.1V26.4H13.5V25.1ZM33.5 5.3Q33.4 5.6 33 5.8Q32.6 6 31.9 5.9Q31 7.5 29.6 9.3Q28.3 11 27 12.3L26.2 11.9Q26.9 10.9 27.7 9.5Q28.4 8.1 29.1 6.7Q29.8 5.2 30.4 3.9ZM9.8 4.2Q11.7 5.1 12.8 6Q14 6.9 14.6 7.7Q15.2 8.5 15.3 9.2Q15.4 9.9 15.2 10.3Q15 10.7 14.6 10.8Q14.2 11 13.7 10.6Q13.4 9.6 12.6 8.5Q11.9 7.4 11 6.4Q10.1 5.3 9.3 4.6ZM29.1 18.6Q29.9 19.8 31.4 21.3Q33 22.8 35.8 24.3Q38.5 25.8 42.7 27L42.6 27.5Q41.9 27.5 41.4 27.7Q41 27.9 40.8 28.6Q36.7 27.3 34.2 25.6Q31.7 23.8 30.4 22Q29 20.2 28.3 18.9ZM24 2.9Q23.9 3.3 23.5 3.5Q23.1 3.7 22.2 3.7Q21.4 7.7 20 11.7Q18.5 15.6 16.2 19.1Q13.9 22.6 10.6 25.4Q7.2 28.3 2.5 30.3L2 29.7Q6.3 27.6 9.4 24.7Q12.6 21.7 14.7 18.1Q16.9 14.5 18.2 10.5Q19.5 6.4 20.2 2.2ZM38.8 16.3Q38.8 16.3 39.1 16.5Q39.4 16.8 39.9 17.2Q40.4 17.6 41 18.1Q41.6 18.6 42.1 19.1Q41.9 19.8 41 19.8H2.6L2.2 18.5H36.9ZM36.4 9.5Q36.4 9.5 36.7 9.8Q37 10 37.4 10.4Q37.9 10.7 38.4 11.2Q38.9 11.6 39.2 12Q39.1 12.7 38.2 12.7H5.2L4.8 11.4H35ZM52.9 4.8V4.4V3.6L55.3 4.8H54.8V16.6Q54.8 19.5 54.7 22.7Q54.5 26 54 29.4Q53.4 32.7 52.2 35.9Q51.1 39.1 49 41.9L48.2 41.4Q50.4 37.8 51.3 33.6Q52.3 29.5 52.6 25.2Q52.9 20.9 52.9 16.6ZM54 4.8H63.6V6.1H54ZM62.7 4.8H62.2L63.4 3.3L66.6 5.6Q66.4 5.9 65.8 6.2Q65.3 6.4 64.7 6.5V37.7Q64.7 38.6 64.4 39.4Q64.2 40.1 63.4 40.6Q62.5 41.1 60.7 41.3Q60.6 40.8 60.4 40.4Q60.2 40 59.7 39.8Q59.2 39.5 58.3 39.2Q57.3 39 55.8 38.9V38.1Q55.8 38.1 56.6 38.2Q57.3 38.2 58.3 38.3Q59.4 38.4 60.3 38.4Q61.2 38.5 61.6 38.5Q62.2 38.5 62.4 38.3Q62.7 38 62.7 37.4ZM70.1 4.8V4.4V3.6L72.5 4.8H72V15.7Q72 18.6 71.9 22Q71.8 25.3 71.3 28.8Q70.7 32.3 69.6 35.6Q68.5 39 66.5 41.9L65.7 41.4Q67.7 37.5 68.7 33.2Q69.6 29 69.8 24.5Q70.1 20 70.1 15.8ZM71 4.8H81.9V6.1H71ZM80.8 4.8H80.4L81.5 3.3L84.7 5.6Q84.5 5.9 84 6.2Q83.4 6.4 82.7 6.5V38.3Q82.7 39.2 82.5 39.9Q82.3 40.7 81.5 41.1Q80.6 41.6 78.8 41.8Q78.7 41.4 78.5 41Q78.3 40.6 77.8 40.3Q77.3 40 76.3 39.8Q75.3 39.6 73.8 39.4V38.7Q73.8 38.7 74.6 38.7Q75.3 38.8 76.4 38.9Q77.4 38.9 78.3 39Q79.3 39.1 79.6 39.1Q80.3 39.1 80.6 38.8Q80.8 38.6 80.8 38ZM47.9 19.9H83.5L85.3 17.7Q85.3 17.7 85.8 18.1Q86.4 18.6 87.1 19.3Q87.9 19.9 88.5 20.5Q88.4 20.9 88.2 21.1Q87.9 21.3 87.4 21.3H48.3Z"/></svg>
+        <span class="lb-date">稀疏注意力机制在长序列建模中的<wbr>边界分析（林致远、沈南溪，2026）</span>
+      </div>
+      <nav class="lb-nav" aria-label="主导航">
+        <a href="01-library.html">书库</a>
+        <a href="02-reader.html" aria-current="page">精读批注</a>
+        <a href="03-excerpts.html">摘录卡片</a>
+      </nav>
+    </header>
+
+    <main class="reader-main" id="paper-top">
+      <section class="reader-left" aria-label="论文页">
+        <div class="paper-stage">
+
+          <article class="paper-page page-10" id="page-10">
+            <header class="running-head">
+              <span>第 4 章 长程召回实验</span>
+              <div class="paper-counts">
+                <span><i class="gel-swatch sw-y" aria-hidden="true"></i>黄 1</span>
+                <span><i class="gel-swatch sw-c" aria-hidden="true"></i>青 1</span>
+                <span><i class="gel-swatch sw-r" aria-hidden="true"></i>红 1</span>
+              </div>
+            </header>
+
+            <h1 class="sec-heading">4.1 实验设置与基准数据对照</h1>
+
+            <p class="paper-p">为检验分段稀疏机制在超长上下文中的召回稳定性，本文构造了五档长度梯度（8K、16K、32K、64K 与 128K 词元）的续写评测样本，每档包含 400 条长篇连贯文本，测试目标分布于前段三分之一区间以保证跨块依赖距离。<span class="gel-hl static-c"><span class="ga">全部对照统一块长 512、每块保留 64 个键值对，</span><span class="gb">跑三次独立随机种子取均值。</span></span>所有模型共享同一套预训练权重，仅在推理前向中替换注意力掩码与块内打分模块，并在单卡 80GB 显存环境下锁频记录吞吐与缓存占用。</p>
+
+            <p class="paper-p">在预填充阶段，分段稀疏先按块长 512 切分输入序列，对每块计算轻量级均值键向量以初筛高相关候选块，再在选中块内挑出前 64 个键值对进入标准点积计算。<span class="gel-hl static-y"><span class="ga">块内筛选开销只占单层前向耗时的 3.8%，</span><span class="gb">随着序列变长几乎不额外膨胀。</span></span>相较之下，稠密基线在 64K 以上出现明显的显存墙与权重分散效应，详见表 2 所列五档长度的实测对照。</p>
+
+            <table class="paper-table">
+              <caption>表 2　五档上下文长度下的长程召回率与显存实测（块长 512，每块保留 64 个键值对）</caption>
+              <thead>
+                <tr>
+                  <th>上下文长度</th>
+                  <th>分段稀疏召回</th>
+                  <th>稠密基线召回</th>
+                  <th>差值（百分点）</th>
+                  <th>稀疏显存占比</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>8K</td><td>99.6%</td><td>99.5%</td><td>+0.1</td><td>42%</td></tr>
+                <tr><td>16K</td><td>99.1%</td><td>99.2%</td><td>-0.1</td><td>31%</td></tr>
+                <tr><td>32K</td><td>98.2%</td><td>98.4%</td><td>-0.2</td><td>24%</td></tr>
+                <tr><td>64K</td><td>95.4%</td><td>96.8%</td><td>-1.4</td><td>19%</td></tr>
+                <tr class="is-key"><td>128K</td><td>91.4%</td><td>85.7%</td><td>+5.7</td><td>14%</td></tr>
+              </tbody>
+            </table>
+
+            <p class="paper-p">从表 2 可见，8K 到 32K 区间内两组曲线几乎重合，差值均在 0.2 个百分点以内；64K 处稠密基线仍略高 1.4 个百分点，但在 128K 处发生显著反转。<span class="gel-hl static-r"><span class="ga">表中只列三次种子的均值，标准差从略，</span><span class="gb">128K 样本里最长依赖跨了多少块也未作统计。</span></span>下一页将结合图 4 进一步拆解 64K 至 128K 之间的曲线交叉与衰减机制。</p>
+
+            <div class="folio-bar">
+              <span>第 10 / 16 页（63%）</span>
+              <span>表 2 和图 4 是同一批数</span>
+            </div>
+          </article>
+
+          <article class="paper-page page-11" id="page-11">
+            <header class="running-head">
+              <span>第 4 章 长程召回实验</span>
+              <div class="paper-counts" aria-label="本页透明片计数">
+                <span><i class="gel-swatch sw-y" aria-hidden="true"></i>黄 <b class="cnt-py"></b></span>
+                <span><i class="gel-swatch sw-c" aria-hidden="true"></i>青 <b class="cnt-pc"></b></span>
+                <span><i class="gel-swatch sw-r" aria-hidden="true"></i>红 <b class="cnt-pr"></b></span>
+              </div>
+            </header>
+
+            <h1 class="sec-heading">4.2 稀疏度与长程召回实验</h1>
+
+            <p class="paper-p">我们将 8K 至 128K 五档上下文长度的召回结果绘于图 4，以观察长序列下分段稀疏与稠密基线的衰减差异。8K 处两者几乎相同，16K 到 64K 稠密基线凭借完整词元视野略微领先（64K 处 96.8% 对比 95.4%）；但长度跨过约 73K 之后，稠密注意力的归一化权重被海量无关词元迅速摊薄，召回曲线急剧下折。与之相反，<label class="gel-hl hl-1" for="sel-1" id="m1"><span class="hl-mark">1</span><span class="ga">分段稀疏在 128K 上下文下仍保持 91% 以上的召回率，</span><span class="gb">衰减斜率明显缓于稠密基线。</span></label>这是因为每块先截断低分噪声词元，使远距关键信息在归一化后仍保有可观权重。</p>
+
+            <p class="paper-p">进一步固定块长 512，观察每块保留 64 个键值对的标准配置表现：<label class="gel-hl hl-2" for="sel-2" id="m2"><span class="hl-mark">2</span><span class="ga">每块保留 64 个键值对时，128K 处分段稀疏召回率达到 91.4%，</span><span class="gb">比稠密基线的 85.7% 高 5.7 个百分点。</span></label>同时，该配置下 128K 的键值缓存显存仅为稠密基线的 14%，靠稀疏筛选先挡掉了长尾噪声干扰，同时把显存压到一成多。</p>
+
+            <figure class="fig-block">
+              <div class="fig-stage">
+                <svg class="fig-chart" viewBox="0 0 620 214" role="img" aria-label="图 4：8K 到 128K 上下文长度下分段稀疏与稠密基线的召回率，128K 处是 91.4% 对 85.7%">
+                  <g font-size="17" fill="#464B52"><path d="M66 24h484" stroke="rgba(17,19,22,0.14)" stroke-width="1"/><text x="56" y="30" text-anchor="end">100</text><path d="M66 64h484" stroke="rgba(17,19,22,0.14)" stroke-width="1"/><text x="56" y="70" text-anchor="end">95</text><path d="M66 104h484" stroke="rgba(17,19,22,0.14)" stroke-width="1"/><text x="56" y="110" text-anchor="end">90</text><path d="M66 144h484" stroke="rgba(17,19,22,0.14)" stroke-width="1"/><text x="56" y="150" text-anchor="end">85</text><path d="M66 184h484" stroke="rgba(17,19,22,0.42)" stroke-width="1"/><text x="56" y="190" text-anchor="end">80</text><text x="86" y="206" text-anchor="middle">8K</text><text x="196" y="206" text-anchor="middle">16K</text><text x="306" y="206" text-anchor="middle">32K</text><text x="416" y="206" text-anchor="middle">64K</text><text x="526" y="206" text-anchor="middle">128K</text></g>
+                  <polyline points="86,28.0 196,30.4 306,36.8 416,49.6 526,138.4" fill="none" stroke="#4A4F57" stroke-width="2.4" stroke-dasharray="7 5" stroke-linejoin="round"/>
+                  <polyline points="86,27.2 196,31.2 306,38.4 416,60.8 526,92.8" fill="none" stroke="#1848A8" stroke-width="3" stroke-linejoin="round"/>
+                  <circle cx="86" cy="28.0" r="4" fill="#fcfbf7" stroke="#4A4F57" stroke-width="2.2"/><circle cx="196" cy="30.4" r="4" fill="#fcfbf7" stroke="#4A4F57" stroke-width="2.2"/><circle cx="306" cy="36.8" r="4" fill="#fcfbf7" stroke="#4A4F57" stroke-width="2.2"/><circle cx="416" cy="49.6" r="4" fill="#fcfbf7" stroke="#4A4F57" stroke-width="2.2"/><circle cx="526" cy="138.4" r="4" fill="#fcfbf7" stroke="#4A4F57" stroke-width="2.2"/><circle cx="86" cy="27.2" r="4" fill="#fcfbf7" stroke="#1848A8" stroke-width="2.2"/><circle cx="196" cy="31.2" r="4" fill="#fcfbf7" stroke="#1848A8" stroke-width="2.2"/><circle cx="306" cy="38.4" r="4" fill="#fcfbf7" stroke="#1848A8" stroke-width="2.2"/><circle cx="416" cy="60.8" r="4" fill="#fcfbf7" stroke="#1848A8" stroke-width="2.2"/><circle cx="526" cy="92.8" r="4" fill="#fcfbf7" stroke="#1848A8" stroke-width="2.2"/>
+                  <g font-size="17"><path d="M84 160h34" stroke="#1848A8" stroke-width="3"/><text x="126" y="166" fill="#111316" font-weight="600">分段稀疏</text><path d="M222 160h34" stroke="#4A4F57" stroke-width="2.4" stroke-dasharray="7 5"/><text x="264" y="166" fill="#464B52">稠密基线</text><text x="404" y="112" text-anchor="end" fill="#111316">约 73K 处交叉</text></g>
+                  <path d="M408 104L434 74" stroke="#111316" stroke-width="1.2"/>
+                </svg>
+
+                <div class="loupe-wrap" aria-hidden="true">
+                  <div class="loupe-glass">
+                    <svg viewBox="469.3 64 82 82" preserveAspectRatio="xMidYMid meet">
+                      <rect x="465" y="60" width="90" height="90" fill="#F5F9FB"/>
+                      <g stroke="rgba(17,19,22,0.12)" stroke-width="0.6">
+                        <line x1="465" y1="64" x2="555" y2="64"/><line x1="465" y1="72" x2="555" y2="72"/><line x1="465" y1="80" x2="555" y2="80"/>
+                        <line x1="469" y1="88" x2="551" y2="88"/>
+                        <line x1="469" y1="96" x2="551" y2="96"/>
+                        <line x1="469" y1="104" x2="551" y2="104"/>
+                        <line x1="469" y1="112" x2="551" y2="112"/>
+                        <line x1="469" y1="120" x2="551" y2="120"/>
+                        <line x1="469" y1="128" x2="551" y2="128"/>
+                        <line x1="469" y1="136" x2="551" y2="136"/>
+                        <line x1="469" y1="144" x2="551" y2="144"/>
+                      </g>
+                      <line x1="526" y1="60" x2="526" y2="150" stroke="rgba(17,19,22,0.16)" stroke-width="0.7" stroke-dasharray="2 2"/>
+                      
+                      <polyline points="416,49.6 526,138.4" fill="none" stroke="#4A4F57" stroke-width="2.0" stroke-dasharray="4.5 3"/>
+                      <polyline points="416,60.8 526,92.8" fill="none" stroke="#1848A8" stroke-width="2.4"/>
+                      <line x1="526" y1="97" x2="526" y2="134" stroke="#B8292F" stroke-width="1.3"/>
+                      <path d="M523.5 100 L526 96.5 L528.5 100 M523.5 131 L526 134.5 L528.5 131" fill="none" stroke="#B8292F" stroke-width="1.2"/>
+                      <circle cx="526" cy="92.8" r="3.4" fill="#1848A8" stroke="#FFFFFF" stroke-width="1.2"/>
+                      <circle cx="526" cy="138.4" r="3.4" fill="#4A4F57" stroke="#FFFFFF" stroke-width="1.2"/>
+                      
+                      
+                      
+                      
+                    </svg>
+                  </div>
+                  <img class="loupe-ring" src="assets/loupe.webp" alt="">
+                </div>
+                <p class="loupe-say"><b>128K 处</b><span class="ls-a">分段稀疏 91.4%</span><span class="ls-b">稠密基线 85.7%</span><span class="ls-c">差 5.7 个百分点</span></p>
+              </div>
+              <figcaption class="fig-cap"><b>图 4</b>　各上下文长度的召回率，%（块长 512，每块留 64 对，三次均值）</figcaption>
+            </figure>
+
+            <p class="paper-p">需要指出的是，本节实验样本全部取自长篇连贯文本续写，尚未覆盖对单字漏检极为敏感的精确检索场景。<label class="gel-hl hl-3" for="sel-3" id="m3"><span class="hl-mark">3</span><span class="ga">上述结果均基于续写任务测得，</span><span class="gb">在精确检索式任务上是否依然成立，仍需补充对照实验。</span></label>下一节将把每块保留容量分别调整为 32 与 128，检验稀疏度边界的拐点位置。</p>
+
+            <div class="folio-bar">
+              <span>第 11 / 16 页（69%）</span>
+              <span>点纸上的彩片，右边看批注</span>
+            </div>
+          </article>
+
+          <article class="paper-page page-12" id="page-12">
+            <header class="running-head">
+              <span>第 4 章 长程召回实验</span>
+              <div class="paper-counts"><span>本页刚翻到，暂未压彩片</span></div>
+            </header>
+
+            <h1 class="sec-heading">4.3 块内保留容量消融与边界讨论</h1>
+
+            <p class="paper-p">为了确定块内保留容量 k 的有效下界，我们在 128K 长度下固定块长 512，将每块保留的键值对数量依次设为 32、64 与 128 进行消融对照。当 k 下调至 32 时，长距离指代所需的辅助上下文词元被一并裁掉，召回率从 91.4% 陡降至 84.9%，甚至低于稠密基线的 85.7%。这表明过度压缩虽然能把显存继续压到 8%，但已经越过了保持长程语义连贯的下限。</p>
+
+            <p class="paper-p">相反，将 k 翻倍到 128 后，128K 处召回率仅从 91.4% 小幅升至 92.1%，增幅只有 0.7 个百分点，而键值缓存显存占用则从 14% 涨到 26%，单步解码吞吐量由 2.1 倍回落至 1.3 倍。结合表 3 三组数据可以看出，k = 64 正好落在召回收益与访存开销的拐点附近。</p>
+
+            <table class="paper-table">
+              <caption>表 3　128K 上下文下不同块内保留容量 k 的消融对照（块长 512）</caption>
+              <thead>
+                <tr>
+                  <th>每块保留量 k</th>
+                  <th>128K 召回率</th>
+                  <th>较稠密基线差值</th>
+                  <th>显存占比</th>
+                  <th>解码吞吐倍率</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>k = 32</td><td>84.9%</td><td>-0.8 百分点</td><td>8%</td><td>2.8×</td></tr>
+                <tr class="is-key"><td>k = 64（默认）</td><td>91.4%</td><td>+5.7 百分点</td><td>14%</td><td>2.1×</td></tr>
+                <tr><td>k = 128</td><td>92.1%</td><td>+6.4 百分点</td><td>26%</td><td>1.3×</td></tr>
+              </tbody>
+            </table>
+
+            <p class="paper-p">综合 4.1 至 4.3 节结果，分段稀疏的优势高度依赖块长与保留容量配比。若块长进一步扩大到 1024 而 k 仍停在 64，块内留下的比例就少一半，召回曲线会在 64K 处提前弯折；相关双变量网格实验将在第 5 章与附录 B 给出完整记录。</p>
+
+            <div class="folio-bar">
+              <span>第 12 / 16 页（75%）</span>
+              <span>刚翻到这一页，读完再压彩片</span>
+            </div>
+          </article>
+
+        </div>
+
+        <nav class="pager-bar" aria-label="翻页">
+          <span class="pager-ctl is-off pg-nav-10" aria-disabled="true">前面的页没收录</span>
+          <a class="pager-ctl pg-nav-11" href="#page-10">上一页（第 10 页）</a>
+          <a class="pager-ctl pg-nav-12" href="#page-11">上一页（第 11 页）</a>
+
+          <div class="pager-pages" role="group" aria-label="选择页码">
+            <a class="pg-num pn-10" href="#page-10">10</a>
+            <a class="pg-num pn-11" href="#page-11">11</a>
+            <a class="pg-num pn-12" href="#page-12">12</a>
+          </div>
+
+          <a class="pager-ctl pg-nav-10" href="#page-11">下一页（第 11 页）</a>
+          <a class="pager-ctl pg-nav-11" href="#page-12">下一页（第 12 页）</a>
+          <span class="pager-ctl is-off pg-nav-12" aria-disabled="true">后面还没读</span>
+        </nav>
+      </section>
+
+      <aside class="reader-right" aria-label="批注栏">
+
+        <div class="notes-panel panel-10">
+          <div class="notes-top">
+            <h2 class="notes-h">第 10 页批注 <span>本页 3 条</span></h2>
+            <div class="count-strip">
+              <span><i class="gel-swatch sw-y" aria-hidden="true"></i>黄 1</span>
+              <span><i class="gel-swatch sw-c" aria-hidden="true"></i>青 1</span>
+              <span><i class="gel-swatch sw-r" aria-hidden="true"></i>红 1</span>
+            </div>
+            <p class="total-line">全文 14 条，这一页的三条上周就划完了。</p>
+          </div>
+
+          <article class="note-item is-static-open">
+            <div class="note-trigger bg-c">
+              <span class="note-head-left"><span class="note-cat static">实验数据</span></span>
+              <span class="note-arrow">第 10 页</span>
+            </div>
+            <div class="note-body">
+              <p class="note-quote">全部对照统一块长 512、每块保留 64 个键值对，跑三次独立随机种子取均值。</p>
+              <p class="note-comment">对照条件卡得很齐，表 2 和下一页图 4 用的都是这套配置，复现时直接照着填参数。</p>
+            </div>
+          </article>
+
+          <article class="note-item is-static-open">
+            <div class="note-trigger bg-y">
+              <span class="note-head-left"><span class="note-cat static">核心结论</span></span>
+              <span class="note-arrow">第 10 页</span>
+            </div>
+            <div class="note-body">
+              <p class="note-quote">块内筛选开销只占单层前向耗时的 3.8%，随着序列变长几乎不额外膨胀。</p>
+              <p class="note-comment">说明筛键值对这一步本身不拖后腿，算力大头还是在后面算注意力分数。</p>
+            </div>
+          </article>
+
+          <article class="note-item is-static-open">
+            <div class="note-trigger bg-r">
+              <span class="note-head-left"><span class="note-cat static">存疑</span></span>
+              <span class="note-arrow">第 10 页</span>
+            </div>
+            <div class="note-body">
+              <p class="note-quote">表中只列三次种子的均值，标准差从略，128K 样本里最长依赖跨了多少块也未作统计。</p>
+              <p class="note-comment">如果关键信息大多落在最后两块里，91.4% 可能会虚高，下周把跨度分布画出来看看。</p>
+            </div>
+          </article>
+
+          <div class="notes-footer">
+            <a class="action-link is-primary" href="#page-11">翻到第 11 页继续批注</a>
+          </div>
+        </div>
+
+        <div class="notes-panel panel-11">
+          <div class="notes-top">
+            <h2 class="notes-h">第 11 页批注 <span>本页 3 条</span></h2>
+            <div class="count-strip" aria-label="本页三色数量">
+              <span><i class="gel-swatch sw-y" aria-hidden="true"></i>黄 <b class="cnt-py"></b></span>
+              <span><i class="gel-swatch sw-c" aria-hidden="true"></i>青 <b class="cnt-pc"></b></span>
+              <span><i class="gel-swatch sw-r" aria-hidden="true"></i>红 <b class="cnt-pr"></b></span>
+            </div>
+            <p class="total-line">全文 14 条：黄 <b class="cnt-ty"></b> 条、青 <b class="cnt-tc"></b> 条、红 <b class="cnt-tr"></b> 条</p>
+          </div>
+
+          <article class="note-item ni-1">
+            <label class="note-trigger" for="sel-1">
+              <span class="note-head-left">
+                <span class="hl-mark">1</span>
+                <span class="note-cat cat-y">核心结论</span>
+                <span class="note-cat cat-c">实验数据</span>
+                <span class="note-cat cat-r">存疑</span>
+                <span class="note-preview">分段稀疏在 128K 下仍保持 91% 以上召回</span>
+              </span>
+              <span class="note-arrow"></span>
+            </label>
+            <div class="note-body">
+              <p class="note-quote">分段稀疏在 128K 上下文下仍保持 91% 以上的召回率，衰减斜率明显缓于稠密基线。</p>
+              <p class="note-comment">第 4 章最硬的结论句，和第 2 页的中心论点首尾对上了，写进开题综述的“分段稀疏”小节。</p>
+              <div class="recolor-row">
+                <span class="recolor-title">换这条片子的颜色</span>
+                <div class="recolor-btns" role="group" aria-label="修改第 1 条片子颜色">
+                  <label class="rc-btn rc-y" for="c1-y">黄 结论</label>
+                  <label class="rc-btn rc-c" for="c1-c">青 数据</label>
+                  <label class="rc-btn rc-r" for="c1-r">红 存疑</label>
+                </div>
+                <p class="recolor-note">
+                  <span class="rn-y">现在是黄片，算核心结论。</span>
+                  <span class="rn-c">改成青片了，算实验数据。</span>
+                  <span class="rn-r">改成红片了，算存疑。</span>
+                </p>
+              </div>
+            </div>
+          </article>
+
+          <article class="note-item ni-2">
+            <label class="note-trigger" for="sel-2">
+              <span class="note-head-left">
+                <span class="hl-mark">2</span>
+                <span class="note-cat cat-y">核心结论</span>
+                <span class="note-cat cat-c">实验数据</span>
+                <span class="note-cat cat-r">存疑</span>
+                <span class="note-preview">每块保留 64 个键值对时 91.4% 对 85.7%</span>
+              </span>
+              <span class="note-arrow"></span>
+            </label>
+            <div class="note-body">
+              <p class="note-quote">每块保留 64 个键值对时，128K 处分段稀疏召回率达到 91.4%，比稠密基线的 85.7% 高 5.7 个百分点。</p>
+              <p class="note-comment">5.7 个百分点的优势集中在 73K 交叉之后，正文没给三次运行的方差，要去附录 B 查单次种子。</p>
+              <div class="recolor-row">
+                <span class="recolor-title">换这条片子的颜色</span>
+                <div class="recolor-btns" role="group" aria-label="修改第 2 条片子颜色">
+                  <label class="rc-btn rc-y" for="c2-y">黄 结论</label>
+                  <label class="rc-btn rc-c" for="c2-c">青 数据</label>
+                  <label class="rc-btn rc-r" for="c2-r">红 存疑</label>
+                </div>
+                <p class="recolor-note">
+                  <span class="rn-y">改成黄片了，算核心结论。</span>
+                  <span class="rn-c">现在是青片，算实验数据。</span>
+                  <span class="rn-r">改成红片了，算存疑。</span>
+                </p>
+              </div>
+            </div>
+          </article>
+
+          <article class="note-item ni-3">
+            <label class="note-trigger" for="sel-3">
+              <span class="note-head-left">
+                <span class="hl-mark">3</span>
+                <span class="note-cat cat-y">核心结论</span>
+                <span class="note-cat cat-c">实验数据</span>
+                <span class="note-cat cat-r">存疑</span>
+                <span class="note-preview">基于续写任务测得，检索任务仍需对照</span>
+              </span>
+              <span class="note-arrow"></span>
+            </label>
+            <div class="note-body">
+              <p class="note-quote">上述结果均基于续写任务测得，在精确检索式任务上是否依然成立，仍需补充对照实验。</p>
+              <p class="note-comment">续写允许模糊语义接龙，大海捞针式精确检索丢掉一个词元就判错。下周组会提议补这组实验。</p>
+              <div class="recolor-row">
+                <span class="recolor-title">换这条片子的颜色</span>
+                <div class="recolor-btns" role="group" aria-label="修改第 3 条片子颜色">
+                  <label class="rc-btn rc-y" for="c3-y">黄 结论</label>
+                  <label class="rc-btn rc-c" for="c3-c">青 数据</label>
+                  <label class="rc-btn rc-r" for="c3-r">红 存疑</label>
+                </div>
+                <p class="recolor-note">
+                  <span class="rn-y">改成黄片了，算核心结论。</span>
+                  <span class="rn-c">改成青片了，算实验数据。</span>
+                  <span class="rn-r">现在是红片，算存疑。</span>
+                </p>
+              </div>
+            </div>
+          </article>
+
+          <div class="notes-footer">
+            <a class="action-link is-primary" href="03-excerpts.html">去摘录板看全部 14 张透明片</a>
+            <img class="desk-pencil" src="assets/pencil.webp" alt="">
+          </div>
+        </div>
+
+        <div class="notes-panel panel-12">
+          <div class="notes-top">
+            <h2 class="notes-h">第 12 页批注 <span>本页 0 条</span></h2>
+            <p class="total-line">全文目前 14 条彩片都在第 2 至 11 页；这一页刚翻过来，还没开始划。</p>
+          </div>
+          <p class="note-comment">先核对表 3 里 k = 32、64、128 三档消融数：k 降到 32 时 128K 召回掉到 84.9%，比稠密基线还低 0.8 个百分点；k 升到 128 只多拿 0.7 个百分点，显存却差不多翻倍。</p>
+          <p class="note-comment">读完这一页的块长配比讨论后，再和第 11 页的图 4 一起决定实验室复现用哪组参数。</p>
+          <div class="notes-footer">
+            <a class="action-link is-primary" href="#page-11">回到第 11 页看三条彩片</a>
+          </div>
+        </div>
+
+      </aside>
+    </main>
+  </div>
+</div>
+</body>
+</html>

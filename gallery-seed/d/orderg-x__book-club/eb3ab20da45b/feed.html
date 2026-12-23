@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="dsh-design" content="app">
+<title>动态 · 书友会</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+.phone{display:flex;flex-direction:column;min-height:max(100dvh,calc(492 * var(--u) + 338px))}
+.top{display:flex;justify-content:space-between;align-items:flex-start;padding:8px 22px 0 24px;color:var(--cream)}
+.word{display:block;height:46px;width:auto}
+.top p{margin-top:6px;font-size:14px;line-height:1.4}
+.top a{display:block;padding:3px 0 10px;font-size:14px;line-height:1.45;text-align:right;text-decoration:none}
+.top a b{display:block;margin-bottom:4px;font-size:17px;border-bottom:1.5px solid}
+/* 书口上沿固定在 262 + 43 处，书签从这条线往上长 */
+.stage{position:relative;height:calc(180 * var(--u));margin-top:auto}
+.scene{position:absolute;left:0;right:0;top:calc(262 * var(--u));bottom:18px}
+.marks{position:absolute;left:0;right:0;top:0;height:calc(43 * var(--u));z-index:1}
+.scene .book{z-index:2}
+.slits{position:absolute;left:0;right:0;top:0;z-index:3}
+.marks .mk{bottom:calc(var(--b) * var(--u))}
+.picks{position:absolute;left:0;right:0;top:calc(-128 * var(--u));height:calc(222 * var(--u));z-index:4}
+.pick{position:absolute;top:0;bottom:0;width:calc(47 * var(--u));margin-left:calc(-23.5 * var(--u));display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:13px;line-height:1.35;font-weight:500;cursor:pointer;white-space:nowrap;border-radius:4px}
+.pick span{font-size:15px;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums}
+.l-dou{padding-right:calc(15 * var(--u))}
+.l-ge{width:calc(96 * var(--u));margin-left:calc(-48 * var(--u))}
+.says{position:absolute;z-index:4;left:calc(44 * var(--u));right:calc(40 * var(--u));top:calc(108 * var(--u));bottom:calc(122 * var(--u));display:grid}
+.say{grid-area:1/1;visibility:hidden;opacity:0;transition:opacity .25s .1s}
+h2{font-size:26px;line-height:1.3}
+.meta{font-size:14px;color:var(--soft);line-height:1.5}
+blockquote{margin:14px 0 14px;font-size:21px;line-height:1.6;font-weight:500;text-wrap:pretty}
+.re{font-size:15px;line-height:1.6;color:#33384a}
+.re b{margin-right:.6em;color:var(--ink)}
+.say .btn,summary{margin-top:14px}
+.on,:checked+.btn .off,[open] .off{display:none}
+:checked+.btn .on,[open] .on{display:inline}
+:checked+.btn{background:none;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+:focus-visible+.btn{outline:3px solid var(--ink);outline-offset:3px}
+summary{list-style:none;display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border-radius:4px;background:var(--stamp);color:var(--cream);font-weight:600;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+details p{margin-top:10px;text-wrap:pretty;font-size:17px;line-height:1.6;font-weight:500}
+.phone:has(#qin:checked) .m-qin{translate:-50% calc(-38 * var(--u));rotate:0deg}
+.phone:has(#qin:checked) .l-qin{color:var(--stamp);font-weight:700}
+.phone:has(#qin:checked) .l-qin span{font-size:19px}
+.phone:has(#qin:checked) .s-qin{visibility:visible;opacity:1}
+.phone:has(#qin:focus-visible) .l-qin{outline:3px solid var(--cream);outline-offset:-2px}
+.phone:has(#ge:checked) .m-ge{translate:-50% calc(-38 * var(--u));rotate:0deg}
+.phone:has(#ge:checked) .l-ge{color:var(--stamp);font-weight:700}
+.phone:has(#ge:checked) .l-ge span{font-size:19px}
+.phone:has(#ge:checked) .s-ge{visibility:visible;opacity:1}
+.phone:has(#ge:focus-visible) .l-ge{outline:3px solid var(--cream);outline-offset:-2px}
+.phone:has(#me:checked) .m-me{translate:-50% calc(-38 * var(--u));rotate:0deg}
+.phone:has(#me:checked) .l-me{color:var(--stamp);font-weight:700}
+.phone:has(#me:checked) .l-me span{font-size:19px}
+.phone:has(#me:checked) .s-me{visibility:visible;opacity:1}
+.phone:has(#me:focus-visible) .l-me{outline:3px solid var(--cream);outline-offset:-2px}
+.phone:has(#xu:checked) .m-xu{translate:-50% calc(-38 * var(--u));rotate:0deg}
+.phone:has(#xu:checked) .l-xu{color:var(--stamp);font-weight:700}
+.phone:has(#xu:checked) .l-xu span{font-size:19px}
+.phone:has(#xu:checked) .s-xu{visibility:visible;opacity:1}
+.phone:has(#xu:focus-visible) .l-xu{outline:3px solid var(--cream);outline-offset:-2px}
+.phone:has(#dou:checked) .m-dou{translate:-50% calc(-38 * var(--u));rotate:0deg}
+.phone:has(#dou:checked) .l-dou{color:var(--stamp);font-weight:700}
+.phone:has(#dou:checked) .l-dou span{font-size:19px}
+.phone:has(#dou:checked) .s-dou{visibility:visible;opacity:1}
+.phone:has(#dou:focus-visible) .l-dou{outline:3px solid var(--cream);outline-offset:-2px}
+/* 拍过以后票根歪着，还没人来扶 */
+.phone:has(#pat:checked) .m-qin{rotate:-15deg;animation:pat .7s .05s}
+@keyframes pat{20%{rotate:9deg}45%{rotate:-22deg}70%{rotate:-8deg}}
+</style>
+</head>
+<body>
+<main class="phone">
+<div class="bar" aria-hidden="true"><span>21:36</span><svg viewBox="0 0 66 12" fill="currentColor"><path d="M0 8h3v4H0zM5 5.5h3V12H5zM10 3h3v9h-3zM15 0h3v12h-3z"/><path d="M31 1.2c3 0 5.700 1.200 7.700 3.100l-1.500 1.600A8.900 8.900 0 0 0 31 3.500a8.900 8.900 0 0 0-6.200 2.400l-1.500-1.600A11 11 0 0 1 31 1.200zm0 4.200c1.900 0 3.500.7 4.700 1.900L34.200 8.900A4.600 4.600 0 0 0 31 7.700c-1.200 0-2.300.5-3.200 1.200l-1.500-1.600A6.700 6.700 0 0 1 31 5.400zm0 4.100 1.700 1L31 12.200l-1.700-1.700z"/><path fill-rule="evenodd" d="M45 1h16a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H45a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2zm0 1.300a.7.7 0 0 0-.7.7v6c0 .4.3.7.7.7h16a.7.7 0 0 0 .7-.7V3a.7.7 0 0 0-.7-.7zM45.500 3.500h11v5h-11zM64 4.200c.9.3 1.500 1 1.500 1.800S64.900 7.500 64 7.800z"/></svg></div>
+<header class="top onred"><div><h1><svg class="word" viewBox="0 0 400 100" fill="currentColor" role="img" aria-label="借来的渔船"><path d="M20.4 96H12L18.3 39.7Q17 42.2 15.7 44.7Q14.3 47.2 12.9 49.7L6.5 45.1Q13 34.9 18.1 22.8Q23.2 10.8 26.9 -1L34.6 1.7Q33.3 5.9 31.8 10Q30.2 14.2 28.4 18.4ZM75.3 34.4 74.5 42.1H30.2L31.1 34.4H40.9L42.3 20.7H33.8L34.6 13H43.1L44.4 0.7H52.7L51.4 13H60.8L62.1 0.7H70.4L69.1 13H76.7L75.9 20.7H68.3L66.8 34.4ZM49.1 34.4H58.6L60 20.7H50.6ZM69.3 57 65.3 94H29.5L34.2 49.1H62.4Q66.2 49.1 67.9 51.3Q69.6 53.6 69.3 57ZM40.7 67.9H59.7L60.8 57.5H41.8ZM38.8 85.6H57.8L58.9 75.5H39.9ZM112.3 96 117 51.2H116.4Q112.9 61 106.2 70.3Q99.4 79.7 87.7 89.9L81.1 81.9Q91.7 73.5 98 66.1Q104.2 58.7 107.8 51.2H89.2L90.1 42.4H117.9L120.4 19.5H95L95.9 10.7H121.3L122.5 -0.8H131.3L130.1 10.7H156L155.1 19.5H129.2L126.7 42.4H155.3L154.4 51.2H134.4Q136.9 59.2 141.8 66.6Q146.7 74 154.5 82.3L146.4 90Q138.1 79.5 133.3 70.3Q128.5 61.1 126.4 51.2H125.8L121.1 96ZM113.6 38.4 105.7 41Q104.5 35.9 103 31.7Q101.4 27.5 99.7 23.9L107.6 21.1Q109.2 24.6 110.8 29.1Q112.4 33.7 113.6 38.4ZM132.1 37.4Q134.7 33.7 136.8 29.8Q139 26 140.8 21.3L148.5 24.4Q146.5 29.2 144.2 33.4Q142 37.6 139.1 41.4ZM173.8 94.8H165.4L173.8 15.2H180.8Q184.6 7.1 186.7 -0.8L195.1 0.7Q194.1 4.3 192.9 7.9Q191.7 11.6 190.1 15.2H194.4Q198.2 15.2 199.9 17.5Q201.7 19.9 201.3 23.4L194.3 87.2H174.6ZM208.6 79Q209.4 83 210.9 85Q212.3 87.1 214.8 87.1Q217.6 87.1 219.4 84.9Q221.3 82.7 222 75.8L227.5 23.9H216.1Q214.5 27.7 212.6 31.5Q210.7 35.3 208.6 38.8L201.2 34.7Q206.2 26.4 209.9 16.8Q213.6 7.3 216.1 -0.8L224.3 1.1Q223.4 4.4 222.2 8Q221 11.7 219.5 15.5H228.6Q232.4 15.5 234.7 17.5Q237 19.5 236.6 23.2L230.9 77.5Q230.1 85.3 227.6 89.2Q225.1 93.2 221.7 94.6Q218.2 96 214.6 96Q208.9 96 205.1 92.3Q201.2 88.6 200.1 81ZM178.9 45.9H190.6L193 23.6H181.2ZM218.1 66.8 209.6 69Q208.8 61.8 207.6 55.5Q206.3 49.2 204.7 43.8L212.9 41.6Q214.6 47.1 215.9 53.4Q217.3 59.7 218.1 66.8ZM175.5 78.8H187L189.7 53.8H178.1ZM261.4 29.3Q266.8 24.7 271.5 19.3Q276.1 13.9 279.6 8.5Q283.1 3.1 284.9 -1.3L293.6 1.4Q292 5.1 289.8 8.8H302.3Q306.7 8.8 307.9 11.5Q309.1 14.3 307.4 17.4Q306.2 19.6 304.5 21.8Q302.8 24.1 300.9 26.4H305.9Q310.2 26.4 311.7 28.7Q313.2 31.1 312.9 34.3L308.3 76.8H266.2L271 32.3Q269 34.3 266.8 36.3ZM267.7 19.7 259.6 23.2Q257.9 17.6 255.9 12.7Q253.9 7.9 251.6 3.8L259.5 0.2Q261.8 4.4 263.9 9.2Q266 14.1 267.7 19.7ZM276.7 26.4H291Q295.1 21.6 298.1 16.8H284.5Q281 21.6 276.7 26.4ZM265.4 46.1 257.5 49.6Q255.9 44.4 253.9 39.6Q251.8 34.8 249.2 30.4L256.8 26.5Q262.1 35.5 265.4 46.1ZM277.8 47.5H286.2L287.5 34.8H279.1ZM294.2 47.5H302.9L304.3 34.8H295.5ZM275.6 68.4H283.9L285.4 54.9H277ZM291.9 68.4H300.7L302.1 54.9H293.4ZM250.4 96.4 242.8 91.9Q247.7 83.2 250.8 74.2Q254 65.1 256.1 55.3L264.6 57.7Q262.4 68 258.9 77.8Q255.5 87.5 250.4 96.4ZM313 86.8 312.1 95.4H259.8L260.7 86.8ZM334.8 80.8 341.3 79.8Q341.5 83.5 341.9 85.7Q342.2 87.8 343.1 87.8Q344 87.8 344.6 85.6Q345.2 83.4 345.7 77.9L346.2 73.1L340.2 75.1Q339.7 71.5 338.9 67.5Q338 63.4 336.8 59.3Q335 70.3 332.5 79.3Q330 88.3 327.2 96.2L319.5 92.3Q322.5 84.5 325.3 74Q328.1 63.5 330.1 51.4H326.8L327.7 43.3H331.3Q331.3 42.8 331.4 42.2L335.3 11.4H342.7Q344 8.6 345.1 5.6Q346.2 2.6 347.1 -0.8L354.9 0.7Q353.3 6.2 351.2 11.4H353.1Q356.3 11.4 358.3 13.6Q360.3 15.8 360 19L353.4 81.5Q352.7 88.7 350.5 92.3Q348.3 96 343.6 96Q341.4 96 339.4 94.8Q337.5 93.5 336.2 90.2Q335 86.9 334.8 80.8ZM398.6 43.6Q396.7 44.4 395 44.7Q393.4 45 390.9 45Q385.1 45 383.1 41.8Q381.1 38.6 381.8 31.3L383.8 12.4H376.1L375.8 15.3Q374.9 24.4 372.5 32Q370.2 39.7 365.5 46L358.3 41.3Q361.9 36.6 364.2 29.9Q366.5 23.2 367.5 12.5L368.4 3.4H385Q393.3 3.4 392.4 11.6L390.4 30.7Q390.1 33.8 390.5 35.3Q390.9 36.9 392.6 36.9Q393.7 36.9 394.8 36.6Q395.9 36.4 397.3 35.7ZM346.7 23.4Q347.9 26.5 348.8 29.6Q349.6 32.8 350.1 36L351.8 19.7H342.1L341.4 25.1ZM344.4 39.7Q343.9 36.7 343.1 33.2Q342.4 29.8 341.3 26.4L339.1 43.3H349.3L349.9 38.1ZM390.9 57.5 386.9 94.7H356.9L361.7 49.6H383.5Q387.9 49.6 389.6 51.8Q391.3 54 390.9 57.5ZM342.7 55.6Q343.9 59.4 344.9 63.3Q345.9 67.3 346.4 71.3L348.5 51.4H338.1Q337.6 54.5 337.1 57.5ZM366.4 86.4H379.1L382.2 57.9H369.4Z"/></svg></h1><p>贺又川 著，312 页，五个人在读</p></div><a href="club.html"><b>周四见面</b>还有 2 天</a></header>
+<input class="vh" type="radio" name="who" id="qin" aria-label="老秦，读到第 41 页">
+<input class="vh" type="radio" name="who" id="ge" checked aria-label="葛老师，读到第 118 页">
+<input class="vh" type="radio" name="who" id="me" aria-label="我，读到第 214 页">
+<input class="vh" type="radio" name="who" id="xu" aria-label="许棠，读到第 258 页">
+<input class="vh" type="radio" name="who" id="dou" aria-label="豆子，读到第 301 页">
+<div class="scene">
+<div class="marks"><img class="mk at m-qin" src="assets/stub.webp" width="136" height="520" alt="" style="--p:41;--h:146;--b:-50;--r:-8deg">
+<img class="mk at m-ge" src="assets/leaf.webp" width="425" height="520" alt="" style="--p:118;--h:174;--b:-44;--r:4deg">
+<img class="mk at m-me" src="assets/ribbon.webp" width="102" height="560" alt="" style="--p:214;--h:182;--b:-50;--r:-4deg">
+<img class="mk at m-xu" src="assets/pin.webp" width="57" height="560" alt="" style="--p:258;--h:196;--b:-84;--r:7deg">
+<img class="mk at m-dou" src="assets/wrapper.webp" width="105" height="540" alt="" style="--p:301;--h:158;--b:-28;--r:3deg"></div>
+<div class="book"><i class="b-top"></i><i class="b-mid"></i><i class="b-bot"></i></div>
+<div class="slits"><b class="slit at" style="--p:41;--e:36.2"></b>
+<b class="slit at" style="--p:118;--e:43.2"></b>
+<b class="slit at" style="--p:214;--e:43.2"></b>
+<b class="slit at" style="--p:258;--e:41"></b>
+<b class="slit at" style="--p:301;--e:34.6"></b></div>
+<div class="picks"><label class="pick at l-qin" for="qin" style="--p:41"><span>41</span>老秦</label>
+<label class="pick at l-ge" for="ge" style="--p:118"><span>118</span>葛老师</label>
+<label class="pick at l-me" for="me" style="--p:214"><span>214</span>我</label>
+<label class="pick at l-xu" for="xu" style="--p:258"><span>258</span>许棠</label>
+<label class="pick at l-dou" for="dou" style="--p:301"><span>301</span>豆子</label></div>
+<div class="says">
+<article class="say s-qin">
+<h2>老秦</h2><p class="meta">第 41 页，比你慢 173 页<br>夹着那趟高铁的票根</p>
+<blockquote>老蔡刚把船钥匙扔过来，到站了。票根顺手夹这儿，回头接着看。</blockquote>
+<p class="re">写于 11 月 1 日，周日。书签 9 天没挪过。</p>
+<p class="re"><b>豆子</b>那趟车都来回好几趟了，你还没翻页。</p>
+<input class="vh" type="checkbox" id="pat"><label class="btn" for="pat"><span class="off">拍拍这张票根</span><span class="on">拍过了，等老秦来翻</span></label>
+</article>
+<article class="say s-ge">
+<h2>葛老师</h2><p class="meta">第 118 页，比你慢 96 页<br>夹着楼下捡的银杏叶</p>
+<blockquote>第 96 页海生用左手系缆绳，118 页换成了右手。我翻回去核对两遍，作者没写错：左手是第 109 页伤的。</blockquote>
+<p class="re">写于今天 20:50</p>
+<p class="re"><b>许棠</b>我根本没看见。回去翻。</p>
+</article>
+<article class="say s-me">
+<h2>我</h2><p class="meta">第 214 页，还剩 98 页<br>夹着书里自带的丝带</p>
+<blockquote>海生把浮标数了三遍，该有七个，只有六个。我停在这儿，没敢往下翻。</blockquote>
+<p class="re">写于昨天 23:10</p>
+<p class="re"><b>豆子</b>往下翻，别怕。</p>
+<a class="btn" href="book.html">接着读</a>
+</article>
+<article class="say s-xu">
+<h2>许棠</h2><p class="meta">第 258 页，比你快 44 页<br>夹着头上摘下来的发卡</p>
+<blockquote>一口气 258。困死了。明早要是迟到，老蔡替我去跟领导讲。</blockquote>
+<p class="re">写于今天 01:12</p>
+<p class="re"><b>葛老师</b>先睡觉，船跑不掉。</p>
+</article>
+<article class="say s-dou">
+<h2>豆子</h2><p class="meta">第 301 页，比你快 87 页<br>夹着刚吃完的糖纸</p>
+<blockquote>还剩 11 页，我把书合上了。再看就没了。</blockquote>
+<p class="re">写于今天 12:40，会剧透的那句折起来了</p>
+<details><summary><span class="off">你才读到 214 页，真要看？</span><span class="on">折回去</span></summary><p>老蔡接过钥匙，又塞回海生手里。第 290 页，我在地铁上哭了。</p></details>
+</article>
+</div>
+</div>
+<nav class="tabs" aria-label="主导航"><a href="feed.html" aria-current=page>动态</a><a href="book.html">书页</a><a href="club.html">读书会</a></nav>
+</main>
+</body>
+</html>

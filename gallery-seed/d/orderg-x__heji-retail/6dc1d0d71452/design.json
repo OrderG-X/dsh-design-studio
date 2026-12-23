@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "type": "template",
+  "title": {
+    "zh": "禾集百货连锁经营大屏",
+    "en": "Heji Retail Operations"
+  },
+  "description": {
+    "zh": "虚构连锁百货禾集的三块大屏，整块屏就是一面真货架。24 格各摆一种货，卖得快的格子先空，价签上写还能卖几小时，最急三格框红并写明哪个仓几点补到；六类货按 10 万元一层摞高，104 家店各是一只小货架",
+    "en": "Three wall screens for fictional Heji stores, built as one real wooden shelf: cells empty as goods sell, tags show hours left, red frames give restock times, and 104 stores appear as mini shelves"
+  },
+  "kind": "bigscreen",
+  "size": "1920x1080",
+  "screens": [
+    {
+      "file": "01-overview.html",
+      "title": {
+        "zh": "经营总览",
+        "en": "Business Overview"
+      }
+    },
+    {
+      "file": "02-merchandise.html",
+      "title": {
+        "zh": "品类会员",
+        "en": "Category & Loyalty"
+      }
+    },
+    {
+      "file": "03-stores.html",
+      "title": {
+        "zh": "门店督导",
+        "en": "Store Supervision"
+      }
+    }
+  ],
+  "style": "japandi",
+  "categories": [
+    "retail",
+    "home"
+  ],
+  "tags": [
+    "dashboard",
+    "chart",
+    "data-dense",
+    "tactile",
+    "report"
+  ],
+  "lang": "zh",
+  "license": "CC0-1.0",
+  "assets": [
+    {
+      "path": "assets/mini.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/shelf-full.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/shelf-half.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/shelf-low.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/stack-basket.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/stack-candle.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/stack-mug.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/stack-slip.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/stack-towel.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/stack-umb.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/wall-1.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/wall-2.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/wall-3.webp",
+      "source": "self"
+    }
+  ],
+  "author": {
+    "login": "orderg-x",
+    "id": 271418316
+  },
+  "ai": {
+    "generated": true,
+    "tool": "claude-opus-5-6"
+  }
+}

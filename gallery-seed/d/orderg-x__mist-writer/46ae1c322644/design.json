@@ -1,0 +1,88 @@
+{
+  "format": 1,
+  "type": "template",
+  "title": {
+    "zh": "雾笺 写作",
+    "en": "Mist Writer"
+  },
+  "description": {
+    "zh": "字是墨水写的写作软件：刚写的一句又黑又湿，今早的干了，昨天的发灰。四百字方格稿纸一格一字，写到哪儿、还空几张，看格子就知道；划掉的留一道墨杠，补的字挤在小行里。旧稿能抽出来，三稿能叠齐了对着窗看，贴近写时用一炷香计时。",
+    "en": "A Mac writing app where words are ink: fresh lines are black and wet, this morning's have dried, yesterday's turn grey. 20×20 manuscript paper, visible cuts, stacked drafts, an incense stick as timer."
+  },
+  "kind": "desktop",
+  "os": "mac",
+  "screens": [
+    {
+      "file": "write.html",
+      "title": {
+        "zh": "写作",
+        "en": "Writing"
+      }
+    },
+    {
+      "file": "focus.html",
+      "title": {
+        "zh": "专注模式",
+        "en": "Focus mode"
+      }
+    },
+    {
+      "file": "drafts.html",
+      "title": {
+        "zh": "翻旧稿",
+        "en": "Old drafts"
+      }
+    }
+  ],
+  "style": "ink",
+  "categories": [
+    "media"
+  ],
+  "tags": [
+    "article",
+    "list",
+    "detail"
+  ],
+  "lang": "zh",
+  "license": "CC0-1.0",
+  "author": {
+    "login": "orderg-x",
+    "id": 271418316
+  },
+  "ai": {
+    "generated": true,
+    "tool": "claude-opus-5-6"
+  },
+  "assets": [
+    {
+      "path": "assets/horse.webp",
+      "source": "cc0",
+      "url": "https://clevelandart.org/art/1952.480",
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "assets/paper.webp",
+      "source": "cc0",
+      "url": "https://clevelandart.org/art/1955.164.b",
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "assets/paper-near.webp",
+      "source": "cc0",
+      "url": "https://clevelandart.org/art/1955.164.b",
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "assets/desk.webp",
+      "source": "cc0",
+      "url": "https://polyhaven.com/a/black_painted_planks",
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "assets/tray.webp",
+      "source": "cc0",
+      "url": "https://polyhaven.com/a/black_painted_planks",
+      "license": "CC0-1.0"
+    }
+  ]
+}

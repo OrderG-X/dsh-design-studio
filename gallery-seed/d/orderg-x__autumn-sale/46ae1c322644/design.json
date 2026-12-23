@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "type": "template",
+  "title": {
+    "zh": "秋日上新",
+    "en": "Autumn Drop"
+  },
+  "description": {
+    "zh": "一封从领口读到下摆的促销信。黄吊牌标八折价，胸袋里放两张券，翻过袖口看格纹里布，侧缝洗标写退换。信末算清一单能省多少。",
+    "en": "Follow a green wool coat from collar to hem. Read the tag, pick a pocket coupon, peek at the plaid cuff and check the return label. A worked order shows the discount."
+  },
+  "kind": "email",
+  "screens": [
+    {
+      "file": "email.html",
+      "title": {
+        "zh": "上新邮件",
+        "en": "Sale email"
+      }
+    }
+  ],
+  "style": "sale",
+  "categories": [
+    "retail"
+  ],
+  "tags": [
+    "sale",
+    "newsletter"
+  ],
+  "lang": "zh",
+  "license": "CC0-1.0",
+  "author": {
+    "login": "orderg-x",
+    "id": 271418316
+  },
+  "ai": {
+    "generated": true,
+    "tool": "gpt-6.3-astra"
+  },
+  "assets": [
+    {
+      "path": "assets/collar.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/cuff.webp",
+      "source": "self"
+    },
+    {
+      "path": "assets/hem.webp",
+      "source": "self"
+    }
+  ]
+}
