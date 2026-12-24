@@ -1,0 +1,44 @@
+# Branch-only prerelease verification; never publishes or changes a runner's user profile.
+name: Studio 0.4 alpha compatibility lab
+on:
+  push:
+    branches: [lab/studio-dsh-040-alpha1-20261224]
+permissions:
+  contents: read
+jobs:
+  installed-ui:
+    name: ${{ matrix.os }} · ${{ matrix.host }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+        host: ['0.3.0-rc.4', '0.3.0-rc.5', '0.4.0-alpha.1']
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Prepare unique temporary roots
+        shell: bash
+        run: |
+          node -e "const fs=require('fs'),p=require('path');const root=p.join(process.env.RUNNER_TEMP,'studio-lab');fs.mkdirSync(root,{recursive:true});for(const k of ['TMPDIR','TMP','TEMP'])fs.appendFileSync(process.env.GITHUB_ENV,k+'='+root+'\\n')"
+      - name: Exact preset regression and single-page sizing
+        shell: bash
+        run: node --test test/test-alpha04-preset.mjs && node e2e/issue58-measure.mjs
+      - name: Install exact host, install Studio into disposable profile, and exercise UI (synthetic model)
+        shell: bash
+        env:
+          HOST: ${{ matrix.host }}
+        run: node e2e/e2e-studio.mjs --compat-smoke --dsh "$HOST" --alpha-lab --keep
+      - name: Retain UI screenshots only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-screens-${{ matrix.os }}-${{ matrix.host }}
+          path: ${{ runner.temp }}/studio-lab/dsh-studio-*/shots/*.png
+          if-no-files-found: ignore
+          retention-days: 7
