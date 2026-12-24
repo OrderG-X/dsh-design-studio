@@ -44,7 +44,7 @@ The plugin has no third-party dependencies, and every file under `lib/` opens wi
   - `handoff.js` — `handoff_design`, `compare_design` (including the step that asks you to confirm before rendering an embedded project)
   - `assets.js` — `extract_design_system`, `save_frame`, `find_photos`, `find_icons`, `use_icons`, `find_components`, `use_fonts`, `pick_style`
   - `shared.js` — the `studio` object the rows use to talk to each other, the reference image folder, getting the current session, turning parameters into JSON Schema, saving screenshots into DSH's attachment store
-- `lib/tool.js` — exposes 14 tools per session via `tools.include` on DSH 0.3.x (starting with 0.3.0-rc.1) and `tools.register` on earlier hosts. New regular chats default to off, Design mode to on
+- `lib/tool.js` — exposes 14 tools per session via `tools.include` on DSH 0.3.x (starting with 0.3.0-rc.1) and 0.4.x and `tools.register` on earlier hosts. New regular chats default to off, Design mode to on
 - `lib/skill.js` — registers the `ui-design` skill
 - `lib/auto.js` — open previews automatically
 - `lib/default-on.js` — opt in to enabling Design Studio in all new chats

@@ -27,7 +27,7 @@ import http from 'node:http'
 import { round5Checks } from './round5.mjs'
 import { round4Checks } from './round4.mjs'
 import { dockChecks } from './dock.mjs'
-import { forHost } from '../lib/preset.js'
+import { forHost, hostCapabilities, is04 } from '../lib/preset.js'
 import { onboardingChecks } from './onboarding.mjs'
 import { spawn, spawnSync, execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -425,14 +425,14 @@ function presetDiff(cliRoot) {
   const flat = (list, pre = '') => list.flatMap((e) => [[pre + e.id, e], ...(e.group && Array.isArray(e.config) ? flat(e.config, `${pre}${e.id}/`) : [])])
   const std = new Map(flat(plugins(path.join(cliRoot, 'node_modules', '@deepseek-ai', 'dsh-web-app', 'presets', 'standard.patch.yml'))))
   const version = req('@deepseek-ai/dsh/package.json').version
-  const mine = new Map(flat(forHost({ plugins: plugins(path.join(ROOT, 'cordis.patch.yml')) }, version).plugins))
+  const mine = new Map(flat(forHost({ plugins: plugins(path.join(ROOT, 'cordis.patch.yml')) }, version, hostCapabilities(path.join(cliRoot, 'noop.js'))).plugins))
   const js = (v) => !!v && typeof v === 'object' && '__jsExpr' in v
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   // 故意不同的地方。ours：设计模式这边必须是 !!js 表达式（多包了一层「旧版 DSH 没有就跳过」）；
   // newer：新版标准模式才有的设置，旧版标准模式没写时设计模式也可以先写上（旧版会忽略这个键）
   const conditionalTools = new Set(['tool-office', 'tool-cordis', 'tool-document'])
-  const ours = { 'tool-office': ['disabled'], 'tool-cordis': ['disabled'], 'tool-document': ['disabled'], 'skill-filesystem': ['customSkillDirs'], 'tool-fs': version === '0.4.0-alpha.1' ? [] : ['applyPatch'], 'delegation/workflow-ptc': ['disabled'], 'delegation/tool-workflow': ['disabled'] }
-  const newer = { 'delegation/tool-subagent-control': ['interrupt'], 'delegation/tool-subagent': ['modelSelectionSettings'] }
+  const ours = { 'tool-office': ['disabled'], 'tool-cordis': ['disabled'], 'tool-document': ['disabled'], 'skill-filesystem': ['customSkillDirs'], 'tool-fs': is04(version) ? [] : ['applyPatch'], 'delegation/workflow-ptc': ['disabled'], 'delegation/tool-workflow': ['disabled'] }
+  const newer = { 'delegation/tool-subagent-control': ['interrupt'], 'delegation/tool-subagent': ['modelSelectionSettings'], 'tool-subagent': ['modelSelectionSettings'] }
   const out = []
   const cmp = (id, where, a = {}, b = {}) => {
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
@@ -497,12 +497,6 @@ try {
   let pd
   try { pd = presetDiff(path.join(tmp, 'cli')) } catch (e) { pd = [`比不了：${e.message}`] }
   check('设计模式和这版 DSH 的标准模式一致（故意不同的几处除外）', !pd.length, pd.join('；'))
-  // Unreleased compatibility lab: exemption is only for the disposable web profile and exact package/host.
-  if (argv.includes('--alpha-lab') && dshVersion === '0.4.0-alpha.1') {
-    const v = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version
-    const x = run(process.execPath, [path.join(cliDir, 'lib', 'bin.js'), 'plugin', '--profile', 'web', 'allow-version', `dsh-design-studio@${v}`, '--dsh-version', dshVersion, '--accept-risk'], { cwd: tmp })
-    if (!check('isolated exact alpha exemption for runtime test', x.code === 0, x.out)) throw new Error('exact exemption failed')
-  }
   const add = run(process.execPath, [path.join(cliDir, 'lib', 'bin.js'), 'plugin', '--profile', 'web', 'add', path.join(tmp, tgz)], { cwd: tmp })
   if (!check('DSH 装上插件', add.code === 0, add.out.slice(-800))) throw new Error('插件没装上')
   console.log(`  （预览版说明：${seedWelcome(cliDir)}）`)
