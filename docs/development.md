@@ -4,7 +4,7 @@
 
 For development, enter the absolute path of a local checkout under **Add plugin**; it installs as a `link:`. Client changes still need a restart. `lib/picker.js` is served fresh on every request, so it doesn't.
 
-After a change run `npm test` (59 test files, see Tests below). CI (`.github/workflows/ci.yml`) runs `npm test` on macOS for pushes and PRs (a first failure is retried once automatically) and again on Windows, then packs the plugin and installs it in a fresh DSH (pinned 0.3.0-rc.1 and rc.2 plus latest and next resolved once and deduplicated) to see that it boots without errors; a scheduled run does the same every day. Changes limited to the docs, the READMEs and llms.txt don't trigger it. CI also runs the focused `--compat-smoke` browser check with the same artifact against each of those hosts. Run the other end-to-end cases locally as needed.
+After a change run `npm test` (59 test files, see Tests below). CI (`.github/workflows/ci.yml`) runs `npm test` on macOS for pushes and PRs (a first failure is retried once automatically) and again on Windows, then packs the plugin and installs it in a fresh DSH (pinned 0.3.0-rc.1, rc.2 and 0.4.0-alpha.1 plus latest, next and any published 0.4 preview tags resolved once and deduplicated) to see that it boots without errors; a scheduled run does the same every day. Changes limited to the docs, the READMEs and llms.txt don't trigger it. CI also runs the focused `--compat-smoke` browser check with the same artifact against each of those hosts. Run the other end-to-end cases locally as needed.
 
 ## Architecture
 
@@ -44,7 +44,7 @@ The plugin has no third-party dependencies, and every file under `lib/` opens wi
   - `handoff.js` — `handoff_design`, `compare_design` (including the step that asks you to confirm before rendering an embedded project)
   - `assets.js` — `extract_design_system`, `save_frame`, `find_photos`, `find_icons`, `use_icons`, `find_components`, `use_fonts`, `pick_style`
   - `shared.js` — the `studio` object the rows use to talk to each other, the reference image folder, getting the current session, turning parameters into JSON Schema, saving screenshots into DSH's attachment store
-- `lib/tool.js` — exposes 14 tools per session via `tools.include` on DSH 0.3.x (starting with 0.3.0-rc.1) and `tools.register` on earlier hosts. New regular chats default to off, Design mode to on
+- `lib/tool.js` — exposes 14 tools per session via `tools.include` on DSH 0.3.x (starting with 0.3.0-rc.1) and 0.4.x and `tools.register` on earlier hosts. New regular chats default to off, Design mode to on
 - `lib/skill.js` — registers the `ui-design` skill
 - `lib/auto.js` — open previews automatically
 - `lib/default-on.js` — opt in to enabling Design Studio in all new chats
