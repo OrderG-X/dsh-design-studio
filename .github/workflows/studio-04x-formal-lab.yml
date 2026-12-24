@@ -1,0 +1,78 @@
+name: Studio 0.4.x normal installation lab
+on:
+  push:
+    branches: [lab/studio-dsh-04x-formal-20261224]
+permissions:
+  contents: read
+jobs:
+  unit:
+    name: Full tests · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Studio full regression
+        shell: bash
+        run: npm test && node e2e/issue58-measure.mjs
+  installed-ui:
+    name: ${{ matrix.os }} · ${{ matrix.host }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+        host: ['0.3.0-rc.4', '0.3.0-rc.5', '0.4.0-alpha.1']
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Prepare unique temporary roots
+        shell: bash
+        run: |
+          node -e "const fs=require('fs'),p=require('path');const root=p.join(process.env.RUNNER_TEMP,'studio-04x-normal');fs.mkdirSync(root,{recursive:true});for(const k of ['TMPDIR','TMP','TEMP'])fs.appendFileSync(process.env.GITHUB_ENV,k+'='+root+'\\n')"
+      - name: Install the exact DSH and the normal Studio package, without exemptions
+        shell: bash
+        env:
+          HOST: ${{ matrix.host }}
+        run: node e2e/e2e-studio.mjs --compat-smoke --dsh "$HOST" --keep
+      - name: Actual official DSH host-version validator (no overrides)
+        if: matrix.host == '0.4.0-alpha.1'
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs'
+          import path from 'node:path'
+          import { spawnSync } from 'node:child_process'
+          const root=process.env.TMPDIR
+          const home=fs.readdirSync(root).filter(d=>d.startsWith('dsh-studio-'))
+          if(home.length!==1)throw Error('expected one disposable Studio profile')
+          const run=path.join(root,home[0])
+          const dsh=path.join(run,'cli/node_modules/@deepseek-ai/dsh')
+          if(JSON.parse(fs.readFileSync(path.join(dsh,'package.json'),'utf8')).version!=='0.4.0-alpha.1')throw Error('unexpected actual host')
+          const exemption=path.join(run,'dsh-home/profiles/web/compatibility.json')
+          if(fs.existsSync(exemption) && Object.keys(JSON.parse(fs.readFileSync(exemption,'utf8'))).some(k=>k.includes('dsh-design-studio')))throw Error('unexpected compatibility exception')
+          const validator=path.join(run,'cli/node_modules/@deepseek-ai/dsh-app-boot/lib/index.js')
+          const r=spawnSync(process.execPath,['--test','test/test-alpha04-preset.mjs','test/test-host-range.mjs'],{stdio:'inherit',env:{...process.env,DSH_COMPAT_VALIDATOR:validator}})
+          if(r.status!==0)process.exit(r.status??1)
+          NODE
+      - name: Retain UI screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-normal-${{ matrix.os }}-${{ matrix.host }}
+          path: ${{ runner.temp }}/studio-04x-normal/dsh-studio-*/shots/*.png
+          if-no-files-found: ignore
+          retention-days: 7
