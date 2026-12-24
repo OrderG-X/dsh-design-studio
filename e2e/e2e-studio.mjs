@@ -27,6 +27,7 @@ import http from 'node:http'
 import { round5Checks } from './round5.mjs'
 import { round4Checks } from './round4.mjs'
 import { dockChecks } from './dock.mjs'
+import { forHost, hostCapabilities, is04 } from '../lib/preset.js'
 import { onboardingChecks } from './onboarding.mjs'
 import { spawn, spawnSync, execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -423,14 +424,15 @@ function presetDiff(cliRoot) {
   const plugins = (file) => { const doc = yaml.load(fs.readFileSync(file, 'utf8'), { schema }); let r = null; JSON.stringify(doc, (k, v) => { if (!r && v && Array.isArray(v.plugins)) r = v.plugins; return v }); return r || [] }
   const flat = (list, pre = '') => list.flatMap((e) => [[pre + e.id, e], ...(e.group && Array.isArray(e.config) ? flat(e.config, `${pre}${e.id}/`) : [])])
   const std = new Map(flat(plugins(path.join(cliRoot, 'node_modules', '@deepseek-ai', 'dsh-web-app', 'presets', 'standard.patch.yml'))))
-  const mine = new Map(flat(plugins(path.join(ROOT, 'cordis.patch.yml'))))
+  const version = req('@deepseek-ai/dsh/package.json').version
+  const mine = new Map(flat(forHost({ plugins: plugins(path.join(ROOT, 'cordis.patch.yml')) }, version, hostCapabilities(path.join(cliRoot, 'noop.js'))).plugins))
   const js = (v) => !!v && typeof v === 'object' && '__jsExpr' in v
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   // 故意不同的地方。ours：设计模式这边必须是 !!js 表达式（多包了一层「旧版 DSH 没有就跳过」）；
   // newer：新版标准模式才有的设置，旧版标准模式没写时设计模式也可以先写上（旧版会忽略这个键）
   const conditionalTools = new Set(['tool-office', 'tool-cordis', 'tool-document'])
-  const ours = { 'tool-office': ['disabled'], 'tool-cordis': ['disabled'], 'tool-document': ['disabled'], 'skill-filesystem': ['customSkillDirs'], 'tool-fs': ['applyPatch'] }
-  const newer = { 'delegation/tool-subagent-control': ['interrupt'], 'delegation/tool-subagent': ['modelSelectionSettings'] }
+  const ours = { 'tool-office': ['disabled'], 'tool-cordis': ['disabled'], 'tool-document': ['disabled'], 'skill-filesystem': ['customSkillDirs'], 'tool-fs': is04(version) ? [] : ['applyPatch'], 'delegation/workflow-ptc': ['disabled'], 'delegation/tool-workflow': ['disabled'] }
+  const newer = { 'delegation/tool-subagent-control': ['interrupt'], 'delegation/tool-subagent': ['modelSelectionSettings'], 'tool-subagent': ['modelSelectionSettings'] }
   const out = []
   const cmp = (id, where, a = {}, b = {}) => {
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
@@ -781,7 +783,7 @@ try {
     const enabled = await until(`document.querySelector('${toggle}')?.getAttribute('aria-pressed') === 'true'`, 15000)
     const committed = clickOn && enabled && await until(`(() => {const b=document.querySelector('${toggle}');return b?.getAttribute('aria-pressed')==='true' && !b.disabled})()`, 15000)
     const on = committed ? await observed('PROBE-ON-ONLY') : null
-    check('actual request after manual enable includes all 13 Studio tools', on && (designTools.every(t => on.tools.includes(t)) || (on.tools.includes('run_code') && on.toolBindings.length === 3)), JSON.stringify(on ?? llmLog.slice(-5).map(x=>({...x,last:x.last.slice(0,240)}))))
+    check('actual request after manual enable includes all 14 Studio tools', on && (designTools.every(t => on.tools.includes(t)) || (on.tools.includes('run_code') && on.toolBindings.length === 3)), JSON.stringify(on ?? llmLog.slice(-5).map(x=>({...x,last:x.last.slice(0,240)}))))
     await sleep(2300)
     await page(`document.querySelector('${toggle}')?.click(); true`)
     const again = await until(`document.querySelector('${toggle}')?.getAttribute('aria-pressed') === 'false'`, 15000) ? await observed('PROBE-OFF-AGAIN') : null
@@ -808,7 +810,7 @@ try {
     const picked = mode && await until(`(() => { const b=${label('/^(设计模式|Design)/i')}.pop(); if(!b) return false; b.click(); return true })()`, 8000)
     const dready = picked && await until(`document.querySelector('${toggle}')?.getAttribute('aria-pressed') === 'true'`, 8000)
     const dm = dready ? await observed('PROBE-DESIGN-MODE') : null
-    check('fresh Design mode retains Studio plus native tools in the model request', dm && designTools.every(t => dm.tools.includes(t)) && dm.tools.includes('edit') && (dshVersion.startsWith('0.3.') ? dm.tools.includes('cordis_inspect') && dm.tools.includes('apply_patch') : !dm.tools.includes('apply_patch')), JSON.stringify({made,mode,picked,dready,dm}))
+    check('fresh Design mode retains Studio plus native tools in the model request', dm && designTools.every(t => dm.tools.includes(t)) && dm.tools.includes('edit') && (/^0\.[34]\./.test(dshVersion) ? dm.tools.includes('cordis_inspect') && dm.tools.includes('apply_patch') : !dm.tools.includes('apply_patch')), JSON.stringify({made,mode,picked,dready,dm}))
     }
     if (!ISSUE50) { await sleep(2000); await checkIssue58() }
     if (ISSUE50) {

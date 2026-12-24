@@ -11,9 +11,11 @@
 <a href="https://github.com/OrderG-X/dsh-design-studio/releases/latest"><img alt="GitHub release" src="https://img.shields.io/github/v/release/OrderG-X/dsh-design-studio?label=release&amp;color=4D6BFE&amp;style=flat-square"></a>
 <a href="https://www.npmjs.com/package/dsh-design-studio"><img alt="npm" src="https://img.shields.io/npm/v/dsh-design-studio?color=414956&amp;style=flat-square"></a>
 <a href="https://github.com/OrderG-X/dsh-design-studio/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/OrderG-X/dsh-design-studio?label=stars&amp;color=414956&amp;style=flat-square"></a>
-<a href="package.json"><img alt="DSH 0.1, 0.2, 0.3.x (from 0.3.0-rc.1)" src="https://img.shields.io/badge/DSH-0.1%20%C2%B7%200.2%20%C2%B7%200.3.x-414956?style=flat-square"></a>
+<a href="package.json"><img alt="DSH 0.1, 0.2, 0.3.x, 0.4.x" src="https://img.shields.io/badge/DSH-0.1%20%C2%B7%200.2%20%C2%B7%200.3.x%20%C2%B7%200.4.x-414956?style=flat-square"></a>
 <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-414956?style=flat-square"></a>
 </p>
+
+The declared range extends to DSH 0.4.x, including prereleases, and excludes 0.5. The verified 0.4 target is 0.4.0-alpha.1; later builds still require compatibility checks.
 
 [简体中文](README.md) · **English**<br>
 [Quick start](#start) · [Apps](#featured) · [Code](#handoff) · [Updates](#updates) · [FAQ](#faq) · [Docs](#docs)
@@ -110,6 +112,7 @@ In **Build as code**, choose the target, folder and screens. The model follows `
 
 | Version | Changes |
 | :--- | :--- |
+| [v2.12.3](CHANGELOG.md#v2123) | Adds DSH 0.4.x support and adapts the design preset to the host, preserving 0.3 behavior. Verified on 0.4.0-alpha.1 and two 0.3 release candidates. |
 | [v2.12.2](CHANGELOG.md#v2122) | Mixed-size design screens preserve each viewport on canvas and during checks; sibling previews or directory devices no longer override defaults. Explicit responsive checks and legacy fallback remain. |
 | [v2.12.0](CHANGELOG.md#v2120) | Restyle the project you already have: **Edit this project** on the home page, screenshots and checks behind a login after signing in once, a draggable **Before** comparison, and dialogs opened before capture without touching anything that changes data. |
 | [v2.11.0](CHANGELOG.md#v2110) | Adds 199 public-domain museum pieces (objects, textiles, art; CC0). Pass `kind` to `find_photos` to use one as the centerpiece. The offline templates are now recent remakes, all 54 style cards ship with the plugin, and every style sample was reshot. |
@@ -129,7 +132,7 @@ In **Build as code**, choose the target, folder and screens. The model follows `
 
 [v2.8.0](CHANGELOG.md#v280) added browser configuration, sidebar capture fallback, a 60 fps cap on continuous drawing and static `lint-design` checks for external links and placeholders.
 
-[Full 84-release history](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
+[Full 85-release history](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
 
 ## FAQ
 

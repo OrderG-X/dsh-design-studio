@@ -11,9 +11,11 @@
 <a href="https://github.com/OrderG-X/dsh-design-studio/releases/latest"><img alt="GitHub release" src="https://img.shields.io/github/v/release/OrderG-X/dsh-design-studio?label=release&amp;color=4D6BFE&amp;style=flat-square"></a>
 <a href="https://www.npmjs.com/package/dsh-design-studio"><img alt="npm" src="https://img.shields.io/npm/v/dsh-design-studio?color=414956&amp;style=flat-square"></a>
 <a href="https://github.com/OrderG-X/dsh-design-studio/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/OrderG-X/dsh-design-studio?label=stars&amp;color=414956&amp;style=flat-square"></a>
-<a href="package.json"><img alt="DSH 0.1, 0.2, 0.3.x (from 0.3.0-rc.1)" src="https://img.shields.io/badge/DSH-0.1%20%C2%B7%200.2%20%C2%B7%200.3.x-414956?style=flat-square"></a>
+<a href="package.json"><img alt="DSH 0.1, 0.2, 0.3.x, 0.4.x" src="https://img.shields.io/badge/DSH-0.1%20%C2%B7%200.2%20%C2%B7%200.3.x%20%C2%B7%200.4.x-414956?style=flat-square"></a>
 <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-414956?style=flat-square"></a>
 </p>
+
+兼容声明覆盖 DSH 0.4.x（含预览版），不含 0.5。0.4 系列本次针对 0.4.0-alpha.1 验证；未来构建仍需兼容性回归。
 
 **简体中文** · [English](README.en.md)<br>
 [快速上手](#start) · [动效](#featured) · [交付](#handoff) · [更新](#updates) · [答疑](#faq) · [文档](#docs)
@@ -110,6 +112,7 @@
 
 | 版本 | 变化 |
 | :--- | :--- |
+| [v2.12.3](CHANGELOG.md#v2123) | 增加 DSH 0.4.x 支持声明，按宿主能力适配设计模式并保留 0.3 行为。已验证 0.4.0-alpha.1 和两个 0.3 RC。 |
 | [v2.12.2](CHANGELOG.md#v2122) | 不同画幅的设计屏独立显示和体检，另一屏或目录适配设备不再覆盖本屏尺寸；保留显式响应式测试与旧稿回退。 |
 | [v2.12.0](CHANGELOG.md#v2120) | 手上的旧项目也能直接改好看：首页给「改这个项目」，要登录的页面登录一次就能截图和检查，「改前」拖着对比，弹窗可以先点开再看，会改数据的按钮和请求不碰。 |
 | [v2.11.0](CHANGELOG.md#v2110) | 新增 199 件博物馆真素材（实物、织物、名画，CC0），`find_photos` 传 `kind` 就能拿来当主视觉；离线自带的模板换成近期重做的，风格卡带全 54 张，风格样板全部重拍。 |
@@ -129,7 +132,7 @@
 
 从 [v2.8.0](CHANGELOG.md#v280) 起，支持无头浏览器配置和侧栏抓图回退。高刷屏连续绘制上限为 60 fps，`lint-design` 静态检查外链、占位内容等问题。
 
-[完整 84 个历史版本](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
+[完整 85 个历史版本](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
 
 <a id="faq"></a>
 
