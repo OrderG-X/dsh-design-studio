@@ -40,6 +40,7 @@ const DESKTOP_EXE = argv.includes('--issue50') && process.env.DSH_ISSUE50_DESKTO
 const DESKTOP_PROFILE = DESKTOP_EXE && process.env.DSH_ISSUE50_DESKTOP_HOME
 const MIGRATION = DESKTOP_EXE && process.env.DSH_ISSUE50_UPGRADE_STAGE
 const MIGRATION_ROOT = MIGRATION && path.dirname(DESKTOP_PROFILE)
+const ISSUE58 = argv.includes('--issue58')
 const ISSUE50 = argv.includes('--issue50')
 const COMPAT_SMOKE = ISSUE50 || argv.includes('--compat-smoke')
 const MODE_ONLY = argv.includes('--mode-only') // 只跑「设计模式」那段（改 cordis.patch.yml 时用）
@@ -230,6 +231,9 @@ const llm = http.createServer((req, res) => {
     if (!req.url.includes('/messages')) { res.writeHead(404); return res.end() }
     if (!agent) return sse(res, [{ type: 'text', text: '咖啡 App' }], 'end_turn')
     const said = textOf(last)
+    if ((ISSUE58 || COMPAT_SMOKE) && said.includes('ISSUE58-OPEN') && !said.includes('[tool_result]')) {
+      return sse(res,[{type:'tool_use',id:'toolu_issue58_'+llmLog.length,name:'preview_page',input:{target:path.join(tmp,'work','issue58','b.html'),kind:'desktop',size:'640x440',devices:['640x440']}}],'tool_use')
+    }
     const firstScreen = said.match(/ROUND5-(FIRST|SINGLE)-(zh|en)/)
     if (firstScreen) {
       round5Single = firstScreen[1] === 'SINGLE'
@@ -722,6 +726,37 @@ try {
     await enter()
   }
 
+  async function checkIssue58() {
+    const dir = path.join(work,'issue58')
+    fs.mkdirSync(dir,{recursive:true})
+    for (const [key,title,meta] of [['a','Workspace','desktop windows'],['b','Settings','desktop 640x440']]) {
+      const doc = '<!doctype html><html><head><meta charset="utf-8"><meta name="dsh-design" content="'+meta+'"><title>'+title+'</title><style>body{margin:0;padding:36px;background:#172437;color:#eaf3f8;font:20px system-ui}h1{font-size:36px}p{padding:20px;background:#2b4056;border-left:4px solid #83c9c3}</style></head><body><h1>'+title+'</h1><p id="dims"></p><script>function show(){dims.textContent=innerWidth+" × "+innerHeight}onresize=show;show()</script></body></html>'
+      fs.writeFileSync(path.join(dir,key+'.html'),doc)
+    }
+    await say('ISSUE58-OPEN')
+    const frames = `Array.from(document.querySelectorAll('.ddp iframe.ddp-frame.cur')).map(f=>[new URL(f.src).pathname.split('/').pop(),f.clientWidth,f.clientHeight])`
+    const both = frames + '.filter(x=>(x[0]==="a.html"&&x[1]===1280&&x[2]===800)||(x[0]==="b.html"&&x[1]===640&&x[2]===440)).length===2'
+    for (const stage of ['opened','reloaded']) {
+      if (stage==='reloaded') await chrome.cdp('Page.reload',{},sessionId)
+      const ok = await until(both,30000)
+      const got = await page(frames)
+      await shot('issue58-canvas-'+stage)
+      if (!check('Issue 58 actual sidebar iframe CSS dimensions: '+stage,!!ok,JSON.stringify({frames:got,body:await page('document.body.innerText.slice(-400)'),model:llmLog.slice(-1)}))) throw new Error('Incorrect actual canvas sizes: '+JSON.stringify(got))
+      for(const [key,w,h] of [['a',1280,800],['b',640,440]]) {
+        const selector = '.ddp iframe.ddp-frame.cur[src$="/'+key+'.html"]'
+        const actual = await inPage('document.querySelector('+JSON.stringify(selector)+')','[innerWidth,innerHeight]')
+        if (!check('Issue 58 actual content '+key+' '+stage,actual?.join('x')===w+'x'+h,JSON.stringify(actual))) throw new Error('Incorrect content dimensions')
+      }
+    }
+    // Click the same screen-selection menu as the user, not a backend-only focus API.
+    for(const [key,w,h] of [['a',1280,800],['b',640,440],['a',1280,800]]) {
+      const pick = VIEW("[...document.querySelectorAll('.ddp-menu .ls button')].find(b=>b.title==="+JSON.stringify(key+'.html')+")")
+      if (!await page(pick)) throw new Error('Missing screen menu option '+key)
+      const selected = await until(frames + '.some(x=>x[0]==='+JSON.stringify(key+'.html')+'&&x[1]==='+w+'&&x[2]==='+h+')')
+      if (!check('Issue 58 screen menu selects '+key+' '+w+'×'+h,!!selected,JSON.stringify(await page(frames)))) throw new Error('Screen switch changed viewport')
+    }
+  }
+  if (ISSUE58) { await checkIssue58(); throw MODE_DONE }
   if (ISSUE50) await chrome.cdp('Network.enable', {}, sessionId)
   if (COMPAT_SMOKE) {
     if (!MIGRATION) {
@@ -775,6 +810,7 @@ try {
     const dm = dready ? await observed('PROBE-DESIGN-MODE') : null
     check('fresh Design mode retains Studio plus native tools in the model request', dm && designTools.every(t => dm.tools.includes(t)) && dm.tools.includes('edit') && (dshVersion.startsWith('0.3.') ? dm.tools.includes('cordis_inspect') && dm.tools.includes('apply_patch') : !dm.tools.includes('apply_patch')), JSON.stringify({made,mode,picked,dready,dm}))
     }
+    if (!ISSUE50) { await sleep(2000); await checkIssue58() }
     if (ISSUE50) {
       const dir = ISSUE50_DIR
       const key = ISSUE50_KEY
