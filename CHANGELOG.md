@@ -1,14 +1,27 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.12.0`（2026-12-23）的全部 **83** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.12.1`（2026-12-24）的全部 **84** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**83** releases from `v0.3.0` to `v2.12.0`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**84** releases from `v0.3.0` to `v2.12.1`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（33 版）：跳至 [v2.12.0](#v2120)
+- **v2.x 系列**（34 版）：跳至 [v2.12.1](#v2121)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
 
 ---
+
+<a id="v2121"></a>
+## [v2.12.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.12.1) (2026-12-24)
+
+**混合画幅设计稿不再串尺寸 / Preserve each screen’s own viewport**
+
+- **画布**：桌面窗口或明确声明画幅的页面按自身尺寸显示；另一屏的 `preview_page` 尺寸或目录适配设备不会覆盖默认画幅。切屏、重开会话保持一致。
+- **体检**：`check_design` 默认按本屏声明或已保存的页面设置量测，报告标明尺寸来源；显式指定响应式测试尺寸仍有效且不会改写默认值。保留无声明旧稿的尺寸回退。
+- **回归**：新增真实浏览器和 DSH 画布测试，覆盖混合尺寸、页面覆盖值和旧稿回退。（#58）
+
+- **Canvas**: Desktop windows and explicitly sized pages keep their own viewport; a sibling’s preview size or directory device list no longer overrides the default. Switching pages and reopening preserve the viewport.
+- **Checks**: `check_design` uses each screen’s declaration or saved settings by default and labels the size source. Explicit responsive checks still work without altering defaults; legacy unmarked documents retain their fallback.
+- **Regression coverage**: Adds real browser and DSH canvas tests for mixed sizes, page overrides, and legacy fallbacks. (#58)
 
 <a id="v2120"></a>
 ## [v2.12.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.12.0) (2026-12-23)
