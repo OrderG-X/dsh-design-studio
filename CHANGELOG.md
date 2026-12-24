@@ -1,14 +1,27 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.12.2`（2026-12-24）的全部 **84** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.12.3`（2026-12-24）的全部 **85** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**84** releases from `v0.3.0` to `v2.12.2`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**85** releases from `v0.3.0` to `v2.12.3`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（34 版）：跳至 [v2.12.2](#v2122)
+- **v2.x 系列**（35 版）：跳至 [v2.12.3](#v2123)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
 
 ---
+
+<a id="v2123"></a>
+## [v2.12.3](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.12.3) (2026-12-24)
+
+**适配 DSH 0.4.x / DSH 0.4.x compatibility**
+
+- **兼容声明**：保留原有 0.1、0.2、0.3 支持，增加 0.4.x（含测试版与补丁版本）；不将 0.5 列入支持范围。正常安装无需授予版本豁免。
+- **设计模式**：适配 0.4 的原生子代理工具分组，按宿主实际提供的能力处理旧 workflow 工具和进度更新；保留 0.3 原有模式与显式停用状态。
+- **回归**：在 DSH 0.4.0-alpha.1、0.3.0-rc.4、0.3.0-rc.5 的 macOS/Windows Web 入口验证安装、工具启停、作品库及画布画幅。后续 0.4 构建仍需回归。
+
+- **Declared range**: Retains existing 0.1, 0.2 and 0.3 support and adds 0.4.x, including prereleases and patch versions. Excludes 0.5; ordinary installation requires no compatibility exemption.
+- **Design mode**: Adapts the native subagent tool layout for DSH 0.4 and resolves workflow and progress capabilities from the host. Keeps older 0.3 behavior and explicit disabled settings.
+- **Verification**: Exercises normal installation, tool toggling, Works and mixed-size canvases through DSH Web on macOS and Windows with 0.4.0-alpha.1, 0.3.0-rc.4 and 0.3.0-rc.5. Future 0.4 builds still require regression checks.
 
 <a id="v2122"></a>
 ## [v2.12.2](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.12.2) (2026-12-24)
