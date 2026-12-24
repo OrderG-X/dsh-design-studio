@@ -1,17 +1,17 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.12.1`（2026-12-24）的全部 **84** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.12.2`（2026-12-24）的全部 **84** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**84** releases from `v0.3.0` to `v2.12.1`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**84** releases from `v0.3.0` to `v2.12.2`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v2.x 系列**（34 版）：跳至 [v2.12.1](#v2121)
+- **v2.x 系列**（34 版）：跳至 [v2.12.2](#v2122)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
 
 ---
 
-<a id="v2121"></a>
-## [v2.12.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.12.1) (2026-12-24)
+<a id="v2122"></a>
+## [v2.12.2](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.12.2) (2026-12-24)
 
 **混合画幅设计稿不再串尺寸 / Preserve each screen’s own viewport**
 

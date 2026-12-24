@@ -110,6 +110,7 @@ In **Build as code**, choose the target, folder and screens. The model follows `
 
 | Version | Changes |
 | :--- | :--- |
+| [v2.12.2](CHANGELOG.md#v2122) | Mixed-size design screens preserve each viewport on canvas and during checks; sibling previews or directory devices no longer override defaults. Explicit responsive checks and legacy fallback remain. |
 | [v2.12.0](CHANGELOG.md#v2120) | Restyle the project you already have: **Edit this project** on the home page, screenshots and checks behind a login after signing in once, a draggable **Before** comparison, and dialogs opened before capture without touching anything that changes data. |
 | [v2.11.0](CHANGELOG.md#v2110) | Adds 199 public-domain museum pieces (objects, textiles, art; CC0). Pass `kind` to `find_photos` to use one as the centerpiece. The offline templates are now recent remakes, all 54 style cards ship with the plugin, and every style sample was reshot. |
 | [v2.10.2](CHANGELOG.md#v2102) | When Design Studio is popped out into a floating window, the bottom-right corner can be dragged to resize it from the home page and library too ([#55](https://github.com/OrderG-X/dsh-design-studio/issues/55), thanks [@MikeTang-1997](https://github.com/MikeTang-1997)). |
@@ -128,7 +129,7 @@ In **Build as code**, choose the target, folder and screens. The model follows `
 
 [v2.8.0](CHANGELOG.md#v280) added browser configuration, sidebar capture fallback, a 60 fps cap on continuous drawing and static `lint-design` checks for external links and placeholders.
 
-[Full 83-release history](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
+[Full 84-release history](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
 
 ## FAQ
 

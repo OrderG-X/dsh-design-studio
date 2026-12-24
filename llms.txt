@@ -19,7 +19,7 @@
 
 DSH Desktop and Web on macOS and Windows. The declared DSH Tools peer range covers the 0.1 and 0.2 lines plus 0.3.x from 0.3.0-rc.1 (excluding 0.4 prereleases). The browser and install gates pin 0.3.0-rc.1 and 0.3.0-rc.2 and track latest/next; broader range acceptance does not imply every build has been tested.
 
-## Key Numbers (v2.12.0)
+## Key Numbers (v2.12.2)
 
 - 130 gallery templates across all 14 core formats plus custom frames. Featured script-free apps include MochiLang, Cardfolio, Miwen Vinyl and PaceSlip. The offline seed ships 12 templates.
 - 54 style cards across 5 mood groups (Minimal, Tactile, Trendy, Business, Eastern) with live try-on (all ship in the offline seed; 20 core styles are built into `pick_style`), plus 5 LVGL-safe embedded HMI styles built into the plugin for `pick_style`
@@ -72,4 +72,4 @@ All 14 tools are gated by the Studio switch for the current session. Design mode
 - Development Guide (ZH): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/开发.md
 - Development Guide (EN): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/development.md
 - Contributing (ZH/EN): https://github.com/OrderG-X/dsh-design-studio/blob/main/CONTRIBUTING.md
-- Full Changelog (83 releases): https://github.com/OrderG-X/dsh-design-studio/blob/main/CHANGELOG.md
+- Full Changelog (84 releases): https://github.com/OrderG-X/dsh-design-studio/blob/main/CHANGELOG.md
