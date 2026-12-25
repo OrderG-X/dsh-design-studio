@@ -5,12 +5,13 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { parseAnnotations, readAnnotations, lintAnnotations, annotationFindings, annotationSection, annotationsMd, normPage, MAX_ANNOTATIONS } from '../lib/annotations.js'
+import { parseAnnotations, readAnnotations, lintAnnotations, annotationFindings, annotationGaps, annotationPrompt, annotationSection, annotationsMd, normPage, saveAnnotations, MAX_ANNOTATIONS } from '../lib/annotations.js'
 import { createHistory } from '../lib/history.js'
 import { packDesign } from '../lib/gallery/pack.js'
 import { handoffMd } from '../lib/handoff.js'
 import { studio, skillProvider } from '../lib/index.js'
 import { apply as applyRow } from '../lib/annotations-row.js'
+import { annotationNotes } from '../lib/tools/inspect.js'
 
 let pass = 0
 let fail = 0
@@ -56,6 +57,10 @@ const one = (o = {}) => ({ id: 'room-03', page: 'room.html', title: '价格含�
     { id: 'P01-05', page: 'consent.html', type: 'state', title: '拒绝协议进入只读态', detail: '进入可浏览、不可写入的只读态', selector: '.consent-foot .btn-line', anchorLabel: '暂不同意，先看看入口', fallbackText: '暂不同意，先看看', source: 'PRD FR-55 / 4.8.2 · PAGES P01 / 3.9', tags: ['只读', '合规', '状态'], related: ['P03-07'] },
   ]))
   check('作者贴的两条样例能读（加上 page）', sample.list.length === 2 && !sample.errors.length, JSON.stringify(sample.errors))
+  const withState = parseAnnotations(JSON.stringify([one({ id: 's1', state: 'paid', by: 'user' }), one({ id: 's2', state: 'default' })]))
+  check('state / by 读得出来', !withState.errors.length && withState.list[0].state === 'paid' && withState.list[0].by === 'user' && withState.list[1].by === '', JSON.stringify(withState))
+  check('不合法的 state / by 报错，不静默丢掉', /state/.test(parseAnnotations(JSON.stringify([one({ state: 'not a state' })])).errors[0] || '') &&
+    /by/.test(parseAnnotations(JSON.stringify([one({ by: 'boss' })])).errors[0] || ''))
 }
 
 // ── 读文件 ──
@@ -91,10 +96,25 @@ const one = (o = {}) => ({ id: 'room-03', page: 'room.html', title: '价格含�
   }
   fs.writeFileSync(path.join(d, 'annotations.json'), JSON.stringify([one(), one({ id: 'x' })]))
   check('改了重读', readAnnotations(d).list.length === 2)
+  {
+    const f = path.join(d, 'annotations.json')
+    fs.writeFileSync(f, JSON.stringify([one({ id: 'same-size', title: 'old' })]))
+    const a0 = readAnnotations(d), st0 = fs.statSync(f)
+    fs.writeFileSync(f, JSON.stringify([one({ id: 'same-size', title: 'new' })]))
+    fs.utimesSync(f, st0.atime, st0.mtime)
+    const a1 = readAnnotations(d)
+    check('同一毫秒、同样大小的改写也能读到新内容（签名按内容哈希）', a0.list[0].title === 'old' && a1.list[0].title === 'new' && a0.sig !== a1.sig)
+  }
   const link = path.join(tmp, 'link')
   fs.mkdirSync(link)
-  fs.symlinkSync(path.join(d, 'annotations.json'), path.join(link, 'annotations.json'))
-  check('软链接当没有', readAnnotations(link) === null)
+  try {
+    fs.symlinkSync(path.join(d, 'annotations.json'), path.join(link, 'annotations.json'))
+    check('软链接当没有', readAnnotations(link) === null)
+  } catch (e) {
+    // Windows 没有开发者模式 / 管理员权限时建不了文件软链接；这一条是有意跳过的环境限制
+    if (e.code !== 'EPERM') throw e
+    console.log('（跳过软链接用例：当前 Windows 账号不能创建文件软链接）')
+  }
   const big = path.join(tmp, 'big')
   fs.mkdirSync(big)
   fs.writeFileSync(path.join(big, 'annotations.json'), ' '.repeat(600 * 1024))
@@ -115,16 +135,113 @@ const one = (o = {}) => ({ id: 'room-03', page: 'room.html', title: '价格含�
 // ── 开关和技能 ──
 {
   const before = (await skillProvider.get()).content
-  check('关着时技能里没有业务标注', !before.includes('业务标注（用户打开了这个试验开关）'))
+  check('关着时技能里没有页面便签、也没有让模型写便签的指令', !before.includes('## 页面便签') && !before.includes('同一轮写这屏'))
   let dispose = null
   applyRow({ effect: (fn) => { dispose = fn() } })
   check('开着计数加一', studio.annotations === 1)
   const on = (await skillProvider.get()).content
   check('开着技能多一节', on.startsWith(before) && on.slice(before.length) === annotationSection())
   check('那一节不长，细则在 references', annotationSection().split('\n').filter(Boolean).length <= 10 && annotationSection().includes('references/annotations.md'))
+  check('页面便签要求在写每屏的同一轮就写', annotationSection().includes('每写完或改完一屏') && annotationSection().includes('同一轮') && annotationSection().includes('不要等所有屏做完'))
+  check('有 PRD 时先读 PRD，并用 source 标注出处', annotationSection().includes('先完整读它') && annotationSection().includes('按「页面 + 标签页」') && annotationSection().includes('PRD 的章节'))
   dispose()
   check('关掉还原', studio.annotations === 0 && (await skillProvider.get()).content === before)
   check('细则文件在', fs.existsSync(new URL('../skills/ui-design/references/annotations.md', import.meta.url)))
+}
+
+// ── 哪些屏还没有页面便签 ──
+{
+  const d = path.join(tmp, 'gaps')
+  fs.mkdirSync(d)
+  fs.writeFileSync(path.join(d, 'a.html'), '<h1>a</h1>')
+  fs.writeFileSync(path.join(d, 'b.html'), '<h1>b</h1>')
+  check('没有 annotations.json 时所有屏都缺', JSON.stringify(annotationGaps(d)) === JSON.stringify(['a.html', 'b.html']), JSON.stringify(annotationGaps(d)))
+  fs.writeFileSync(path.join(d, 'annotations.json'), JSON.stringify([one({ id: 'a1', page: 'a.html' })]))
+  check('只缺还没写过便签的屏；整屏说明也算写过', JSON.stringify(annotationGaps(d)) === JSON.stringify(['b.html']), JSON.stringify(annotationGaps(d)))
+  fs.writeFileSync(path.join(d, 'annotations.json'), JSON.stringify([one({ id: 'a1', page: 'a.html' }), one({ id: 'b1', page: 'b.html' }), one({ id: 'x', page: 'ghost.html' })]))
+  check('全都写过就没有缺口；page 写着不存在的屏不算覆盖', annotationGaps(d).length === 0, JSON.stringify(annotationGaps(d)))
+  check('可以只检查挑出来的几屏', JSON.stringify(annotationGaps(d, ['b.html'])) === '[]' && JSON.stringify(annotationGaps(d, ['c.html'])) === '["c.html"]')
+  check('没有目录就没有缺口', annotationGaps('').length === 0)
+  fs.rmSync(path.join(d, 'annotations.json'))
+  const p0 = annotationPrompt(d, 'a.html')
+  check('提示直说这一屏还没写便签、下一轮同一轮补', /a\.html/.test(p0) && /还没有便签/.test(p0) && /同一轮/.test(p0) && /references\/annotations\.md/.test(p0), p0)
+  fs.writeFileSync(path.join(d, 'annotations.json'), JSON.stringify([one({ id: 'a1', page: 'a.html' })]))
+  const p1 = annotationPrompt(d, 'a.html')
+  check('这一屏写了、别的屏没写就只提醒别的屏', !/这屏/.test(p1) && /b\.html/.test(p1), p1)
+  fs.writeFileSync(path.join(d, 'annotations.json'), JSON.stringify([one({ id: 'a1', page: 'a.html' }), one({ id: 'b1', page: 'b.html' })]))
+  check('每屏都有便签就不再提醒', annotationPrompt(d, 'a.html') === '')
+  const bad = path.join(tmp, 'gaps-bad')
+  fs.mkdirSync(bad)
+  fs.writeFileSync(path.join(bad, 'a.html'), '<h1>a</h1>')
+  fs.writeFileSync(path.join(bad, 'annotations.json'), '{oops')
+  check('annotations.json 写坏了就先不按“缺便签”催：交给 lint 的报错', annotationGaps(bad).length === 0 && annotationPrompt(bad, 'a.html') === '')
+}
+
+// ── check_design 末尾的便签提醒按当前设计范围算（单文件不能报同目录别的屏） ──
+{
+  const d = path.join(tmp, 'scope-notes')
+  fs.mkdirSync(d)
+  fs.writeFileSync(path.join(d, 'a.html'), '<h1>a</h1>')
+  fs.writeFileSync(path.join(d, 'b.html'), '<h1>b</h1>')
+  const oneOut = annotationNotes({ root: d, ann: null }, null, ['a.html'])
+  check('单文件范围：只提这一屏，不误报同目录别的屏', /a\.html/.test(oneOut) && !/b\.html/.test(oneOut), oneOut)
+  const all = annotationNotes({ root: d, ann: null }, null, ['a.html', 'b.html'])
+  check('目录范围：两屏都没便签就都提', /a\.html/.test(all) && /b\.html/.test(all), all)
+  fs.writeFileSync(path.join(d, 'annotations.json'), JSON.stringify([one({ id: 'a1', page: 'a.html', title: 'A' })]))
+  const rest = annotationNotes({ root: d, ann: readAnnotations(d) }, null, ['a.html', 'b.html'])
+  check('写过一屏后只提还没写的屏', /b\.html/.test(rest) && !/(还没有页面便签[^\n]*a\.html)/.test(rest), rest)
+}
+
+// ── 便签绑定 UI 标签页（dsh-states） ──
+{
+  const d = path.join(tmp, 'state-notes')
+  fs.mkdirSync(d)
+  fs.writeFileSync(path.join(d, 'order.html'), '<!doctype html><html><head><meta name="dsh-states" content="default:默认, paid:已付款"></head><body></body></html>')
+  fs.writeFileSync(path.join(d, 'annotations.json'), JSON.stringify([
+    one({ id: 'o1', page: 'order.html', state: 'paid' }),
+    one({ id: 'o2', page: 'order.html', state: 'default' }),
+    one({ id: 'o3', page: 'order.html' }),
+  ]))
+  check('state 写的标签页存在就合格（同一标签页多条也行）', lintAnnotations(d).length === 0, JSON.stringify(lintAnnotations(d)))
+  fs.writeFileSync(path.join(d, 'annotations.json'), JSON.stringify([one({ id: 'o1', page: 'order.html', state: 'nope' })]))
+  const lint = lintAnnotations(d)
+  check('state 不在这一屏的 dsh-states 里要报', lint.length === 1 && /state/.test(lint[0]) && /nope/.test(lint[0]) && /paid/.test(lint[0]), JSON.stringify(lint))
+  fs.writeFileSync(path.join(d, 'annotations.json'), JSON.stringify([one({ id: 'o1', page: 'order.html', state: 'paid' })]))
+  check('交接说明写清标签页', /标签页 paid/.test(annotationsMd(readAnnotations(d)).join('\n')))
+}
+
+// ── 手改便签：写回 annotations.json（只有合法的才写；文件变了不盖） ──
+{
+  const d = path.join(tmp, 'ann-save')
+  fs.mkdirSync(d)
+  fs.writeFileSync(path.join(d, 'home.html'), '<h1>home</h1>')
+  const first = [
+    one({ id: 'h1', page: 'home.html', title: '标题一', detail: '正文一' }),
+    one({ id: 'h2', page: 'home.html', title: '标题二', state: 'paid', by: 'ai' }),
+  ]
+  const noFile = saveAnnotations(d, first, '')
+  const afterNew = readAnnotations(d)
+  check('没有 annotations.json 也能新建（面板空的第一次手填）', noFile.ok && !!afterNew && afterNew.list.length === 2 && afterNew.list[1].state === 'paid', JSON.stringify(noFile))
+  const next = [...afterNew.list.map(({ n, ...a }) => a), one({ id: 'h3', page: 'home.html', title: '用户补的', detail: '新正文', state: 'default', by: 'user' })]
+  const saved = saveAnnotations(d, next, afterNew.sig)
+  const after = readAnnotations(d)
+  check('修改后写回：新便签在，state / by 都在，n 不落盘', saved.ok && after.list.length === 3 && after.list[2].title === '用户补的' &&
+    after.list[2].state === 'default' && after.list[2].by === 'user' && !('n' in JSON.parse(fs.readFileSync(path.join(d, 'annotations.json'), 'utf8')).annotations[0]), JSON.stringify(saved))
+  const text = fs.readFileSync(path.join(d, 'annotations.json'), 'utf8')
+  const stale = saveAnnotations(d, next.slice(0, 1), 'stale-sig')
+  check('拿旧签名保存会被拒，文件不动', stale.ok === false && stale.reason === 'changed' && fs.readFileSync(path.join(d, 'annotations.json'), 'utf8') === text)
+  const bad = saveAnnotations(d, [{ id: 'x', page: 'home.html' }], readAnnotations(d).sig)
+  check('缺标题 / 非法的内容不写', bad.ok === false && bad.reason === 'invalid' && fs.readFileSync(path.join(d, 'annotations.json'), 'utf8') === text)
+  const badState = saveAnnotations(d, [one({ id: 'x', page: 'home.html', state: 'nope!' })], readAnnotations(d).sig)
+  check('state 写坏的也不写', badState.ok === false && badState.reason === 'invalid', JSON.stringify(badState))
+  const broken = path.join(tmp, 'ann-broken')
+  fs.mkdirSync(broken)
+  const brokenText = JSON.stringify([one({ id: 'ok', page: 'home.html' }), one({ id: 'bad', page: 'home.html', title: '' })])
+  fs.writeFileSync(path.join(broken, 'annotations.json'), brokenText)
+  const rb = readAnnotations(broken)
+  const refused = saveAnnotations(broken, [one({ id: 'ok', page: 'home.html' }), one({ id: 'new', page: 'home.html' })], rb.sig)
+  check('原 annotations.json 有写坏条目时，界面保存不能悄悄把它盖掉', rb.errors.length === 1 && refused.ok === false && refused.reason === 'invalid' &&
+    fs.readFileSync(path.join(broken, 'annotations.json'), 'utf8') === brokenText)
 }
 
 // ── 交接说明 ──

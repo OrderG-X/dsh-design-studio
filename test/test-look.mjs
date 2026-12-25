@@ -14,7 +14,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { EventEmitter } from 'node:events'
 import { execFileSync } from 'node:child_process'
 import { PassThrough, Writable } from 'node:stream'
-import { autoSize, fitSize, parseMeta, sizeOf, designOf, metaOfFile, pickScreens, scaleFor, formatMeasure, issueSnapshot, formatShots, detailOf, measureAll, shootAll, pickCrops, cropIssues, MAX_SHOTS, MAX_CROPS } from '../lib/look.js'
+import { autoSize, fitSize, parseMeta, sizeOf, designOf, metaOfFile, pickScreens, scaleFor, formatMeasure, issueSnapshot, formatShots, detailOf, measureAll, annotsForScreen, shootAll, pickCrops, cropIssues, MAX_SHOTS, MAX_CROPS } from '../lib/look.js'
 import { findBrowser, detectBrowser, resolveBrowserPath, frameReader, createBrowser } from '../lib/browser.js'
 import { apply, previewTool, readDesignChangesTool, checkTool, lookTool, systemTool, handoffTool, compareTool, photoTool, findIconsTool, useIconsTool, findComponentsTool, fontTool, styleTool, frameTool, studio } from '../lib/index.js'
 import { createHub } from '../lib/serve.js'
@@ -30,6 +30,14 @@ const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-look-')))
 // ── look.js ──
 check('meta：app 375x812', JSON.stringify(parseMeta('app 375x812')) === '{"kind":"app","size":"375x812"}')
 check('meta：phone 是 app 的别名', parseMeta('phone').kind === 'app')
+{
+  const am = new Map([['order.html', [{ id: 'all' }, { id: 'd', state: 'default' }, { id: 'p', state: 'paid' }]]])
+  const ids = (sc) => annotsForScreen(am, sc).map((x) => x.id).join()
+  check('检查量多状态页：每行只核对本 state 的便签 + 没绑 state 的通用便签，不把别 state 的选择器当定位不到',
+    ids({ key: 'order.html', base: 'order.html', state: 'default' }) === 'all,d' &&
+    ids({ key: 'order.html?state=paid', base: 'order.html', state: 'paid' }) === 'all,p' &&
+    ids({ key: 'order.html' }) === 'all,d,p' && annotsForScreen(am, { key: 'other.html' }) === null)
+}
 check('尺寸：只写宽度，App 按真机高', JSON.stringify(sizeOf('375', 'app')) === '[375,667]' && JSON.stringify(sizeOf(430, 'app')) === '[430,932]')
 check('尺寸：WxH 原样', JSON.stringify(sizeOf('430x932', 'app')) === '[430,932]' && JSON.stringify(sizeOf('1080×1920', 'poster')) === '[1080,1920]')
 check('尺寸：不常见的宽度按这一类的宽高比；网页高用默认', JSON.stringify(sizeOf('500', 'app')) === '[500,1082]' && JSON.stringify(sizeOf('1440px', 'web')) === '[1440,800]')

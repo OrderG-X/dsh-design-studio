@@ -4,7 +4,7 @@
 
 For development, enter the absolute path of a local checkout under **Add plugin**; it installs as a `link:`. Client changes still need a restart. `lib/picker.js` is served fresh on every request, so it doesn't.
 
-After a change run `npm test` (59 test files, see Tests below). CI (`.github/workflows/ci.yml`) runs `npm test` on macOS for pushes and PRs (a first failure is retried once automatically) and again on Windows, then packs the plugin and installs it in a fresh DSH (pinned 0.3.0-rc.1 and rc.2 plus latest and next resolved once and deduplicated) to see that it boots without errors; a scheduled run does the same every day. Changes limited to the docs, the READMEs and llms.txt don't trigger it. CI also runs the focused `--compat-smoke` browser check with the same artifact against each of those hosts. Run the other end-to-end cases locally as needed.
+After a change run `npm test` (60 test files, see Tests below). CI (`.github/workflows/ci.yml`) runs `npm test` on macOS for pushes and PRs (a first failure is retried once automatically) and again on Windows, then packs the plugin and installs it in a fresh DSH (pinned 0.3.0-rc.1 and rc.2 plus latest and next resolved once and deduplicated) to see that it boots without errors; a scheduled run does the same every day. Changes limited to the docs, the READMEs and llms.txt don't trigger it. CI also runs the focused `--compat-smoke` browser check with the same artifact against each of those hosts. Run the other end-to-end cases locally as needed.
 
 ## Architecture
 
@@ -23,7 +23,7 @@ Server    preview_page tool / auto-discovery (session/event: HTML written, addre
           /dsh-design-studio/api/systems|systhumb        design guideline library: list, set / clear the default, specimen thumbnails
           /dsh-design-studio/api/project                 before build as code and for "Open existing project": is this folder a front-end / mini program / Flutter / embedded project, where should the code go
           /dsh-design-studio/api/impl|implcmp|implshot|renderreply   visual diff: which page each screen maps to, last difference; the confirmation reply for rendering an embedded project
-          (65 routes in all, 58 in the routes table at the end of index.js, 7 for the gallery in gallery/market-routes.js)
+          (66 routes in all, 59 in the routes table at the end of index.js, 7 for the gallery in gallery/market-routes.js)
           check_design / look_design → headless browser (browser.js) opens pages at real size, measured and shot by the picker (look.js) + static rule lint (lint-design.js)
           extract_design_system → system.js; handoff_design / compare_design → handoff.js (embedded rendering → embedded-shot.js)
           find_icons / use_icons → icons.js; find_components → motion.js; use_fonts → fonts.js; find_photos → photos.js, materials.js; pick_style → styles.js; save_frame → frames.js
@@ -50,7 +50,7 @@ The plugin has no third-party dependencies, and every file under `lib/` opens wi
 - `lib/default-on.js` — opt in to enabling Design Studio in all new chats
 - `lib/preset.js` — the Design mode row
 - `lib/offline.js` — design library offline
-- `lib/annotations-row.js` — requirement notes (annotations, experimental)
+- `lib/annotations-row.js` — page notes (on by default; turning it off stops writing annotations.json)
 - `locale/` — the names and descriptions the rows above show on the DSH Plugins page
 
 **Core logic** (never touches DSH, so it unit-tests easily)
@@ -63,7 +63,7 @@ The plugin has no third-party dependencies, and every file under `lib/` opens wi
 - `lib/edits.js` — the note the model gets before its next step after you edited by hand
 - `lib/states.js`, `lib/mock.js`, `lib/components.js`, `lib/comp-io.js` — the three prototype features: page states, mock data and reusable components (expanding `<c-name>` is a pure function; the file layer lives in comp-io.js)
 - `lib/drift.js` — shared parts styled differently across screens
-- `lib/tweaks.js` — tweaks; `lib/rules.js` — project rules (`rules.md`); `lib/annotations.js` — annotations
+- `lib/tweaks.js` — tweaks; `lib/rules.js` — project rules (`rules.md`); `lib/annotations.js` — page notes (annotations.json, coverage gaps, handoff notes); `lib/fix-notes.js` — one-off fix notes (fix-notes.json, open/sent/resolved, atomic save)
 - `lib/impl.js` — the record behind Visual diff
 
 **Preview server and page**
@@ -154,7 +154,8 @@ node test/test-components.mjs     # expanding reusable components: parameters an
 node test/test-comp-io.mjs        # components on every path: expansion in the preview server, old versions read from snapshots, the HTML demo refusing to export when a component is broken, export precheck, screens using components never written back directly, the check report
 node test/test-tweaks.mjs         # tweaks: reading tweaks.json (and what a broken one says), value rounding, writing back to tokens.css (every copy of a variable) / <html> / tweaks.json, wiring check, write-back through versions; in a real browser dragging really changes the page and undoing restores it
 node test/test-rules.mjs          # Rules & components: reading and writing rules.md and the note for the model; the component wall (the preview port serves a real page at ?__ddp_comp=<name>)
-node test/test-annotations.mjs    # annotations: annotations.json, the experimental switch, the skill, the handoff notes, packing, versions
+node test/test-annotations.mjs    # page notes: annotations.json, coverage gaps and prompts, the switch, the skill, handoff notes, packing, versions
+node test/test-fix-notes.mjs      # fix notes: fix-notes.json parsing, saving and conflict checks, resolved-only filtering, the skill guidance
 node test/test-impl.mjs           # Visual diff: each screen remembers its address and last comparison, a changed address voids the score, saved to a file and still there after a restart; in a real browser the page reports where the main slot is and scrolls the other side
 
 # Tools the model uses

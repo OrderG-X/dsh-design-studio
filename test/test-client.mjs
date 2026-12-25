@@ -7502,5 +7502,316 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     [T.ZH, T.EN, T.RU].every((d) => ['pre', 'preAfter', 'dPre', 'preAt', 'preNone', 'preSave', 'dPreSave', 'preReset', 'dPreReset', 'preResetDone', 'preFail'].every((k) => d[k])))
 }
 
+// ── 页面便签：详情页右侧的一列说明（notesRailOf 决定显不显示，StickyNotes 画出来） ──
+{
+  const T = mod._test
+  const notes = [
+    { id: 'a', n: 1, page: 'home.html', title: '欢迎页做什么', detail: '说明', type: 'rule' },
+    { id: 'b', n: 2, page: 'detail.html', title: '详情页说明', detail: '' },
+    { id: 'c', n: 3, page: 'home.html', title: '只给已付款标签页的说明', state: 'paid' },
+    { id: 'd', n: 4, page: 'home.html', title: '只给默认标签页的说明', state: 'default' },
+  ]
+  const base = { anOn: true, file: { list: notes }, pageKey: 'home.html', rightOn: false, sheetOn: false, boxW: 900, oldVersion: false, editing: false, mark: false }
+  const rail = T.notesRailOf(base)
+  check('详情页便签列：只挑当前这一屏的便签，宽度封顶 320', !!rail && rail.notes.length === 1 && rail.notes[0].id === 'a' && rail.width === 320, JSON.stringify(rail))
+  check('详情页便签列：窄了 / 开着别的面板 / 编辑中 / 旧版本 / 没开标注都不显示',
+    [{ boxW: 559 }, { rightOn: true }, { sheetOn: true }, { editing: true }, { mark: true }, { oldVersion: true }, { anOn: false }]
+      .every((patch) => T.notesRailOf({ ...base, ...patch }) === null))
+  check('页面便签绑定 UI 标签页：当前标签页 + 没绑定的显示，别的不显示', (() => {
+    const ids = (st) => T.notesRailOf({ ...base, stateName: st })?.notes.map((x) => x.id).join(',')
+    return ids('paid') === 'a,c' && ids('default') === 'a,d' && ids('') === 'a'
+  })())
+  const empty = T.notesRailOf({ ...base, pageKey: 'other.html' })
+  check('这一屏还没便签也留一列（空的），好让用户手写第一条', !!empty && empty.notes.length === 0)
+  check('详情页便签列：560 宽时留 224 给便签，640 时按 40% 放宽到 256', T.notesRailOf({ ...base, boxW: 560 })?.width === 224 && T.notesRailOf({ ...base, boxW: 640 })?.width === 256)
+  check('页面便签文案三种语言都有', [T.ZH, T.EN, T.RU].every((d) => d.stickyTitle && d.stickyBy && d.stickyHint))
+  check('新便签 id：页名-序号，避开已有的', T.newNoteId([{ id: 'home-01' }], 'home.html') === 'home-02' && T.newNoteId([], 'my page.html') === 'my-page-01')
+  check('便签连线：从卡片左边中点出发，接到元素右边中点', T.noteLinkPath({ x: 300, y: 100, w: 200, h: 60 }, { x: 40, y: 200, w: 80, h: 20 }) === 'M 300 130 C 237 130, 183 210, 120 210')
+  check('框里点链接去了别的屏：便签列按实际地址找那一屏，不是原来的 focus',
+    T.pageKeyFromHref('http://127.0.0.1:5/detail.html?state=paid#top') === 'detail.html' &&
+    T.pageKeyFromHref('http://127.0.0.1:5/sub/') === 'sub/index.html' && T.pageKeyFromHref('not a url') === '')
+  check('详情页便签列接线：单看按它留宽、把便签列画在同一舞台、页内编号也开着、点便签走现有的定位',
+    src.includes('const sideOn = rightOn || railOn') && src.includes('rightOn ? rightW : railTotalW') &&
+    src.includes('rail.two ? (fixRailW - railW) / 2') && src.includes("present('sticky-rail'") &&
+    src.includes('const anShowsMarks = (anUp || railOn)') && src.includes('onFocus: focusAn') &&
+    src.includes('pageKey: railPageKey') && src.includes('pageKeyFromHref(activeHref)') &&
+    src.includes('stateName: railState') && src.includes('annotsOnState(sc.baseKey || sc.key, sc.state)') &&
+    src.includes("post('annsave'") && src.includes('onSave: saveAnnList') &&
+    src.includes("post('fixsave'") && src.includes('onSave: saveFixList') && src.includes('onSend: sendFix') &&
+    src.includes('const startAnchorPick = (apply) =>') && src.includes("act === 'note' || act === 'fix'") &&
+    src.includes('const noteActionOk = !!(anOn && singleOne && box.w >= 560 && !sheet && !ver && !mark && !textEdit && !styleEdit)') &&
+    src.includes('noteOk: noteActionOk, fixOk: noteActionOk') &&
+    src.includes('annotRects: (list) =>') && src.includes("type: 'annotRects'") &&
+    src.includes('setNoteSeed({ seq: ++noteSeedSeq.current') && src.includes('h(NoteLinks, { key:'))
+  const fixes = [
+    { id: 'f1', page: 'home.html', title: '改按钮', detail: 'x', status: 'open' },
+    { id: 'f2', page: 'home.html', title: '已修好', detail: 'x', status: 'resolved' },
+    { id: 'f3', page: 'home.html', title: '已付款才出的问题', detail: 'x', status: 'sent', state: 'paid' },
+  ]
+  check('修复便签只显示当前页当前标签页里还没修好的（resolved 收起）',
+    T.fixNotesOn({ list: fixes }, 'home.html', '').map((x) => x.id).join() === 'f1' &&
+    T.fixNotesOn({ list: fixes }, 'home.html', 'paid').map((x) => x.id).join() === 'f1,f3')
+  const wide = T.notesRailOf({ ...base, boxW: 1200, fixFile: { list: fixes } })
+  check('宽屏左右两列：右边说明、左边修复；中等宽度收成一列页签', !!wide && wide.two && wide.fixWidth === 240 &&
+    wide.fixes.map((x) => x.id).join() === 'f1' && T.notesRailOf({ ...base, boxW: 999, fixFile: { list: fixes } }).two === false)
+  check('左列连线从修复卡右边中点到元素左边中点',
+    T.noteLinkPath({ x: 300, y: 100, w: 200, h: 60 }, { x: 460, y: 200, w: 80, h: 20 }, 'left') === 'M 500 130 C 524 130, 436 210, 460 210')
+  check('修复便签提示带 id / 屏 / 位置 / resolved 收尾',
+    (() => { const p = T.fixAskText({ id: 'f1', page: 'home.html', state: 'paid', selector: '.go', anchorLabel: '按钮', title: '对齐', detail: '往左 8px' }, T.makeT(T.ZH)); return p.includes('f1') && p.includes('home.html') && p.includes('paid') && p.includes('.go') && p.includes('对齐') && p.includes('resolved') && p.includes('不要删除') })())
+  check('双栏宽屏：顶栏不再盖住左列；底栏居中按左右列差值算，窄/双栏都跟着侧栏走',
+    src.includes("rootProps.style['--rail-aside'] = rightOn ? rightW + 'px' : rail ? (rail.two ? railW - fixRailW : railW) + 'px' : '0px'") &&
+    src.includes('.ddp:has(>.ddp-stage.dd-rs)>*{--bar-aside:var(--rail-aside,340px)}') &&
+    src.includes("rail && rail.two ? ' dd-both' : ''") && src.includes('.ddp .ddp-stage.dd-both .ddp-stickies{top:108px}'))
+  const badAnn = T.StickyNotes({ ...base, t: T.makeT(T.ZH), notes: [], allNotes: [], errors: ['一条写坏的页面便签'] })
+  const badAnnAdd = findEl(badAnn, (x) => x.type === 'button' && text(x).includes('新增便签'))
+  check('annotations.json 写坏时显示错误并暂不让新增，避免界面保存把坏条目盖掉', text(badAnn).includes('一条写坏的页面便签') &&
+    !!badAnnAdd && badAnnAdd.props.disabled === true)
+}
+{
+  const T = mod._test
+  let act = ''
+  const tree = T.SelBar({ t: T.makeT(T.ZH), sel: { name: '更换' }, stage: { current: null }, dock: { current: null }, busy: false, free: true, styleOk: true, noteOk: true, fixOk: true, onAct: (a) => { act = a } })
+  const noteBtn = findEl(tree, (el) => el.type === 'button' && text(el) === '加便签')
+  check('元素操作条多一个「加便签」：点了走 note 动作', !!noteBtn && typeof noteBtn.props.onClick === 'function' && (noteBtn.props.onClick(), act === 'note'))
+  const fixBtn = findEl(tree, (el) => el.type === 'button' && text(el) === '提修复')
+  check('元素操作条多一个「提修复」：点了走 fix 动作', !!fixBtn && (fixBtn.props.onClick(), act === 'fix'))
+  const psrc = fs.readFileSync(new URL('../lib/picker.js', import.meta.url), 'utf8')
+  check('picker 能报锚点元素的矩形（便签连线的端点）', psrc.includes('function annotRects(ids)') && psrc.includes("d.type === 'annotRects'"))
+}
+{
+  const T = mod._test
+  let focusedNote = null
+  const tree = T.StickyNotes({
+    t: T.makeT(T.ZH), width: 310, sel: 'a',
+    states: [{ name: 'paid', label: '已付款' }], stateName: 'paid',
+    notes: [
+      { id: 'a', n: 1, title: '这一步做什么', detail: '第一行\n- 第二行', type: 'rule', state: 'paid', selector: '.go', anchorLabel: '按钮', source: 'PRD 1', status: 'open' },
+      { id: 'b', n: 2, title: '另一条说明', detail: '' },
+    ],
+    onFocus: (a) => { focusedNote = a },
+  })
+  const all = []
+  const walk = (n) => { if (!n || typeof n !== 'object') return; if (Array.isArray(n)) return n.forEach(walk); all.push(n); walk(n.children) }
+  walk(tree)
+  const cards = all.filter((x) => x.props && x.props.role === 'button' && /\bddp-sticky\b/.test(x.props.className || ''))
+  const on = cards.find((x) => x.props.className.includes(' sel'))
+  const txt = text(tree)
+  check('StickyNotes：一条便签一张卡，有标题、类型、编号、正文、元素锚点、标签页和出处', cards.length === 2 && txt.includes('页面便签') && txt.includes('新增便签') &&
+    /业务规则/.test(txt) && txt.includes('这一步做什么') && txt.includes('第二行') && txt.includes('按钮') && txt.includes('PRD 1') && txt.includes('待确认') &&
+    txt.includes('已付款') && txt.includes('所有标签页') && txt.includes('修改') && txt.includes('删除'))
+  check('StickyNotes：选中的那张高亮；点一下回传那条便签', !!on && on.props['data-sticky'] === 'a' && typeof on.props.onClick === 'function' && (on.props.onClick(), focusedNote?.id === 'a'))
+  check('StickyNotes：没选中的/没锚点的卡也能画，说明列宽等于给它的宽度减边距', cards.length === 2 && cards.every((c) => c.props.tabIndex === 0) &&
+    findEl(tree, (x) => x.props?.className === 'ddp-stickies').props.style.width === 300)
+}
+{
+  const T = mod._test, t = T.makeT(T.ZH)
+  const initial = [{ id: 'home-01', n: 1, page: 'home.html', title: '原有', detail: '原文', type: 'rule', state: 'paid' }]
+  let saved = null
+  const props = {
+    t, notes: initial, sel: '', width: 310, onFocus: () => {}, states: [{ name: 'paid', label: '已付款' }, { name: 'default', label: '默认' }],
+    stateName: 'paid', allNotes: initial, pageKey: 'home.html',
+    onSave: async (list, label) => { saved = { list, label }; return true },
+  }
+  const box = { states: [], at: 0 }, refs = []
+  const render = () => {
+    const prev = [keptRefs, keptAt]
+    box.at = 0; hookRun = box; keptRefs = refs; keptAt = 0
+    try { return T.StickyNotes(props) } finally { hookRun = null; [keptRefs, keptAt] = prev }
+  }
+  let tree = render()
+  findEl(tree, (el) => el.type === 'button' && text(el) === '新增便签').props.onClick()
+  tree = render()
+  const field = (label) => findEl(tree, (el) => (el.type === 'input' || el.type === 'textarea') && el.props['aria-label'] === label)
+  field('标题').props.onChange({ target: { value: '手写的便签' } })
+  const rawFind = (el, ok) => {
+    if (el == null || el === false || typeof el !== 'object') return null
+    if (Array.isArray(el)) { for (const x of el) { const r = rawFind(x, ok); if (r) return r } return null }
+    if (ok(el)) return el
+    return rawFind(el.children, ok) || rawFind(el.props?.children, ok)
+  }
+  const rich = rawFind(tree, (el) => el.type === T.NoteRichEditor && el.props?.ariaLabel === '详细说明')
+  check('便签编辑：标题输入框先拿到焦点，富文本区不抢 autoFocus', rich && rich.props.autoFocus !== true && !!findEl(tree, (el) => el.type === 'input' && el.props['aria-label'] === '标题' && el.props.autoFocus === true))
+  rich.props.onChange('说明正文')
+  findEl(tree, (el) => el.type === 'select' && el.props['aria-label'] === '标签页').props.onChange({ target: { value: 'default' } })
+  tree = render()
+  const form = findEl(tree, (el) => el.props?.className === 'ddp-sticky-edit')
+  const done = form.props.onSubmit({ preventDefault() {} })
+  if (done && typeof done.then === 'function') await done
+  const added = saved && saved.list[saved.list.length - 1]
+  check('StickyNotes 手写：点新增出表单，填标题/正文、选标签页→保存回传合法列表', !!added && added.id === 'home-02' && added.page === 'home.html' &&
+    added.title === '手写的便签' && added.detail === '说明正文' && added.state === 'default' && added.by === 'user' && saved.label === '新增页面便签', JSON.stringify(saved))
+  check('StickyNotes 手写：原来的便签保留，新增的不带 n', saved && saved.list.length === 2 && saved.list[0].id === 'home-01' && !('n' in added))
+}
+{
+  const T = mod._test
+  const tree = T.anBody('## 标题\n**粗** *斜* __下__ ~~删~~ ==亮== `码`')
+  const has = (type) => !!findEl(tree, (el) => el.type === type)
+  check('正文格式：标题 / 粗体 / 斜体 / 下划线 / 删除线 / 高亮 / 行内代码都能画', has('h4') && has('b') && has('i') && has('u') && has('s') && has('mark') && has('code') && text(tree).includes('标题'))
+  const colored = T.anBody('看 <span style="color:#e5484d">**红字**</span> 结束')
+  const span = findEl(colored, (el) => el.type === 'span' && el.props.style?.color === '#e5484d')
+  check('文字颜色只接受 #hex 的 span，里面还能嵌粗体', !!span && !!findEl(span, (el) => el.type === 'b') && text(span) === '红字')
+  const bad = T.anBody('<script>alert(1)</script><span style="background:url(x)">x</span>')
+  check('别的 HTML 不执行，只当文字', !findEl(bad, (el) => el.type === 'script') && !findEl(bad, (el) => el.type === 'span') && text(bad).includes('<script>alert(1)</script>'))
+  const blocks = T.anBody('- 一\n- 二\n\n1. 甲\n2. 乙\n\n> 引用\n\n```js\nlet x = 1\n```')
+  check('正文块：无序 / 有序列表、引用、代码块', !!findEl(blocks, (el) => el.type === 'ul') && !!findEl(blocks, (el) => el.type === 'ol') &&
+    !!findEl(blocks, (el) => el.type === 'blockquote') && !!findEl(blocks, (el) => el.type === 'pre') && text(blocks).includes('let x = 1'))
+  check('文字格式工具条接在编辑器上（粗斜下划删除高亮颜色标题列表引用代码）',
+    ['anFmtBold', 'anFmtItalic', 'anFmtUnderline', 'anFmtStrike', 'anFmtMark', 'anFmtRed', 'anFmtBlue', 'anFmtGreen', 'anFmtHeading', 'anFmtBullet', 'anFmtNumbered', 'anFmtQuote', 'anFmtCode']
+      .every((k) => src.includes("t('" + k + "')")) && src.includes('ddp-sticky-tools') && src.includes('NoteRichEditor') &&
+    src.includes("contentEditable: true") && src.includes("exec('bold')"))
+  const w = T.toggleNoteWrap('hello world', 6, 11, '**', '**')
+  check('格式切换：第一次包上 **，第二次在同一选区拆掉', w.text === 'hello **world**' && w.start === 8 && w.end === 13 &&
+    T.toggleNoteWrap(w.text, w.start, w.end, '**', '**').text === 'hello world')
+  const empty = T.toggleNoteWrap('ab', 1, 1, '**', '**', '粗体')
+  check('格式切换：没选字时插入占位并选中它', empty.text === 'a**粗体**b' && empty.start === 3 && empty.end === 5)
+  check('格式切换：选中文字能认出粗体 / 斜体 / 高亮 / 标题', T.noteFmtAt('hello **world**', 8, 13).bold === true && T.noteFmtAt('*word*', 1, 5).italic === true &&
+    T.noteFmtAt('==key==', 2, 5).mark === true && T.noteFmtAt('## Title', 3, 8).heading === true && T.noteFmtAt('hello **world**', 8, 13).italic === false)
+  const cs = '<span style="color:#e5484d">red</span>'
+  check('格式切换：颜色也有选中状态', T.noteFmtAt(cs, cs.indexOf('red'), cs.indexOf('red') + 3).color === '#e5484d')
+  const nestedMd = T.anBody('***双格式***')
+  check('粗体里再点斜体（***x***）能读回成粗+斜，不显示星号',
+    !!findEl(nestedMd, (x) => x.type === 'b' && !!findEl(x, (y) => y.type === 'i')) && text(nestedMd) === '双格式' &&
+    T.noteRichHtml('***双格式***').includes('<b><i>双格式</i></b>') &&
+    (() => { const out = T.noteRichMd((() => { const el2 = (tag, ch) => ({ nodeType: 1, tagName: tag, childNodes: ch, style: {} }); return el2('DIV', [el2('B', [el2('I', [{ nodeType: 3, nodeValue: 'x', textContent: 'x' }])])]) })()); return out === '<b>*x*</b>' && T.noteRichHtml(out).includes('<b><i>x</i></b>') })())
+  check('元素名用可见文字，不拿 CSS 路径当名字', T.anchorLabelFromPick({ text: '更换', name: 'button.btn' }) === '更换' && T.anchorLabelFromPick({ text: '', name: 'div.cell' }) === 'div.cell')
+}
+{
+  const T = mod._test, t = T.makeT(T.ZH)
+  const rich = T.noteRichHtml('## 标题\n**粗** *斜* __下__ ~~删~~ ==亮== `码` <span style="color:#e5484d">红</span>')
+  check('富文本编辑区收到安全 HTML（标题/粗斜下划删除高亮代码/颜色），不是源码字符串',
+    rich.includes('<h2>标题</h2>') && rich.includes('<b>粗</b>') && rich.includes('<i>斜</i>') && rich.includes('<u>下</u>') &&
+    rich.includes('<s>删</s>') && rich.includes('<mark>亮</mark>') && rich.includes('<code>码</code>') &&
+    rich.includes('<span style="color:#e5484d">红</span>') && !rich.includes('**粗**'))
+  check('富文本 HTML 会转义用户文字，不把 script 写进编辑区', T.noteRichHtml('<script>alert(1)</script>').includes('&lt;script&gt;alert(1)&lt;/script&gt;') &&
+    !T.noteRichHtml('<script>alert(1)</script>').includes('<script>'))
+  check('富文本初始 HTML 认列表/引用/代码块', (() => {
+    const b = T.noteRichHtml('- 一\n- 二\n1. 甲\n> 引用\n```\nlet x = 1\n```')
+    return b.includes('<ul><li>一</li><li>二</li></ul>') && b.includes('<ol><li>甲</li></ol>') &&
+      b.includes('<blockquote>引用</blockquote>') && b.includes('<pre>let x = 1</pre>')
+  })())
+  const textOf = (nodes = []) => nodes.map((x) => x.nodeType === 3 ? x.nodeValue : textOf(x.childNodes)).join('')
+  const el = (tag, children = [], style = {}) => ({ nodeType: 1, tagName: tag.toUpperCase(), childNodes: children, style, textContent: textOf(children) })
+  const tx = (value) => ({ nodeType: 3, nodeValue: value, textContent: value })
+  const md = T.noteRichMd(el('div', [el('p', [tx('hello '), el('b', [tx('world')])]), el('p', [tx('second')])]))
+  check('富文本 HTML 回存成轻格式 Markdown（编辑后仍存 annotations 的格式）', md === 'hello **world**\nsecond', md)
+  const blocks = T.noteRichMd(el('div', [el('h2', [tx('Title')]), el('ul', [el('li', [tx('a')]), el('li', [tx('b')])]),
+    el('ol', [el('li', [tx('one')])]), el('blockquote', [tx('q')]), el('pre', [tx('let x=1')]),
+    el('p', [el('span', [tx('red')], { color: 'rgb(229, 72, 77)' })])]))
+  check('富文本回存认标题/列表/引用/代码块/颜色',
+    blocks.includes('## Title') && blocks.includes('- a\n- b') && blocks.includes('1. one') && blocks.includes('> q') &&
+    blocks.includes('```\nlet x=1\n```') && blocks.includes('<span style="color:#e5484d">red</span>'))
+  const literal = T.noteRichMd(el('div', [el('p', [tx('2 * 3 * 4 and __init__')])]))
+  const literalBody = T.anBody(literal)
+  check('编辑器里普通星号/双下划线存盘时转义，重新渲染不变斜体或下划线，文字原样',
+    literal === '2 \\* 3 \\* 4 and \\_\\_init\\_\\_' && !findEl(literalBody, (x) => x.type === 'i') &&
+    !findEl(literalBody, (x) => x.type === 'u') && text(literalBody) === '2 * 3 * 4 and __init__', JSON.stringify({ literal, txt: text(literalBody) }))
+  const mixed = T.noteRichMd(el('div', [el('p', [el('b', [tx('a'), el('i', [tx('b')])])])]))
+  check('只斜体一个词的部分格式（粗体里嵌斜体）往返后还保留两边的格式，不露出星号',
+    mixed === '<b>a*b*</b>' && T.noteRichHtml(mixed).includes('<b>a<i>b</i></b>') && text(T.anBody(mixed)) === 'ab')
+  const ed = T.NoteRichEditor({ t, value: '**粗**', onChange: () => {}, placeholder: '说明', ariaLabel: '详细说明' })
+  check('便签编辑器默认是 contenteditable 富文本，工具条带「源码」切换', !!findEl(ed, (x) => x.props?.contentEditable === true && x.props?.['aria-label'] === '详细说明') &&
+    !!findEl(ed, (x) => x.type === 'button' && text(x) === '源码'))
+  const long = '这是很长的一段说明。'.repeat(12)
+  const base = { t, width: 310, states: [], stateName: '', allNotes: [], pageKey: 'home.html', onSave: async () => true }
+  const note = { id: 'a', n: 1, page: 'home.html', title: '长说明', detail: long, type: 'rule' }
+  const folded = T.StickyNotes({ ...base, notes: [note], sel: '', allNotes: [note], onFocus: () => {} })
+  const foldedCard = findEl(folded, (x) => x.type === 'article' && /ddp-sticky/.test(x.props?.className || ''))
+  check('未选中的长便签折叠（满三行 + 展开全文），选中的完整展开',
+    !!foldedCard && foldedCard.props.className.includes('folded') && text(folded).includes('展开全文') &&
+    !!findEl(folded, (x) => x.props?.className === 'md clamp') &&
+    (() => { const open = T.StickyNotes({ ...base, notes: [note], sel: 'a', allNotes: [note], onFocus: () => {} }); const c = findEl(open, (x) => x.type === 'article' && /ddp-sticky/.test(x.props?.className || '')); return !!c && !c.props.className.includes('folded') && !findEl(open, (x) => x.props?.className === 'md clamp') && !text(open).includes('展开全文') })())
+  let sentFix = null
+  const fixNote = { id: 'f1', page: 'home.html', title: '按钮偏了', detail: '往左 8px', status: 'sent', selector: '.go', anchorLabel: '提交' }
+  const ftree = T.FixNotes({ ...base, notes: [fixNote], sel: '', allNotes: [fixNote], onSend: async (a) => { sentFix = a; return true } })
+  check('左侧修复便签：蓝色一类、有状态/标题/动作', text(ftree).includes('修复便签') && text(ftree).includes('按钮偏了') && text(ftree).includes('已发 AI') &&
+    text(ftree).includes('再发一次') && text(ftree).includes('标为已修好') && !!findEl(ftree, (x) => x.props?.className?.includes('ddp-fixnote')) &&
+    !!findEl(ftree, (x) => x.props?.className?.includes('ddp-fixrail')))
+  const sendBtn = findEl(ftree, (x) => x.type === 'button' && /ddp-fix-send/.test(x.props?.className || ''))
+  if (sendBtn) sendBtn.props.onClick({ stopPropagation() {} })
+  await new Promise((r) => setTimeout(r, 0))
+  check('「让 AI 修 / 再发一次」把这条修复交给 onSend', sentFix && sentFix.id === 'f1')
+  const twoFix = [
+    { ...fixNote, id: 'f1', status: 'open', state: 'paid' },
+    { ...fixNote, id: 'f2', status: 'open', state: 'default', title: '文案要改' },
+    { ...fixNote, id: 'f3', status: 'resolved' },
+    { ...fixNote, id: 'f4', status: 'open', page: 'other.html' },
+  ]
+  const allPrompt = T.fixAskAllText(twoFix.slice(0, 2), t)
+  check('一页多条修复能合成一条对话：逐条带 id/title/state，并说明一起 resolved',
+    allPrompt.includes('home.html') && allPrompt.includes('2') && allPrompt.includes('f1') && allPrompt.includes('f2') &&
+    allPrompt.includes('文案要改') && allPrompt.includes('paid') && allPrompt.includes('resolved'))
+  let sentAll = null
+  const bulkTree = T.FixNotes({ ...base, notes: [twoFix[0]], sel: '', allNotes: twoFix,
+    onSend: async () => true, onSendAll: async (list) => { sentAll = list; return true } })
+  const bulkBtn = findEl(bulkTree, (x) => x.type === 'button' && /ddp-fix-all/.test(x.props?.className || ''))
+  check('本页有多个待修便签时出现「本页全部让 AI 修」入口（跨标签页、排除已修好/别的页）',
+    !!bulkBtn && text(bulkBtn) === '本页全部让 AI 修（2）' && !text(bulkTree).includes('本页全部让 AI 修（3）'))
+  if (bulkBtn) bulkBtn.props.onClick()
+  await new Promise((r) => setTimeout(r, 0))
+  check('点「本页全部」把这一页所有未修好的修复一起交出去', Array.isArray(sentAll) && sentAll.length === 2 &&
+    sentAll.map((a) => a.id).join() === 'f1,f2')
+  check('修复便签连线的起点跟着栏位走：双栏在左用 left，单栏页签在同一边用 right',
+    src.includes('side: rail.two ? \'left\' : \'right\'') && src.includes('onSendAll: sendFixBatch'))
+  check('「让 AI 修」和「标为已修好」同一套轻量文字按钮，不再当黑色主按钮；本页入口仍是小文字',
+    !!sendBtn && sendBtn.props.className === 'ddp-sticky-op ddp-fix-send' && !src.includes("className: 'dd-bt pri ddp-fix-send'") &&
+    src.includes('.ddp .ddp-fix-actions .ddp-fix-send{display:inline-flex;align-items:center;height:22px;padding:0 6px;border-radius:5px;font-size:10.5px;line-height:22px;gap:4px;opacity:.8') &&
+    src.includes('.ddp-fix-done{height:22px;padding:0 6px;font-size:10.5px;margin-left:auto;opacity:.8}') &&
+    src.includes('.ddp-fix-all{flex:none;align-self:flex-end;display:inline-flex') && src.includes('background:transparent;color:#2f67ad'))
+  const badFixTree = T.FixNotes({ ...base, notes: [], allNotes: [], errors: ['第一条 status 写坏了'] })
+  const addFixBtn = findEl(badFixTree, (x) => x.type === 'button' && text(x) === '新增修复')
+  check('fix-notes.json 写坏了会显示错误，并且暂时不让新增（避免静默丢掉坏条目）',
+    text(badFixTree).includes('第一条 status 写坏了') && !!addFixBtn && addFixBtn.props.disabled === true)
+}
+{
+  const T = mod._test, t = T.makeT(T.ZH)
+  const old = { id: 'home-01', page: 'home.html', detail: '旧内容', status: 'open' }
+  let saved = null, picked = null
+  const props = {
+    t, notes: [old], sel: '', width: 310, states: [], stateName: '', allNotes: [old], pageKey: 'home.html',
+    onSave: async (list, label) => { saved = { list, label }; return true },
+    onPickElement: (cb) => { picked = cb }, onSend: async () => true, onSendAll: async () => true,
+  }
+  const box = { states: [], at: 0 }, refs = []
+  const render = () => {
+    const prev = [keptRefs, keptAt]
+    box.at = 0; hookRun = box; keptRefs = refs; keptAt = 0
+    try { return T.FixNotes(props) } finally { hookRun = null; [keptRefs, keptAt] = prev }
+  }
+  const rawFind = (el, ok) => {
+    if (el == null || el === false || typeof el !== 'object') return null
+    if (Array.isArray(el)) { for (const x of el) { const r = rawFind(x, ok); if (r) return r } return null }
+    if (ok(el)) return el
+    return rawFind(el.children, ok) || rawFind(el.props?.children, ok)
+  }
+  let tree = render()
+  findEl(tree, (el) => el.type === 'button' && text(el) === '新增修复').props.onClick()
+  tree = render()
+  check('修复便签编辑器不再要标题：只有正文内容输入，且内容区自动聚焦',
+    !findEl(tree, (el) => el.type === 'input' && el.props['aria-label'] === '标题') &&
+    (() => { const rich = rawFind(tree, (el) => el.type === T.NoteRichEditor && el.props?.ariaLabel === '详细说明'); return !!rich && rich.props.autoFocus === true })())
+  const rich = rawFind(tree, (el) => el.type === T.NoteRichEditor && el.props?.ariaLabel === '详细说明')
+  rich.props.onChange('把提交按钮右移 8px')
+  tree = render()
+  const details = () => findEl(tree, (el) => el.type === 'details' && el.props?.className === 'ddp-sticky-adv')
+  check('未点选元素时「高级」保持折叠', details() && details().props.open === false)
+  const pickBtn = findEl(tree, (el) => el.type === 'button' && text(el).includes('在页面上点选元素'))
+  pickBtn.props.onClick()
+  picked({ selector: '.submit', text: '提交', name: 'button.submit' })
+  tree = render()
+  check('在页面上点选元素后自动展开「高级」，并把刚选的选择器显示出来', details() && details().props.open === true &&
+    findEl(tree, (el) => el.type === 'input' && el.props['aria-label'] === '元素选择器（可选）').props.value === '.submit')
+  const form = findEl(tree, (el) => el.props?.className === 'ddp-sticky-edit ddp-fix-edit')
+  const done = form.props.onSubmit({ preventDefault() {} })
+  if (done && typeof done.then === 'function') await done
+  const added = saved && saved.list.find((a) => a.id !== 'home-01')
+  check('修复便签只填正文即可保存：新条目不带 title，但有 detail 与刚选的选择器',
+    !!added && added.detail === '把提交按钮右移 8px' && !('title' in added) && added.selector === '.submit' && saved.label === '新增修复便签', JSON.stringify(saved))
+  check('无标题修复提醒用正文第一行代替标题', T.fixAskText({ id: 'f9', page: 'home.html', detail: '把按钮右移 8px' }, t).includes('把按钮右移 8px'))
+  check('点选元素的按钮加了强调样式（描边 + 主题底色 + 图标），两个编辑器点选后都会展开高级',
+    src.includes('.ddp .ddp-stickies .ddp-sticky-edit .ddp-sticky-pick{box-sizing:border-box;width:100%;height:34px') &&
+    src.includes('border:1px solid var(--dd-acc);border-radius:8px;background:var(--dd-acc-bg)') &&
+    (src.match(/open: advOpen/g) || []).length === 2 && (src.match(/setAdvOpen\(true\)/g) || []).length >= 2)
+}
+
 console.log(`\n${pass} 通过，${fail} 失败`)
 process.exit(fail ? 1 : 0)
