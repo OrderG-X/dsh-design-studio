@@ -8026,5 +8026,104 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
   }
 }
 
+// Maintainer regression: the element picker is asynchronous. Its list and revision
+// must both come from the render that started the pick, for both note types.
+{
+  const T = mod._test, t = T.makeT(T.ZH)
+  for (const C of [T.StickyNotes, T.FixNotes]) {
+    const note = { id: 'one', page: 'a.html', title: 'one', detail: 'one', status: 'open' }
+    const other = { id: 'two', page: 'a.html', title: 'old', detail: 'two', status: 'open' }
+    let picker, call, disk = [note, other], version = 'v1'
+    const props = {
+      t, pageKey: 'a.html', version, width: 310, notes: disk, allNotes: disk, sel: '', onFocus() {},
+      onPickElement: fn => picker = fn,
+      onSave: async (list, label, sig) => {
+        call = { sig, label }
+        if (sig !== version) return { ok: false, reason: 'changed' }
+        disk = list
+        return { ok: true }
+      },
+    }
+    const tree = C(props)
+    const link = findEl(tree, el => el.type === 'button' && text(el) === t('anLink'))
+    link?.props.onClick({ stopPropagation() {} })
+    disk = [note, { ...other, title: 'new' }, { ...other, id: 'three' }]
+    version = 'v2'
+    if (picker) await picker({ selector: '.button', text: 'Button' })
+    check('关联便签并发：旧列表必须带旧版本，不能覆盖另一个窗口的修改和新增', !!picker && call?.sig === 'v1' &&
+      disk[1].title === 'new' && disk.some(a => a.id === 'three') && !disk[0].selector, JSON.stringify(call))
+  }
+}
+
+// Maintainer regression: the actual note file transaction can be busy, or a
+// different design can be displayed at acceptance. Only retry status writes;
+// the already-accepted chat submission is never repeated.
+{
+  const { createTracker, parseTarget } = await import('../lib/core.js')
+  const { readFixNotes, saveFixNotes } = await import('../lib/fix-notes.js')
+  const os = await import('node:os'), path = await import('node:path')
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'note-ack-test-'))
+  try {
+    const T = mod._test
+    const dirs = ['a', 'b'].map(name => path.join(base, name))
+    for (const dir of dirs) {
+      fs.mkdirSync(dir)
+      fs.writeFileSync(path.join(dir, 'home.html'), '<p>test</p>')
+      const r = saveFixNotes(dir, [
+        { id: 'f1', page: 'home.html', detail: 'change', status: 'draft' },
+        { id: 'f2', page: 'home.html', detail: 'unrelated', status: 'open' },
+        { id: 'f3', page: 'home.html', detail: 'already done', status: 'resolved' },
+      ])
+      if (!r.ok) throw Error('test fixture ' + JSON.stringify(r))
+    }
+    const sid = 's'
+    const tracker = createTracker({ open: async () => ({ origin: 'http://127.0.0.1:9' }) })
+    const open = async dir => { await tracker.setTarget(sid, parseTarget(path.join(dir, 'home.html')), { source: 'user' }); return tracker.snapshot(sid).targetKey }
+    const A = await open(dirs[0]), B = await open(dirs[1]); await open(dirs[0])
+    const journal = T.createFixStatusJournal(), session = { journal, pending: [], watch: { phase: '', inFlight: [] } }
+    const message = { ids: ['f1', 'f3'], text: 'fix f1 and f3', target: A }
+    session.pending.push(message)
+    T.observeFixSend(session, { phase: 'sending', draft: message.text })
+    T.observeFixSend(session, { phase: 'plain', draft: message.text })
+    check('拒绝发送仍保留草稿，不能产生已发回执', !await journal.flush(A, () => { throw Error('unexpected write') }))
+    T.observeFixSend(session, { phase: 'sending', draft: message.text })
+    await open(dirs[1])
+    T.observeFixSend(session, { phase: 'plain', draft: '' })
+    check('换设计后收到发送确认：不会写到当前的 B', !await journal.flush(B, () => { throw Error('wrong target') }) &&
+      readFixNotes(dirs[1]).list[0].status === 'draft')
+    await open(dirs[0])
+    let stale = readFixNotes(dirs[0]), writes = []
+    const edited = stale.list.map(({ n, ...a }) => ({ ...a, detail: a.id === 'f2' ? 'edited elsewhere' : a.detail }))
+    if (!saveFixNotes(dirs[0], edited, stale.sig).ok) throw Error('fixture edit')
+    const write = async batch => {
+      const cur = stale || readFixNotes(dirs[0]); stale = null
+      const next = T.fixStatusList(cur, batch)
+      if (!next) return { ok: true }
+      const r = tracker.editDir(sid, root => saveFixNotes(root, next, cur.sig), 'status', dirs[0], undefined,
+        { targetKey: A, allowSingleFile: true })
+      writes.push(r.reason || 'ok')
+      return r
+    }
+    check('收到确认后发生并发修改：首次补记拒绝，回执仍可重试', !await journal.flush(A, write) && writes[0] === 'changed')
+    tracker.observe(sid, { type: 'turn/start', time: Date.now(), data: { turn: 1 } })
+    check('模型已开始工作：busy 不丢回执', !await journal.flush(A, write) && writes[1] === 'busy')
+    tracker.observe(sid, { type: 'turn/end', time: Date.now(), data: { reason: { kind: 'completed' } } })
+    check('回到原设计且空闲后只补记，保留并行编辑、已解决状态和 B 的数据',
+      await journal.flush(A, write) && writes.join() === 'changed,busy,ok' &&
+      readFixNotes(dirs[0]).list.map(a => a.status).join() === 'sent,open,resolved' &&
+      readFixNotes(dirs[0]).list[1].detail === 'edited elsewhere' && readFixNotes(dirs[1]).list[0].status === 'draft')
+    check('成功才移除回执：以后轮询不会重复写', !await journal.flush(A, write) && writes.length === 3 && session.pending.length === 0)
+    // A later request appended while an earlier status transaction is still returning must survive that response.
+    journal.put(A, ['f1'], 'draft')
+    let release
+    const old = journal.flush(A, () => new Promise(res => release = res))
+    journal.put(A, ['f1'], 'sent')
+    release({ ok: true }); await old
+    let pending
+    check('新的已发回执不会被旧的草稿写入回包清掉', await journal.flush(A, batch => { pending = batch; return { ok: true } }) &&
+      pending[0].status === 'sent')
+  } finally { fs.rmSync(base, { recursive: true, force: true }) }
+}
+
 console.log(`\n${pass} 通过，${fail} 失败`)
 process.exit(fail ? 1 : 0)
