@@ -224,31 +224,47 @@ fs.writeFileSync(path.join(openedDir, 'home.html'), '<h1>首页</h1>')
 const opened = await callRoute('open', { method: 'POST', body: { session, target: openedDir } })
 check('#41 预览打开成功并取得 targetKey', opened.status === 200 && !!JSON.parse(opened.body).targetKey, opened.body)
 
-// 轮询的两个 JSON 文件各读一次。替换后要读新值，已知签名的标注只回 same。
+// 滑块仍按文件元数据复用缓存；便签必须核对内容（Windows 同一时间戳内可能改写等长文本）。
+// 已知签名的标注只回 same，内容变化后必须读到新的签名和数据。
 {
   const tweakFile = path.join(openedDir, 'tweaks.json')
   const annotationsFile = path.join(openedDir, 'annotations.json')
   fs.writeFileSync(tweakFile, '[]')
-  fs.writeFileSync(annotationsFile, '[]')
+  const initialNotes = JSON.stringify([{ id: 'n1', page: 'home.html', title: 'A' }])
+  fs.writeFileSync(annotationsFile, initialNotes)
   studio.annotations++
   const read = fs.readFileSync
-  let reads = 0
+  let tweakReads = 0, annotationReads = 0
   fs.readFileSync = (file, ...args) => {
-    if (file === tweakFile || file === annotationsFile) reads++
+    if (file === tweakFile) tweakReads++
+    if (file === annotationsFile) annotationReads++
     return read(file, ...args)
   }
   try {
     const sid = 'state-cache'
     await callRoute('open', { method: 'POST', body: { session: sid, target: openedDir } })
+    fs.utimesSync(annotationsFile, 1700000000, 1700000000)
     const first = await poll(sid)
+    const afterFirst = { tweaks: tweakReads, notes: annotationReads }
     const repeated = JSON.parse((await callRoute('state', { query: `?session=${sid}&an=${first.annotations.sig}` })).body)
-    const warmReads = reads
+    check('轮询缓存：滑块不重读，便签核对一次内容，已知签名只回 same',
+      tweakReads === afterFirst.tweaks && afterFirst.tweaks === 1 && annotationReads === afterFirst.notes + 1 &&
+      repeated.annotations.same && repeated.tweaks?.list.length === 0, JSON.stringify({ afterFirst, tweakReads, annotationReads }))
+    const original = fs.statSync(annotationsFile)
+    fs.writeFileSync(annotationsFile, initialNotes.replace('"A"', '"B"'))
+    fs.utimesSync(annotationsFile, original.atime, original.mtime)
+    const changed = await poll(sid)
+    check('便签等长改写并恢复原修改时间时仍读到 B 和新内容签名',
+      fs.statSync(annotationsFile).size === original.size && fs.statSync(annotationsFile).mtimeMs === original.mtimeMs && changed.annotations.sig !== first.annotations.sig &&
+      changed.annotations.list[0]?.title === 'B')
+    const beforeBroken = { tweaks: tweakReads, notes: annotationReads }
     fs.writeFileSync(tweakFile, '{broken')
     fs.writeFileSync(annotationsFile, '{broken')
     const edited = await poll(sid)
-    check('轮询复用 JSON 结果，文件改写后读到新内容及签名', warmReads === 2 && repeated.annotations.same &&
-      repeated.tweaks?.list.length === 0 && reads === 4 && edited.tweaks.errors.length === 1 &&
-      edited.annotations.sig !== first.annotations.sig && edited.annotations.errors.length === 1)
+    check('改写损坏 JSON 后读到新签名和错误，未使用旧解析结果',
+      tweakReads === beforeBroken.tweaks + 1 && annotationReads === beforeBroken.notes + 1 &&
+      edited.tweaks.errors.length === 1 && edited.annotations.sig !== changed.annotations.sig && edited.annotations.errors.length === 1,
+      JSON.stringify({ beforeBroken, tweakReads, annotationReads }))
   } finally {
     fs.readFileSync = read
     studio.annotations--
