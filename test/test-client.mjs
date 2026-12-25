@@ -7694,6 +7694,9 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
   const tx = (value) => ({ nodeType: 3, nodeValue: value, textContent: value })
   const md = T.noteRichMd(el('div', [el('p', [tx('hello '), el('b', [tx('world')])]), el('p', [tx('second')])]))
   check('富文本 HTML 回存成轻格式 Markdown（编辑后仍存 annotations 的格式）', md === 'hello **world**\nsecond', md)
+  const inlineLine = T.noteRichMd(el('div', [tx('hello '), el('b', [tx('middle')]), tx(' again')]))
+  check('空白编辑器一行中间加粗后，切源码和转回富文本仍是一行且空格保留',
+    inlineLine === 'hello **middle** again' && T.noteRichHtml(inlineLine) === '<p>hello <b>middle</b> again</p>', JSON.stringify(inlineLine))
   const blocks = T.noteRichMd(el('div', [el('h2', [tx('Title')]), el('ul', [el('li', [tx('a')]), el('li', [tx('b')])]),
     el('ol', [el('li', [tx('one')])]), el('blockquote', [tx('q')]), el('pre', [tx('let x=1')]),
     el('p', [el('span', [tx('red')], { color: 'rgb(229, 72, 77)' })])]))
@@ -8123,6 +8126,24 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     check('新的已发回执不会被旧的草稿写入回包清掉', await journal.flush(A, batch => { pending = batch; return { ok: true } }) &&
       pending[0].status === 'sent')
   } finally { fs.rmSync(base, { recursive: true, force: true }) }
+}
+
+// Actual element-action handler: a deliberate add-note/fix command must
+// reveal the previously-collapsed rail and select the appropriate editor.
+{
+  const start = src.indexOf('      const onSelAct = (act) => {')
+  const end = src.indexOf("        if (act === 'text' &&", start)
+  const build = new Function('env', "with(env){" + src.slice(start,end) + "\n}; return onSelAct;}")
+  for (const kind of ['note','fix']) {
+    let hidden = true, tab, seed
+    const handler = build({ selBarR:{ current:{ payload:{ kind:'element', selector:'.item', text:'item' }, sc:{ key:'a.html' } } },
+      anOn:true, setSelBar(){}, setPicking(){}, setTextEdit(){}, setStyleEdit(){},
+      setRailHidden:x=>hidden=x, setRailTab:x=>tab=x, setNoteSeed:x=>seed=x,
+      noteSeedSeq:{current:0}, railPageKey:'a.html', railState:'paid', anchorLabelFromPick:x=>x.text })
+    handler(kind)
+    check('收起侧栏后从元素操作条新增便签会重新展开对应编辑器', !hidden && tab === (kind === 'fix' ? 'fix' : 'notes') &&
+      seed?.kind === kind && seed?.pageKey === 'a.html' && seed?.stateName === 'paid' && seed?.selector === '.item')
+  }
 }
 
 console.log(`\n${pass} 通过，${fail} 失败`)
