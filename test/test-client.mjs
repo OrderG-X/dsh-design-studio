@@ -7813,5 +7813,218 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     (src.match(/open: advOpen/g) || []).length === 2 && (src.match(/setAdvOpen\(true\)/g) || []).length >= 2)
 }
 
+// ── 便签：并发编辑、草稿归属、AI 修复状态 / 历史 / 收起 ──
+{
+  const T = mod._test, t = T.makeT(T.ZH)
+  const initialNote = { id: 'home-01', n: 1, page: 'home.html', title: '旧标题', detail: '原文', state: 'paid', type: 'rule', legacy: { tone: 'warm' }, customEmpty: '', customList: [] }
+  let saved = []
+  let mode = 'conflict'
+  const props = {
+    t, notes: [initialNote], sel: '', width: 310, onFocus: () => {},
+    states: [{ name: 'paid', label: '已付款' }, { name: 'default', label: '默认' }], stateName: 'paid',
+    allNotes: [initialNote], pageKey: 'home.html', version: 'v1',
+    onSave: async (list, label, sig) => { saved.push({ list, label, sig }); return mode === 'conflict' ? { ok: false, reason: 'changed' } : { ok: true } },
+  }
+  const box = { states: [], at: 0 }, refs = []
+  const render = () => {
+    const prev = [keptRefs, keptAt]
+    box.at = 0; hookRun = box; keptRefs = refs; keptAt = 0
+    try { return T.StickyNotes(props) } finally { hookRun = null; [keptRefs, keptAt] = prev }
+  }
+  const titleInput = (tree) => findEl(tree, (el) => el.type === 'input' && el.props['aria-label'] === '标题')
+  let tree = render()
+  findEl(tree, (el) => el.type === 'button' && text(el) === '修改').props.onClick({ stopPropagation() {} })
+  tree = render()
+  titleInput(tree).props.onChange({ target: { value: '窗口 A 的草稿' } })
+  tree = render()
+  // 另一个窗口刚保存完，这一侧轮询到了新版本、新内容；草稿还没提交。
+  props.version = 'v2'
+  props.allNotes = [{ ...initialNote, title: '窗口 B 刚保存的' }]
+  props.notes = [{ ...initialNote, title: '窗口 B 刚保存的' }]
+  tree = render()
+  check('并发：别的窗口更新后，正在编辑的草稿不被轮询冲掉', titleInput(tree).props.value === '窗口 A 的草稿')
+  // 页面 / state 都切走，草稿仍应属于开始编辑时的 home.html · paid。
+  props.pageKey = 'detail.html'
+  props.stateName = 'default'
+  props.notes = []
+  tree = render()
+  let done = findEl(tree, (el) => el.props?.className === 'ddp-sticky-edit').props.onSubmit({ preventDefault() {} })
+  if (done && typeof done.then === 'function') await done
+  const first = saved[0]
+  const firstNote = first && first.list.find((x) => x.id === 'home-01')
+  check('并发：第一次保存沿用开始编辑时的版本基准，不拿轮询后的新签名覆盖别人',
+    !!first && first.sig === 'v1' && firstNote && firstNote.title === '窗口 A 的草稿' && firstNote.page === 'home.html' && firstNote.state === 'paid')
+  tree = render()
+  check('并发：冲突后草稿原样保留，并明确提示仍在草稿里 / 再存会覆盖最新版本',
+    titleInput(tree)?.props.value === '窗口 A 的草稿' && /草稿/.test(text(tree)) && /覆盖|冲突/.test(text(tree)), text(tree))
+  check('数据兼容：条目里不认识的合法字段（含空字符串 / 空数组）跟着保留',
+    firstNote && firstNote.legacy?.tone === 'warm' && firstNote.customEmpty === '' && Array.isArray(firstNote.customList), JSON.stringify(firstNote))
+  mode = 'ok'
+  tree = render()
+  done = findEl(tree, (el) => el.props?.className === 'ddp-sticky-edit').props.onSubmit({ preventDefault() {} })
+  if (done && typeof done.then === 'function') await done
+  tree = render()
+  check('并发：用户确认重存时改用最新版本基准并保留原归属，保存成功后草稿关闭',
+    saved[1] && saved[1].sig === 'v2' && saved[1].list.find((x) => x.id === 'home-01')?.title === '窗口 A 的草稿' &&
+    saved[1].list.find((x) => x.id === 'home-01')?.page === 'home.html' && !findEl(tree, (el) => el.props?.className === 'ddp-sticky-edit'),
+    JSON.stringify(saved[1]))
+}
+{
+  const T = mod._test, t = T.makeT(T.ZH)
+  let saved = null
+  const props = {
+    t, notes: [], sel: '', width: 310, onFocus: () => {}, states: [{ name: 'paid', label: '已付款' }, { name: 'default', label: '默认' }],
+    stateName: 'paid', allNotes: [], pageKey: 'home.html', version: 'v1',
+    onSave: async (list, label, sig) => { saved = { list, label, sig }; return { ok: true } },
+  }
+  const box = { states: [], at: 0 }, refs = []
+  const render = () => {
+    const prev = [keptRefs, keptAt]
+    box.at = 0; hookRun = box; keptRefs = refs; keptAt = 0
+    try { return T.StickyNotes(props) } finally { hookRun = null; [keptRefs, keptAt] = prev }
+  }
+  const rawFind = (el, ok) => {
+    if (el == null || el === false || typeof el !== 'object') return null
+    if (Array.isArray(el)) { for (const x of el) { const r = rawFind(x, ok); if (r) return r } return null }
+    if (ok(el)) return el
+    return rawFind(el.children, ok) || rawFind(el.props?.children, ok)
+  }
+  let tree = render()
+  findEl(tree, (el) => el.type === 'button' && text(el) === '新增便签').props.onClick()
+  tree = render()
+  findEl(tree, (el) => el.type === 'input' && el.props['aria-label'] === '标题').props.onChange({ target: { value: '跨页草稿' } })
+  const rich = rawFind(tree, (el) => el.type === T.NoteRichEditor && el.props?.ariaLabel === '详细说明')
+  rich.props.onChange('正文')
+  tree = render()
+  // 没提交就切到别的页面和标签页。
+  props.pageKey = 'detail.html'
+  props.stateName = 'default'
+  tree = render()
+  check('草稿归属：跨页面 / state 后表单还在，并标出它仍属于原来的页面和标签页',
+    findEl(tree, (el) => el.type === 'input' && el.props['aria-label'] === '标题')?.props.value === '跨页草稿' &&
+    text(tree).includes('home.html') && text(tree).includes('paid'))
+  const done = findEl(tree, (el) => el.props?.className === 'ddp-sticky-edit').props.onSubmit({ preventDefault() {} })
+  if (done && typeof done.then === 'function') await done
+  const added = saved && saved.list[saved.list.length - 1]
+  check('草稿归属：在别的页面保存新增便签，仍写回开始编辑时的页和 state，且用当时的版本基准',
+    !!added && added.page === 'home.html' && added.state === 'paid' && saved.sig === 'v1', JSON.stringify(saved))
+}
+{
+  const T = mod._test, t = T.makeT(T.ZH)
+  const fix = (o) => ({ id: 'f1', page: 'home.html', detail: '改这里', status: 'open', ...o })
+  const openA = fix({ id: 'f1' }), openB = fix({ id: 'f2', state: 'paid' })
+  const draft = fix({ id: 'f3', status: 'draft', detail: '已经在聊天草稿里' })
+  const sent = fix({ id: 'f4', status: 'sent', detail: '真的发出去了' })
+  const resolved = fix({ id: 'f5', status: 'resolved', detail: '旧的历史修复' })
+  const all = [openA, openB, draft, sent, resolved, fix({ id: 'f6', page: 'other.html' })]
+  let sentAll = null, collapsed = 0
+  const base = {
+    t, notes: [openA, openB, draft, sent], allNotes: all, sel: '', width: 310, onFocus: () => {},
+    states: [{ name: 'paid', label: '已付款' }, { name: 'default', label: '默认' }], stateName: '', pageKey: 'home.html',
+    onSend: async () => true, onSendAll: async (list) => { sentAll = list; return true }, onCollapse: () => { collapsed++ },
+  }
+  const tree = T.FixNotes(base)
+  const txt = text(tree)
+  check('AI 修复状态：待修 / 已加入草稿 / 已发 AI 三种标签分得清',
+    txt.includes('待修') && txt.includes('已加入草稿') && txt.includes('已发 AI') && txt.includes('再发一次'))
+  check('历史记录能在侧栏查看，且不混进待处理列表 / 不影响新建',
+    txt.includes('历史记录（1）') && txt.includes('旧的历史修复') && !findEl(tree, (el) => el.type === 'button' && text(el) === '新增修复')?.props.disabled)
+  const bulk = findEl(tree, (el) => el.type === 'button' && /ddp-fix-all/.test(el.props?.className || ''))
+  check('批量发送范围写明本页全部标签页的待修，未加入草稿 / 已发 / 历史 / 别的页不重复算',
+    !!bulk && text(bulk) === '本页全部让 AI 修（2）' && txt.includes('范围') && txt.includes('全部标签页') && txt.includes('2 条'))
+  if (bulk) bulk.props.onClick()
+  await new Promise((r) => setTimeout(r, 0))
+  check('点批量后交给 onSendAll 的只有那两条待修（open）', Array.isArray(sentAll) && sentAll.map((x) => x.id).join() === 'f1,f2')
+  const hide = findEl(tree, (el) => el.type === 'button' && el.props['aria-label'] === '收起便签')
+  check('便签栏有用户可点的收起入口，点了交给外层记住用户选择', !!hide && (hide.props.onClick({ stopPropagation() {} }), collapsed === 1))
+  const sTree = T.StickyNotes({ ...base, errors: [] })
+  check('说明便签栏也有同样的收起入口',
+    !!findEl(sTree, (el) => el.type === 'button' && el.props['aria-label'] === '收起便签'))
+}
+{
+  const T = mod._test, t = T.makeT(T.ZH)
+  const bank = new Map()
+  let saved = null
+  const props = {
+    t, notes: [], sel: '', width: 310, onFocus: () => {}, states: [{ name: 'paid', label: '已付款' }], stateName: 'paid',
+    allNotes: [], pageKey: 'home.html', version: 'v1', draftBank: bank, draftKey: 'design-a|note-drafts|notes',
+    onSave: async (list, label, sig) => { saved = { list, label, sig }; return { ok: true } },
+  }
+  const render = () => {
+    const box = { states: [], at: 0 }, refs = []
+    const prev = [keptRefs, keptAt]
+    box.at = 0; hookRun = box; keptRefs = refs; keptAt = 0
+    try { return T.StickyNotes(props) } finally { hookRun = null; [keptRefs, keptAt] = prev }
+  }
+  const rawFind = (el, ok) => {
+    if (el == null || el === false || typeof el !== 'object') return null
+    if (Array.isArray(el)) { for (const x of el) { const r = rawFind(x, ok); if (r) return r } return null }
+    if (ok(el)) return el
+    return rawFind(el.children, ok) || rawFind(el.props?.children, ok)
+  }
+  let tree = render()
+  findEl(tree, (el) => el.type === 'button' && text(el) === '新增便签').props.onClick()
+  tree = render()
+  findEl(tree, (el) => el.type === 'input' && el.props['aria-label'] === '标题').props.onChange({ target: { value: '收起再回来还在' } })
+  rawFind(tree, (el) => el.type === T.NoteRichEditor && el.props?.ariaLabel === '详细说明').props.onChange('正文')
+  tree = render()
+  // 收起便签栏会让组件卸载；再展开时从草稿库取回，仍归原页 / state，版本基准没变。
+  tree = render()
+  check('草稿跨卸载仍在：收起 / 换去画布再回来，表单内容、归属和版本基准都保留',
+    findEl(tree, (el) => el.type === 'input' && el.props['aria-label'] === '标题')?.props.value === '收起再回来还在' &&
+    findEl(tree, (el) => el.props?.className === 'ddp-sticky-edit'))
+  const done = findEl(tree, (el) => el.props?.className === 'ddp-sticky-edit').props.onSubmit({ preventDefault() {} })
+  if (done && typeof done.then === 'function') await done
+  check('草稿跨卸载保存：仍写回原页 / state 和原版本，成功后草稿库清空',
+    saved && saved.list[0].page === 'home.html' && saved.list[0].state === 'paid' && saved.sig === 'v1' && bank.size === 0,
+    JSON.stringify(saved))
+}
+{
+  const T = mod._test
+  let w = { phase: 'plain', inFlight: [] }
+  const item = { ids: ['f1'], text: '〔修复便签 f1〕改这里\n- 说明：旧正文' }
+  let step = T.fixSendStep(w, { phase: 'plain', draft: item.text }, [item])
+  check('AI 修复发送跟踪：只放进聊天草稿还不算已发送（此时状态还是 draft）',
+    step.sent.length === 0 && step.watch.phase === 'plain')
+  step = T.fixSendStep(step.watch, { phase: 'sending', draft: item.text }, [item])
+  check('AI 修复发送跟踪：输入框真正进入 sending 时记住这次候选', step.sent.length === 0 && step.watch.inFlight.length === 1)
+  step = T.fixSendStep(step.watch, { phase: 'plain', draft: item.text }, [item])
+  check('AI 修复发送跟踪：发送失败 / 草稿还在时不能误算已发', step.sent.length === 0 && step.watch.inFlight.length === 0)
+  step = T.fixSendStep(step.watch, { phase: 'sending', draft: item.text }, [item])
+  const sentStep = T.fixSendStep(step.watch, { phase: 'plain', draft: '' }, [item])
+  check('AI 修复发送跟踪：Host 接受、草稿清掉后才算实际发送', sentStep.sent.length === 1 && sentStep.sent[0] === item)
+  let edited = T.fixSendStep({ phase: 'plain', inFlight: [] }, { phase: 'sending', draft: '〔修复便签 f1〕改这里\n- 说明：我改了一下正文' }, [item])
+  const editedSent = T.fixSendStep(edited.watch, { phase: 'plain', draft: '' }, [item])
+  check('AI 修复发送跟踪：发送前顺手改了提示正文，开头一行还在也能认出实际发送',
+    edited.watch.inFlight.length === 1 && editedSent.sent.length === 1)
+  const falseHit = T.fixSendStep({ phase: 'plain', inFlight: [] }, { phase: 'sending', draft: '请检查 f12 的样式' }, [item])
+  const prefixHit = T.fixSendStep({ phase: 'plain', inFlight: [] }, { phase: 'sending', draft: '〔修复便签 fix-10〕改这里\n- 说明：旧正文' },
+    [{ ids: ['fix-1'], text: '〔修复便签 fix-1〕改这里\n- 说明：旧正文' }])
+  check('AI 修复发送跟踪：f12 不会误中 f1，fix-10 也不会误中 fix-1', falseHit.watch.inFlight.length === 0 && prefixHit.watch.inFlight.length === 0)
+  const batchHead = '〔本页修复便签 home.html〕这一页有 2 条待修'
+  const batchA = { ids: ['a', 'b'], marker: batchHead, text: batchHead + '\n1) id: a\n2) id: b' }
+  const batchB = { ids: ['c', 'd'], marker: batchHead, text: batchHead + '\n1) id: c\n2) id: d' }
+  const batchStuck = T.fixSendStep({ phase: 'plain', inFlight: [] }, { phase: 'sending', draft: batchB.text }, [batchA, batchB])
+  check('AI 修复发送跟踪：同页同数量的另一批批量提示，不会把旧的同首行 pending 一起算发送',
+    batchStuck.watch.inFlight.length === 1 && batchStuck.watch.inFlight[0] === batchB)
+  const batchSent = T.fixSendStep(batchStuck.watch, { phase: 'plain', draft: '' }, [batchA, batchB])
+  check('AI 修复发送跟踪：批量发送只把这一批（不是同页旧批）记为 sent', batchSent.sent.length === 1 && batchSent.sent[0] === batchB)
+}
+{
+  const T = mod._test
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const values = new Map()
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => values.get(k) ?? null, setItem: (k, v) => values.set(k, String(v)) } })
+  try {
+    check('便签栏默认展开，用户收起 / 展开的选择按设计记住',
+      T.railHiddenOf('design-a') === false && T.railHiddenOf('design-b') === false &&
+      (T.rememberRailHidden('design-a', true), T.railHiddenOf('design-a') === true && T.railHiddenOf('design-b') === false) &&
+      (T.rememberRailHidden('design-a', false), T.railHiddenOf('design-a') === false))
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original)
+    else delete globalThis.localStorage
+  }
+}
+
 console.log(`\n${pass} 通过，${fail} 失败`)
 process.exit(fail ? 1 : 0)

@@ -280,6 +280,48 @@ const one = (o = {}) => ({ id: 'room-03', page: 'room.html', title: '价格含�
   check('有标注时多一节，放在素材前面', on.includes('## 业务规则') && on.indexOf('## 业务规则') > on.indexOf('## 交互和状态') && on.replace(/## 业务规则[\s\S]*?(?=^## )/m, '') === off, on.slice(0, 200))
 }
 
+// ── 旧便签兼容：模型 / 旧版本写在 JSON 里的其它合法字段不能在界面编辑后丢掉 ──
+{
+  const d = path.join(tmp, 'ann-compat')
+  fs.mkdirSync(d)
+  const raw = {
+    schema: 3,
+    generatedBy: 'model',
+    annotations: [{
+      ...one({ id: 'legacy-01', page: 'home.html', title: '旧便签', detail: '旧内容' }),
+      legacy: { tone: 'warm', refs: ['x', 'y'] },
+      customEmpty: '',
+      customList: [],
+      tags: ['旧'],
+      related: ['legacy-02'],
+    }],
+  }
+  fs.writeFileSync(path.join(d, 'annotations.json'), JSON.stringify(raw))
+  const before = readAnnotations(d)
+  const a = before.list[0]
+  check('旧便签的其它合法字段原样读出，顶层额外字段也留着',
+    !before.errors.length && a.legacy?.tone === 'warm' && Array.isArray(a.legacy?.refs) && a.customEmpty === '' &&
+    Array.isArray(a.customList) && before.extra?.schema === 3 && before.extra?.generatedBy === 'model',
+    JSON.stringify({ a, extra: before.extra }))
+  const edited = before.list.map(({ n, ...x }) => x)
+  edited[0].title = '界面改过'
+  const saved = saveAnnotations(d, edited, before.sig)
+  const out = JSON.parse(fs.readFileSync(path.join(d, 'annotations.json'), 'utf8'))
+  check('界面改便签时保留顶层和条目的其它合法字段（含空字符串 / 空数组 / 嵌套对象）',
+    saved.ok && out.schema === 3 && out.generatedBy === 'model' && out.annotations[0].title === '界面改过' &&
+    out.annotations[0].legacy?.tone === 'warm' && out.annotations[0].customEmpty === '' &&
+    Array.isArray(out.annotations[0].customList) && out.annotations[0].customList.length === 0,
+    JSON.stringify(out))
+
+  const d2 = path.join(tmp, 'ann-array-shape')
+  fs.mkdirSync(d2)
+  fs.writeFileSync(path.join(d2, 'annotations.json'), JSON.stringify([one({ id: 'arr-01', keep: { x: 1 } })]))
+  const rb = readAnnotations(d2)
+  const arrSaved = saveAnnotations(d2, rb.list.map(({ n, ...x }) => x), rb.sig)
+  const out2 = JSON.parse(fs.readFileSync(path.join(d2, 'annotations.json'), 'utf8'))
+  check('旧文件顶层是数组时保存仍是数组，条目未知字段也在', arrSaved.ok && Array.isArray(out2) && out2[0].keep?.x === 1, JSON.stringify(out2))
+}
+
 // ── 打包和版本 ──
 {
   const d = path.join(tmp, 'pack')

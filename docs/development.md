@@ -63,7 +63,7 @@ The plugin has no third-party dependencies, and every file under `lib/` opens wi
 - `lib/edits.js` — the note the model gets before its next step after you edited by hand
 - `lib/states.js`, `lib/mock.js`, `lib/components.js`, `lib/comp-io.js` — the three prototype features: page states, mock data and reusable components (expanding `<c-name>` is a pure function; the file layer lives in comp-io.js)
 - `lib/drift.js` — shared parts styled differently across screens
-- `lib/tweaks.js` — tweaks; `lib/rules.js` — project rules (`rules.md`); `lib/annotations.js` — page notes (annotations.json, coverage gaps, handoff notes); `lib/fix-notes.js` — one-off fix notes (fix-notes.json, open/sent/resolved, atomic save)
+- `lib/tweaks.js` — tweaks; `lib/rules.js` — project rules (`rules.md`); `lib/annotations.js` — page notes (annotations.json, coverage gaps, handoff notes); `lib/fix-notes.js` — one-off fix notes (fix-notes.json, open/draft/sent/resolved, separate active/history capacity, atomic save)
 - `lib/impl.js` — the record behind Visual diff
 
 **Preview server and page**

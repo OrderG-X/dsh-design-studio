@@ -38,10 +38,10 @@
 
 ## 修复便签（`fix-notes.json`）
 
-和长期保留的 `annotations.json` 分开，`fix-notes.json` 是用户的一次性修改要求（左栏蓝色便签）。用户点「让 AI 修」后，消息会带一条修复便签的 id、屏、`selector` / `anchorLabel` / `fallbackText`、`state` 和要改的内容。
+和长期保留的 `annotations.json` 分开，`fix-notes.json` 是用户的一次性修改要求（左栏蓝色便签）。用户点「让 AI 修」只是先把一条修复便签的 id、屏、`selector` / `anchorLabel` / `fallbackText`、`state` 和要改的内容放进聊天草稿，对应便签先记 `"draft"`；消息真正发出去才记为 `"sent"`。
 
-- 用户点击后，该条 `status` 已是 `"sent"`；按这一条改设计，不要顺手改 `annotations.json` 或别的修复便签。
-- 用户点「本页全部让 AI 修」时，同一条消息会列出这一页的多条修复（每条有自己的 id、`state`、位置和 detail）；逐条处理，仍是一条修好后只把对应 id 的 `status` 改成 `"resolved"`，不要漏条或改别的页。
-- 改完 HTML，用 `preview_page` 查看该屏并核对问题确实消失；修好后把 `fix-notes.json` 里该 id 的 `status` 改成 `"resolved"`，其他字段不动。它就会从左侧便签列消失。保留这条记录，不要删除；`n` 是读时算的，不要写回文件。
+- 收到带〔修复便签 id〕的消息就是用户真的发来了；按消息改这一条，不要顺手改 `annotations.json` 或别的修复便签。文件里的 `status` 可能还是 `"draft"`（刚发送、面板状态回写稍晚）或已是 `"sent"`，以消息为准。
+- 用户点「本页全部让 AI 修」时，同一条消息会列出这一页所有标签页里还没加入草稿的待修便签（每条有自己的 id、`state`、位置和 detail）；已经在草稿里、已发、已修好的不会重复列入。逐条处理，仍是一条修好后只把对应 id 的 `status` 改成 `"resolved"`，不要漏条或改别的页。
+- 改完 HTML，用 `preview_page` 查看该屏并核对问题确实消失；修好后把 `fix-notes.json` 里该 id 的 `status` 改成 `"resolved"`，其他字段不动。它会从待处理便签列消失，但仍留在「历史记录」里可查看。保留这条记录，不要删除；`n` 是读时算的，不要写回文件。
 - 修不了就把 `status` 保持 `"open"`，在 `detail` 写清阻塞原因，别假装完成。用户也可以自己点「标为已修好」。
 - 修复便签同样可以有 `state`（只在对应 UI 标签页显示）；`id / page / detail / selector / anchorLabel / fallbackText / status` 是主要字段。新修复便签不需要 `title`，正文直接写 `detail`（旧数据里带 `title` 的仍可读；没标题时提示用正文第一行作简称）。
