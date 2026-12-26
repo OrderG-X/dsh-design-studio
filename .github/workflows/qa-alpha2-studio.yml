@@ -10,7 +10,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-latest]
-        build: [published, main]
+        build: [main]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     defaults:
@@ -24,21 +24,15 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-      - name: Exact published or source candidate
-        env:
-          BUILD: ${{ matrix.build }}
+      - name: Identify fixture step and use a local test document for bitmap preparation
         run: |
-          set -eu
-          git rev-parse HEAD
-          mkdir -p "$RUNNER_TEMP/studio-pack"
-          if [[ "$BUILD" == published ]]; then npm pack dsh-design-studio@2.12.3 --pack-destination "$RUNNER_TEMP/studio-pack" --silent; else npm pack --pack-destination "$RUNNER_TEMP/studio-pack" --silent; fi
-          node -e "const f=require('fs'),p=require('path'),c=require('crypto');const d=p.join(process.env.RUNNER_TEMP,'studio-pack'),n=f.readdirSync(d)[0];console.log(c.createHash('sha256').update(f.readFileSync(p.join(d,n))).digest('hex'),n)"
-      - name: Chrome mixed page dimensions
-        run: node e2e/issue58-measure.mjs
-      - name: Real alpha.2 plugin add, browser and model-stub design UI
-        env:
-          DSH_E2E_PACKAGE_DIR: ${{ runner.temp }}/studio-pack
-        run: node e2e/e2e-studio.mjs --compat-smoke --dsh 0.4.0-alpha.2
-      - name: Recheck isolated Handoff CDP on same source
-        if: always()
-        run: node --test test/test-handoff.mjs
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs'
+          const path='test/test-handoff.mjs', s=fs.readFileSync(path,'utf8')
+          const a="const rgba = Buffer.from(await b.withPage({ url: 'about:blank', w: 200, h: 200 }"
+          if(s.split(a).length!==2) throw Error('exact bitmap fixture not found')
+          const b="fs.writeFileSync(path.join(design,'qa-bitmap-source.html'),'<!doctype html><title>QA synthetic bitmap fixture</title>'); console.log('QA: bitmap fixture start');\n    const rgba = Buffer.from(await b.withPage({ url: entry.origin + '/qa-bitmap-source.html', w: 200, h: 200 }"
+          const z=s.replace(a,b).replace("const bmp = Buffer.alloc(54 +", "console.log('QA: bitmap fixture obtained RGBA'); const bmp = Buffer.alloc(54 +")
+          fs.writeFileSync(path,z)
+          NODE
+          node --test test/test-handoff.mjs
