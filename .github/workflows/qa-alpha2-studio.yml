@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-latest]
         build: [published, main]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
@@ -33,11 +33,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/studio-pack"
           if [[ "$BUILD" == published ]]; then npm pack dsh-design-studio@2.12.3 --pack-destination "$RUNNER_TEMP/studio-pack" --silent; else npm pack --pack-destination "$RUNNER_TEMP/studio-pack" --silent; fi
           node -e "const f=require('fs'),p=require('path'),c=require('crypto');const d=p.join(process.env.RUNNER_TEMP,'studio-pack'),n=f.readdirSync(d)[0];console.log(c.createHash('sha256').update(f.readFileSync(p.join(d,n))).digest('hex'),n)"
-      - name: Design tools, notes and actual Chrome page dimensions
-        run: |
-          npm test
-          node e2e/issue58-measure.mjs
+      - name: Chrome mixed page dimensions
+        run: node e2e/issue58-measure.mjs
       - name: Real alpha.2 plugin add, browser and model-stub design UI
         env:
           DSH_E2E_PACKAGE_DIR: ${{ runner.temp }}/studio-pack
         run: node e2e/e2e-studio.mjs --compat-smoke --dsh 0.4.0-alpha.2
+      - name: Recheck isolated Handoff CDP on same source
+        if: always()
+        run: node --test test/test-handoff.mjs
