@@ -4,21 +4,19 @@
 
 # DSH Design Studio
 
-**An AI design workbench in the DeepSeek Harness sidebar**<br>Explore three directions from one prompt. Refine the one you like and compare the code with your design.
+**Open-source AI design workbench · DSH + Codex, Claude Code, Cursor & any MCP agent**<br>Explore three directions from one prompt, restyle existing projects on a live canvas, and compare the built code pixel by pixel.
 
 <p>
-<a href="https://orderg-x.github.io/"><img alt="Website" src="https://img.shields.io/badge/DSH-Website-4D6BFE?style=flat-square"></a>
-<a href="https://github.com/OrderG-X/dsh-design-studio/releases/latest"><img alt="GitHub release" src="https://img.shields.io/github/v/release/OrderG-X/dsh-design-studio?label=release&amp;color=4D6BFE&amp;style=flat-square"></a>
+<a href="https://orderg-x.github.io/"><img alt="Website" src="https://img.shields.io/badge/Website-orderg--x.github.io-4D6BFE?style=flat-square"></a>
+<a href="https://github.com/OrderG-X/dsh-design-studio/releases/latest"><img alt="GitHub release" src="https://img.shields.io/github/v/release/OrderG-X/dsh-design-studio?label=DSH%20stable&amp;color=4D6BFE&amp;style=flat-square"></a>
+<a href="https://github.com/OrderG-X/dsh-design-studio/releases/tag/v3.0.0-beta.1"><img alt="Standalone 3.0 Beta" src="https://img.shields.io/badge/3.0%20Beta-v3.0.0--beta.1-EC5B1E?style=flat-square"></a>
 <a href="https://www.npmjs.com/package/dsh-design-studio"><img alt="npm" src="https://img.shields.io/npm/v/dsh-design-studio?color=414956&amp;style=flat-square"></a>
 <a href="https://github.com/OrderG-X/dsh-design-studio/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/OrderG-X/dsh-design-studio?label=stars&amp;color=414956&amp;style=flat-square"></a>
-<a href="package.json"><img alt="DSH 0.1, 0.2, 0.3.x, 0.4.x" src="https://img.shields.io/badge/DSH-0.1%20%C2%B7%200.2%20%C2%B7%200.3.x%20%C2%B7%200.4.x-414956?style=flat-square"></a>
 <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-414956?style=flat-square"></a>
 </p>
 
-The declared range extends to DSH 0.4.x, including prereleases, and excludes 0.5. The verified 0.4 target is 0.4.0-alpha.1; later builds still require compatibility checks.
-
 [简体中文](README.md) · **English**<br>
-[Quick start](#start) · [Apps](#featured) · [Code](#handoff) · [Updates](#updates) · [FAQ](#faq) · [Docs](#docs)
+[Standalone 3.0 Beta](#standalone) · [Quick start](#start) · [Apps](#featured) · [Code](#handoff) · [Updates](#updates) · [FAQ](#faq) · [Docs](#docs)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/workflow-en-dark.svg">
@@ -34,6 +32,9 @@ The declared range extends to DSH 0.4.x, including prereleases, and excludes 0.5
 </tr></table>
 
 </div>
+
+> [!TIP]
+> **No DSH required · Standalone 3.0 Beta (`v3.0.0-beta.1`) is out** — Works with **Codex, Claude Code, Cursor, OpenCode, VS Code, Windsurf, Antigravity & any MCP agent**. Run `npx -y dsh-design-studio@next install codex` ([All hosts ↓](#standalone) · [Pre-release](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v3.0.0-beta.1)). DSH stable `2.12.3` (`@latest`) stays untouched.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="assets/hero-sm.jpg">
@@ -61,7 +62,27 @@ Gallery screenshots show an earlier release. Current totals appear above.
 
 ## Quick start
 
-1. In DSH, open **Plugins → Add plugin**. Install `dsh-design-studio` and click **Enable now**.
+<a id="standalone"></a>
+
+### Option 1: Standalone 3.0 Beta (no DSH required, any MCP agent)
+
+Works on macOS and Windows (Node.js 20+). Data stays isolated in `~/.design-studio/` without touching DSH 2.x:
+
+```bash
+# Replace codex with: claude / codex / cursor / opencode / vscode / windsurf / antigravity / generic
+npx -y dsh-design-studio@next install codex
+
+# Optional: preview changes / install for current repo only / clean uninstall
+npx -y dsh-design-studio@next install codex --dry-run
+npx -y dsh-design-studio@next install codex --scope project
+npx -y dsh-design-studio@next uninstall codex
+```
+
+Ask your agent to open the canvas (or run `design-studio ui`) and open the local URL in your sidebar preview or browser. See the [standalone host guide](https://github.com/OrderG-X/dsh-design-studio/blob/v3/skills/ui-design/references/standalone-host.md).
+
+### Option 2: DSH Plugin (v2.12.3 Stable)
+
+1. In DSH (0.1–0.4), open **Plugins → Add plugin**. Install `dsh-design-studio` and click **Enable now**.
 2. Start a chat in **Design mode** and send the prompt below. In a regular chat, click **Studio** under the input.
 3. Compare the three takes and click **Use this take** to build the other screens. Select an element or press `P` to circle it, then add your request to chat and send it.
 
