@@ -7,6 +7,7 @@ import path from 'node:path'
 import { createInterface } from 'node:readline'
 import { PassThrough } from 'node:stream'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { runCli } from '../lib/standalone/cli.js'
 import { installTarget, runDoctor, uninstallTarget } from '../lib/standalone/install.js'
@@ -268,9 +269,10 @@ function cliHarness({ sessions = [session], toolResult, ...injected } = {}) {
 
 test('CLI prints the workspace canvas and opens it unless --no-open is passed', async () => {
   const first = cliHarness()
+  const expectedWorkspace = path.resolve('/project', '../example')
   assert.equal(await first.run(['ui', '--workspace', '../example', '--no-open', '--json']), 0)
   assert.deepEqual(first.calls.map(([method, params]) => [method, params]), [
-    ['session.list', { workspace: '/example' }], ['session.open', { workspace: '/example', sessionId: 's1' }],
+    ['session.list', { workspace: expectedWorkspace }], ['session.open', { workspace: expectedWorkspace, sessionId: 's1' }],
   ])
   assert.equal(JSON.parse(first.stdout.text).url, canvas)
   assert.deepEqual(first.browser, [])
@@ -368,8 +370,8 @@ test('CLI does not guess between sessions and stop does not start a daemon', asy
 
 test('CLI entry handles help, version and stdio without opening a daemon', async () => {
   const exec = promisify(execFile)
-  const bin = new URL('../bin/design-studio.js', import.meta.url)
-  const { stdout, stderr } = await exec(process.execPath, [decodeURIComponent(bin.pathname), '--version'])
+  const bin = fileURLToPath(new URL('../bin/design-studio.js', import.meta.url))
+  const { stdout, stderr } = await exec(process.execPath, [bin, '--version'])
   assert.equal(stdout.trim(), version)
   assert.equal(stderr, '')
   const exit = cliHarness()
