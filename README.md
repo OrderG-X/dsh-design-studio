@@ -4,21 +4,19 @@
 
 # DSH Design Studio
 
-**DeepSeek Harness 右侧栏里的 AI 设计工作台**<br>一句话看三个方向，选中一版做全套。在画布上改细节，转成代码后逐屏比对。
+**开源 AI 设计工作台 · 支持 DSH 与 Codex / Claude Code / Cursor 等全主流 Agent**<br>一句话看三个方向，选中一版做全套。在画布上改细节、改现有旧项目，转成代码后逐屏比对。
 
 <p>
-<a href="https://orderg-x.github.io/"><img alt="Website" src="https://img.shields.io/badge/DSH-Website-4D6BFE?style=flat-square"></a>
-<a href="https://github.com/OrderG-X/dsh-design-studio/releases/latest"><img alt="GitHub release" src="https://img.shields.io/github/v/release/OrderG-X/dsh-design-studio?label=release&amp;color=4D6BFE&amp;style=flat-square"></a>
+<a href="https://orderg-x.github.io/"><img alt="Website" src="https://img.shields.io/badge/Website-orderg--x.github.io-4D6BFE?style=flat-square"></a>
+<a href="https://github.com/OrderG-X/dsh-design-studio/releases/latest"><img alt="GitHub release" src="https://img.shields.io/github/v/release/OrderG-X/dsh-design-studio?label=DSH%20stable&amp;color=4D6BFE&amp;style=flat-square"></a>
+<a href="https://github.com/OrderG-X/dsh-design-studio/releases/tag/v3.0.0-beta.1"><img alt="Standalone 3.0 Beta" src="https://img.shields.io/badge/3.0%20Beta-v3.0.0--beta.1-EC5B1E?style=flat-square"></a>
 <a href="https://www.npmjs.com/package/dsh-design-studio"><img alt="npm" src="https://img.shields.io/npm/v/dsh-design-studio?color=414956&amp;style=flat-square"></a>
 <a href="https://github.com/OrderG-X/dsh-design-studio/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/OrderG-X/dsh-design-studio?label=stars&amp;color=414956&amp;style=flat-square"></a>
-<a href="package.json"><img alt="DSH 0.1, 0.2, 0.3.x, 0.4.x" src="https://img.shields.io/badge/DSH-0.1%20%C2%B7%200.2%20%C2%B7%200.3.x%20%C2%B7%200.4.x-414956?style=flat-square"></a>
 <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-414956?style=flat-square"></a>
 </p>
 
-兼容声明覆盖 DSH 0.4.x（含预览版），不含 0.5。0.4 系列本次针对 0.4.0-alpha.1 验证；未来构建仍需兼容性回归。
-
 **简体中文** · [English](README.en.md)<br>
-[快速上手](#start) · [动效](#featured) · [交付](#handoff) · [更新](#updates) · [答疑](#faq) · [文档](#docs)
+[独立版 3.0 Beta](#standalone) · [快速上手](#start) · [动效](#featured) · [交付](#handoff) · [更新](#updates) · [答疑](#faq) · [文档](#docs)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/workflow-zh-dark.svg">
@@ -34,6 +32,9 @@
 </tr></table>
 
 </div>
+
+> [!TIP]
+> **不用 DSH 也能用了 · 独立版 3.0 Beta（`v3.0.0-beta.1`）已发布** — 支持 **Codex / Claude Code / Cursor / OpenCode / VS Code / Windsurf / Antigravity / 通用 MCP**，一条命令接入：`npx -y dsh-design-studio@next install codex`（[查看全部宿主命令 ↓](#standalone) · [Pre-release](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v3.0.0-beta.1)）。DSH 稳定版 `2.12.3`（`@latest`）照常保留。
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="assets/hero-sm.jpg">
@@ -61,15 +62,33 @@
 
 ## 快速上手
 
-1. 在 DSH 打开 **插件 → 添加插件**，输入 `dsh-design-studio`，安装后点 **立即启用**。
+<a id="standalone"></a>
+
+### 方式一：独立版 3.0 Beta（无需 DSH，全主流 Agent）
+
+支持 macOS / Windows（需 Node.js 20+），数据独立存于 `~/.design-studio/`，不影响原有 DSH 稳定版：
+
+```bash
+# 把 codex 换成你的工具名：claude / codex / cursor / opencode / vscode / windsurf / antigravity / generic
+npx -y dsh-design-studio@next install codex
+
+# 可选：先预览改动 / 仅装进当前仓库 / 干净卸载
+npx -y dsh-design-studio@next install codex --dry-run
+npx -y dsh-design-studio@next install codex --scope project
+npx -y dsh-design-studio@next uninstall codex
+```
+
+装好后在对话里让 Agent 打开画布（或运行 `design-studio ui`），把本机画布开在右侧预览栏或浏览器即可点选、画笔标注与回流反馈。详见 [独立宿主指南](skills/ui-design/references/standalone-host.md)。
+
+### 方式二：DSH 插件（v2.12.3 稳定版）
+
+1. 在 DSH（支持 0.1–0.4）打开 **插件 → 添加插件**，输入 `dsh-design-studio`，安装后点 **立即启用**。
 2. 新建会话选 **设计模式**，把下面这句话发给模型。普通会话也可以点输入框左下角的 **设计台**。
 3. 在画布上对比三个方向，点 **用这版** 生成其余页面。选中元素或按 `P` 画圈，把修改要求加入对话再发送。
 
 > 给社区健身房做一款会员 App。先给我三版首页，让会员一眼看见今天的课和下次预约。
 
 **手动调参消耗 0 Token。** 在本地设计里调「元素样式」，点「保存」写回文件。「加入对话」只生成草稿，由你发送。
-
-**独立版 3.0 Beta（无需 DSH）：** 支持 Claude Code、Codex、Cursor、OpenCode、VS Code、Windsurf、Antigravity 与任意 MCP Agent，不改动现有 DSH 2.x 稳定版。运行 `npx -y dsh-design-studio@next install codex`（把 `codex` 换成你的工具名，加 `--dry-run` 可先预览）即可一键接入，详见 [独立宿主指南](skills/ui-design/references/standalone-host.md)。
 
 <a id="featured"></a>
 
