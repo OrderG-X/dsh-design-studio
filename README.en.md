@@ -27,8 +27,8 @@
 <table><tr>
 <td align="center" width="210"><strong>130</strong><br><sub>Templates</sub></td>
 <td align="center" width="210"><strong>54</strong><br><sub>Styles</sub></td>
-<td align="center" width="210"><strong>14</strong><br><sub>Systems</sub></td>
 <td align="center" width="210"><strong>168</strong><br><sub>Components</sub></td>
+<td align="center" width="210"><strong>199</strong><br><sub>Museum pieces</sub></td>
 </tr></table>
 
 </div>
@@ -41,8 +41,6 @@
   <img width="100%" src="assets/demo.gif" alt="A gym app goes from three home screen concepts to an editable set of screens">
 </picture>
 
-Recorded in DSH with a scripted replay of AI-generated screens.
-
 <details>
 <summary><b>See the canvas, six-screen export and gallery screenshots</b></summary>
 
@@ -53,8 +51,6 @@ Recorded in DSH with a scripted replay of AI-generated screens.
 | ![Style cards](assets/market/styles-46.jpg) | ![Components](assets/market/components-122.jpg) |
 
 ![Trying on a theme with prototype links](assets/market/try-style.jpg)
-
-Gallery screenshots show an earlier release. Current totals appear above.
 
 </details>
 
@@ -134,25 +130,11 @@ In **Build as code**, choose the target, folder and screens. The model follows `
 | Version | Changes |
 | :--- | :--- |
 | [v3.0.0-beta.1](CHANGELOG.md#v300-beta1) | Standalone 3.0 Beta (npm `@next`): local daemon, offline browser canvas, MCP/CLI, and one-click install for Claude Code, Codex, Cursor, OpenCode, VS Code, Windsurf, and Antigravity; DSH `2.12.3` (`latest`) stays untouched ([#64](https://github.com/OrderG-X/dsh-design-studio/issues/64)). |
-| [v2.12.3](CHANGELOG.md#v2123) | Adds DSH 0.4.x support and adapts the design preset to the host, preserving 0.3 behavior. Verified on 0.4.0-alpha.1 and two 0.3 release candidates. |
-| [v2.12.2](CHANGELOG.md#v2122) | Mixed-size design screens preserve each viewport on canvas and during checks; sibling previews or directory devices no longer override defaults. Explicit responsive checks and legacy fallback remain. |
-| [v2.12.0](CHANGELOG.md#v2120) | Restyle the project you already have: **Edit this project** on the home page, screenshots and checks behind a login after signing in once, a draggable **Before** comparison, and dialogs opened before capture without touching anything that changes data. |
-| [v2.11.0](CHANGELOG.md#v2110) | Adds 199 public-domain museum pieces (objects, textiles, art; CC0). Pass `kind` to `find_photos` to use one as the centerpiece. The offline templates are now recent remakes, all 54 style cards ship with the plugin, and every style sample was reshot. |
-| [v2.10.2](CHANGELOG.md#v2102) | When Design Studio is popped out into a floating window, the bottom-right corner can be dragged to resize it from the home page and library too ([#55](https://github.com/OrderG-X/dsh-design-studio/issues/55), thanks [@MikeTang-1997](https://github.com/MikeTang-1997)). |
-| [v2.10.1](CHANGELOG.md#v2101) | The library, **Mine** and canvas no longer fail with HTTP 404 when DSH is opened under a reverse-proxy path prefix ([#53](https://github.com/OrderG-X/dsh-design-studio/issues/53), thanks [@zhong5829](https://github.com/zhong5829)). |
-| [v2.10.0](CHANGELOG.md#v2100) | Redesigned empty home with a layered-paper illustration and one primary **New** button, plus a cooler light chrome. Fixes the disabled **Add to chat** button when New design is reopened right away, and clipped Exit, names and tabs in narrow panels. |
-| [v2.9.1](CHANGELOG.md#v291) | Full Russian (`ru`) interface support (1,951 UI keys, 8 `locale/**/ru.json` manifests, Russian chip/history parsing, [#52](https://github.com/OrderG-X/dsh-design-studio/pull/52), thanks [@maxadrom](https://github.com/maxadrom)), with clean English fallback for non-Chinese locales. |
-| [v2.9.0](CHANGELOG.md#v290) | Strong-model one-shot craft upgrade (neutral starter tokens, `techniques.md`, calibrated lint), new `find_components` tool for the 168 built-in components + component design guide, cleaner style matching, and flagship showcase refresh. |
-| [v2.8.13](CHANGELOG.md#v2813) | Detect third-party host CSP (`frame-src`) blocks on local `127.0.0.1` preview frames immediately with an **Open in browser** fallback ([#50](https://github.com/OrderG-X/dsh-design-studio/issues/50)); timeout cards also offer browser open. |
-| [v2.8.12](CHANGELOG.md#v2812) | A stalled local preview now shows a first-frame timeout with a Retry action instead of an endless skeleton. |
-| [v2.8.11](CHANGELOG.md#v2811) | Support DSH 0.3.x from 0.3.0-rc.1 while retaining previous 0.1 and 0.2 support. |
-| [v2.8.10](CHANGELOG.md#v2810) | Fix blank 403 component previews on DSH Desktop ([#48](https://github.com/OrderG-X/dsh-design-studio/pull/48), thanks [@moao96](https://github.com/moao96)), and lock strict `CSP sandbox` isolation in unit and E2E checks. |
-| [v2.8.9](CHANGELOG.md#v289) | Hover for **60 ms** to start loading a live preview locally. Cards in the same batch share a download. The three screens skip full layout measurement. |
-| [v2.8.8](CHANGELOG.md#v288) | Supports **DSH 0.3.0-rc.1**. Preserves unreadable work indexes and rolls back failed imports. |
-| [v2.8.7](CHANGELOG.md#v287) | New regular chats start with the 13 tools and skill off. Turn on **Enable Design Studio in new chats** in Plugins. Design mode stays on. |
-| [v2.8.6](CHANGELOG.md#v286) | Protects snapshots, targets inline edits precisely, checks ZIP screen counts and keeps screenshots visible during remote preview. |
-
-[v2.8.0](CHANGELOG.md#v280) added browser configuration, sidebar capture fallback, a 60 fps cap on continuous drawing and static `lint-design` checks for external links and placeholders.
+| [v2.12.3](CHANGELOG.md#v2123) | Adds DSH 0.4.x support (alongside 0.1–0.3) and adapts Design mode to host capabilities. |
+| [v2.12.2](CHANGELOG.md#v2122) | Mixed-size screens preserve each viewport on canvas and during checks ([#58](https://github.com/OrderG-X/dsh-design-studio/issues/58)). |
+| [v2.12.0](CHANGELOG.md#v2120) | Restyle existing projects directly: front-end, server-rendered & monorepo detection, sign-in-once login reuse, draggable **Before** diff, and safe dialog inspection blocking write requests. |
+| [v2.11.0](CHANGELOG.md#v2110) | Adds 199 public-domain CC0 museum artworks (objects, textiles, art), refreshed 12 offline templates, and bundles all 54 style cards offline. |
+| [v2.9.1](CHANGELOG.md#v291) | Full ZH / EN / RU UI support ([#52](https://github.com/OrderG-X/dsh-design-studio/pull/52)) plus `find_components` offline extraction for all 168 components (v2.9.0). |
 
 [Full 86-release history](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
 
@@ -168,7 +150,8 @@ Drop local HTML onto the sidebar or use **＋ → Open existing project**. For a
 <details>
 <summary><b>How do I update?</b></summary>
 
-Use DSH Desktop or Web on macOS or Windows. Update in Plugins on DSH 0.2.2 or later. Installing the [release archive](https://github.com/OrderG-X/dsh-design-studio/releases/latest/download/dsh-design-studio.tgz) requires manual updates.
+- **Standalone 3.0 Beta**: macOS and Windows (Node.js 20+). Re-run `npx -y dsh-design-studio@next install <host>` to install or update (isolated in `~/.design-studio/`, leaving DSH 2.x untouched); run `uninstall <host>` to remove cleanly.
+- **DSH Plugin (Stable)**: DSH 0.1–0.4 desktop and web on macOS and Windows. Update in Plugins on DSH 0.2.2+, or install the [release archive](https://github.com/OrderG-X/dsh-design-studio/releases/latest/download/dsh-design-studio.tgz).
 
 </details>
 
