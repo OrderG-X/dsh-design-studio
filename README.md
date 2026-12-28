@@ -27,8 +27,8 @@
 <table><tr>
 <td align="center" width="210"><strong>130</strong><br><sub>模板</sub></td>
 <td align="center" width="210"><strong>54</strong><br><sub>风格卡</sub></td>
-<td align="center" width="210"><strong>14</strong><br><sub>设计规范</sub></td>
 <td align="center" width="210"><strong>168</strong><br><sub>交互组件</sub></td>
+<td align="center" width="210"><strong>199</strong><br><sub>博物馆真素材</sub></td>
 </tr></table>
 
 </div>
@@ -41,8 +41,6 @@
   <img width="100%" src="assets/demo.gif" alt="健身房会员 App 从三个首页方向到一套可编辑的多屏设计">
 </picture>
 
-演示录自 DSH，使用脚本回放 AI 生成的设计稿。
-
 <details>
 <summary><b>查看画布、六屏导出与市场实拍</b></summary>
 
@@ -53,8 +51,6 @@
 | ![风格墙](assets/market/styles-46.jpg) | ![交互组件](assets/market/components-122.jpg) |
 
 ![整套主题试穿与屏间连线](assets/market/try-style.jpg)
-
-市场截图来自早期版本，当前数量见页首。
 
 </details>
 
@@ -133,25 +129,12 @@ npx -y dsh-design-studio@next uninstall codex
 
 | 版本 | 变化 |
 | :--- | :--- |
-| [v2.12.3](CHANGELOG.md#v2123) | 增加 DSH 0.4.x 支持声明，按宿主能力适配设计模式并保留 0.3 行为。已验证 0.4.0-alpha.1 和两个 0.3 RC。 |
-| [v2.12.2](CHANGELOG.md#v2122) | 不同画幅的设计屏独立显示和体检，另一屏或目录适配设备不再覆盖本屏尺寸；保留显式响应式测试与旧稿回退。 |
-| [v2.12.0](CHANGELOG.md#v2120) | 手上的旧项目也能直接改好看：首页给「改这个项目」，要登录的页面登录一次就能截图和检查，「改前」拖着对比，弹窗可以先点开再看，会改数据的按钮和请求不碰。 |
-| [v2.11.0](CHANGELOG.md#v2110) | 新增 199 件博物馆真素材（实物、织物、名画，CC0），`find_photos` 传 `kind` 就能拿来当主视觉；离线自带的模板换成近期重做的，风格卡带全 54 张，风格样板全部重拍。 |
-| [v2.10.2](CHANGELOG.md#v2102) | 设计台拖成浮窗后，停在首页、素材库时右下角也能拖动改大小（[#55](https://github.com/OrderG-X/dsh-design-studio/issues/55)，感谢 [@MikeTang-1997](https://github.com/MikeTang-1997)）。 |
-| [v2.10.1](CHANGELOG.md#v2101) | DSH 放在带路径的反向代理后面时（比如 NAS），素材库、「我的」和画布不再报 HTTP 404（[#53](https://github.com/OrderG-X/dsh-design-studio/issues/53)，感谢 [@zhong5829](https://github.com/zhong5829)）。 |
-| [v2.10.0](CHANGELOG.md#v2100) | 空首页重做为叠纸插画加一个「新建」主按钮，浅色外壳换成冷灰蓝；修复加入对话后马上再点新建时按钮一直是灰的，以及窄面板里「退出」、名字和标签被挤没。 |
-| [v2.9.1](CHANGELOG.md#v291) | 新增完整俄语界面（1,951 条文案 + 8 份配置、俄语标签与版本标题识别，[#52](https://github.com/OrderG-X/dsh-design-studio/pull/52)，感谢 [@maxadrom](https://github.com/maxadrom)），非中文语言下未翻译素材与点选器统一回退英文。 |
-| [v2.9.0](CHANGELOG.md#v290) | 适配强模型默认一发入魂与去暖米默认，新增 `find_components` 离线调用内置 168 组件 + 组件设计复用指南，解绑自动瞎配风格并换上旗舰门面样张。 |
-| [v2.8.13](CHANGELOG.md#v2813) | 第三方客户端的 CSP（`frame-src`）拦住本机 `127.0.0.1` 预览时立刻提示原因并提供「在浏览器里打开」入口（[#50](https://github.com/OrderG-X/dsh-design-studio/issues/50)），首帧超时卡同步补上浏览器打开兜底。 |
-| [v2.8.12](CHANGELOG.md#v2812) | 本机预览首帧迟迟未响应时，不再一直显示骨架屏；等待超时后可手动重试。 |
-| [v2.8.11](CHANGELOG.md#v2811) | 兼容 DSH 0.3.x（从 0.3.0-rc.1 起），保留原有 0.1、0.2 支持。 |
-| [v2.8.10](CHANGELOG.md#v2810) | 修复 DSH 桌面版组件缩略图与详情大图被 403 挡成空白（[#48](https://github.com/OrderG-X/dsh-design-studio/pull/48)，感谢 [@moao96](https://github.com/moao96)），并补齐响应头 `CSP sandbox` 双端防回归校验。 |
-| [v2.8.9](CHANGELOG.md#v289) | 本机悬停动态卡片 **60 ms** 后开始加载实时预览。同批素材共用一次下载和解包，三屏预览跳过完整布局测量。 |
-| [v2.8.8](CHANGELOG.md#v288) | 兼容 **DSH 0.3.0-rc.1**。作品索引读不出时保留原件，导入登记失败可回滚。 |
-| [v2.8.7](CHANGELOG.md#v287) | 普通新会话默认关闭 13 个设计工具和技能。可在插件页打开 **新会话默认启用设计台**，设计模式照常开启。 |
-| [v2.8.6](CHANGELOG.md#v286) | 保护历史快照，精确定位改字，导出历史 ZIP 时核对屏数。远程预览保留截图，避免白屏。 |
-
-从 [v2.8.0](CHANGELOG.md#v280) 起，支持无头浏览器配置和侧栏抓图回退。高刷屏连续绘制上限为 60 fps，`lint-design` 静态检查外链、占位内容等问题。
+| [v3.0.0-beta.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v3.0.0-beta.1) | 独立版 3.0 Beta（npm `@next`）：新增本地守护进程、离线浏览器画布、MCP/CLI 与七大宿主一键安装（Claude Code / Codex / Cursor / OpenCode / VS Code / Windsurf / Antigravity），原 DSH `2.12.3` 不受影响（[#64](https://github.com/OrderG-X/dsh-design-studio/issues/64)）。 |
+| [v2.12.3](CHANGELOG.md#v2123) | 支持 DSH 0.4.x（同时保留 0.1–0.3），按宿主能力适配设计模式。 |
+| [v2.12.2](CHANGELOG.md#v2122) | 混合画幅设计屏各自保留真实尺寸，不再互相覆盖（[#58](https://github.com/OrderG-X/dsh-design-studio/issues/58)）。 |
+| [v2.12.0](CHANGELOG.md#v2120) | 手上的旧项目也能直接改好看：支持前后端渲染与多应用仓库、右侧一次登录复用、「改前」滑块对比，弹窗先点开再查且拦截改数据操作。 |
+| [v2.11.0](CHANGELOG.md#v2110) | 新增 199 件克利夫兰艺术博物馆 CC0 真素材（实物、织物、名画），12 套离线模板重做，全部 54 张风格卡随包离线自带。 |
+| [v2.9.1](CHANGELOG.md#v291) | 新增完整中 / 英 / 俄三语界面（[#52](https://github.com/OrderG-X/dsh-design-studio/pull/52)），以及 `find_components` 离线检索全部 168 个组件源码（v2.9.0）。 |
 
 [完整 85 个历史版本](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
 
@@ -169,7 +152,8 @@ npx -y dsh-design-studio@next uninstall codex
 <details>
 <summary><b>怎样安装更新？</b></summary>
 
-支持 macOS 和 Windows 上的 DSH 桌面版与网页版。DSH 0.2.2 起可在插件页点更新。也可安装 [最新发布包](https://github.com/OrderG-X/dsh-design-studio/releases/latest/download/dsh-design-studio.tgz)，通过压缩包安装的版本需手动更新。
+- **独立版 3.0 Beta（全主流 Agent）**：支持 macOS / Windows（Node.js 20+），运行 `npx -y dsh-design-studio@next install <宿主名>` 安装或更新，数据独立存在 `~/.design-studio/`，不影响 DSH 2.x；运行 `uninstall <宿主名>` 即可卸载。
+- **DSH 插件（稳定版）**：支持 macOS 和 Windows 上的 DSH 0.1–0.4 桌面版与网页版，DSH 0.2.2 起可在插件页直接点更新，或下载 [最新发布包](https://github.com/OrderG-X/dsh-design-studio/releases/latest/download/dsh-design-studio.tgz)。
 
 </details>
 
