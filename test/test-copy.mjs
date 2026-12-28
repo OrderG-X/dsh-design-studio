@@ -49,6 +49,7 @@ test('lib 中每个中点都有明确的兼容或格式用途', () => {
     if (!entry.isFile()) continue
     const path = join(entry.parentPath, entry.name)
     const name = relative(root, path).replaceAll('\\', '/')
+    if (name.startsWith('standalone/web/vendor/')) continue
     let source = readFileSync(path, 'utf8')
     for (const [file, fragment, reason] of exceptions) {
       if (file !== name) continue

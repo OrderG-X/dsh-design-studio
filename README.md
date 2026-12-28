@@ -69,6 +69,8 @@
 
 **手动调参消耗 0 Token。** 在本地设计里调「元素样式」，点「保存」写回文件。「加入对话」只生成草稿，由你发送。
 
+**独立版 3.0 Beta（无需 DSH）：** 支持 Claude Code、Codex、Cursor、OpenCode、VS Code、Windsurf、Antigravity 与任意 MCP Agent，不改动现有 DSH 2.x 稳定版。运行 `npx -y dsh-design-studio@next install codex`（把 `codex` 换成你的工具名，加 `--dry-run` 可先预览）即可一键接入，详见 [独立宿主指南](skills/ui-design/references/standalone-host.md)。
+
 <a id="featured"></a>
 
 ## 官方精选 · 纯 CSS 交互
@@ -112,6 +114,7 @@
 
 | 版本 | 变化 |
 | :--- | :--- |
+| [v3.0.0-beta.1](CHANGELOG.md#v300-beta1) | 独立版 3.0 Beta（npm `@next`）：新增本地守护进程、离线浏览器画布、MCP/CLI 与七大宿主一键安装（Claude Code / Codex / Cursor / OpenCode / VS Code / Windsurf / Antigravity），原 DSH `2.12.3` 不受影响（[#64](https://github.com/OrderG-X/dsh-design-studio/issues/64)）。 |
 | [v2.12.3](CHANGELOG.md#v2123) | 增加 DSH 0.4.x 支持声明，按宿主能力适配设计模式并保留 0.3 行为。已验证 0.4.0-alpha.1 和两个 0.3 RC。 |
 | [v2.12.2](CHANGELOG.md#v2122) | 不同画幅的设计屏独立显示和体检，另一屏或目录适配设备不再覆盖本屏尺寸；保留显式响应式测试与旧稿回退。 |
 | [v2.12.0](CHANGELOG.md#v2120) | 手上的旧项目也能直接改好看：首页给「改这个项目」，要登录的页面登录一次就能截图和检查，「改前」拖着对比，弹窗可以先点开再看，会改数据的按钮和请求不碰。 |
@@ -132,7 +135,7 @@
 
 从 [v2.8.0](CHANGELOG.md#v280) 起，支持无头浏览器配置和侧栏抓图回退。高刷屏连续绘制上限为 60 fps，`lint-design` 静态检查外链、占位内容等问题。
 
-[完整 85 个历史版本](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
+[完整 86 个历史版本](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
 
 <a id="faq"></a>
 

@@ -43,4 +43,4 @@
 - 视觉功底与材质动效：★ `references/craft.md`、`references/techniques.md`；真素材（实物、织物、名画）：`references/materials.md`
 - 可选三方向、多设备、页面状态、配图字体、标记补充、转代码：`references/workflow-extra.md`
 - 组件 / 模拟数据 / 调节滑块 / 页面便签：`references/components.md`、`references/mock.md`、`references/tweaks.md`、`references/annotations.md`
-- 申报书炫酷图解部件：`references/diagram-fx.md`
+- 申报书炫酷图解部件：`references/diagram-fx.md`；独立宿主（Claude Code / Codex / Cursor 等）：`references/standalone-host.md`

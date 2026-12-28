@@ -69,6 +69,8 @@ Gallery screenshots show an earlier release. Current totals appear above.
 
 **Local edits cost 0 tokens.** Adjust **Element style** and click **Save** to write to a local design. **Add to chat** prepares a draft for you to send.
 
+**Standalone 3.0 Beta (no DSH required):** Works with Claude Code, Codex, Cursor, OpenCode, VS Code, Windsurf, Antigravity, and any MCP agent while keeping DSH 2.x `latest` untouched. Run `npx -y dsh-design-studio@next install codex` (replace `codex` with your host; pass `--dry-run` to preview). See the [standalone host guide](skills/ui-design/references/standalone-host.md).
+
 <a id="featured"></a>
 
 ## Featured apps · Pure CSS interactions
@@ -112,6 +114,7 @@ In **Build as code**, choose the target, folder and screens. The model follows `
 
 | Version | Changes |
 | :--- | :--- |
+| [v3.0.0-beta.1](CHANGELOG.md#v300-beta1) | Standalone 3.0 Beta (npm `@next`): local daemon, offline browser canvas, MCP/CLI, and one-click install for Claude Code, Codex, Cursor, OpenCode, VS Code, Windsurf, and Antigravity; DSH `2.12.3` (`latest`) stays untouched ([#64](https://github.com/OrderG-X/dsh-design-studio/issues/64)). |
 | [v2.12.3](CHANGELOG.md#v2123) | Adds DSH 0.4.x support and adapts the design preset to the host, preserving 0.3 behavior. Verified on 0.4.0-alpha.1 and two 0.3 release candidates. |
 | [v2.12.2](CHANGELOG.md#v2122) | Mixed-size design screens preserve each viewport on canvas and during checks; sibling previews or directory devices no longer override defaults. Explicit responsive checks and legacy fallback remain. |
 | [v2.12.0](CHANGELOG.md#v2120) | Restyle the project you already have: **Edit this project** on the home page, screenshots and checks behind a login after signing in once, a draggable **Before** comparison, and dialogs opened before capture without touching anything that changes data. |
@@ -132,7 +135,7 @@ In **Build as code**, choose the target, folder and screens. The model follows `
 
 [v2.8.0](CHANGELOG.md#v280) added browser configuration, sidebar capture fallback, a 60 fps cap on continuous drawing and static `lint-design` checks for external links and placeholders.
 
-[Full 85-release history](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
+[Full 86-release history](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
 
 ## FAQ
 

@@ -1,0 +1,415 @@
+/* 独立版外壳的样式。设计台自己的样式（.ddp …）由 client.js 注入；这里只管外壳、主题底色和 Outbox 状态。
+   颜色和 client.js 的 --dd-* 一致：浅色暖纸白 + 纯黑，深色炭黑 + 近白。 */
+:root {
+  color-scheme: light;
+  --ds-bg: #faf9f6;
+  --ds-surface: #fff;
+  --ds-surface-2: #f2f1ec;
+  --ds-text: #141413;
+  --ds-text-2: #4a4944;
+  --ds-text-3: #6f6d66;
+  --ds-line: rgba(20, 20, 19, .1);
+  --ds-line-2: rgba(20, 20, 19, .16);
+  --ds-hover: rgba(20, 20, 19, .07);
+  --ds-accent: #2563eb;
+  --ds-warn: #b96a00;
+  --ds-error: #d6303c;
+  --ds-warn-bg: #fdf1dc;
+}
+
+/* 还没跑脚本时先按系统深浅色铺底，不闪白 */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-ds-theme]) {
+    color-scheme: dark;
+    --ds-bg: #111112;
+  }
+}
+
+:root[data-ds-theme="dark"] {
+  color-scheme: dark;
+  --ds-bg: #111112;
+  --ds-surface: #1a1a1d;
+  --ds-surface-2: #202024;
+  --ds-text: #f5f5f4;
+  --ds-text-2: #bdbcb6;
+  --ds-text-3: #94938d;
+  --ds-line: rgba(255, 255, 255, .1);
+  --ds-line-2: rgba(255, 255, 255, .17);
+  --ds-hover: rgba(255, 255, 255, .09);
+  --ds-accent: #6ea8ff;
+  --ds-warn: #ffb547;
+  --ds-error: #ff6b6b;
+  --ds-warn-bg: #2f2513;
+}
+
+/* 宿主（DSH）平时给的设计变量。.ddp 里面自己会再定义一遍，这份给挂在 body 上的浮层用 */
+body {
+  --dsw-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --dsw-alias-bg-base: var(--ds-bg);
+  --dsw-alias-bg-layer-1: var(--ds-surface);
+  --dsw-alias-bg-layer-2: var(--ds-surface-2);
+  --dsw-alias-label-primary: var(--ds-text);
+  --dsw-alias-label-secondary: var(--ds-text-2);
+  --dsw-alias-label-tertiary: var(--ds-text-3);
+  --dsw-alias-text-secondary: var(--ds-text-2);
+  --dsw-alias-separator-primary: var(--ds-line);
+  --dsw-alias-border-l1: var(--ds-line);
+  --dsw-alias-border-l3: var(--ds-line-2);
+  --dsw-alias-interactive-bg-hover: var(--ds-hover);
+  --dsw-alias-accent-primary: var(--ds-accent);
+  --dsw-alias-state-business-primary: var(--ds-accent);
+  --dsw-alias-state-warning-primary: var(--ds-warn);
+  --dsw-alias-state-error-primary: var(--ds-error);
+  --dsw-specific-menu: var(--ds-surface);
+  --dsw-specific-input-major: var(--ds-surface);
+  --dsw-radius-sm: 6px;
+  --dsw-radius-md: 8px;
+  --dsw-focus-ring-width: 2px;
+  --dsw-focus-ring-color: var(--ds-accent);
+  --dsw-elevation-prominent: 0 12px 32px rgba(0, 0, 0, .24);
+  --font-sans: var(--dsw-font-family);
+  --color-text: var(--ds-text);
+}
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ds-bg);
+  color: var(--ds-text);
+  font: 13px/1.5 var(--dsw-font-family);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 不用 100vw：系统滚动条常驻时它比可见区宽，会多出一条横向滚动条 */
+#ds-root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+.ds-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+.ds-canvas {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ── 顶上一条：工作区名、语言、深浅色 ── */
+.ds-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 6px 0 12px;
+  border-bottom: 1px solid var(--ds-line);
+  background: var(--ds-surface);
+}
+
+.ds-bar h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ds-bar h1 small {
+  margin-left: 8px;
+  color: var(--ds-text-3);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.ds-bar select,
+.ds-bar button {
+  height: 24px;
+  margin: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ds-text-2);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ds-bar select {
+  appearance: none;
+  padding: 0 8px;
+  text-align: center;
+  text-align-last: center;
+}
+
+.ds-bar option {
+  background: var(--ds-surface);
+  color: var(--ds-text);
+}
+
+.ds-bar button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  padding: 0;
+}
+
+.ds-bar button svg {
+  width: 15px;
+  height: 15px;
+}
+
+.ds-bar :is(select, button):hover {
+  background: var(--ds-hover);
+  color: var(--ds-text);
+}
+
+:is(.ds-bar, .ds-gate, .ds-expired, .ds-notice) :is(select, button):focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 1px;
+}
+
+/* ── 打不开 / 会话过期 ── */
+.ds-gate {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 24px;
+  text-align: center;
+}
+
+.ds-gate h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.ds-gate p {
+  max-width: 40ch;
+  margin: 0;
+  color: var(--ds-text-2);
+  text-wrap: pretty;
+}
+
+.ds-gate code {
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: var(--ds-surface-2);
+  color: var(--ds-text);
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  user-select: all;
+}
+
+.ds-gate button,
+.ds-expired button,
+.ds-notice button {
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ds-text);
+  color: var(--ds-bg);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ds-gate button {
+  margin-top: 8px;
+}
+
+/* 会话中途过期 / 切换新链接失败：只提醒，不盖住画布，没发出去的草稿还在 */
+.ds-expired,
+.ds-notice {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px 7px 12px;
+  border-bottom: 1px solid var(--ds-line);
+  background: var(--ds-warn-bg);
+  color: var(--ds-text);
+  font-size: 12px;
+}
+
+.ds-expired span,
+.ds-notice span {
+  flex: 1;
+  min-width: 0;
+}
+
+.ds-expired button,
+.ds-notice button {
+  flex: none;
+  height: 26px;
+  padding: 0 10px;
+}
+
+/* 独立版：失败待重试的冻结批次条，浮在输入条正上方，不影响下一批新输入 */
+.ddp .ddp-floatchat .ds-frozen {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 32px;
+  padding: 4px 6px 4px 10px;
+  border: 1px solid var(--ds-line-2);
+  border-radius: 10px;
+  background: var(--ds-warn-bg);
+  color: var(--ds-text);
+  font-size: 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .14);
+}
+
+.ddp .ddp-floatchat .ds-frozen .msg {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ddp .ddp-floatchat .ds-frozen button {
+  flex: none;
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ddp .ddp-floatchat .ds-frozen .retry {
+  background: var(--ds-text);
+  color: var(--ds-bg);
+}
+
+.ddp .ddp-floatchat .ds-frozen .discard {
+  background: transparent;
+  color: var(--ds-text-2);
+}
+
+.ddp .ddp-floatchat .ds-frozen .discard:hover {
+  background: var(--ds-hover);
+  color: var(--ds-text);
+}
+
+.ddp .ddp-floatchat .ds-frozen button:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 1px;
+}
+
+/* ── 浮动输入条里的投递状态（client.js 的 OutboxStatus）── */
+.ddp .ddp-floatchat .ds-outbox {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--dd-t2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.ddp .ddp-floatchat .ds-outbox .st {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px 0 8px;
+  border-radius: 99px;
+  background: var(--dd-f1);
+}
+
+.ddp .ddp-floatchat .ds-outbox .st i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dd-t3);
+}
+
+.ddp .ddp-floatchat .ds-outbox[data-state="wait"] .st i {
+  background: var(--dd-warn);
+}
+
+.ddp .ddp-floatchat .ds-outbox[data-state="work"] .st i {
+  background: var(--dd-acc);
+  animation: ds-pulse 1.4s ease-in-out infinite;
+}
+
+.ddp .ddp-floatchat .ds-outbox:is([data-state="done"], [data-state="on"]) .st i {
+  background: var(--dd-ok);
+}
+
+.ddp .ddp-floatchat .ds-outbox .cp {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dd-t2);
+  cursor: pointer;
+}
+
+.ddp .ddp-floatchat .ds-outbox .cp:hover {
+  background: var(--dd-f2);
+  color: var(--dd-t1);
+}
+
+.ddp .ddp-floatchat .ds-outbox .cp:focus-visible {
+  outline: 2px solid var(--dd-acc);
+}
+
+@keyframes ds-pulse {
+  50% {
+    opacity: .35;
+  }
+}
+
+/* 侧栏窄、又带着待发标签时只留圆点，字让给输入框（悬停和读屏仍有全文） */
+@container (max-width: 560px) {
+  .ddp .ddp-floatchat:has(.attachments) .ds-outbox .st {
+    padding: 0 6px;
+    background: none;
+  }
+
+  .ddp .ddp-floatchat:has(.attachments) .ds-outbox .st span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ddp .ddp-floatchat .ds-outbox .st i {
+    animation: none;
+  }
+}
