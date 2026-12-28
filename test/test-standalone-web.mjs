@@ -418,6 +418,7 @@ async function mockStudio(t, { capabilities = STANDALONE_CAPABILITIES, designs =
 }
 
 const PROBE = `
+  try { if (!localStorage.getItem('ds-standalone-lang')) localStorage.setItem('ds-standalone-lang', 'zh') } catch {}
   window.__problems = []
   const note = (kind, text) => window.__problems.push(kind + ': ' + text)
   addEventListener('securitypolicyviolation', e => note('csp', e.violatedDirective + ' ' + e.blockedURI + ' ' + e.sample))
