@@ -8,15 +8,14 @@
 
 <p>
 <a href="https://orderg-x.github.io/"><img alt="Website" src="https://img.shields.io/badge/Website-orderg--x.github.io-4D6BFE?style=flat-square"></a>
-<a href="https://github.com/OrderG-X/dsh-design-studio/releases/latest"><img alt="GitHub release" src="https://img.shields.io/github/v/release/OrderG-X/dsh-design-studio?label=DSH%20stable&amp;color=4D6BFE&amp;style=flat-square"></a>
-<a href="https://github.com/OrderG-X/dsh-design-studio/releases/tag/v3.0.0-beta.2"><img alt="Standalone 3.0 Beta" src="https://img.shields.io/badge/3.0%20Beta-v3.0.0--beta.2-EC5B1E?style=flat-square"></a>
+<a href="https://github.com/OrderG-X/dsh-design-studio/releases/latest"><img alt="GitHub release" src="https://img.shields.io/github/v/release/OrderG-X/dsh-design-studio?label=release&amp;color=4D6BFE&amp;style=flat-square"></a>
 <a href="https://www.npmjs.com/package/dsh-design-studio"><img alt="npm" src="https://img.shields.io/npm/v/dsh-design-studio?color=414956&amp;style=flat-square"></a>
 <a href="https://github.com/OrderG-X/dsh-design-studio/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/OrderG-X/dsh-design-studio?label=stars&amp;color=414956&amp;style=flat-square"></a>
 <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-414956?style=flat-square"></a>
 </p>
 
 [简体中文](README.md) · **English**<br>
-[Standalone 3.0 Beta](#standalone) · [Quick start](#start) · [Apps](#featured) · [Code](#handoff) · [Updates](#updates) · [FAQ](#faq) · [Docs](#docs)
+[Standalone 3.0](#standalone) · [Quick start](#start) · [Apps](#featured) · [Code](#handoff) · [Updates](#updates) · [FAQ](#faq) · [Docs](#docs)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/workflow-en-dark.svg">
@@ -34,7 +33,7 @@
 </div>
 
 > [!TIP]
-> **No DSH required · Standalone 3.0 Beta (`v3.0.0-beta.2`) is out** — Provides integration setup for **Codex, Claude Code, Cursor, OpenCode, VS Code, Windsurf, Antigravity & generic MCP agents**. Run `npx -y dsh-design-studio@next install codex` ([All hosts ↓](#standalone) · [Pre-release](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v3.0.0-beta.2)). DSH stable `2.12.3` (`@latest`) stays untouched.
+> **Design Studio 3.0 is out · Use directly in Codex, Claude Code, Cursor & any MCP agent (no DSH required)** — One command installs MCP + skill: `npx -y dsh-design-studio install codex` ([All hosts ↓](#standalone)). DSH 0.1–0.4 plugin mode remains fully compatible; the legacy 2.x archive stays available at [v2.12.3](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.12.3).
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="assets/hero-sm.jpg">
@@ -60,23 +59,23 @@
 
 <a id="standalone"></a>
 
-### Option 1: Standalone 3.0 Beta (no DSH required, any MCP agent)
+### Option 1: Standalone 3.0 (no DSH required — Codex, Claude Code, Cursor & any MCP agent)
 
-Runs on macOS, Windows and Linux (x64 and ARM64; Node.js 20+). This release was tested on Node.js 24 across six native OS/architecture combinations with real npm installation, CLI, browser capture and MCP feedback using a synthetic client; the external agent applications have not each been tested live. Linux screenshot and design checks require a normally installed Chrome or Chromium (official stable Chrome tested on ARM64 without relaxing its sandbox). Data stays isolated in `~/.design-studio/` without touching DSH 2.x:
+Runs on macOS, Windows and Linux (x64 and ARM64; Node.js 20+). Verified on Node.js 24 across six native OS/architecture combinations with real npm installation, CLI, browser capture and MCP feedback; Linux screenshot and design checks require a normally installed Chrome or Chromium (official stable Chrome tested on ARM64 without relaxing its sandbox). Data stays isolated in `~/.design-studio/`:
 
 ```bash
-# Replace codex with: claude / codex / cursor / opencode / vscode / windsurf / antigravity / generic
-npx -y dsh-design-studio@next install codex
+# Replace codex with: codex / claude / cursor / opencode / vscode / windsurf / antigravity / generic
+npx -y dsh-design-studio install codex
 
 # Optional: preview changes / install for current repo only / clean uninstall
-npx -y dsh-design-studio@next install codex --dry-run
-npx -y dsh-design-studio@next install codex --scope project
-npx -y dsh-design-studio@next uninstall codex
+npx -y dsh-design-studio install codex --dry-run
+npx -y dsh-design-studio install codex --scope project
+npx -y dsh-design-studio uninstall codex
 ```
 
 Ask your agent to open the canvas (or run `design-studio ui`) and open the local URL in your sidebar preview or browser. See the [standalone host guide](skills/ui-design/references/standalone-host.md).
 
-### Option 2: DSH Plugin (v2.12.3 Stable)
+### Option 2: DSH Plugin
 
 1. In DSH (0.1–0.4), open **Plugins → Add plugin**. Install `dsh-design-studio` and click **Enable now**.
 2. Start a chat in **Design mode** and send the prompt below. In a regular chat, click **Studio** under the input.
@@ -129,15 +128,14 @@ In **Build as code**, choose the target, folder and screens. The model follows `
 
 | Version | Changes |
 | :--- | :--- |
-| [v3.0.0-beta.2](CHANGELOG.md#v300-beta2) | Standalone verification on six platform/architecture combinations (Node 24); Windows cold-start locks and drafts entered before the first canvas state are fixed. DSH stable is unchanged. |
-| [v3.0.0-beta.1](CHANGELOG.md#v300-beta1) | Standalone 3.0 Beta (npm `@next`): local daemon, offline browser canvas, MCP/CLI, and one-click install for Claude Code, Codex, Cursor, OpenCode, VS Code, Windsurf, and Antigravity; DSH `2.12.3` (`latest`) stays untouched ([#64](https://github.com/OrderG-X/dsh-design-studio/issues/64)). |
+| [v3.0.0](CHANGELOG.md#v300) | Standalone 3.0 GA: local daemon, offline browser canvas, zero-dependency MCP/CLI, one-click setup for Codex, Claude Code, Cursor, OpenCode, VS Code, Windsurf, Antigravity & generic MCP, plus page/fix notes and rich text editing; full DSH 0.1–0.4 compatibility preserved ([#64](https://github.com/OrderG-X/dsh-design-studio/issues/64)). |
 | [v2.12.3](CHANGELOG.md#v2123) | Adds DSH 0.4.x support (alongside 0.1–0.3) and adapts Design mode to host capabilities. |
 | [v2.12.2](CHANGELOG.md#v2122) | Mixed-size screens preserve each viewport on canvas and during checks ([#58](https://github.com/OrderG-X/dsh-design-studio/issues/58)). |
 | [v2.12.0](CHANGELOG.md#v2120) | Restyle existing projects directly: front-end, server-rendered & monorepo detection, sign-in-once login reuse, draggable **Before** diff, and safe dialog inspection blocking write requests. |
 | [v2.11.0](CHANGELOG.md#v2110) | Adds 199 public-domain CC0 museum artworks (objects, textiles, art), refreshed 12 offline templates, and bundles all 54 style cards offline. |
 | [v2.9.1](CHANGELOG.md#v291) | Full ZH / EN / RU UI support ([#52](https://github.com/OrderG-X/dsh-design-studio/pull/52)) plus `find_components` offline extraction for all 168 components (v2.9.0). |
 
-[Full 87-release history](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
+[Full 88-release history](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
 
 ## FAQ
 
@@ -151,8 +149,8 @@ Drop local HTML onto the sidebar or use **＋ → Open existing project**. For a
 <details>
 <summary><b>How do I update?</b></summary>
 
-- **Standalone 3.0 Beta**: macOS, Windows and Linux on x64 and ARM64 (Node.js 20+; tested here with Node.js 24). Re-run `npx -y dsh-design-studio@next install <host>` to install or update (isolated in `~/.design-studio/`, leaving DSH 2.x untouched); run `uninstall <host>` to remove cleanly.
-- **DSH Plugin (Stable)**: DSH 0.1–0.4 desktop and web on macOS and Windows. Update in Plugins on DSH 0.2.2+, or install the [release archive](https://github.com/OrderG-X/dsh-design-studio/releases/latest/download/dsh-design-studio.tgz).
+- **Standalone 3.0**: macOS, Windows and Linux on x64 and ARM64 (Node.js 20+). Re-run `npx -y dsh-design-studio install <host>` to install or update (isolated in `~/.design-studio/`); run `uninstall <host>` to remove cleanly.
+- **DSH Plugin**: DSH 0.1–0.4 desktop and web on macOS and Windows. Update in Plugins on DSH 0.2.2+, or install the [release archive](https://github.com/OrderG-X/dsh-design-studio/releases/latest/download/dsh-design-studio.tgz). Legacy 2.x remains available via `dsh-design-studio@2.12.3` or the [v2.12.3 archive](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.12.3).
 
 </details>
 

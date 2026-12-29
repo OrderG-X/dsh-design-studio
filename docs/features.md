@@ -1,6 +1,6 @@
 # Design Studio: all features
 
-Features, tool parameters and security boundaries for v3.0.0-beta.1. See the [quick start](../README.en.md#start) for installation.
+Features, tool parameters and security boundaries for v3.0.0. See the [quick start](../README.en.md#start) for installation.
 
 ## Finding things (2.0)
 
