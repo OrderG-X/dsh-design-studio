@@ -1,0 +1,97 @@
+name: Standalone Intel draft event trace
+on:
+  push:
+    branches: [qa/studio-v3-dec29-intel-draft-trace]
+permissions:
+  contents: read
+jobs:
+  standalone:
+    name: ${{ matrix.os }} standalone · ${{ matrix.build }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel]
+        build: [candidate]
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.build == 'published' && '9778112c496d9d7f6e6e199aac850e84bec3d85a' || 'e0443386712070200129d4f3b4ca68d9ff897e71' }}
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Temporary volume and profiles
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          "TEMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+          "TMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+      - name: Record native architecture and Node runtime
+        run: |
+          node -e "const os=require('os'); console.log(JSON.stringify({platform:process.platform,arch:process.arch,osArch:os.arch(),osRelease:os.release(),node:process.version,cpus:os.cpus().length})); const expected=process.env.RUNNER_ARCH.toLowerCase(); if(process.arch!==expected)throw Error('Node runner architecture mismatch '+expected)"
+      - name: Provide Chromium for Linux ARM64 if absent
+        if: runner.os == 'Linux' && runner.arch == 'ARM64'
+        shell: bash
+        run: |
+          set -eu
+          if command -v chromium >/dev/null; then chrome=$(command -v chromium)
+          elif command -v google-chrome >/dev/null; then chrome=$(command -v google-chrome)
+          else
+            export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/chromium"
+            npm exec --yes --package=playwright@1.66.1 -- playwright install --with-deps chromium
+            chrome=$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -name chrome -print -quit)
+          fi
+          test -x "$chrome"
+          "$chrome" --version
+          file "$chrome"
+          echo "DSH_DESIGN_BROWSER=$chrome" >> "$GITHUB_ENV"
+      - name: Extract exact package and its matching isolated test suite
+        id: extract
+        env:
+          BUILD: ${{ matrix.build }}
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/studio-pack" "$RUNNER_TEMP/studio-exact"
+          cd source
+          git rev-parse HEAD
+          if [ "$BUILD" = published ]; then npm pack dsh-design-studio@3.0.0-beta.1 --registry=https://registry.npmjs.org/ --pack-destination "$RUNNER_TEMP/studio-pack" --silent; else npm pack --pack-destination "$RUNNER_TEMP/studio-pack" --silent; fi
+          node -e "const c=require('crypto'),fs=require('fs'),p=require('path');const d=p.join(process.env.RUNNER_TEMP,'studio-pack');const n=fs.readdirSync(d)[0];const h=c.createHash('sha512').update(fs.readFileSync(p.join(d,n))).digest('base64');console.log(n,'sha512-'+h);if(process.env.BUILD==='published'&&h!=='6uEvZ6V5qj4J/As7e4Rhq7TaNttfVUTKjWTU18fBhAclLewVJfr2otb0C6oSIvAXmq/SirhJ9FqC7G7sC5ka3w==')process.exit(1)"
+          (cd "$RUNNER_TEMP/studio-pack" && tar -xzf ./*.tgz --strip-components=1 -C ../studio-exact)
+          mkdir -p "$RUNNER_TEMP/studio-exact/test"
+          cp test/test-standalone-*.mjs "$RUNNER_TEMP/studio-exact/test/"
+      - name: Actual isolated npm install, standalone CLI bin without DSH
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/studio-install"
+          npm install --prefix "$RUNNER_TEMP/studio-install" --ignore-scripts --legacy-peer-deps --omit=optional --no-audit --no-fund "$RUNNER_TEMP/studio-pack/"*.tgz
+          "$RUNNER_TEMP/studio-install/node_modules/.bin/design-studio" --version
+          node -e "const fs=require('fs'),p=require('path');const d=p.join(process.env.RUNNER_TEMP,'studio-install','node_modules');const pkg=require(p.join(d,'dsh-design-studio','package.json'));console.log('Installed version',pkg.version);if(pkg.version!=='3.0.0-beta.1'||fs.existsSync(p.join(d,'@deepseek-ai','dsh'))||fs.existsSync(p.join(d,'@deepseek-ai','dsh-tools')))process.exit(1)"
+      - name: Instrument only synthetic test fixture to compare draft DOM and persisted state
+        run: |
+          cd "$RUNNER_TEMP/studio-exact"
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs'
+          const file='test/test-standalone-web.mjs';let s=fs.readFileSync(file,'utf8')
+          const a="await page.eval(`window.__stayAlive = true; location.href = ${JSON.stringify(studio.origin + '/#ticket=bad-ticket-999&session=session-other')}`)"
+          const b="console.log('QA_BEFORE_SWITCH',JSON.stringify(await page.eval(`(() => { const snap=()=>({input:document.querySelector('.ddp-floatchat input')?.value,persisted:Object.keys(sessionStorage).filter(k=>k.startsWith('ds-standalone-drafts:')).map(k=>sessionStorage.getItem(k))}); window.__qaSnap=snap;window.__stayAlive=true;const before=snap();location.href = ${JSON.stringify(studio.origin + '/#ticket=bad-ticket-999&session=session-other')};return before;})()`)))"
+          const c="assert.equal(await page.eval(`document.querySelector('.ddp-floatchat input').value`), '珍贵未发草稿')"
+          const d="const first=await page.eval(`window.__qaSnap()`); console.log('QA_ON_NOTICE',JSON.stringify(first)); await delay(350); console.log('QA_AFTER_350MS',JSON.stringify(await page.eval(`window.__qaSnap()`))); assert.equal(first.input,'珍贵未发草稿')"
+          for(const [x,y] of [[a,b],[c,d]]){if(s.split(x).length!==2)throw Error('fixture anchor missing');s=s.replace(x,()=>y)}
+          fs.writeFileSync(file,s)
+          NODE
+      - name: Run diagnostic original-case eight times
+        run: |
+          cd "$RUNNER_TEMP/studio-exact"
+          errors=0
+          for i in {1..8}; do
+            echo "Draft preservation trace $i"
+            node --test --test-name-pattern='刷新恢复草稿、frozenBatch' test/test-standalone-web.mjs || errors=$((errors+1))
+          done
+          echo "Draft preservation failures: $errors/8"
+          test "$errors" -eq 0
