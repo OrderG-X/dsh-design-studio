@@ -405,6 +405,7 @@ async function mockStudio(t, { capabilities = STANDALONE_CAPABILITIES, designs =
     const policy = checkRoutePolicy(key, req.method, req.method === 'GET' ? Object.fromEntries(searchParams) : body)
     if (!policy.allowed) return json(policy.status, { ok: false, error: policy.reason })
     if (/thumb$/.test(key) || (key === 'showcase' && searchParams.has('f'))) return res.setHeader('Content-Type', 'image/png').end(PNG)
+    if (key === 'state' && studio.stateGate) { studio.stateRequested = true; await studio.stateGate }
     json(200, routes[key]?.(body) || { ok: true })
   }
   const server = http.createServer((req, res) => handle(req, res).catch(error => { studio.refused.push(String(error)); res.destroy() }))
@@ -636,6 +637,31 @@ live('3. 删草稿附件把 draft 恢复 open；便利贴入草稿后修改内�
     await page.clean()
   })
   assert.deepEqual(studio.refused, [])
+  assertNoLeak(studio)
+})
+
+live('独立版首份状态未确认前不开放错误 targetKey 的草稿输入', async t => {
+  const studio = await mockStudio(t)
+  let release
+  studio.stateGate = new Promise(resolve => { release = resolve })
+  t.after(() => release())
+  await visit(studio, { canvas: false }, async page => {
+    try {
+      for (const deadline = Date.now() + 6000; !studio.stateRequested && Date.now() < deadline;) await delay(20)
+      assert.equal(studio.stateRequested, true)
+      await page.until("document.querySelector('.ddp')", '等待后端状态时画布外壳已挂载')
+      // 轮询在途时仍可能加载较慢，不能显示会把草稿写到临时空 targetKey 的输入框。
+      assert.equal(await page.eval("!!document.querySelector('.ddp-floatchat input')"), false)
+    } finally { release() }
+    await page.until("document.querySelector('.ddp-floatchat input') && document.querySelector('.ddp iframe')", '确认目标后的画布输入框')
+    await page.type('只属于当前设计的草稿')
+    await page.until(`Object.keys(sessionStorage).filter(k=>k.startsWith('ds-standalone-drafts:')).some(k=>JSON.parse(sessionStorage.getItem(k))[${JSON.stringify(studio.targetKey)}]?.text==='只属于当前设计的草稿')`, '草稿写入正确目标')
+    await page.eval(`location.href = ${JSON.stringify(studio.origin + '/#ticket=bad-ticket-999&session=session-other')}`)
+    await page.until("document.querySelector('.ds-notice') && !location.hash", '无效票据提示')
+    assert.equal(await page.eval("document.querySelector('.ddp-floatchat input').value"), '只属于当前设计的草稿')
+    assert.equal(await page.eval("Object.keys(sessionStorage).filter(k=>k.startsWith('ds-standalone-drafts:')).some(k=>Object.hasOwn(JSON.parse(sessionStorage.getItem(k)),''))"), false, '不能产生临时空键草稿')
+    assert.equal(studio.outbox.length, 0)
+  })
   assertNoLeak(studio)
 })
 
