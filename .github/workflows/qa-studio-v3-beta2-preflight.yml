@@ -1,0 +1,165 @@
+name: Studio beta.2 pre-release exact install six-platform acceptance
+on:
+  push:
+    branches: [qa/studio-v3-beta2-preflight]
+permissions:
+  contents: read
+jobs:
+  standalone:
+    name: ${{ matrix.os }} standalone · ${{ matrix.build }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest, windows-11-arm]
+        build: [candidate]
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.build == 'published' && '9778112c496d9d7f6e6e199aac850e84bec3d85a' || '5dd9bca3b4ddccae2b989d77f99f00ddb432c0d4' }}
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Temporary volume and profiles
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          "TEMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+          "TMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+      - name: Record native architecture and Node runtime
+        run: |
+          node -e "const os=require('os'); console.log(JSON.stringify({platform:process.platform,arch:process.arch,osArch:os.arch(),osRelease:os.release(),node:process.version,cpus:os.cpus().length})); const expected=process.env.RUNNER_ARCH.toLowerCase(); if(process.arch!==expected)throw Error('Node runner architecture mismatch '+expected)"
+      - name: Install native stable Chrome in disposable ARM Linux runner
+        if: runner.os == 'Linux' && runner.arch == 'ARM64'
+        run: |
+          set -eu
+          curl -fsSL --retry 2 'https://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/google-chrome-stable_159.0.8154.112-1_arm64.deb' -o "$RUNNER_TEMP/chrome-arm64.deb"
+          printf '%s  %s\n' '532edb79c34742f2c1a474581ac519c0bcb9fa0a9428e69aa581334e52646d5b' "$RUNNER_TEMP/chrome-arm64.deb" | sha256sum -c -
+          dpkg-deb -f "$RUNNER_TEMP/chrome-arm64.deb" Package Version Architecture
+          sudo apt-get update -qq
+          sudo apt-get install -y "$RUNNER_TEMP/chrome-arm64.deb"
+          chrome=$(command -v google-chrome-stable)
+          "$chrome" --version
+          file /opt/google/chrome/chrome
+          profile=$(mktemp -d)
+          timeout 30 "$chrome" --headless=new --disable-background-networking --disable-sync --no-first-run --no-default-browser-check --user-data-dir="$profile" --dump-dom 'data:text/html,<h1>native arm64 fixture</h1>' > "$RUNNER_TEMP/browser-probe.txt"
+          grep -F 'native arm64 fixture' "$RUNNER_TEMP/browser-probe.txt"
+          echo "DSH_DESIGN_BROWSER=$chrome" >> "$GITHUB_ENV"
+      - name: Extract exact package and its matching isolated test suite
+        id: extract
+        env:
+          BUILD: ${{ matrix.build }}
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/studio-pack" "$RUNNER_TEMP/studio-exact"
+          cd source
+          git rev-parse HEAD
+          if [ "$BUILD" = published ]; then npm pack dsh-design-studio@3.0.0-beta.2 --registry=https://registry.npmjs.org/ --pack-destination "$RUNNER_TEMP/studio-pack" --silent; else npm pack --pack-destination "$RUNNER_TEMP/studio-pack" --silent; fi
+          node -e "const c=require('crypto'),fs=require('fs'),p=require('path');const d=p.join(process.env.RUNNER_TEMP,'studio-pack');const n=fs.readdirSync(d)[0];const h=c.createHash('sha512').update(fs.readFileSync(p.join(d,n))).digest('base64');console.log(n,'sha512-'+h);if(process.env.BUILD==='published'&&h!=='6uEvZ6V5qj4J/As7e4Rhq7TaNttfVUTKjWTU18fBhAclLewVJfr2otb0C6oSIvAXmq/SirhJ9FqC7G7sC5ka3w==')process.exit(1)"
+          (cd "$RUNNER_TEMP/studio-pack" && tar -xzf ./*.tgz --strip-components=1 -C ../studio-exact)
+          mkdir -p "$RUNNER_TEMP/studio-exact/test"
+          cp test/test-standalone-*.mjs "$RUNNER_TEMP/studio-exact/test/"
+      - name: Actual isolated npm install, standalone CLI bin without DSH
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/studio-install"
+          npm install --prefix "$RUNNER_TEMP/studio-install" --ignore-scripts --legacy-peer-deps --omit=optional --no-audit --no-fund "$RUNNER_TEMP/studio-pack/"*.tgz
+          "$RUNNER_TEMP/studio-install/node_modules/.bin/design-studio" --version
+          node -e "const fs=require('fs'),p=require('path');const d=p.join(process.env.RUNNER_TEMP,'studio-install','node_modules');const pkg=require(p.join(d,'dsh-design-studio','package.json'));console.log('Installed version',pkg.version);if(pkg.version!=='3.0.0-beta.2'||fs.existsSync(p.join(d,'@deepseek-ai','dsh'))||fs.existsSync(p.join(d,'@deepseek-ai','dsh-tools')))process.exit(1)"
+      - name: Genuine standalone CLI and MCP from installed package, preview edit screenshot feedback
+        env:
+          QA_RUNNER_HOME: '1'
+        run: |
+          cat > cli-smoke.mjs <<'NODE'
+          import assert from 'node:assert/strict'
+          import fs from 'node:fs'
+          import os from 'node:os'
+          import path from 'node:path'
+          import crypto from 'node:crypto'
+          import {execFile, spawn} from 'node:child_process'
+          import {promisify} from 'node:util'
+          import {createInterface} from 'node:readline'
+          const run=promisify(execFile)
+          const pkg=path.resolve(process.argv[2]);
+          const bin=path.join(pkg,'bin/design-studio.js');
+          const root=fs.mkdtempSync(path.join(os.tmpdir(),'studio-exact-'))
+          const dir=name=>{let d=path.join(root,name);fs.mkdirSync(d);return d}
+          const home=dir('home'), workspace=dir('workspace'), out=dir('shots');
+          const env={...process.env,...(process.env.QA_RUNNER_HOME==='1' ? {} : {HOME:home,USERPROFILE:home}),DESIGN_STUDIO_MODE:'standalone',DESIGN_STUDIO_HOME:path.join(root,'studio'),DESIGN_STUDIO_LOCK_DIR:path.join(root,'locks')}
+          const args=['--workspace',workspace,'--json','--no-open']
+          const cli=async (...cmd)=>JSON.parse((await run(process.execPath,[bin,...args,...cmd],{env,cwd:workspace,timeout:60000,maxBuffer:2*1024*1024})).stdout);
+          const file=path.join(workspace,'index.html'), html='<!doctype html><meta charset="utf-8"><meta name="dsh-design" content="web"><title>Isolated QA preview</title><style>body{background:#b3d9fa;color:#081d44;font:32px system-ui}h1{padding:32px}</style><h1>Studio release synthetic fixture</h1>';
+          fs.writeFileSync(file,html);
+          let mcp;
+          try {
+           const session=await cli('ui'); assert.ok(session.sessionId); const canvas=new URL(session.url); assert.equal(canvas.hostname,'127.0.0.1')
+           const req=async (route,token,body)=>{let r=await fetch(canvas.origin+route,{method:body===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json',Origin:canvas.origin,'Sec-Fetch-Site':'same-origin'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(20000)});let x=r.headers.get('content-type')?.includes('application/json')?await r.json():await r.text();assert.equal(r.status,200,'fixture API error: '+route);return x}
+           const ticket=new URLSearchParams(canvas.hash.slice(1)).get('ticket');assert.ok(ticket)
+           const exchange=await req('/standalone/api/exchange',null,{ticket});const token=exchange.token;assert.equal(exchange.sessionId,session.sessionId);assert.ok(token)
+           const htmlShell=await req('/',null);assert.match(htmlShell,/Design Studio/i)
+           const open=await cli('open','./index.html');assert.equal(open.isError,false); const targetKey=open.structuredContent.targetKey; assert.ok(targetKey);assert.equal(open.structuredContent.screens.length,1)
+           console.log('PASS actual CLI cold start, loopback browser shell and one-page preview')
+           const first=await cli('begin','--label','synthetic preview');assert.ok(first.taskId);assert.equal(first.isError,false);assert.equal((await cli('finish','--task',first.taskId)).structuredContent.status,'done')
+           const edit=await req('/dsh-design-studio/api/edit',token,{targetKey,key:'index.html',before:'Studio release synthetic fixture',after:'Studio release edited fixture',sig:crypto.createHash('sha1').update(html).digest('hex').slice(0,16)});assert.equal(edit.ok,true,JSON.stringify(edit));assert.match(fs.readFileSync(file,'utf8'),/Studio release edited fixture/)
+           const ctx=await cli('context');assert.equal(ctx.structuredContent.unreadChanges,1)
+           const pic=await cli('look','--output-dir',out);const shotOK=!pic.isError&&!!pic.images?.length; console.log('Actual look result: '+String(pic.text).slice(0,300)+' images='+String(pic.images?.length||0));for(let i of pic.images||[]){let bytes=fs.readFileSync(i.path);assert.ok(bytes.length>2000);assert.ok(bytes.subarray(0,8).toString('hex')==='89504e470d0a1a0a'||bytes.subarray(0,3).toString('hex')==='ffd8ff','valid PNG or JPEG')}
+           console.log('PASS actual canvas edit persisted to filesystem and change ledger; screenshot '+(shotOK?'PASS':'FAILED'))
+           const task=await cli('begin','--label','synthetic feedback');assert.ok(task.taskId);assert.equal(task.isError,false)
+           mcp=spawn(process.execPath,[bin,...args,'--session',session.sessionId,'mcp'],{env,cwd:workspace,stdio:['pipe','pipe','pipe']});
+           const lines=createInterface({input:mcp.stdout});let next=1,pending=new Map();lines.on('line',line=>{let data=JSON.parse(line);let cb=pending.get(data.id);if(cb){pending.delete(data.id);cb(data)}});
+           const rpc=(method,params={})=>new Promise((resolve,reject)=>{let id=next++;let timer=setTimeout(()=>reject(Error('MCP timeout '+method)),35000);pending.set(id,data=>{clearTimeout(timer);data.error?reject(Error(data.error.message)):resolve(data.result)});mcp.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method,params})+'\n')})
+           await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'synthetic-cli-fixture',version:'1'}})
+           mcp.stdin.write(JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized'})+'\n')
+           const list=await rpc('tools/list'); assert.equal(list.tools.length,9); assert.ok(list.tools.some(x=>x.name==='wait_for_feedback'))
+           const call=async(name,args={})=>{let r=await rpc('tools/call',{name,arguments:args});assert.ok(!r.isError,JSON.stringify(r).slice(0,250));return r.structuredContent};
+           // Real authenticated browser action in the disposable console, real MCP consumer in the same session.
+           const items=await req('/standalone/api/outbox',token,{text:'synthetic user feedback for edited page',kind:'fix',requestId:'one'});assert.ok(items.item.id)
+           const again=await req('/standalone/api/outbox',token,{text:'synthetic user feedback for edited page',kind:'fix',requestId:'one'});assert.equal(again.deduped,true)
+           const batch=await call('wait_for_feedback',{immediate:true});assert.equal(batch.items.length,1);assert.equal(batch.items[0].id,items.item.id);assert.equal(batch.items[0].text,'synthetic user feedback for edited page')
+           const change=await call('read_design_changes',{targetKey});assert.equal(change.entries.length,1);assert.ok(change.receipt)
+           const ack=await call('ack_feedback',{leaseId:batch.leaseId,changeReceipt:change.receipt});assert.deepEqual(ack.ackedIds,[items.item.id]);assert.equal(ack.changes.ok,true)
+           assert.equal((await call('wait_for_feedback',{immediate:true})).items.length,0)
+           const fin=await cli('finish','--task',task.taskId);assert.equal(fin.structuredContent.status,'done')
+           console.log('PASS genuine MCP initialize + 9 tools + one feedback + one native edit receipt acknowledged; task completion')
+           mcp.stdin.end();
+           assert.ok(shotOK,'expected actual screenshot (rest of MCP flow succeeded)');
+          } finally {
+           if(mcp&&!mcp.killed)mcp.stdin.end();
+           try{await cli('stop')}catch{}
+           if(mcp&&!mcp.killed)mcp.kill()
+          }
+          NODE
+          node cli-smoke.mjs "$RUNNER_TEMP/studio-install/node_modules/dsh-design-studio"
+      - name: Exact package standalone runtime suite
+        if: ${{ !cancelled() && steps.extract.outcome == 'success' }}
+        run: |
+          cd "$RUNNER_TEMP/studio-exact"
+          node --test --test-concurrency=1 test/test-standalone-*.mjs
+      - name: Repeat ARM Windows cross-process outbox locks 12 times
+        if: ${{ !cancelled() && steps.extract.outcome == 'success' && runner.os == 'Windows' }}
+        run: |
+          cd "$RUNNER_TEMP/studio-exact"
+          errors=0
+          for i in {1..12}; do
+            echo "Cross-process run $i"
+            node --test --test-name-pattern='separate processes serialize enqueues|a wait sees an enqueue' test/test-standalone-outbox.mjs || errors=$((errors+1))
+          done
+          echo "Cross-process failures: $errors/12"
+          test "$errors" -eq 0
+      - name: Verify both draft regressions repeatedly on the Intel runner
+        if: ${{ !cancelled() && steps.extract.outcome == 'success' && matrix.os == 'macos-15-intel' }}
+        run: |
+          cd "$RUNNER_TEMP/studio-exact"
+          errors=0
+          for i in {1..8}; do
+            echo "Draft regression loop $i"
+            node --test --test-name-pattern='首份状态未确认前|刷新恢复草稿、frozenBatch' test/test-standalone-web.mjs || errors=$((errors+1))
+          done
+          echo "Draft regression failures: $errors/8"
+          test "$errors" -eq 0
