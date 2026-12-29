@@ -9,7 +9,7 @@
 <p>
 <a href="https://orderg-x.github.io/"><img alt="Website" src="https://img.shields.io/badge/Website-orderg--x.github.io-4D6BFE?style=flat-square"></a>
 <a href="https://github.com/OrderG-X/dsh-design-studio/releases/latest"><img alt="GitHub release" src="https://img.shields.io/github/v/release/OrderG-X/dsh-design-studio?label=DSH%20stable&amp;color=4D6BFE&amp;style=flat-square"></a>
-<a href="https://github.com/OrderG-X/dsh-design-studio/releases/tag/v3.0.0-beta.1"><img alt="Standalone 3.0 Beta" src="https://img.shields.io/badge/3.0%20Beta-v3.0.0--beta.1-EC5B1E?style=flat-square"></a>
+<a href="https://github.com/OrderG-X/dsh-design-studio/releases/tag/v3.0.0-beta.2"><img alt="Standalone 3.0 Beta" src="https://img.shields.io/badge/3.0%20Beta-v3.0.0--beta.2-EC5B1E?style=flat-square"></a>
 <a href="https://www.npmjs.com/package/dsh-design-studio"><img alt="npm" src="https://img.shields.io/npm/v/dsh-design-studio?color=414956&amp;style=flat-square"></a>
 <a href="https://github.com/OrderG-X/dsh-design-studio/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/OrderG-X/dsh-design-studio?label=stars&amp;color=414956&amp;style=flat-square"></a>
 <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-414956?style=flat-square"></a>
@@ -34,7 +34,7 @@
 </div>
 
 > [!TIP]
-> **不用 DSH 也能用了 · 独立版 3.0 Beta（`v3.0.0-beta.1`）已发布** — 支持 **Codex / Claude Code / Cursor / OpenCode / VS Code / Windsurf / Antigravity / 通用 MCP**，一条命令接入：`npx -y dsh-design-studio@next install codex`（[查看全部宿主命令 ↓](#standalone) · [Pre-release](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v3.0.0-beta.1)）。DSH 稳定版 `2.12.3`（`@latest`）照常保留。
+> **不用 DSH 也能用了 · 独立版 3.0 Beta（`v3.0.0-beta.2`）已发布** — 提供 **Codex / Claude Code / Cursor / OpenCode / VS Code / Windsurf / Antigravity / 通用 MCP** 接入配置，一条命令安装：`npx -y dsh-design-studio@next install codex`（[查看全部宿主命令 ↓](#standalone) · [Pre-release](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v3.0.0-beta.2)）。DSH 稳定版 `2.12.3`（`@latest`）照常保留。
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="assets/hero-sm.jpg">
@@ -62,7 +62,7 @@
 
 ### 方式一：独立版 3.0 Beta（无需 DSH，全主流 Agent）
 
-支持 macOS / Windows（需 Node.js 20+），数据独立存于 `~/.design-studio/`，不影响原有 DSH 稳定版：
+支持 macOS / Windows / Linux（x64 与 ARM64；需 Node.js 20+）。本次在 Node.js 24 上通过六种原生操作系统/架构组合的实际 npm 安装、CLI、浏览器截图与 MCP 合成客户端反馈验收；各外部 Agent 的正式客户端尚未逐一实联。Linux 的截图/体检需正常安装的 Chrome 或 Chromium（ARM64 已使用官方稳定版 Chrome 验证，无需放宽沙箱）。数据独立存于 `~/.design-studio/`，不影响原有 DSH 稳定版：
 
 ```bash
 # 把 codex 换成你的工具名：claude / codex / cursor / opencode / vscode / windsurf / antigravity / generic
@@ -129,6 +129,7 @@ npx -y dsh-design-studio@next uninstall codex
 
 | 版本 | 变化 |
 | :--- | :--- |
+| [v3.0.0-beta.2](CHANGELOG.md#v300-beta2) | 独立版跨六平台验证（Node 24），修复 Windows 并发冷启动文件锁及首份画布状态未确认时的草稿归属竞态，DSH 稳定版不变。 |
 | [v3.0.0-beta.1](CHANGELOG.md#v300-beta1) | 独立版 3.0 Beta（npm `@next`）：新增本地守护进程、离线浏览器画布、MCP/CLI 与七大宿主一键安装（Claude Code / Codex / Cursor / OpenCode / VS Code / Windsurf / Antigravity），原 DSH `2.12.3` 不受影响（[#64](https://github.com/OrderG-X/dsh-design-studio/issues/64)）。 |
 | [v2.12.3](CHANGELOG.md#v2123) | 支持 DSH 0.4.x（同时保留 0.1–0.3），按宿主能力适配设计模式。 |
 | [v2.12.2](CHANGELOG.md#v2122) | 混合画幅设计屏各自保留真实尺寸，不再互相覆盖（[#58](https://github.com/OrderG-X/dsh-design-studio/issues/58)）。 |
@@ -136,7 +137,7 @@ npx -y dsh-design-studio@next uninstall codex
 | [v2.11.0](CHANGELOG.md#v2110) | 新增 199 件克利夫兰艺术博物馆 CC0 真素材（实物、织物、名画），12 套离线模板重做，全部 54 张风格卡随包离线自带。 |
 | [v2.9.1](CHANGELOG.md#v291) | 新增完整中 / 英 / 俄三语界面（[#52](https://github.com/OrderG-X/dsh-design-studio/pull/52)），以及 `find_components` 离线检索全部 168 个组件源码（v2.9.0）。 |
 
-[完整 86 个历史版本](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
+[完整 87 个历史版本](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
 
 <a id="faq"></a>
 
@@ -152,7 +153,7 @@ npx -y dsh-design-studio@next uninstall codex
 <details>
 <summary><b>怎样安装更新？</b></summary>
 
-- **独立版 3.0 Beta（全主流 Agent）**：支持 macOS / Windows（Node.js 20+），运行 `npx -y dsh-design-studio@next install <宿主名>` 安装或更新，数据独立存在 `~/.design-studio/`，不影响 DSH 2.x；运行 `uninstall <宿主名>` 即可卸载。
+- **独立版 3.0 Beta（全主流 Agent）**：支持 macOS / Windows / Linux 的 x64 与 ARM64（Node.js 20+，本次实测 Node.js 24），运行 `npx -y dsh-design-studio@next install <宿主名>` 安装或更新，数据独立存在 `~/.design-studio/`，不影响 DSH 2.x；运行 `uninstall <宿主名>` 即可卸载。
 - **DSH 插件（稳定版）**：支持 macOS 和 Windows 上的 DSH 0.1–0.4 桌面版与网页版，DSH 0.2.2 起可在插件页直接点更新，或下载 [最新发布包](https://github.com/OrderG-X/dsh-design-studio/releases/latest/download/dsh-design-studio.tgz)。
 
 </details>

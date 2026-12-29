@@ -1,15 +1,30 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v3.0.0-beta.1`（2026-12-28）的全部 **86** 个版本更新记录（含预发布版），内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v3.0.0-beta.2`（2026-12-29）的全部 **87** 个版本更新记录（含预发布版），内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**86** releases from `v0.3.0` to `v3.0.0-beta.1`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**87** releases from `v0.3.0` to `v3.0.0-beta.2`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v3.x 系列**（1 版）：跳至 [v3.0.0-beta.1](#v300-beta1)
+- **v3.x 系列**（2 版）：跳至 [v3.0.0-beta.2](#v300-beta2)
 - **v2.x 系列**（35 版）：跳至 [v2.12.3](#v2123)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
 
 ---
+
+<a id="v300-beta2"></a>
+## [v3.0.0-beta.2](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v3.0.0-beta.2) (2026-12-29)
+
+**独立版多平台兼容与可靠性修复 / Standalone multi-platform compatibility and reliability**
+
+- **Windows 并发冷启动**：对 NTFS 文件锁及原子写入的暂时性 EPERM、EACCES、EBUSY 做有界重试，保留真正的权限错误；减少多进程争抢启动锁时失败。
+- **草稿归属**：独立版等待首份真实会话状态后再展示浮动输入框，防止加载期间把未发送草稿写入临时的空目标键；保持正常首页、跨设计草稿隔离及 DSH 界面行为。
+- **六平台实测**：macOS、Windows、Ubuntu Linux 的 x64/ARM64（Node.js 24），实际 npm 安装与 CLI/MCP 合成客户端运行、浏览器预览截图、画布落盘编辑、反馈去重、改动回执与任务结束；独立回归 128 项逐平台通过。Linux 需正常安装 Chrome/Chromium（ARM64 验证使用官方稳定版 Chrome）。不代表七种正式外部 Agent 客户端已逐一实联。
+- **双轨并存**：仍通过 npm `next` 与 GitHub Pre-release 分发；DSH `latest` 保持 2.12.3。
+
+- **Cold-start locking on Windows**: Bounded retries cover transient NTFS EPERM, EACCES and EBUSY errors in file locks and atomic writes while preserving real permission failures.
+- **Draft ownership**: Wait for an authoritative session state before displaying the standalone composer so a draft cannot be stored under a temporary empty target key during canvas startup. Preserve confirmed home views, target isolation and DSH UI behavior.
+- **Six-platform validation**: Native x64 and ARM64 runners for macOS, Windows and Ubuntu Linux (Node.js 24), real npm installation, CLI, a synthetic MCP client, browser capture, saved edits, deduplicated feedback, change acknowledgments and task completion. All 128 standalone regressions passed per platform. Linux requires a normally installed Chrome/Chromium (official stable Chrome tested on ARM64). The seven external agent applications have not each been connected live.
+- **Dual-track release**: Distributed with npm `next` and GitHub Pre-release; DSH `latest` remains 2.12.3.
 
 <a id="v300-beta1"></a>
 ## [v3.0.0-beta.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v3.0.0-beta.1) (2026-12-28)
