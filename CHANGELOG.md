@@ -1,14 +1,62 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v2.12.3`（2026-12-24）的全部 **85** 个正式版本更新记录，内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v3.0.0`（2026-12-30）的全部 **88** 个版本更新记录（含预发布版），内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**85** releases from `v0.3.0` to `v2.12.3`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**88** releases from `v0.3.0` to `v3.0.0`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
+- **v3.x 系列**（3 版）：跳至 [v3.0.0](#v300)
 - **v2.x 系列**（35 版）：跳至 [v2.12.3](#v2123)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
 
 ---
+
+<a id="v300"></a>
+## [v3.0.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v3.0.0) (2026-12-30)
+
+**独立版 3.0 正式发布：支持 Codex / Claude Code / Cursor 等全主流 Agent，并完整兼容 DSH / Standalone 3.0 GA for Codex, Claude Code, Cursor & any MCP agent, fully compatible with DSH**
+
+- **脱离 DSH 独立运行**：一行命令 `npx -y dsh-design-studio install codex`（同样支持 `claude`、`cursor`、`opencode`、`vscode`、`windsurf`、`antigravity`、`generic`）即可自动配置零依赖 MCP stdio 服务与 `ui-design` 技能；离线浏览器画布专为 420px+ 右侧预览栏优化，数据独立存于 `~/.design-studio/`。
+- **画布反馈回流与并发稳固**：完整包含本地单实例守护进程、9 个核心独立工具、持久化 Outbox 回流队列、跨目标草稿隔离、刷新恢复、幂等重试、固定 8 端口预览池、Windows 并发文件锁修复与画布「停下」解锁；在 macOS / Windows / Linux（x64 & ARM64，Node.js 24）六平台通过全量实测。
+- **页面便签与修复流转**：合入页面便签、待修便签与富文本内联编辑能力（#62 / #63），支持多端并发合并与便签版本指纹校验防误标。
+- **DSH 插件无缝升级与老版保留**：同一包完整保留 DSH 0.1–0.4 插件模式（14 个工具、全部素材库、导出与分享）；需保留纯 2.x 版本的用户仍可永久通过 `dsh-design-studio@2.12.3` 或 GitHub Releases `v2.12.3` 获取。（#64）
+
+- **Standalone mode GA (no DSH required)**: Run `npx -y dsh-design-studio install codex` (also supports `claude`, `cursor`, `opencode`, `vscode`, `windsurf`, `antigravity`, and `generic`) to install the zero-dependency MCP stdio server and bundled `ui-design` skill. The offline browser canvas is tuned for 420px+ right-hand preview panes with isolated storage under `~/.design-studio/`.
+- **Durable canvas feedback loop & hardening**: Ships the single-instance local daemon, 9 core standalone tools, durable Outbox feedback queue, per-target draft isolation, reload recovery, idempotent retries, fixed 8-port preview pool, Windows concurrent file-lock fixes, and canvas Stop unlock—verified across macOS, Windows, and Ubuntu Linux (x64 & ARM64, Node.js 24).
+- **Page notes, fix notes & rich text editing**: Includes page/fix sticky notes and inline rich text editing (#62 / #63) with concurrent reconciliation and note revision fingerprints.
+- **Seamless DSH compatibility & 2.x archive**: Keeps the full DSH 0.1–0.4 plugin (all 14 tools, libraries, exports, and sharing) in the same package; users needing the legacy 2.x line can always install `dsh-design-studio@2.12.3` or download the `v2.12.3` GitHub Release. (#64)
+
+<a id="v300-beta2"></a>
+## [v3.0.0-beta.2](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v3.0.0-beta.2) (2026-12-29)
+
+**独立版多平台兼容与可靠性修复 / Standalone multi-platform compatibility and reliability**
+
+- **Windows 并发冷启动**：对 NTFS 文件锁及原子写入的暂时性 EPERM、EACCES、EBUSY 做有界重试，保留真正的权限错误；减少多进程争抢启动锁时失败。
+- **草稿归属**：独立版等待首份真实会话状态后再展示浮动输入框，防止加载期间把未发送草稿写入临时的空目标键；保持正常首页、跨设计草稿隔离及 DSH 界面行为。
+- **六平台实测**：macOS、Windows、Ubuntu Linux 的 x64/ARM64（Node.js 24），实际 npm 安装与 CLI/MCP 合成客户端运行、浏览器预览截图、画布落盘编辑、反馈去重、改动回执与任务结束；独立回归 128 项逐平台通过。Linux 需正常安装 Chrome/Chromium（ARM64 验证使用官方稳定版 Chrome）。不代表七种正式外部 Agent 客户端已逐一实联。
+- **双轨并存**：仍通过 npm `next` 与 GitHub Pre-release 分发；DSH `latest` 保持 2.12.3。
+
+- **Cold-start locking on Windows**: Bounded retries cover transient NTFS EPERM, EACCES and EBUSY errors in file locks and atomic writes while preserving real permission failures.
+- **Draft ownership**: Wait for an authoritative session state before displaying the standalone composer so a draft cannot be stored under a temporary empty target key during canvas startup. Preserve confirmed home views, target isolation and DSH UI behavior.
+- **Six-platform validation**: Native x64 and ARM64 runners for macOS, Windows and Ubuntu Linux (Node.js 24), real npm installation, CLI, a synthetic MCP client, browser capture, saved edits, deduplicated feedback, change acknowledgments and task completion. All 128 standalone regressions passed per platform. Linux requires a normally installed Chrome/Chromium (official stable Chrome tested on ARM64). The seven external agent applications have not each been connected live.
+- **Dual-track release**: Distributed with npm `next` and GitHub Pre-release; DSH `latest` remains 2.12.3.
+
+<a id="v300-beta1"></a>
+## [v3.0.0-beta.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v3.0.0-beta.1) (2026-12-28)
+
+**独立版 3.0 Beta：脱离 DSH，接入全主流 Agent 与右侧预览栏 / Standalone 3.0 Beta for any MCP/CLI agent**
+
+- **独立运行与右侧预览**：新增本地单实例守护进程、离线浏览器画布壳与 `design-studio` CLI / 零依赖 MCP stdio 桥接；画布作为本机 Web 应用适配 420px+ 窄栏，可直接打开在 Codex、Claude Code、Cursor、VS Code、T3 Code 等右侧预览栏或普通浏览器中。
+- **七大宿主一键接入**：`design-studio install <host>` / `uninstall` / `doctor` 原生支持 `claude`、`codex`、`cursor`、`opencode`、`vscode`、`windsurf`、`antigravity` 及 `generic`，一键写入 MCP 配置并部署内置 `ui-design` 技能，支持 `--dry-run` 预演。
+- **画布回流闭环**：独立版开放 9 个核心设计/检视工具与持久化 Outbox 队列；在画布上点选元素、画笔标注、写便签或在浮窗发反馈后，Agent 可通过 `wait_for_feedback` / `ack_feedback` 领取处理，支持跨目标隔离、刷新恢复、幂等重试、任务空闲自动解锁及画布「停下」解锁。
+- **安全与数据隔离**：独立版数据存于 `~/.design-studio/`（仅与 DSH 共享项目级写锁）；采用本机一次性票据鉴权、严格工作区路径校验、固定 8 端口预览池（含实时观看保护与 WebSocket 令牌隔离）和按工作区+端口固定的预览登录 Cookie 管理。
+- **双轨并存**：本预发布版通过 npm `next` 标签与 GitHub Pre-release 分发，现有 DSH `2.12.3`（`latest`）保持原样不受影响。（#64）
+
+- **Standalone mode & sidebar preview**: Adds a single-instance local daemon, an offline browser canvas shell, the `design-studio` CLI, and a zero-dependency MCP stdio server. The canvas runs as a local web app tuned for 420px+ narrow sidebars in Codex, Claude Code, Cursor, VS Code, T3 Code, or any browser.
+- **One-click setup for 7 hosts**: `design-studio install <host>` / `uninstall` / `doctor` configures MCP and installs the bundled `ui-design` skill for `claude`, `codex`, `cursor`, `opencode`, `vscode`, `windsurf`, `antigravity`, and `generic`, with `--dry-run` preview support.
+- **Canvas feedback loop**: Exposes 9 core standalone design/inspection tools plus a durable per-session Outbox queue. Element picks, brush markups, fix notes, and chat feedback flow back to the agent via `wait_for_feedback` and `ack_feedback`, with per-target draft isolation, reload recovery, idempotent retries, idle task unlock, and a canvas Stop button.
+- **Security & isolation**: Stores standalone data under `~/.design-studio/` (sharing only project-level locks with DSH), with one-time ticket auth, workspace path confinement, a fixed 8-port preview pool (active viewer protection and WebSocket token isolation), and deterministic workspace+port preview login cookies.
+- **Dual-track release**: Published under npm `next` and GitHub Pre-release so DSH `2.12.3` (`latest`) stays untouched. (#64)
 
 <a id="v2123"></a>
 ## [v2.12.3](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.12.3) (2026-12-24)

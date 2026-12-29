@@ -1,20 +1,30 @@
 {
   "name": "dsh-design-studio",
-  "version": "2.12.3",
+  "version": "3.0.0",
   "type": "module",
+  "bin": {
+    "design-studio": "./bin/design-studio.js"
+  },
   "scripts": {
     "test": "node --test --test-concurrency=1 test/*.mjs"
   },
-  "description": "Design workbench in the DeepSeek Harness right sidebar: watch web / app / mini program / poster screens generate on a canvas with device frames, click an element or mark it up with a brush to send it to the chat, open existing HTML pages or projects, tweak design tokens with sliders, compare versions, create, visually edit or extract design guidelines, turn a design into React / Vue / Flutter / HTML code checked pixel by pixel, export share-ready images and scan to view on your phone.",
+  "description": "Open-source AI design workbench for Codex, Claude Code, Cursor, any MCP/CLI agent, and DeepSeek Harness (DSH): explore three directions on an offline canvas, restyle existing projects, mark up elements with clicks or brush, run automated design checks, and hand off pixel-checked code.",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/OrderG-X/dsh-design-studio.git"
   },
   "keywords": [
+    "mcp",
+    "mcp-server",
+    "codex",
+    "claude-code",
+    "cursor",
     "dsh",
     "deepseek-harness",
     "dsh-plugin",
+    "design-studio",
+    "ui-design",
     "preview",
     "frontend",
     "design"
@@ -50,6 +60,7 @@
     "./locale/*.json": "./locale/*.json"
   },
   "files": [
+    "bin",
     "lib",
     "skills",
     "locale",
