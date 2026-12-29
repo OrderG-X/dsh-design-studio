@@ -1,0 +1,85 @@
+name: Beta.2 exact DSH preview acceptance
+on:
+  push:
+    branches: [qa/studio-v3-beta2-host-preflight]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    name: ${{ matrix.os }} · ${{ matrix.dsh }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+        dsh: [0.4.1-alpha.1]
+    defaults:
+      run:
+        shell: bash
+    env:
+      DSH_VERSION: ${{ matrix.dsh }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 5dd9bca3b4ddccae2b989d77f99f00ddb432c0d4
+          path: main-src
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Use runner temporary volume on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          "TEMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+          "TMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+      - name: Prepare pinned DSH in isolated runner
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/studio-dsh" "$RUNNER_TEMP/published" "$RUNNER_TEMP/main-pack"
+          npm install --prefix "$RUNNER_TEMP/studio-dsh" "@deepseek-ai/dsh@$DSH_VERSION" pnpm@11 --registry=https://registry.npmjs.org/ --no-audit --no-fund --loglevel=error
+          node -e "const p=require('path'), v=require(p.join(process.env.RUNNER_TEMP,'studio-dsh','node_modules','@deepseek-ai','dsh','package.json')).version; console.log('Actual DSH:',v); if(v!==process.env.DSH_VERSION)process.exit(1)"
+      - name: Pack exact Beta.2 candidate
+        working-directory: main-src
+        run: npm pack --pack-destination "$RUNNER_TEMP/main-pack" --silent
+      - name: Update only UI drivers for the renamed host mode and actual model binding inspection
+        if: matrix.dsh == '0.4.1-alpha.1'
+        run: |
+          set -eu
+          cat > diag.cjs <<'NODE'
+          const fs=require('fs')
+          const f='e2e/e2e-studio.mjs';let s=fs.readFileSync(f,'utf8');function sub(a,b){if(s.split(a).length!==2)throw Error('Unexpected needle: '+a.slice(0,65));s=s.replace(a,()=>b)}
+          const toolsList=['preview_page','read_design_changes','check_design','look_design','extract_design_system','handoff_design','compare_design','find_photos','find_icons','use_icons','find_components','use_fonts','pick_style','save_frame']
+          sub("const llm = http.createServer",`const alphaBindingResults = new Map(), alphaProbeSent = new Set();const suiteDesignNames=${JSON.stringify(toolsList)};
+          const llm = http.createServer`)
+          sub("    const said = textOf(last)",`    if (agent && COMPAT_SMOKE && (body.tools||[]).some(t=>t.name==='run_code')) {
+                const marker=msgs.flatMap(m=>textOf(m).match(/PROBE-(?:OFF-ONLY|ON-ONLY|OFF-AGAIN)/g)||[]).at(-1);
+                const stop=(msgs.flatMap(m=>Array.isArray(m.content)?m.content:[]).filter(c=>c.type==='tool_result' && c.tool_use_id==='toolu_binding_'+marker).at(-1));
+                if (stop && !alphaBindingResults.has(marker)) {
+                  const details=JSON.stringify(stop.content);const match=details.match(/QA_STUDIO_NAMES=([a-z,_]*)/);
+                  console.log('QA actual program result '+marker,match?match[1]:details.slice(0,2000)); alphaBindingResults.set(marker,match?match[1].split(',').filter(Boolean):null);
+                }
+                if (marker && !alphaProbeSent.has(marker)) {
+                  alphaProbeSent.add(marker);
+                  const code='inspect("QA_STUDIO_NAMES="+Object.keys(tools).filter(n=>'+JSON.stringify(suiteDesignNames)+'.includes(n)).sort().join(","))';
+                  return sse(res,[{type:'tool_use',id:'toolu_binding_'+marker,name:'run_code',input:{code,description:'Inspect enabled Studio binding names'}}],'tool_use');
+                }
+              }
+              const said = textOf(last)`)
+          sub("        if (hit) return hit",`        if (hit && (!hit.tools.includes('run_code') || alphaBindingResults.has(marker))) return {...hit, actualNames:alphaBindingResults.get(marker)}
+          `)
+          sub("off.tools.every(t => !designTools.includes(t)) && off.toolBindings.length === 0 && !off.studioHint", "(off.tools.includes('run_code') ? Array.isArray(off.actualNames) && !off.actualNames.length : off.tools.every(t => !designTools.includes(t)) && off.toolBindings.length===0 && !off.studioHint)")
+          sub("on.tools.includes('run_code') && on.toolBindings.length === 3", "on.tools.includes('run_code') && designTools.every(n=>on.actualNames?.includes(n))")
+          sub("again.tools.every(t=>!designTools.includes(t)) && again.toolBindings.length===0 && !again.studioHint", "(again.tools.includes('run_code') ? Array.isArray(again.actualNames) && !again.actualNames.length : again.tools.every(t=>!designTools.includes(t)) && again.toolBindings.length===0 && !again.studioHint)")
+          sub("const b=${label('/^(标准模式|Standard)/i')}[0]", "const b=${label('/^(智能体模式|Agent Mode|标准模式|Standard|传统模式|Legacy mode|选择模式|Choose a mode)/i')}.find(x=>x.getAttribute('aria-haspopup')==='menu')")
+          fs.writeFileSync(f,s)
+          NODE
+          (cd main-src && node ../diag.cjs)
+      - name: Beta.2 candidate · install and run actual DSH operations
+        if: ${{ !cancelled() }}
+        working-directory: main-src
+        env:
+          DSH_E2E_PACKAGE_DIR: ${{ runner.temp }}/main-pack
+          DSH_E2E_CLI_DIR: ${{ runner.temp }}/studio-dsh
+        run: node e2e/e2e-studio.mjs --compat-smoke --dsh "$DSH_VERSION"
