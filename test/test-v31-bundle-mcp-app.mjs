@@ -239,3 +239,29 @@ test('接口：数据面板的小页带着这套数据；没有数据的设计�
   fs.renameSync(path.join(site, 'mock.json'), path.join(site, 'mock.off'))
   try { assert.equal((await ask({ mode: 'mcp-app', mock: '1' })).status, 404) } finally { fs.renameSync(path.join(site, 'mock.off'), path.join(site, 'mock.json')) }
 })
+
+test('经典脚本靠 document.currentScript.src 寻址时经网关保留 src；importmap 相对键与值同步映射到网关', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-bundle-edge-'))
+  try {
+    fs.writeFileSync(path.join(dir, 'classic.js'), 'window.BASE = new URL("./chunk.js", document.currentScript.src).href')
+    fs.writeFileSync(path.join(dir, 'replacement.js'), 'export const v = 42')
+    const html = `<!doctype html><html><head>
+      <script type="importmap">{"imports":{"bare":"./replacement.js","./dep.js":"./replacement.js","./sub/":"./real/"},"scopes":{"./sub/":{"./x.js":"./replacement.js"}}}</script>
+    </head><body>
+      <script src="./classic.js"></script>
+      <script type="module">import { v } from './dep.js'; window.V = v</script>
+    </body></html>`
+    fs.writeFileSync(path.join(dir, 'index.html'), html)
+    const out = bundle(html, { root: dir, key: 'index.html', mode: 'mcp-app', assetBaseUrl: GATE })
+    assert.ok(out.includes(`src="${GATE}classic.js"`), 'classic script using currentScript keeps gateway src')
+    const im = /<script type="importmap">([\s\S]*?)<\/script>/i.exec(out)
+    assert.ok(im)
+    const parsed = JSON.parse(im[1])
+    assert.equal(parsed.imports.bare, `${GATE}replacement.js`)
+    assert.equal(parsed.imports[`${GATE}dep.js`], `${GATE}replacement.js`)
+    assert.equal(parsed.imports[`${GATE}sub/`], `${GATE}real/`)
+    assert.equal(parsed.scopes[`${GATE}sub/`][`${GATE}x.js`], `${GATE}replacement.js`)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})

@@ -966,6 +966,7 @@ live('6. 超过 50 条队列时最近复制内容按 seq 保留第 51 条，不�
     await page.type('刚发送的第51条最新反馈')
     await page.press(`document.querySelector('.ddp-floatchat .send:not(:disabled)')`)
     await page.until(`document.querySelector('.ddp-floatchat input').value === ''`, '第 51 条发送完毕')
+    for (const deadline = Date.now() + 5000; studio.storedOutbox.length < 51 && Date.now() < deadline;) await delay(25)
     assert.equal(studio.storedOutbox.length, 51)
 
     // 等至少 2 轮 status 分页轮询（每轮服务端只返回前 50 条 seq 1..50）
