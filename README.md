@@ -33,7 +33,7 @@
 </div>
 
 > [!TIP]
-> **3.0 正式发布 · 不用 DSH 也能直接用在 Codex / Claude Code / Cursor 里** — 一条命令接入 **Codex / Claude Code / Cursor / OpenCode / VS Code / Windsurf / Antigravity / 通用 MCP**：`npx -y dsh-design-studio install codex`（[查看全部宿主 ↓](#standalone)）。DSH 0.1–0.4 插件照常兼容，如需老版 2.x 可随时从 [v2.12.3 归档](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.12.3) 下载。
+> **3.1 原生插件正式发布 · 直嵌 Codex 原生右侧面板，告别 `localhost` 地址栏** — 支持 **Codex 原生插件面板**、**通用 MCP Apps（`ui://`）** 与 **无地址栏独立应用窗口**（`npx -y dsh-design-studio install codex` 或通过 Codex 插件市场直装，[查看全部宿主 ↓](#standalone)）。DSH 0.1–0.4 插件照常兼容，如需老版 2.x 可随时从 [v2.12.3 归档](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.12.3) 下载。
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="assets/hero-sm.jpg">
@@ -73,7 +73,7 @@ npx -y dsh-design-studio install codex --scope project
 npx -y dsh-design-studio uninstall codex
 ```
 
-装好后在对话里让 Agent 打开画布（或运行 `design-studio ui`），把本机画布开在右侧预览栏或浏览器即可点选、画笔标注与回流反馈。详见 [独立宿主指南](skills/ui-design/references/standalone-host.md)。
+装好后在支持原生面板的宿主（如 Codex 桌面端）里让 Agent 直接打开右侧原生设计台并双向回传反馈；纯命令行宿主运行 `design-studio ui` 会自动打开无地址栏独立应用窗口。详见 [独立宿主指南](skills/ui-design/references/standalone-host.md)。
 
 ### 方式二：DSH 插件
 
@@ -128,6 +128,7 @@ npx -y dsh-design-studio uninstall codex
 
 | 版本 | 变化 |
 | :--- | :--- |
+| [v3.1.0](CHANGELOG.md#v310) | 原生插件与通用 MCP Apps（`ui://`）面板：Codex 右侧原生无地址栏标签页 + 双向直发、静态多屏沙箱与开发服务器实时镜像、纯终端无地址栏独立窗口，DSH 0.1–0.4 零回归。 |
 | [v3.0.0](CHANGELOG.md#v300) | 3.0 正式发布：支持脱离 DSH 独立运行并一键接入 Codex / Claude Code / Cursor / OpenCode / VS Code / Windsurf / Antigravity 与通用 MCP，新增页面/修复便签与富文本编辑，同时完整兼容 DSH 0.1–0.4（[#64](https://github.com/OrderG-X/dsh-design-studio/issues/64)）。 |
 | [v2.12.3](CHANGELOG.md#v2123) | 支持 DSH 0.4.x（同时保留 0.1–0.3），按宿主能力适配设计模式。 |
 | [v2.12.2](CHANGELOG.md#v2122) | 混合画幅设计屏各自保留真实尺寸，不再互相覆盖（[#58](https://github.com/OrderG-X/dsh-design-studio/issues/58)）。 |
@@ -135,7 +136,7 @@ npx -y dsh-design-studio uninstall codex
 | [v2.11.0](CHANGELOG.md#v2110) | 新增 199 件克利夫兰艺术博物馆 CC0 真素材（实物、织物、名画），12 套离线模板重做，全部 54 张风格卡随包离线自带。 |
 | [v2.9.1](CHANGELOG.md#v291) | 新增完整中 / 英 / 俄三语界面（[#52](https://github.com/OrderG-X/dsh-design-studio/pull/52)），以及 `find_components` 离线检索全部 168 个组件源码（v2.9.0）。 |
 
-[完整 88 个历史版本](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
+[完整 89 个历史版本](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
 
 <a id="faq"></a>
 

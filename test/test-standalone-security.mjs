@@ -182,6 +182,8 @@ test('page CSP restricts frame sources, rejects directive injection, and all res
     assert.equal(res.getHeader('X-Content-Type-Options'), 'nosniff')
     assert.equal(res.getHeader('Referrer-Policy'), 'no-referrer')
     assert.equal(res.getHeader('Cache-Control'), kind === 'static' ? 'private, max-age=300' : 'no-store')
+    // 页面自成一组窗口：跨站打开它的页面拿不到句柄。接口和静态文件用不着
+    assert.equal(res.getHeader('Cross-Origin-Opener-Policy'), kind === 'page' ? 'same-origin' : undefined)
     if (kind !== 'page') continue
     const directives = res.getHeader('Content-Security-Policy').split('; ')
     for (const directive of [
@@ -216,6 +218,18 @@ test('Node HTTP requests with duplicated security-sensitive headers fail closed'
   assert.equal(await send(), 200)
   assert.equal(await send('Host', 'example.org'), 403)
   assert.equal(await send('Authorization', 'Bearer ' + token), 403)
+})
+
+test('top-level cross-site document navigation is allowed only for console page handoff', () => {
+  const auth = createConsoleAuth({ port })
+  const token = login(auth)
+  const nav = { 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' }
+  assert.equal(auth.verifyRequest(request({ headers: nav }), { kind: 'page' }).ok, true)
+  assert.equal(auth.verifyRequest(request({ headers: { ...nav, 'sec-fetch-dest': 'iframe' } }), { kind: 'page' }).ok, false)
+  assert.equal(auth.verifyRequest(request({ headers: { ...nav, 'sec-fetch-mode': 'cors' } }), { kind: 'page' }).ok, false)
+  assert.equal(auth.verifyRequest(request({ headers: nav }), { kind: 'static' }).ok, false)
+  assert.equal(auth.verifyRequest(request({ headers: { ...nav, authorization: 'Bearer ' + token } }), { kind: 'api' }).ok, false)
+  assert.equal(auth.verifyRequest(request({ method: 'POST', headers: { ...nav, origin } }), { kind: 'exchange' }).ok, false)
 })
 
 test('exact route and method lists deny unknown and high-risk routes', () => {

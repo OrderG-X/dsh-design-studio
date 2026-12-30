@@ -75,7 +75,7 @@ test('MCP starts lazily, filters tools, returns images and forwards cancel witho
   })
   harness.send('initialize', 1, { protocolVersion: '2025-11-25' })
   const init = await harness.next()
-  assert.match(init.result.instructions, /right-side.*preview/)
+  assert.match(init.result.instructions, /standalone app window/)
   assert.match(init.result.instructions, /wait_for_feedback.*ack_feedback/)
   assert.equal(connectCount, 0)
   harness.send('tools/list', 2)
@@ -85,7 +85,7 @@ test('MCP starts lazily, filters tools, returns images and forwards cancel witho
     assert.deepEqual(list.result.tools.map(tool => tool.name), [...STANDALONE_TOOLS])
   }
   assert.equal(connectCount, 1)
-  assert.deepEqual(calls[0], ['session.open', { workspace: '/project', sessionId: 's1', label: 'Project' }, undefined])
+  assert.deepEqual(calls[0], ['session.open', { workspace: path.resolve('/project'), sessionId: 's1', label: 'Project' }, undefined])
   harness.send('tools/call', 4, { name: 'look_design', arguments: { at: 'full' } })
   const result = await harness.next()
   assert.deepEqual(result.result, { content: [{ type: 'text', text: 'Screenshot' }, { type: 'image', ...image }], structuredContent: { count: 1 } })

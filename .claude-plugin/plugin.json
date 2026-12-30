@@ -1,0 +1,20 @@
+{
+  "name": "design-studio",
+  "version": "3.1.0",
+  "description": "Design workbench for Claude Code: preview pages on a canvas, click or brush to give feedback, run design checks and hand off verified code. 在画布里预览、点选、圈画、体检并交付界面。",
+  "author": {
+    "name": "OrderG-X",
+    "url": "https://github.com/OrderG-X"
+  },
+  "homepage": "https://github.com/OrderG-X/dsh-design-studio",
+  "repository": "https://github.com/OrderG-X/dsh-design-studio",
+  "license": "MIT",
+  "keywords": ["design", "ui-design", "frontend", "preview", "mcp", "mcp-apps", "design-studio"],
+  "skills": "./plugin-skills/",
+  "mcpServers": {
+    "design-studio": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/bin/design-studio.js", "mcp", "--host", "claude"]
+    }
+  }
+}
