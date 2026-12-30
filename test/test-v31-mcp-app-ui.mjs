@@ -616,8 +616,10 @@ live('重发一条便签：账本一次换号，内容一样不少；连不上�
     rig.lose = ({ route }) => route === 'delivery.resend'
     await page.press(button('重发'))
     await page.until(`document.body.innerText.includes('没能重发，这条还留着')`)
+    const lostNextId = rig.did('delivery.resend').at(-1).nextRequestId
     rig.lose = null
     await page.press(button('知道了'))
+    await when(() => rig.did('delivery.uncertain').some(body => body.requestId === lostNextId), '补写新号为不确定')
     await page.until(`${TOP}?.includes('不确定')`, '新的那条也问')
     assert.equal(await count(), 1)
     assert.equal(rig.note().status, 'draft')

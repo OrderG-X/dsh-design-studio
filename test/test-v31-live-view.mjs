@@ -727,8 +727,10 @@ real('through the daemon and its preview proxy: frames, login, Chinese input, ro
   await until(async () => { await poll(); return latest && jpegSize(latest.data).join() === '1000,700' })
   assert.equal(latest.mimeType, 'image/jpeg')
   const [profile] = profiles()
-  const pid = Number(fs.readlinkSync(path.join(os.tmpdir(), profile, 'SingletonLock')).split('-').at(-1))
-  assert.ok(running(pid))
+  assert.ok(profile)
+  // Windows Chrome 用 lockfile，没有 POSIX SingletonLock 软链接
+  const pid = process.platform === 'win32' ? 0 : Number(fs.readlinkSync(path.join(os.tmpdir(), profile, 'SingletonLock')).split('-').at(-1))
+  if (pid) assert.ok(running(pid))
 
   const load = await dev.find('load')
   // macOS 无头 CI 虚拟机可能自带系统级「减弱动态效果」，这里核对普通顶层页属性；不强制 setEmulatedMedia 已由单测锁死
@@ -780,7 +782,7 @@ real('through the daemon and its preview proxy: frames, login, Chinese input, ro
 
   assert.equal((await write('live.start', { url })).reused, true)
   assert.deepEqual(await write('live.stop', {}), { ok: true, stopped: true })
-  assert.equal(running(pid), false)
+  if (pid) assert.equal(running(pid), false)
   assert.deepEqual(profiles(), [])
 
   // 守护进程停下时，还开着的也一起收
