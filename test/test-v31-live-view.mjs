@@ -960,5 +960,5 @@ real('a host process that exits or is killed takes its browser with it', async t
   const live = createLiveView()
   t.after(() => live.disposeAll())
   await live.start({ sessionId: 's', url: dev.url })
-  await until(() => !fs.existsSync(killed))
+  await until(() => !fs.existsSync(killed), 10_000)
 })

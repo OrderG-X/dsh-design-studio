@@ -60,11 +60,15 @@ function noisePng(size = 96) {
 /** 设计页里的探针：沙盒里的页面外面摸不到，由它自己跑一句、把结果报给宿主那页 */
 const PROBE = `<script>addEventListener('message', async ({ data }) => {
   if (!data?.run) return
-  const script = document.createElement('script')
-  script.textContent = 'window.__run = () => (' + data.run + ')'
-  document.head.append(script)
-  script.remove()
-  top.postMessage({ ran: data.id, value: await window.__run() }, '*')
+  try {
+    const script = document.createElement('script')
+    script.textContent = 'window.__run = () => (' + data.run + ')'
+    document.head.append(script)
+    script.remove()
+    top.postMessage({ ran: data.id, value: await window.__run() }, '*')
+  } catch (error) {
+    top.postMessage({ ran: data.id, error: error?.stack || String(error) }, '*')
+  }
 })
 addEventListener('load', () => top.postMessage({ loaded: [document.title, origin, document.querySelector('img.hero')?.naturalWidth || 0, document.documentElement.dataset.module || ''] }, '*'))</script>`
 const HOME = `<!doctype html><html lang="zh"><head><meta charset="utf-8"><title>首页</title><link rel="stylesheet" href="css/site.css"></head>
@@ -83,9 +87,17 @@ function workspace(name, files = {}) {
     'js/word.js': 'export const word = "ok"',
     ...files,
   }
+  const pause = new Int32Array(new SharedArrayBuffer(4))
+  let lastHtmlBorn = 0
   for (const [file, body] of Object.entries(all)) {
-    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
-    fs.writeFileSync(path.join(dir, file), body)
+    const full = path.join(dir, file)
+    fs.mkdirSync(path.dirname(full), { recursive: true })
+    // Windows NTFS 的文件创建时间按 ~15.6ms 跳一次：连着写两页会拿到同一时刻，退回按名字排会把 about 排到 index 前面
+    if (file.endsWith('.html') && lastHtmlBorn) {
+      while (Date.now() <= lastHtmlBorn + 40) Atomics.wait(pause, 0, 0, 10)
+    }
+    fs.writeFileSync(full, body)
+    if (file.endsWith('.html')) lastHtmlBorn = Math.max(Date.now(), fs.statSync(full).birthtimeMs || 0)
   }
   return dir
 }
@@ -110,10 +122,20 @@ function hostScript(given) {
       return H.app.__run()
     },
     /** 在第 i 屏的设计页里跑 */
-    inFrame: (i, run) => new Promise(resolve => {
+    inFrame: (i, run) => new Promise((resolve, reject) => {
+      const win = H.app.document.querySelectorAll('iframe.ddp-frame.cur')[i]?.contentWindow
+      if (!win) return reject(new Error(`frame ${i} not mounted`))
       const id = 'run-' + Math.random()
-      addEventListener('message', function on({ data }) { if (data?.ran === id) { removeEventListener('message', on); resolve(data.value) } })
-      H.app.document.querySelectorAll('iframe.ddp-frame.cur')[i].contentWindow.postMessage({ run, id }, '*')
+      const timer = setTimeout(() => { removeEventListener('message', on); reject(new Error(`frame ${i} timeout`)) }, 3000)
+      function on({ data }) {
+        if (data?.ran !== id) return
+        clearTimeout(timer)
+        removeEventListener('message', on)
+        if (data.error) reject(new Error(data.error))
+        else resolve(data.value)
+      }
+      addEventListener('message', on)
+      win.postMessage({ run, id }, '*')
     }),
     ask: (method, params) => new Promise(resolve => {
       const id = 'host-' + Math.random()
@@ -298,7 +320,7 @@ async function visit(rig, fn, { url, hurry, w = 1200, h = 860, ready = `document
 }
 const button = name => `[...document.querySelectorAll('button, [role=menuitem], [role=tab]')].find(e => e.checkVisibility() && (e.textContent.trim() === ${JSON.stringify(name)} || e.getAttribute('aria-label') === ${JSON.stringify(name)}))`
 
-const TWO = `document.querySelectorAll('iframe.ddp-frame.cur').length === 2`
+const TWO = `document.querySelectorAll('iframe.ddp-frame.cur').length === 2 && top.H.loaded.length >= 2`
 const send = message => message._meta['openai/message'].send
 const words = message => message.content[0].text
 
