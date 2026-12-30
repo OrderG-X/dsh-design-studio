@@ -817,15 +817,21 @@ real('without the picker: simulated messages, sharp frames, dialogs, popups, the
   assert.deepEqual((await frame()).dialogs, [{ type: 'confirm', message: '要删除吗' }])
 
   // 一阵连续的画面过后，停在最后那一张上
+  const beforeBurst = (await frame()).seq
   await click(100, 440)
   await dev.find('still')
-  await delay(500)
-  const last = await frame()
+  let last
+  await until(async () => {
+    const a = await frame()
+    if (!a.data || a.seq <= beforeBurst) return false
+    await delay(600)
+    const b = await frame()
+    if (b.seq === a.seq) { last = b; return true }
+  }, 8000)
   await input({ type: 'resize', width: 800, height: 601 })
   await input({ type: 'resize', width: 800, height: 600 })
-  await until(async () => (await frame(last.seq)).height === 600)
-  await delay(300)
-  assert.equal((await frame()).data === last.data, true, 'the settled frame is what the page shows')
+  await until(async () => (await frame(last.seq)).height === 600, 5000)
+  await until(async () => (await frame()).data === last.data, 3000)
 
   await click(100, 360)
   await until(async () => (await frame()).url === dev.url + 'popup')

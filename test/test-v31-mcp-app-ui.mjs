@@ -572,7 +572,7 @@ live('迟到的回执说没收：不算发过，那条还留着，可以再发',
     assert.equal(rig.did('delivery.fail').length, 0)
     assert.match(await page.app(TOP), /迟到的拒绝/)
     const { requestId } = rig.did('delivery.begin')[0]
-    assert.equal(rig.calls.filter(call => call.route === 'delivery.status').at(-1).answer.entries.find(entry => entry.requestId === requestId).state, 'uncertain')
+    assert.equal(rig.calls.filter(call => call.route === 'delivery.status' && call.answer).at(-1).answer.entries.find(entry => entry.requestId === requestId).state, 'uncertain')
     await page.press(button('知道了'))
     await page.host(`H.message = 'ok'`)
     await page.press(button('重发'))
