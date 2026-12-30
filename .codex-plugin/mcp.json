@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "design-studio": {
+      "command": "node",
+      "args": ["./bin/design-studio.js", "mcp", "--host", "codex"],
+      "cwd": "."
+    }
+  }
+}

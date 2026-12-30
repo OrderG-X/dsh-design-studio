@@ -19,7 +19,7 @@
 
 DSH Desktop and Web on macOS and Windows. The declared DSH Tools peer range covers the 0.1 and 0.2 lines plus 0.3.x from 0.3.0-rc.1 and all of 0.4.x including prereleases (excluding 0.5). The 0.4.0-rc.2 DSH host and 0.4.1-alpha.1 preview have been exercised on macOS and Windows; in the preview, Design mode intentionally does not enable the new optional native Computer Use tool by default. The browser and install gates pin 0.3.0-rc.1 and 0.3.0-rc.2 and track latest/next; broader range acceptance does not imply every build has been tested.
 
-## Standalone Mode (v3.0.0)
+## Standalone Mode (v3.1.0)
 
 Native macOS, Windows and Ubuntu Linux x64/ARM64 were tested on Node.js 24 with npm installation, the standalone CLI, Chrome capture, persisted edits, and a synthetic MCP client. Linux screenshot and inspection features need a normally installed Chrome or Chromium.
 
@@ -27,7 +27,7 @@ Native macOS, Windows and Ubuntu Linux x64/ARM64 were tested on Node.js 24 with 
 - One-click `install` / `uninstall` / `doctor` supports `codex`, `claude`, `cursor`, `opencode`, `vscode`, `windsurf`, `antigravity`, and `generic`.
 - Starts a single-instance local daemon with an offline browser canvas (adapted for 420px+ narrow sidebars), durable per-session Outbox feedback loop, one-time ticket auth, workspace confinement, fixed 8-port preview pool, and isolated data under `~/.design-studio/`.
 
-## Key Numbers (v3.0.0)
+## Key Numbers (v3.1.0)
 
 - 130 gallery templates across all 14 core formats plus custom frames. Featured script-free apps include MochiLang, Cardfolio, Miwen Vinyl and PaceSlip. The offline seed ships 12 templates.
 - 54 style cards across 5 mood groups (Minimal, Tactile, Trendy, Business, Eastern) with live try-on (all ship in the offline seed; 20 core styles are built into `pick_style`), plus 5 LVGL-safe embedded HMI styles built into the plugin for `pick_style`
@@ -80,4 +80,4 @@ All 14 tools are gated by the Studio switch for the current session. Design mode
 - Development Guide (ZH): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/开发.md
 - Development Guide (EN): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/development.md
 - Contributing (ZH/EN): https://github.com/OrderG-X/dsh-design-studio/blob/main/CONTRIBUTING.md
-- Full Changelog (88 releases): https://github.com/OrderG-X/dsh-design-studio/blob/main/CHANGELOG.md
+- Full Changelog (89 releases): https://github.com/OrderG-X/dsh-design-studio/blob/main/CHANGELOG.md

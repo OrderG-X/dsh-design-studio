@@ -42,6 +42,16 @@
   --ds-warn-bg: #2f2513;
 }
 
+/* 原生画布：底色、字色跟着对话应用（MCP Apps 的标准变量，host.js 写在根上）。成对给了才换，见 host.js */
+:root[data-ds-host] {
+  --ds-bg: var(--color-background-primary);
+  --ds-surface: var(--color-background-primary);
+  --ds-surface-2: var(--color-background-secondary, var(--color-background-primary));
+  --ds-text: var(--color-text-primary);
+  --ds-text-2: var(--color-text-secondary, var(--color-text-primary));
+  --ds-text-3: var(--color-text-tertiary, var(--color-text-secondary, var(--color-text-primary)));
+}
+
 /* 宿主（DSH）平时给的设计变量。.ddp 里面自己会再定义一遍，这份给挂在 body 上的浮层用 */
 body {
   --dsw-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
@@ -93,8 +103,11 @@ body {
 .ds-shell {
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
   width: 100%;
   height: 100%;
+  /* 原生画布里宿主盖在上面的按钮要让开；浏览器窗口里没有这几个变量 */
+  padding: var(--ds-safe-top, 0) var(--ds-safe-right, 0) var(--ds-safe-bottom, 0) var(--ds-safe-left, 0);
 }
 
 .ds-canvas {
@@ -260,6 +273,29 @@ body {
   flex: none;
   height: 26px;
   padding: 0 10px;
+}
+
+/* 原生画布的几条：平常的事不用警示底色；次要的按钮不抢眼 */
+.ds-notice.calm {
+  background: var(--ds-surface-2);
+  color: var(--ds-text-2);
+}
+
+.ds-notice span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-notice button.quiet {
+  background: transparent;
+  color: var(--ds-text);
+  box-shadow: inset 0 0 0 1px var(--ds-line-2);
+}
+
+.ds-notice button:disabled {
+  opacity: .5;
+  cursor: default;
 }
 
 /* 独立版：失败待重试的冻结批次条，浮在输入条正上方，不影响下一批新输入 */

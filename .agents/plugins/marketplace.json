@@ -1,0 +1,20 @@
+{
+  "name": "design-studio",
+  "interface": {
+    "displayName": "Design Studio"
+  },
+  "plugins": [
+    {
+      "name": "design-studio",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Design"
+    }
+  ]
+}

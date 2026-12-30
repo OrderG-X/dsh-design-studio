@@ -1,15 +1,30 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v3.0.0`（2026-12-30）的全部 **88** 个版本更新记录（含预发布版），内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v3.1.0`（2026-12-30）的全部 **89** 个版本更新记录（含预发布版），内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**88** releases from `v0.3.0` to `v3.0.0`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**89** releases from `v0.3.0` to `v3.1.0`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v3.x 系列**（3 版）：跳至 [v3.0.0](#v300)
+- **v3.x 系列**（4 版）：跳至 [v3.1.0](#v310)
 - **v2.x 系列**（35 版）：跳至 [v2.12.3](#v2123)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
 
 ---
+
+<a id="v310"></a>
+## [v3.1.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v3.1.0) (2026-12-30)
+
+**原生插件与通用 MCP Apps 面板：零 `localhost` 地址栏，直嵌 Codex 原生右侧栏与双向直发 / Native Codex & Claude plugins, MCP Apps (`ui://`) panels, dev-server live mirror, and frameless app window**
+
+- **Codex / Claude 原生插件清单**：仓库内置 `.agents/plugins/marketplace.json`、`.codex-plugin/`、`.claude-plugin/`、`plugin.json` 与 `plugin-skills/ui-design/SKILL.md`，支持 `codex plugin marketplace add` 直接安装与 `install codex` 从 3.0.0 自动迁移去重。
+- **原生右侧面板 + 双向直发（零 `localhost` 地址栏）**：实现 MCP Apps（`ui://design-studio/canvas`）单文件自包含外壳与 OpenAI MCP Extensions（`thread` / `global` 入口、`ui/message` 双向直发与草稿注入、`ui/update-model-context` 实时选区上下文、`openai/files/open`）；新增 `open_studio` 工具防重复开标签页，控制流全走仅 App 可见的 `studio_read` / `studio_write`（控制台零 CORS），并引入单通道投递账本防双重消费。
+- **静态多屏与开发服务器全真兼容**：`bundle.js` 新增 `mcp-app` 模式搭配严格隔离沙箱 `srcdoc` 与独立只读素材网关（`Origin: null` + 256 位能力码）；新增无头 Chromium CDP 实时镜像引擎（`live-view.js`），让 Vite / Next.js 等本地开发服务器在原生面板里完整保留 SPA 路由、Cookie 登录、HMR 与中文输入。
+- **纯终端宿主无地址栏独立窗口**：删去 MCP 回复里的本地链接噪音；不支持 `ui://` 面板的终端宿主通过 `design-studio ui` 自动拉起无地址栏 Chromium `--app=` 独立窗口（票据走 `0600` 一次性跳转文件，绝不入命令行参数）。DSH 0.1–0.4 原生插件与 `v2.12.3` 归档保持 100% 兼容。
+
+- **Native Codex & Claude plugin manifests**: Ships `.agents/plugins/marketplace.json`, `.codex-plugin/`, `.claude-plugin/`, `plugin.json`, and `plugin-skills/ui-design/SKILL.md` for native marketplace installation and seamless migration from 3.0.0.
+- **Native right-hand panels & direct messaging (no `localhost` address bar)**: Implements the self-contained `ui://design-studio/canvas` MCP App and OpenAI MCP Extensions (`thread`/`global` entrypoints, `ui/message` direct send & draft insertion, `ui/update-model-context`, `openai/files/open`), with `open_studio` preventing duplicate tabs, app-only `studio_read`/`studio_write` keeping zero CORS on the console, and a single-channel delivery ledger preventing double delivery.
+- **Static multi-screen & real dev-server live mirror**: Adds `bundle.js` `mcp-app` mode for sandboxed `srcdoc` screens plus a read-only capability-token asset gateway, alongside `live-view.js` headless Chromium CDP live mirroring for real dev servers (preserving SPA routing, cookies, HMR, and IME input).
+- **Frameless standalone app window for CLI hosts**: Removes raw `localhost` URLs from MCP replies and opens a frameless Chromium `--app=` window via a `0600` one-time handoff file (never exposing tickets in process arguments). DSH 0.1–0.4 plugin mode and the `v2.12.3` archive remain 100% intact.
 
 <a id="v300"></a>
 ## [v3.0.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v3.0.0) (2026-12-30)

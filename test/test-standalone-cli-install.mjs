@@ -75,7 +75,7 @@ test('MCP starts lazily, filters tools, returns images and forwards cancel witho
   })
   harness.send('initialize', 1, { protocolVersion: '2025-11-25' })
   const init = await harness.next()
-  assert.match(init.result.instructions, /right-side.*preview/)
+  assert.match(init.result.instructions, /standalone app window/)
   assert.match(init.result.instructions, /wait_for_feedback.*ack_feedback/)
   assert.equal(connectCount, 0)
   harness.send('tools/list', 2)

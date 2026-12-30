@@ -1,22 +1,47 @@
 # 独立宿主 / Standalone hosts
 
-独立版通过本机 MCP 连接 Design Studio。每个 MCP 连接绑定一个工作区会话，画布 URL 来自该会话。
-The local MCP server binds each connection to a workspace session and returns that session’s canvas URL.
+独立版通过本机 MCP 连接 Design Studio。每个 MCP 连接绑定一个工作区会话，画布按宿主能力在原生面板或独立窗口里打开。
+The local MCP server binds each connection to a workspace session. The canvas opens in a native panel or its own window, depending on the host.
+
+## 画布在哪里打开 / Where the canvas opens
+
+| 宿主 / Host | 打开方式 / How it opens |
+| --- | --- |
+| Codex（已装插件 / with the plugin） | 右侧原生面板。首次调 `open_studio`，之后用 `preview_page` 刷新 / Native side panel. Call `open_studio` once, then refresh with `preview_page` |
+| 支持 MCP Apps（`ui://`）的宿主 / Hosts with MCP Apps (`ui://`) | 宿主内的原生面板，用法相同 / Native panel inside the host, used the same way |
+| 终端宿主，如 Claude Code CLI、OpenCode / Terminal hosts such as Claude Code CLI and OpenCode | 运行 `design-studio ui`，画布在没有地址栏的独立窗口打开 / Run `design-studio ui` to open the canvas in its own window without an address bar |
+| SSH 或没有桌面的环境 / SSH or no desktop | `design-studio ui` 显示链接，由用户转发端口后打开 / `design-studio ui` prints the link for the user to open through a forwarded port |
+
+- 工具列表里有 `open_studio` 就说明宿主支持原生面板。每个对话只需调一次，用户关掉面板后才重新打开。
+  `open_studio` appears in the tool list when the host supports native panels. Call it once per conversation, and again only after the user closes the panel.
+- 回复里不要贴 `localhost` 或 `127.0.0.1` 链接，也不要让用户去浏览器里打开。只说画布已打开，或说明改了什么。
+  Never paste a `localhost` or `127.0.0.1` link in a reply or ask the user to open one. Say that the canvas is open, or what changed.
+- 独立窗口使用单独的浏览器资料，不影响日常浏览器。本机没有 Chrome、Edge、Chromium 或 Brave 时，会改用默认浏览器并说明原因。
+  The window uses its own browser profile, separate from everyday browsing. Without Chrome, Edge, Chromium or Brave, the canvas opens in the default browser and the command says so.
 
 ## 接入 / Setup
 
 - 用 `design-studio install <host>` 接入并重新加载宿主。可用参数为 Claude Code（`claude`）、Codex（`codex`）、Cursor（`cursor`）、OpenCode（`opencode`）、VS Code（`vscode`）、Windsurf（`windsurf`）和 Antigravity（`antigravity`）。
   Run `design-studio install <host>` and reload the host. Use one of the seven host identifiers above.
+- Codex 会优先安装原生插件，并清理 3.0 留下的 MCP 条目和技能，避免重复。手动改过的内容会保留并给出说明。装好后重启 Codex。旧版 Codex 不支持插件时，自动改为直接注册。
+  For Codex, the command installs the native plugin and removes the 3.0 MCP entry and skill, so nothing is registered twice. Anything you edited is kept and reported. Restart Codex afterwards. Codex versions without plugin support get a direct registration instead.
+- 也可以从 Git 安装插件。Codex 先运行 `codex plugin marketplace add OrderG-X/dsh-design-studio`，再运行 `codex plugin add design-studio@design-studio`。Claude Code 先运行 `claude plugin marketplace add OrderG-X/dsh-design-studio`，再运行 `claude plugin install design-studio@design-studio`。
+  You can also install the plugin from Git. For Codex, run `codex plugin marketplace add OrderG-X/dsh-design-studio`, then `codex plugin add design-studio@design-studio`. For Claude Code, run `claude plugin marketplace add OrderG-X/dsh-design-studio`, then `claude plugin install design-studio@design-studio`.
+- 从程序坞启动的 Codex 找不到 Node 时，运行 `design-studio install codex`，插件会记下 Node 的绝对路径。
+  If Codex cannot find Node when opened from the Dock, run `design-studio install codex`. It saves the absolute Node path in the plugin.
 - 默认安装到用户级。可加 `--scope project` 安装到当前项目，Windsurf 仅支持 `--scope user`。用相同范围执行 `design-studio uninstall <host>` 可卸载。两个命令均支持 `--dry-run` 预览操作。
   Installation defaults to user scope. Use `--scope project` for the current project. Windsurf supports user scope only. Run `design-studio uninstall <host>` with the same scope to remove it. Both commands accept `--dry-run`.
 - T3 Code 等通用宿主可运行 `design-studio install generic` 获取 stdio MCP 配置，并将该注册加入宿主的 MCP 配置。T3 Code 可在其 MCP 设置中添加。
   For T3 Code and other hosts, run `design-studio install generic` and add the printed stdio registration to the host’s MCP configuration. In T3 Code, add it through the MCP settings.
 - `design-studio` 可替换为 `node /绝对路径/bin/design-studio.js`。MCP 进程应在项目目录启动，或传 `--workspace <dir>`。
   Substitute `node /absolute/path/bin/design-studio.js` if needed. Set the MCP working directory or pass `--workspace <dir>`.
-- 用 `design-studio doctor` 查 Node、浏览器、目录权限及守护进程状态。
-  Use `design-studio doctor` to check Node.js, the browser, data permissions and daemon status.
+- 用 `design-studio doctor` 查 Node、浏览器、独立窗口、重复注册、目录权限及守护进程状态。
+  Use `design-studio doctor` to check Node.js, the browser, the app window, duplicate registrations, data permissions and daemon status.
 
-## 九个工具 / Nine tools
+## 工具 / Tools
+
+以下九个工具在所有宿主可用。支持原生面板的宿主另有 `open_studio`，用来打开面板。
+These nine tools are available in every host. Hosts with native panels also list `open_studio`, which opens the panel.
 
 | 工具 / Tool | 用途 / Purpose |
 | --- | --- |
@@ -34,15 +59,15 @@ The local MCP server binds each connection to a workspace session and returns th
 
 1. 调 `begin_design_task`。新稿有可显示的首屏后立即调 `preview_page`。已有项目先启动自己的开发服务器，再预览对应地址。
    Call `begin_design_task`, then `preview_page` once you have a screen. For an existing project, start its development server and preview its local URL.
-2. 将画布 URL 放进宿主的右侧预览。Codex App、T3 Code、Cursor、VS Code 有内置浏览器或 Preview 时，优先通过宿主的预览能力打开。纯终端使用系统浏览器并排显示。
-   Open the returned canvas URL in the host’s right-hand browser or Preview panel when available. In a terminal, open it in your browser alongside the terminal.
+2. 有 `open_studio` 时首次调用它打开原生面板，之后每次 `preview_page` 都会刷新同一个面板。纯终端运行 `design-studio ui` 打开独立窗口，已打开的窗口会自动更新。
+   If `open_studio` is available, call it once to open the native panel. Each later `preview_page` refreshes that panel. In a terminal, run `design-studio ui` to open the canvas window. An open window updates by itself.
 3. 改真实设计文件或已有工程的源码。遇到画布上的手改，先读 `studio_context` 和 `read_design_changes`，按已确认的版本继续。
    Edit the design files or project source. When the canvas changes by hand, read `studio_context` and `read_design_changes` before editing.
 4. 用 `check_design` 查尺寸与布局，用 `look_design` 看真实画面并走通相关交互。验证后调 `finish_design_task`，带上实际状态。
    Run `check_design` and `look_design`, exercise the relevant interactions, then call `finish_design_task` with the actual outcome.
 
-右侧预览可先用 `design-studio ui --no-open` 取链接。一个目录有多个会话时用 `design-studio sessions` 查 ID，再加 `--session <id>`。
-Use `design-studio ui --no-open` to print the canvas URL. When several sessions share a workspace, run `design-studio sessions` and pass `--session <id>`.
+一个目录有多个会话时用 `design-studio sessions` 查 ID，再加 `--session <id>`。
+When several sessions share a workspace, run `design-studio sessions` and pass `--session <id>`.
 
 ## 持续设计 / Continuous design
 
@@ -58,17 +83,20 @@ Use `design-studio ui --no-open` to print the canvas URL. When several sessions 
 ## 终端 / Terminal
 
 ```sh
-node /absolute/path/bin/design-studio.js ui --no-open
-node /absolute/path/bin/design-studio.js open http://localhost:5173 --no-open
+node /absolute/path/bin/design-studio.js ui
+node /absolute/path/bin/design-studio.js open ./design/index.html
 node /absolute/path/bin/design-studio.js check --sizes 390x844,1280x800
 node /absolute/path/bin/design-studio.js look --full --output-dir /tmp/studio-shots
 node /absolute/path/bin/design-studio.js feedback --wait --timeout 30000
 ```
+
+`ui` 和 `open` 默认打开独立窗口。加 `--browser` 改用默认浏览器，加 `--url` 或 `--no-open` 只显示链接。链接含一次性票据，只能打开一次。
+`ui` and `open` use the app window by default. Pass `--browser` for the default browser, or `--url` or `--no-open` to print the link only. The link contains a one-time ticket and works once.
 
 CLI 截图以文件路径返回。`--json` 输出附文件摘要，适合宿主读取。
 The CLI returns screenshots as file paths. `--json` includes file summaries for host tooling.
 
 ## 功能范围 / Availability
 
-独立版仅开放上面九个 MCP 工具。公网分享、手机局域网预览、作品投稿以及 DSH 的素材工具属于 DSH 宿主功能。
-Standalone exposes the nine tools above. Public sharing, phone preview over LAN, submissions and DSH asset tools require the DSH host.
+独立版仅开放上面列出的 MCP 工具。公网分享、手机局域网预览、作品投稿以及 DSH 的素材工具属于 DSH 宿主功能。
+Standalone exposes only the tools listed above. Public sharing, phone preview over LAN, submissions and DSH asset tools require the DSH host.

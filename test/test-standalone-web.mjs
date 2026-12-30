@@ -39,6 +39,7 @@ const {
   ZH, STYLES, submitLocalDraft, removeLocalDraftItem, discardLocalFrozenBatch,
   createFixStatusJournal, fixStatusList, fixNoteFp, draftStorageKey, isPathWithinRoot,
   loadStandaloneDrafts, saveStandaloneDrafts, loadStandaloneFixState, saveStandaloneFixState,
+  settleFixDelivery, makeDocBatch, pngToSend, useShell,
 } = mod._test
 
 function memStorage() {
@@ -181,6 +182,164 @@ test('便利贴指纹防误标 sent，删草稿附件清理 pending 并把 draft
   assert.equal(fixStatusList({ list: [noteV1] }, batch)[0].status, 'open')
   assert.equal(fixStatusList({ list: [{ ...noteV1, status: 'sent' }] }, batch), null)
   assert.equal(fixStatusList({ list: [{ ...noteV1, status: 'resolved' }] }, batch), null)
+})
+
+/** 原生画布发一条便签、没等到回执。之后外壳报什么用 rig.hear 送 */
+async function unsureRig(options) {
+  const rig = draftRig([{ ok: true, how: 'unsure', requestId: 'ledger-1' }], options)
+  rig.traced = []
+  rig.persisted = 0
+  rig.fixSession.persist = () => { rig.persisted++ }
+  await rig.submit({ standaloneHost: { submitDraft: async payload => { rig.sent.push(payload); return { ok: true, how: 'unsure', requestId: 'ledger-1' } }, traceDelivery: id => rig.traced.push(id) } })
+  rig.hear = event => settleFixDelivery(event, {
+    fixSession: rig.fixSession, draftOf: key => (key === 'design-1' ? rig.draft : undefined), flushFixStatuses: () => { rig.flushed++ },
+  })
+  rig.status = () => rig.fixSession.journal.snapshot()['design-1']?.[0]
+  return rig
+}
+
+test('没等到回执的便签不算发过：待确认留着、按请求号等下文，确认送到或进了队列才标 sent', async () => {
+  for (const type of ['sent', 'fallback']) {
+    const rig = await unsureRig()
+    assert.ok(rig.marks.every(([, , status]) => status !== 'sent'))
+    assert.equal(rig.status().status, 'draft')
+    assert.equal(rig.fixSession.pending.length, 1, '待确认的不清')
+    assert.equal(rig.draft.frozenBatch, null)
+    assert.deepEqual(rig.traced, ['ledger-1'], '认外壳实际用的请求号')
+    assert.ok(rig.persisted > 0)
+
+    assert.equal(rig.hear({ type: 'sent', requestId: 'someone-else' }), false)
+    assert.equal(rig.status().status, 'draft')
+    // 用户重发：换了号接着等，旧号来的回话不算
+    assert.equal(rig.hear({ type: 'resent', previousRequestId: 'ledger-1', nextRequestId: 'ledger-2' }), true)
+    assert.equal(rig.hear({ type: 'sent', requestId: 'ledger-1' }), false)
+    assert.equal(rig.fixSession.pending.length, 1)
+
+    const before = rig.flushed
+    assert.equal(rig.hear({ type, requestId: 'ledger-2' }), true)
+    assert.deepEqual(rig.status(), { id: 'fix-1', status: 'sent', fp: rig.fp })
+    assert.equal(rig.fixSession.pending.length, 0)
+    assert.deepEqual(rig.fixSession.unsure, [])
+    assert.ok(rig.flushed > before)
+    assert.equal(rig.hear({ type, requestId: 'ledger-2' }), false, '同一件事只办一次')
+  }
+})
+
+test('没等到回执时便签被改过：迟到的回执不会把新内容标成发过', async () => {
+  const rig = await unsureRig()
+  rig.hear({ type: 'sent', requestId: 'ledger-1' })
+  const batch = [rig.status()]
+  const [same] = fixStatusList({ list: [{ ...rig.fixNote, status: 'draft' }] }, batch)
+  const [edited] = fixStatusList({ list: [{ ...rig.fixNote, title: '按钮再大一点', status: 'draft' }] }, batch)
+  assert.deepEqual([same.status, edited.status], ['sent', 'open'])
+})
+
+test('放弃没等到回执的便签：退回待修；草稿里、别的批次里还占着的不动', async () => {
+  const alone = await unsureRig()
+  alone.hear({ type: 'dismissed', requestId: 'ledger-1' })
+  assert.deepEqual(alone.status(), { id: 'fix-1', status: 'open', onlyFrom: 'draft' })
+  assert.deepEqual([alone.fixSession.pending.length, alone.fixSession.unsure.length], [0, 0])
+
+  const drafted = await unsureRig()
+  drafted.draft = { ...drafted.draft, items: drafted.sent[0].items }
+  drafted.hear({ type: 'dismissed', requestId: 'ledger-1' })
+  assert.equal(drafted.status().status, 'draft', '草稿里还有一份')
+
+  const twice = await unsureRig()
+  twice.fixSession.unsure.push({ ...twice.fixSession.unsure[0], requestId: 'ledger-9' })
+  twice.hear({ type: 'dismissed', requestId: 'ledger-1' })
+  assert.equal(twice.status().status, 'draft', '另一批还没下文')
+  // 反过来：从草稿里拿掉，也不能把还在路上的退回去
+  twice.draft = { ...twice.draft, items: twice.sent[0].items }
+  removeLocalDraftItem({
+    index: 0, draft: twice.draft, getDraft: () => twice.draft, updateDraft: patch => { twice.draft = { ...twice.draft, ...patch } },
+    targetKey: 'design-1', fixSession: twice.fixSession, flushFixStatuses() {},
+  })
+  assert.equal(twice.status().status, 'draft')
+})
+
+test('没等到回执的便签刷新后还记得，坏掉的记录跳过', async () => {
+  const rig = await unsureRig()
+  const at = { storage: memStorage(), origin: 'http://127.0.0.1:9001' }
+  saveStandaloneFixState('sid-1', rig.fixSession, at)
+  const saved = loadStandaloneFixState('sid-1', at)
+  const session = { journal: createFixStatusJournal(), pending: saved.pending, unsure: saved.unsure }
+  session.journal.load(saved.journal)
+  assert.equal(settleFixDelivery({ type: 'sent', requestId: 'ledger-1' }, { fixSession: session }), true)
+  assert.deepEqual(session.journal.snapshot(), { 'design-1': [{ id: 'fix-1', status: 'sent', fp: rig.fp }] })
+  assert.deepEqual([session.pending, session.unsure], [[], []])
+  const [key] = Object.keys(at.storage.dump())
+  at.storage.setItem(key, JSON.stringify({ journal: {}, pending: [], unsure: [null, { requestId: 1 }, { requestId: 'a', fixEntries: [{}] }] }))
+  assert.deepEqual(loadStandaloneFixState('sid-1', at).unsure, [])
+  // 老版本存的没有这一栏
+  at.storage.setItem(key, JSON.stringify({ journal: {}, pending: [] }))
+  assert.deepEqual(loadStandaloneFixState('sid-1', at).unsure, [])
+})
+
+const MB = 1024 * 1024
+/** 攒一份文档，记下每次传出去多大。页是 { jpg, title, key } */
+async function batches(app, pages, { shrunk = 0 } = {}) {
+  const calls = []
+  let shrinks = 0
+  const batch = makeDocBatch({ app, send: async (list, at, last) => {
+    calls.push({ keys: list.map(page => page.key), at, last, bytes: Buffer.byteLength(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'studio_write', arguments: { route: 'doc', body: { pages: list, at, ...last } } } })) })
+    return { ok: true, n: at + list.length }
+  } })
+  for (const page of pages) await batch.add(page, { shrink: async () => { shrinks++; return 'x'.repeat(shrunk) }, tooBig: () => new Error('页太大 ' + page.key) })
+  await batch.flush({ done: true })
+  return { calls, shrinks }
+}
+const sheets = (n, bytes) => Array.from({ length: n }, (_, i) => ({ jpg: 'x'.repeat(bytes), title: '第一屏标题', key: 'p' + i }))
+
+test('原生画布导出按字节分批：每次都离 16 MiB 远远的，顺序和页数对得上', async () => {
+  // Astra 报的那个：20 页、每页 640 KiB 的图（base64 以后更大），一次就超过 16 MiB
+  const { calls } = await batches(true, sheets(45, Math.ceil(640 * 1024 * 4 / 3)))
+  assert.deepEqual(calls.flatMap(call => call.keys), Array.from({ length: 45 }, (_, i) => 'p' + i))
+  let sent = 0
+  for (const call of calls) { assert.equal(call.at, sent); sent += call.keys.length; assert.ok(call.bytes < 7 * MB, `${call.bytes}`) }
+  assert.deepEqual(calls.at(-1).last, { done: true })
+  assert.ok(calls.slice(0, -1).every(call => !call.last.done))
+  // 小页还是二十页一批
+  assert.deepEqual((await batches(true, sheets(45, 1000))).calls.map(call => call.keys.length), [20, 20, 5])
+  // 中文按三个字节算，不按字数
+  const wide = Array.from({ length: 4 }, (_, i) => ({ jpg: '', title: '宽'.repeat(1.5 * MB), key: 'w' + i }))
+  assert.ok((await batches(true, wide)).calls.every(call => call.bytes < 7 * MB))
+})
+
+test('单独一页就太大：先压一次，压不下来就报错，绝不发出去', async () => {
+  const pages = [...sheets(2, 1 * MB), { jpg: 'x'.repeat(12 * MB), title: '长页', key: 'long' }]
+  const { calls, shrinks } = await batches(true, pages, { shrunk: 8 * MB })
+  assert.equal(shrinks, 1)
+  assert.deepEqual(calls.map(call => call.keys), [['p0', 'p1'], ['long'], []])
+  assert.ok(calls.every(call => call.bytes < 11 * MB))
+  await assert.rejects(batches(true, pages, { shrunk: 11 * MB }), /页太大 long/)
+})
+
+test('DSH 里照旧二十页一批，不压图；只在快到后台上限时提前传', async () => {
+  const { calls, shrinks } = await batches(false, [...sheets(20, 1 * MB), { jpg: 'x'.repeat(12 * MB), title: '长页', key: 'long' }])
+  assert.deepEqual([calls.map(call => call.keys.length), shrinks], [[20, 1], 0])
+  assert.ok((await batches(false, sheets(20, 9 * MB))).calls.every(call => call.bytes < 160 * MB))
+})
+
+test('整张 PNG：DSH 里、不大的时候原样传；原生画布里太大才缩，缩不下来就报错', async t => {
+  const saved = Object.fromEntries(['FileReader', 'document', 'Image', 'URL'].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]))
+  t.after(() => { useShell(null); for (const [name, old] of Object.entries(saved)) old ? Object.defineProperty(globalThis, name, old) : delete globalThis[name] })
+  const set = (name, value) => Object.defineProperty(globalThis, name, { configurable: true, writable: true, value })
+  let stuck = 0 // 怎么缩都这么大
+  const pictures = []
+  set('FileReader', class { readAsDataURL(blob) { this.result = 'data:image/png;base64,' + 'x'.repeat(blob.size); setTimeout(() => this.onload()) } })
+  set('Image', class { width = 4000; height = 5000; set src(_) { setTimeout(() => this.onload()) } })
+  set('URL', Object.assign(class extends saved.URL.value {}, { createObjectURL: () => 'blob:x', revokeObjectURL() {} }))
+  set('document', { createElement: () => ({ getContext: () => ({ drawImage() {} }), toBlob(done) { pictures.push([this.width, this.height]); done({ size: stuck || Math.round(this.width * this.height) }) } }) })
+  const say = (key, vars) => key + (vars ? JSON.stringify(vars) : '')
+  assert.equal((await pngToSend({ size: 30 * MB }, say, 'a')).data.length, 30 * MB)
+  useShell({ frameMode: 'srcdoc' })
+  assert.deepEqual([(await pngToSend({ size: 9 * MB }, say, 'a')).note, pictures.length], ['', 0])
+  const { data, note } = await pngToSend({ size: 4000 * 5000 }, say, 'a')
+  assert.ok(data.length <= 10 * MB && data.length > 6 * MB, `${data.length}`)
+  assert.match(note, new RegExp(`xoShrunk\\{"w":${pictures.at(-1)[0]},"h":${pictures.at(-1)[1]}\\}`))
+  stuck = 30 * MB
+  await assert.rejects(pngToSend({ size: 30 * MB }, say, 'long'), /xoPageBig.*long/)
 })
 
 test('sessionStorage 刷新持久化按 origin+sid 隔离，恢复草稿、frozenBatch 和未落盘回执，且路径校验阻断工作区外样张', () => {

@@ -33,7 +33,7 @@
 </div>
 
 > [!TIP]
-> **Design Studio 3.0 is out · Use directly in Codex, Claude Code, Cursor & any MCP agent (no DSH required)** — One command installs MCP + skill: `npx -y dsh-design-studio install codex` ([All hosts ↓](#standalone)). DSH 0.1–0.4 plugin mode remains fully compatible; the legacy 2.x archive stays available at [v2.12.3](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.12.3).
+> **Design Studio 3.1 is out · Native Codex panel & MCP Apps (`ui://`), no `localhost` address bar** — Ships native Codex/Claude plugins, native `ui://` panels with direct two-way messaging, live dev-server mirroring, and a frameless app window for CLI hosts (`npx -y dsh-design-studio install codex`, [All hosts ↓](#standalone)). DSH 0.1–0.4 plugin mode remains fully compatible; the legacy 2.x archive stays available at [v2.12.3](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.12.3).
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="assets/hero-sm.jpg">
@@ -73,7 +73,7 @@ npx -y dsh-design-studio install codex --scope project
 npx -y dsh-design-studio uninstall codex
 ```
 
-Ask your agent to open the canvas (or run `design-studio ui`) and open the local URL in your sidebar preview or browser. See the [standalone host guide](skills/ui-design/references/standalone-host.md).
+On native MCP App hosts such as Codex Desktop, ask your agent to open Design Studio right in the native side panel with direct two-way feedback; on CLI hosts, `design-studio ui` opens a frameless standalone app window with no address bar. See the [standalone host guide](skills/ui-design/references/standalone-host.md).
 
 ### Option 2: DSH Plugin
 
@@ -128,6 +128,7 @@ In **Build as code**, choose the target, folder and screens. The model follows `
 
 | Version | Changes |
 | :--- | :--- |
+| [v3.1.0](CHANGELOG.md#v310) | Native Codex & Claude plugins, `ui://` MCP App panels with direct two-way messaging, sandboxed static multi-screen + headless Chromium live dev-server mirror, and frameless app window for CLI hosts; zero regression on DSH 0.1–0.4. |
 | [v3.0.0](CHANGELOG.md#v300) | Standalone 3.0 GA: local daemon, offline browser canvas, zero-dependency MCP/CLI, one-click setup for Codex, Claude Code, Cursor, OpenCode, VS Code, Windsurf, Antigravity & generic MCP, plus page/fix notes and rich text editing; full DSH 0.1–0.4 compatibility preserved ([#64](https://github.com/OrderG-X/dsh-design-studio/issues/64)). |
 | [v2.12.3](CHANGELOG.md#v2123) | Adds DSH 0.4.x support (alongside 0.1–0.3) and adapts Design mode to host capabilities. |
 | [v2.12.2](CHANGELOG.md#v2122) | Mixed-size screens preserve each viewport on canvas and during checks ([#58](https://github.com/OrderG-X/dsh-design-studio/issues/58)). |
@@ -135,7 +136,7 @@ In **Build as code**, choose the target, folder and screens. The model follows `
 | [v2.11.0](CHANGELOG.md#v2110) | Adds 199 public-domain CC0 museum artworks (objects, textiles, art), refreshed 12 offline templates, and bundles all 54 style cards offline. |
 | [v2.9.1](CHANGELOG.md#v291) | Full ZH / EN / RU UI support ([#52](https://github.com/OrderG-X/dsh-design-studio/pull/52)) plus `find_components` offline extraction for all 168 components (v2.9.0). |
 
-[Full 88-release history](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
+[Full 89-release history](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
 
 ## FAQ
 

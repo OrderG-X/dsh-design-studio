@@ -1,0 +1,32 @@
+{
+  "name": "design-studio",
+  "version": "3.1.0",
+  "description": "Design workbench inside Codex: preview pages on a side canvas, click or brush to give feedback, run design checks and hand off verified code. 在 Codex 右侧面板里预览、点选、圈画、体检并交付界面。",
+  "author": {
+    "name": "OrderG-X",
+    "url": "https://github.com/OrderG-X"
+  },
+  "homepage": "https://github.com/OrderG-X/dsh-design-studio",
+  "repository": "https://github.com/OrderG-X/dsh-design-studio",
+  "license": "MIT",
+  "keywords": ["design", "ui-design", "frontend", "preview", "mcp", "mcp-apps", "design-studio"],
+  "skills": "./plugin-skills/",
+  "mcpServers": "./.codex-plugin/mcp.json",
+  "interface": {
+    "displayName": "Design Studio",
+    "shortDescription": "Design, preview and refine interfaces 设计预览与精修",
+    "longDescription": "Open real HTML pages or a running dev server on a canvas beside the conversation. Select elements, brush over areas or leave notes, and the agent edits the matching source. Built-in checks cover overflow, contrast, overlap and missing assets, with real screenshots for review. Everything runs on your computer. 在对话旁的画布里打开真实页面或本机开发服务器，点选、圈画或贴便签，Agent 直接修改对应源码，并自动检查溢出、对比度、遮挡和缺失资源。全部在本机运行，需要 Node.js 18 或更高版本。",
+    "developerName": "OrderG-X",
+    "category": "Design",
+    "capabilities": ["Interactive", "Read", "Write"],
+    "websiteURL": "https://github.com/OrderG-X/dsh-design-studio",
+    "defaultPrompt": [
+      "Design a landing page and open it in Design Studio",
+      "Restyle this project and preview it beside the chat",
+      "用设计工作台检查这个页面的布局和对比度"
+    ],
+    "brandColor": "#4D6BFE",
+    "composerIcon": "./icon.svg",
+    "logo": "./icon.svg"
+  }
+}
