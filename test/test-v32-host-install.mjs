@@ -15,6 +15,8 @@ const write = async (file, text) => {
   await fs.writeFile(file, text)
 }
 const writeJson = (file, value) => write(file, JSON.stringify(value, null, 2) + '\n')
+// Windows 经 cmd.exe 起 grok.cmd，整条命令在 args[4] 里
+const isInstall = args => args[1] === 'install' || !!args[4]?.includes('"install"')
 const missing = file => assert.rejects(fs.lstat(file), { code: 'ENOENT' })
 
 async function fixture(t, { terminal = false, desktop = false } = {}) {
@@ -243,7 +245,7 @@ test('a Grok upgrade which registered a broken copy is put back whole', async t 
   let fail = true
   const exec = async (command, args, options) => {
     const answer = await f.options.deps.exec(command, args, options)
-    if (args.includes('install') && fail) {
+    if (isInstall(args) && fail) {
       fail = false
       await fs.rm(path.join(f.link, 'bin'), { recursive: true })
       throw new Error('copy cut short')
@@ -259,7 +261,7 @@ test('a first Grok install cut short leaves nothing registered and can be repeat
   let fail = true
   const exec = async (command, args, options) => {
     const answer = await f.options.deps.exec(command, args, options)
-    if (args.includes('install') && fail) {
+    if (isInstall(args) && fail) {
       fail = false
       await fs.rm(path.join(f.link, 'bin'), { recursive: true })
       throw new Error('copy cut short')
@@ -305,8 +307,7 @@ test('a failed Grok upgrade reinstalls the previous terminal copy and restores t
   await fs.writeFile(f.binPath, '// v2')
   let fail = true
   const exec = async (command, args, options) => {
-    const install = args[1] === 'install' || args[4]?.includes('"install"')
-    if (install && fail) {
+    if (isInstall(args) && fail) {
       fail = false
       throw new Error('Grok installer interrupted')
     }
