@@ -60,7 +60,7 @@ const write = text => `(() => { const at = document.querySelector('[contentedita
 const key = (name, more) => `document.querySelector('.ddp-stage').dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(name)}, bubbles: true, cancelable: true, composed: true, ...${JSON.stringify(more)} }))`
 
 test('pointing at something and asking for a change reaches AI with its place', needsChrome, t => use(t, 'ask', async (ui, at) => {
-  assert.deepEqual(await ui.app(`(r => [r.x, r.y, r.width - innerWidth, r.height - innerHeight])(document.querySelector('#ds-root').getBoundingClientRect())`), [0, 0, 0, 0])
+  assert.deepEqual(await ui.app(`(r => [r.x, r.y, r.width - innerWidth, r.height - innerHeight])(document.querySelector('#ds-root').getBoundingClientRect())`), [0, 0, 0, -48], 'All of it, but for the zoom bar of the host')
   await select(ui, '.cta')
   await ui.press(button('问 AI'))
   await ui.type('换成深绿')
