@@ -117,6 +117,7 @@ test('words are changed on the page without a reload, and undone', needsChrome, 
 test('a colour of the whole design is saved in both screens, what is open stays open', needsChrome, t => use(t, 'theme', async (ui, at) => {
   await ui.press(button('整套主题'))
   await ui.until(`document.querySelector('.dd-sheet input[type=color]')`)
+  assert.doesNotMatch(await ui.app(`document.querySelector('.dd-sheet').innerText`), /\bds\b/, 'Our own variables are not part of the design')
   await ui.type('#aa3300', '.dd-sheet input[type=color]')
   await ui.press(`(b => b && !b.disabled ? b : null)(${button('保存')})`)
   await until(() => ['index.html', 'order.html'].every(file => at.read(file).includes('#aa3300')), 'the colour in the files')
@@ -322,3 +323,13 @@ test('what is opened from the home view is on screen, not behind it', needsChrom
   assert.equal(await ui.design(`document.querySelector('h1').textContent`), '别的设计')
 }, { before: ({ dir }) => { fs.mkdirSync(path.join(dir, 'other')); fs.writeFileSync(path.join(dir, 'other', 'index.html'), page('别的', '别的设计')) },
   state: { keep: { browsing: true, htmlOpen: true }, calls: [{ id: 'open-another-1', at: Date.now(), route: 'open', body: { target: path.join(root, 'opened', 'shop', 'other', 'index.html') } }] } }))
+
+for (const w of [530, 900]) test(`the zoom bar of the host covers no button, ${w} wide`, needsChrome, t => use(t, 'zoom' + w, async ui => {
+  const covered = () => ui.app(`(bar => [...document.querySelectorAll('#ds-root button, #ds-root input, #ds-root [role=tab]')].filter(e => e.checkVisibility()).filter(e => { const r = e.getBoundingClientRect(); return r.width && r.right > bar.left && r.bottom > bar.top && r.top < innerHeight && r.left < innerWidth }).map(e => e.getAttribute('aria-label') || e.textContent))(document.getElementById('host-zoom').getBoundingClientRect())`)
+  assert.deepEqual(await covered(), [])
+  await ui.tapOn(button('整套主题'))
+  await ui.until(button('保存'))
+  await delay(400)
+  assert.deepEqual(await covered(), [])
+  if (process.env.SHOT) fs.writeFileSync(process.env.SHOT + w + '.png', await ui.shot({ format: 'png' }))
+}, { w }))

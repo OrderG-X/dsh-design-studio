@@ -1,6 +1,7 @@
 /**
  * The Agent window of Grok Build, for a canvas file: it compiles the file, shows it under its policy, keeps
- * the state, writes it beside the file, and starts the panel again when the file changes.
+ * the state, writes it beside the file, and starts the panel again when the file changes. Its zoom bar lies over
+ * the lower right corner, as it does there while the pointer is in the panel.
  */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -19,7 +20,7 @@ function compile(source) {
 }
 const script = text => `<script nonce="canvas">${text.replace(/<(?=\/script|script|!--)/gi, '\\x3c')}</script>`
 const html = (source, state, { dark, lang }) => `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}">
-<style>*{margin:0;padding:0;box-sizing:border-box}html,body{min-height:100vh}body{padding:24px 32px;background:${dark ? '#181818' : '#fff'};font-family:system-ui}#root{min-height:calc(100vh - 48px);width:100%;overflow-x:auto;position:relative;contain:paint}</style><div id="root"></div>
+<style>*{margin:0;padding:0;box-sizing:border-box}html,body{min-height:100vh}body{padding:24px 32px;background:${dark ? '#181818' : '#fff'};font-family:system-ui}#root{min-height:calc(100vh - 48px);width:100%;overflow-x:auto;position:relative;contain:paint}#host-zoom{position:fixed;right:12px;bottom:12px;width:125px;height:36px;z-index:2147483647;background:#888}</style><div id="root"></div><div id="host-zoom"></div>
 ${script(vendor('react.production.min.js'))}${script(vendor('react-dom.production.min.js'))}${script(`
 for (const name of ['localStorage', 'sessionStorage']) Object.defineProperty(window, name, { value: { getItem: () => null, setItem() {}, removeItem() {} } })
 Object.defineProperty(navigator, 'language', { value: ${JSON.stringify(lang)} })
