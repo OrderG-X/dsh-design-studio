@@ -4,7 +4,7 @@
 
 # DSH Design Studio
 
-**Open-source AI design workbench · DSH + Codex, Claude Code, Cursor & any MCP agent**<br>Explore three directions from one prompt, restyle existing projects on a live canvas, and compare the built code pixel by pixel.
+**Open-source AI design workbench · DSH + Codex, Claude Code, Grok Build, Antigravity & any MCP agent**<br>Explore three directions from one prompt, restyle existing projects on a live canvas, and compare the built code pixel by pixel.
 
 <p>
 <a href="https://orderg-x.github.io/"><img alt="Website" src="https://img.shields.io/badge/Website-orderg--x.github.io-4D6BFE?style=flat-square"></a>
@@ -33,7 +33,7 @@
 </div>
 
 > [!TIP]
-> **Design Studio 3.1 is out · Native Codex panel & MCP Apps (`ui://`), no `localhost` address bar** — Ships native Codex/Claude plugins, native `ui://` panels with direct two-way messaging, live dev-server mirroring, and a frameless app window for CLI hosts (`npx -y dsh-design-studio install codex`, [All hosts ↓](#standalone)). DSH 0.1–0.4 plugin mode remains fully compatible; the legacy 2.x archive stays available at [v2.12.3](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.12.3).
+> **3.2 plugs into more of the tools you use** — The canvas opens in the side panel of **Codex**, **Antigravity** and **Grok Build desktop (formerly Cursor)**, and what you ask for on it goes back to the conversation. For terminal tools such as **Claude Code** and **Grok Build TUI** it opens in its own window with no address bar (`npx -y dsh-design-studio install codex`, [all tools ↓](#standalone)). DSH 0.1–0.4 plugin mode remains fully compatible; the legacy 2.x archive stays available at [v2.12.3](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.12.3).
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="assets/hero-sm.jpg">
@@ -59,12 +59,12 @@
 
 <a id="standalone"></a>
 
-### Option 1: Standalone 3.0 (no DSH required — Codex, Claude Code, Cursor & any MCP agent)
+### Option 1: Standalone (no DSH required — Codex, Claude Code, Grok Build & any MCP agent)
 
 Runs on macOS, Windows and Linux (x64 and ARM64; Node.js 20+). Verified on Node.js 24 across six native OS/architecture combinations with real npm installation, CLI, browser capture and MCP feedback; Linux screenshot and design checks require a normally installed Chrome or Chromium (official stable Chrome tested on ARM64 without relaxing its sandbox). Data stays isolated in `~/.design-studio/`:
 
 ```bash
-# Replace codex with: codex / claude / cursor / opencode / vscode / windsurf / antigravity / generic
+# Replace codex with: codex / claude / grok / antigravity / vscode / opencode / windsurf / generic
 npx -y dsh-design-studio install codex
 
 # Optional: preview changes / install for current repo only / clean uninstall
@@ -73,7 +73,28 @@ npx -y dsh-design-studio install codex --scope project
 npx -y dsh-design-studio uninstall codex
 ```
 
-On native MCP App hosts such as Codex Desktop, ask your agent to open Design Studio right in the native side panel with direct two-way feedback; on CLI hosts, `design-studio ui` opens a frameless standalone app window with no address bar. See the [standalone host guide](skills/ui-design/references/standalone-host.md).
+| Tool | Install name | How it connects | Where the canvas opens |
+| :--- | :--- | :--- | :--- |
+| Codex | `codex` | Native plugin | Side panel |
+| Antigravity | `antigravity` | Native plugin | Side panel. Own window for the CLI |
+| Grok Build desktop (formerly Cursor) | `grok` or `cursor` | Native plugin | The Agents Window's own canvas panel, no address bar |
+| Grok Build TUI | `grok` | Native plugin | Own window |
+| Claude Code | `claude` | MCP and skill, or the plugin marketplace | Own window |
+| VS Code | `vscode` | MCP, or install the plugin from Git | In the chat |
+| OpenCode | `opencode` | MCP and skill | Own window |
+| Windsurf and others | `windsurf` / `generic` | MCP | Own window |
+
+The panel in Grok Build desktop is the whole canvas with the real pages: select elements, edit text, tune styles, draw, leave notes, present, check, change the theme, restore versions, export and build as code. When AI changes the design, or the panel needs something new, it restarts for a moment and stays where you were. For a project on a dev server (`localhost`) it shows each page as it looked, to point at, mark up and comment on. To operate such a page, use the separate window. The same goes for designs by others, from the library or a design pack: the panel does not run their scripts. It does run the scripts of your own pages, and Grok Build gives the panel no sandbox between a page and the canvas, so those scripts can reach the canvas. Do not open a project you do not trust in the panel. Use the separate window for it. Thumbnails, checks and dev-server pages need Chrome or Edge on this computer.
+
+For Grok Build in the terminal, you can also install straight from this repository:
+
+```bash
+grok plugin install OrderG-X/dsh-design-studio --trust
+```
+
+That copy uses the `node` on your `PATH`. If Node cannot be found, run `grok plugin uninstall design-studio --confirm`, then `design-studio install grok` to save its absolute path.
+
+The window has no address bar. Open it with `design-studio ui`. See the [standalone host guide](skills/ui-design/references/standalone-host.md).
 
 ### Option 2: DSH Plugin
 
@@ -128,6 +149,7 @@ In **Build as code**, choose the target, folder and screens. The model follows `
 
 | Version | Changes |
 | :--- | :--- |
+| [v3.2.0](CHANGELOG.md#v320) | Native support for Grok Build (desktop, formerly Cursor, and the TUI) and Antigravity: the canvas opens in the tool's side panel, and requests go straight back to the conversation. |
 | [v3.1.0](CHANGELOG.md#v310) | Native Codex & Claude plugins, `ui://` MCP App panels with direct two-way messaging, sandboxed static multi-screen + headless Chromium live dev-server mirror, and frameless app window for CLI hosts; zero regression on DSH 0.1–0.4. |
 | [v3.0.0](CHANGELOG.md#v300) | Standalone 3.0 GA: local daemon, offline browser canvas, zero-dependency MCP/CLI, one-click setup for Codex, Claude Code, Cursor, OpenCode, VS Code, Windsurf, Antigravity & generic MCP, plus page/fix notes and rich text editing; full DSH 0.1–0.4 compatibility preserved ([#64](https://github.com/OrderG-X/dsh-design-studio/issues/64)). |
 | [v2.12.3](CHANGELOG.md#v2123) | Adds DSH 0.4.x support (alongside 0.1–0.3) and adapts Design mode to host capabilities. |
@@ -136,7 +158,7 @@ In **Build as code**, choose the target, folder and screens. The model follows `
 | [v2.11.0](CHANGELOG.md#v2110) | Adds 199 public-domain CC0 museum artworks (objects, textiles, art), refreshed 12 offline templates, and bundles all 54 style cards offline. |
 | [v2.9.1](CHANGELOG.md#v291) | Full ZH / EN / RU UI support ([#52](https://github.com/OrderG-X/dsh-design-studio/pull/52)) plus `find_components` offline extraction for all 168 components (v2.9.0). |
 
-[Full 89-release history](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
+[Full 90-release history](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
 
 ## FAQ
 

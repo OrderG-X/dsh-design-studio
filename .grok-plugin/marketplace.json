@@ -1,0 +1,24 @@
+{
+  "name": "design-studio",
+  "description": "Design Studio for Grok Build. 设计工作台的 Grok Build 插件市场。",
+  "owner": {
+    "name": "OrderG-X",
+    "url": "https://github.com/OrderG-X"
+  },
+  "plugins": [
+    {
+      "name": "design-studio",
+      "description": "Preview, annotate, check and refine interfaces on a local canvas. 在本机画布上预览、标注、检查和精修界面。",
+      "category": "design",
+      "tags": [
+        "design",
+        "frontend",
+        "mcp"
+      ],
+      "source": {
+        "type": "local",
+        "path": "./"
+      }
+    }
+  ]
+}

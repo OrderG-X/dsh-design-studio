@@ -376,8 +376,8 @@ test('CLI entry handles help, version and stdio without opening a daemon', async
   assert.equal(stderr, '')
   const exit = cliHarness()
   assert.equal(await exit.run(['--help']), 0)
-  assert.match(exit.stdout.text, /install <claude\|codex\|cursor\|opencode\|vscode\|windsurf\|antigravity\|generic>/)
-  assert.match(exit.stdout.text, /uninstall <claude\|codex\|cursor\|opencode\|vscode\|windsurf\|antigravity>/)
+  assert.match(exit.stdout.text, /install <claude\|codex\|grok\|cursor\|opencode\|vscode\|windsurf\|antigravity\|generic>/)
+  assert.match(exit.stdout.text, /uninstall <claude\|codex\|grok\|cursor\|opencode\|vscode\|windsurf\|antigravity>/)
   assert.equal(exit.connects.length, 0)
   const stdin = new PassThrough()
   const cli = cliHarness({ stdin })
@@ -446,15 +446,16 @@ async function installHarness(t) {
 test('install/uninstall dry runs for all hosts and generic config make no filesystem or command changes', async t => {
   const { options, cwd, home, calls, registration } = await installHarness(t)
   for (const target of ['claude', 'codex', 'cursor', 'opencode', 'vscode', 'windsurf', 'antigravity', 'generic']) {
-    const result = await installTarget(target, { ...options, dryRun: true })
+    const opts = { ...options, dryRun: true, ...(target === 'cursor' && { scope: 'project' }) }
+    const result = await installTarget(target, opts)
     if (target === 'generic') {
       assert.deepEqual(result.config.mcpServers['design-studio'], registration)
       assert.deepEqual(result.openCodeConfig.mcp.servers['design-studio'].command, [registration.command, ...registration.args])
       assert.match(result.text, /CLI quick start/)
     } else {
       assert.match(result.text, /Dry run/)
-      assert.match((await uninstallTarget(target, { ...options, dryRun: true })).text, /Dry run/)
-      if (['opencode', 'vscode', 'windsurf', 'antigravity'].includes(target)) {
+      assert.match((await uninstallTarget(target, opts)).text, /Dry run/)
+      if (['opencode', 'vscode', 'windsurf'].includes(target)) {
         assert.equal(result.command, undefined)
         assert.match(result.plan[0], /^Merge design-studio in /)
       }
@@ -529,18 +530,17 @@ test('Claude project scope and Codex user/project use their own configuration an
   }
 })
 
-test('Cursor merge and uninstall preserve other MCP servers in either scope', async t => {
-  const { options, cwd, home, calls, registration } = await installHarness(t)
+test('Cursor project merge and uninstall preserve other MCP servers', async t => {
+  const { options, cwd, calls, registration } = await installHarness(t)
   const base = { userSetting: 42, mcpServers: { other: { command: 'existing', args: ['--option'] } } }
-  for (const scope of ['user', 'project']) {
-    const config = path.join(scope === 'user' ? home : cwd, '.cursor', 'mcp.json')
-    await writeJson(config, base)
-    await installTarget('cursor', { ...options, scope })
-    await installTarget('cursor', { ...options, scope })
-    assert.deepEqual(await json(config), { ...base, mcpServers: { ...base.mcpServers, 'design-studio': registration } })
-    await uninstallTarget('cursor', { ...options, scope })
-    assert.deepEqual(await json(config), base)
-  }
+  const config = path.join(cwd, '.cursor', 'mcp.json')
+  const opts = { ...options, scope: 'project' }
+  await writeJson(config, base)
+  await installTarget('cursor', opts)
+  await installTarget('cursor', opts)
+  assert.deepEqual(await json(config), { ...base, mcpServers: { ...base.mcpServers, 'design-studio': registration } })
+  await uninstallTarget('cursor', opts)
+  assert.deepEqual(await json(config), base)
   assert.deepEqual(calls, [])
 })
 
@@ -667,7 +667,6 @@ test('VS Code CLI manages workspace config and refuses another workspace registr
 
 const skillHosts = [
   ['windsurf', 'user', ['.codeium', 'windsurf']],
-  ['antigravity', 'user', ['.gemini', 'config']],
   ['antigravity', 'project', ['.agents']],
 ]
 
@@ -740,7 +739,7 @@ test('Windsurf rejects project scope for install, uninstall and dry runs', async
   assert.deepEqual(calls, [])
 })
 
-test('Windsurf and Antigravity protect custom or edited skills and roll back a failed config write', async t => {
+test('Windsurf protects custom or edited skills and rolls back a failed config write', async t => {
   const { options, dir, home } = await installHarness(t)
   for (const [target, , segments] of skillHosts.filter(([, scope]) => scope === 'user')) {
     const host = path.join(home, ...segments)
@@ -826,20 +825,21 @@ test('OpenCode and VS Code refuse symlinked configuration roots supplied by the 
 })
 
 test('upgrading Node refreshes or removes the same managed script, preserving JSON transport options', async t => {
-  const { options, home, claudeFile, registration } = await installHarness(t)
+  const { options, home, cwd, claudeFile, registration } = await installHarness(t)
   const old = { ...registration, command: path.join(home, 'old', 'bin', 'node'), type: 'stdio', env: { CUSTOM: 'yes' } }
-  for (const [target, config] of [['claude', claudeFile], ['cursor', path.join(home, '.cursor', 'mcp.json')]]) {
+  for (const [target, config, scope] of [['claude', claudeFile, 'user'], ['cursor', path.join(cwd, '.cursor', 'mcp.json'), 'project']]) {
+    const opts = { ...options, scope }
     const initial = { theme: 'dark', mcpServers: { other: { command: 'other' }, 'design-studio': old } }
     await writeJson(config, initial)
-    await installTarget(target, options)
+    await installTarget(target, opts)
     assert.deepEqual((await json(config)).mcpServers['design-studio'], { ...old, command: registration.command })
     await writeJson(config, initial)
-    await uninstallTarget(target, options)
+    await uninstallTarget(target, opts)
     assert.deepEqual(await json(config), { theme: 'dark', mcpServers: { other: { command: 'other' } } })
     for (const args of [['other.js', 'mcp'], [...registration.args, '--session', 'custom']]) {
       await writeJson(config, { mcpServers: { 'design-studio': { ...old, args } } })
-      await assert.rejects(installTarget(target, options), /different design-studio/)
-      await assert.rejects(uninstallTarget(target, options), /different design-studio/)
+      await assert.rejects(installTarget(target, opts), /different design-studio/)
+      await assert.rejects(uninstallTarget(target, opts), /different design-studio/)
     }
   }
 })
@@ -919,7 +919,7 @@ test('Windows finds Claude and Codex .cmd shims on Path and safely quotes each a
 })
 
 test('installer protects custom skills, edited managed files and conflicting MCP registrations', async t => {
-  const { options, home, calls } = await installHarness(t)
+  const { options, cwd, home, calls } = await installHarness(t)
   const skill = path.join(home, '.claude', 'skills', 'ui-design', 'SKILL.md')
   await fs.mkdir(path.dirname(skill), { recursive: true })
   await fs.writeFile(skill, 'My own skill')
@@ -927,10 +927,10 @@ test('installer protects custom skills, edited managed files and conflicting MCP
   await assert.rejects(() => uninstallTarget('claude', options), /custom ui-design/)
   assert.equal(await fs.readFile(skill, 'utf8'), 'My own skill')
   assert.deepEqual(calls, [])
-  const cursor = path.join(home, '.cursor', 'mcp.json')
+  const cursor = path.join(cwd, '.cursor', 'mcp.json')
   await writeJson(cursor, { mcpServers: { 'design-studio': { command: 'custom-installation' } } })
-  await assert.rejects(() => installTarget('cursor', options), /different design-studio/)
-  await assert.rejects(() => uninstallTarget('cursor', options), /different design-studio/)
+  await assert.rejects(() => installTarget('cursor', { ...options, scope: 'project' }), /different design-studio/)
+  await assert.rejects(() => uninstallTarget('cursor', { ...options, scope: 'project' }), /different design-studio/)
   await installTarget('codex', options)
   const edit = path.join(home, '.codex', 'skills', 'ui-design', 'SKILL.md')
   await fs.appendFile(edit, '\nMy local edits\n')

@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "design-studio": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/bin/design-studio.js",
+        "mcp",
+        "--host",
+        "antigravity"
+      ]
+    }
+  }
+}

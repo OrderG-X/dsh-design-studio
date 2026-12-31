@@ -155,6 +155,7 @@ function hostScript(given) {
       case 'ui/initialize':
         return reply({ protocolVersion: params.protocolVersion, hostInfo: { name: 'fake', version: '1' }, hostCapabilities: H.capabilities, hostContext: H.context })
       case 'tools/call': {
+        if (H.tools) return refuse(H.tools.code, H.tools.text)
         const response = await fetch('/call', { method: 'POST', body: JSON.stringify(params) })
         return response.ok ? reply(await response.json()) : refuse(-32000, 'Tool transport failed')
       }
@@ -200,36 +201,43 @@ window.__problems = []
 }
 </script>`
 
-function mcpProcess(t, paths, dir, threadId) {
+function mcpProcess(t, paths, dir, threadId, agy) {
   const stdin = new PassThrough(), stdout = new PassThrough(), stderr = new PassThrough().resume()
   const waiting = new Map()
   const lines = createInterface({ input: stdout })
   lines.on('line', line => { const message = JSON.parse(line); waiting.get(message.id)?.(message); waiting.delete(message.id) })
   const server = runMcpStdio({ paths, workspace: process.cwd(), stdin, stdout, stderr })
-  t.after(() => { server.stop(); stdin.destroy(); stdout.end(); lines.close() })
+  const stop = () => { server.stop(); stdin.destroy(); stdout.end(); lines.close() }
+  t.after(stop)
   let seq = 0
   const send = (method, params) => new Promise(resolve => {
     waiting.set(++seq, resolve)
     stdin.write(JSON.stringify({ jsonrpc: '2.0', id: seq, method, params }) + '\n')
   }, {ready: ""})
-  const _meta = {
+  const _meta = agy ? { 'antigravity.google/conversation_id': threadId } : {
     threadId, 'codex/sandbox-state': { sandboxCwd: pathToFileURL(dir).href },
     'x-codex-turn-metadata': { thread_id: threadId, workspaces: { [dir]: {} } },
   }
-  return { send, call: async (name, args = {}) => (await send('tools/call', { name, arguments: args, _meta })).result }
+  return { send, stop, call: async (name, args = {}) => (await send('tools/call', { name, arguments: args, _meta })).result }
 }
 
 /** 守护进程 + 一个对话 + 假宿主。open() 每次读一份新的画布资源，等于开一个新标签页 */
-async function studio(t, name, { files, target = 'index.html', capabilities = CAPABILITIES, context = {}, asset = origin => origin, sandbox = '', ...options } = {}) {
+async function studio(t, name, { files, target = 'index.html', capabilities = CAPABILITIES, context = {}, asset = origin => origin, sandbox = '', agy = false, ...options } = {}) {
   const dir = workspace(name, files)
   const paths = resolveStudioPaths({ mode: 'standalone', home: root, rootDir: path.join(process.env.DESIGN_STUDIO_HOME, name) })
   const daemon = await startDaemon({ paths, idleMs: 0, ...options })
   const client = await connectDaemon({ paths, autoStart: false })
-  const mcp = mcpProcess(t, paths, dir, 'thread-' + name)
-  await mcp.send('initialize', { protocolVersion: '2025-06-18', capabilities: { extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: [APP_MIME] } } } })
-  if (target) { const shown = await mcp.call('preview_page', { target }); assert.ok(!shown.isError, shown.content[0].text) }
+  // agy：宿主只报对话，项目由模型自己写
+  const start = async () => {
+    const mcp = mcpProcess(t, paths, dir, 'thread-' + name, agy)
+    await mcp.send('initialize', { protocolVersion: '2025-06-18', capabilities: { extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: [APP_MIME] } } } })
+    return mcp
+  }
+  const mcp = await start()
+  if (target) { const shown = await mcp.call('preview_page', { target, ...(agy && { workspace: dir }) }); assert.ok(!shown.isError, shown.content[0].text) }
   // lose：办了，回包丢了。cut：根本没送到。fake：不送，直接这样回
-  const rig = { dir, daemon, client, mcp, calls: [], lose: null, cut: null, fake: null, pages: new Map() }
+  const rig = { dir, daemon, client, mcp, calls: [], lose: null, cut: null, fake: null, pages: new Map(), flying: 0, most: 0, slow: 0,
+    async restart() { rig.mcp.stop(); rig.mcp = await start() } }
   const server = http.createServer(async (req, res) => {
     const { pathname, searchParams } = new URL(req.url, 'http://x')
     if (pathname === '/call') {
@@ -238,10 +246,13 @@ async function studio(t, name, { files, target = 'index.html', capabilities = CA
       const { name: tool, arguments: args } = JSON.parse(body)
       const call = { tool, ...args, bytes: Buffer.byteLength(body) }
       rig.calls.push(call)
+      rig.most = Math.max(rig.most, ++rig.flying)
+      res.once('close', () => { rig.flying-- })
+      if (rig.slow) await delay(rig.slow)
       if (rig.cut?.(args)) return res.writeHead(502).end()
       const faked = rig.fake?.(args)
       if (faked) return res.end(JSON.stringify({ content: [], structuredContent: faked }))
-      const result = await mcp.call(tool, args)
+      const result = await rig.mcp.call(tool, args)
       call.answer = result.structuredContent?.data
       if (rig.lose?.(args, result)) return res.writeHead(502).end() // 办了，但回包丢了
       return res.end(JSON.stringify(result))
@@ -262,7 +273,7 @@ document.getElementById('app').src = '/app?n=${searchParams.get('n')}'</script>`
   t.after(async () => { server.closeAllConnections(); server.close(); client.close(); await daemon.close() })
   let n = 0
   rig.open = async (lead = '') => {
-    const { result } = await mcp.send('resources/read', { uri: CANVAS_URI })
+    const { result } = await rig.mcp.send('resources/read', { uri: CANVAS_URI })
     const { text, _meta } = result.contents[0]
     const id = String(++n)
     rig.pages.set(id, { html: text, lead, asset: asset(_meta.ui.csp.connectDomains[0]) })
@@ -1264,4 +1275,250 @@ test('client.js 里没有给设计页放宽沙盒的地方', () => {
   assert.match(frame, /allow: 'loopback-network'/)
   assert.doesNotMatch(frame, /allow-same-origin/)
   assert.doesNotMatch(lib('standalone/web/host.js'), /allow-same-origin/)
+})
+
+// ── 各家宿主的脾气（读过实现才写的，宿主改了这里先红）──
+
+/** Grok Build 桌面版 3.36：只能嵌在对话里，收 ui/message 却不声明 */
+const GROK = { capabilities: { openLinks: {}, serverTools: { listChanged: false } },
+  context: { userAgent: 'cursor', displayMode: 'inline', availableDisplayModes: ['inline'], containerDimensions: { maxHeight: 800 }, styles: undefined } }
+
+live('Grok Build 桌面版：没声明也直接发进对话，选中的内容不塞进输入框', async t => {
+  const rig = await studio(t, 'grok-send', GROK)
+  await visit(rig, async page => {
+    await page.send('标题再大一点')
+    await page.until(`H.of('ui/message').length === 1`, '发进对话', page.host)
+    assert.match(await page.host(`H.of('ui/message')[0].content[0].text`), /标题再大一点/)
+    assert.equal(rig.did('delivery.fail').length, 0)
+    assert.equal(await page.host(`H.of('ui/update-model-context').length`), 0)
+  })
+})
+
+live('Grok Build 桌面版：AI 正在干活时排队，不打断它；干完又能直接发', async t => {
+  const rig = await studio(t, 'grok-busy', { ...GROK, remindAfterMs: 300 })
+  const { taskId } = (await rig.mcp.call('begin_design_task', { label: '改首页' })).structuredContent
+  await visit(rig, async page => {
+    await page.send('忙的时候发一条')
+    await when(() => rig.calls.some(call => call.route === 'delivery.fail' && call.answer))
+    assert.equal(await page.host(`H.of('ui/message').length`), 0)
+    const got = await rig.mcp.call('wait_for_feedback', { timeoutMs: 0 })
+    assert.match(got.content[0].text, /忙的时候发一条/)
+    await rig.mcp.call('ack_feedback', { ids: got.structuredContent.items.map(item => item.id) })
+    assert.equal((await rig.mcp.call('finish_design_task', { taskId })).structuredContent.pendingFeedback, undefined)
+    await page.send('闲下来再发一条')
+    await page.until(`H.of('ui/message').length === 1`, '直接发', page.host)
+    // 排队的那条已经被取走了，不再提醒
+    await delay(900)
+    assert.equal(await page.host(`H.of('ui/message').length`), 1)
+  }, { hurry: { 4000: 60 } })
+})
+
+live('Grok Build 桌面版：排队的那条，收尾时告诉 AI；它没来取就在对话里提一句，只提一次', async t => {
+  const rig = await studio(t, 'grok-left', { ...GROK, remindAfterMs: 1200 })
+  const begin = async () => (await rig.mcp.call('begin_design_task', { label: '改首页' })).structuredContent.taskId
+  const sent = page => page.host(`H.of('ui/message').length`)
+  const taskId = await begin()
+  await visit(rig, async page => {
+    await page.send('别忘了我这条')
+    await when(() => rig.calls.some(call => call.route === 'delivery.fail' && call.answer))
+    const done = await rig.mcp.call('finish_design_task', { taskId })
+    assert.equal(done.structuredContent.pendingFeedback, 1)
+    assert.match(done.content[0].text, /还有 1 条.*wait_for_feedback/)
+    await delay(500)
+    assert.equal(await sent(page), 0, '先给 AI 时间自己来取')
+    // 又开始干活：不打断，收尾后重新等满
+    const next = await begin()
+    await delay(1300)
+    assert.equal(await sent(page), 0)
+    await rig.mcp.call('finish_design_task', { taskId: next })
+    await delay(500)
+    assert.equal(await sent(page), 0)
+    // 到点时正好断线，连上了还记得
+    rig.cut = () => true
+    await delay(1200)
+    assert.equal(await sent(page), 0)
+    rig.cut = null
+    await page.until(`H.of('ui/message').length === 1`, '提醒', page.host)
+    const text = await page.host(`H.of('ui/message')[0].content[0].text`)
+    assert.match(text, /1 条排队的反馈.*wait_for_feedback/)
+    assert.doesNotMatch(text, /别忘了/, '原文只从队列里走一份')
+    await delay(1500)
+    assert.equal(await sent(page), 1)
+  }, { hurry: { 4000: 60 } })
+})
+
+live('Grok Build 桌面版：画布还不知道 AI 开工了，发出去的也不会打断它；换了画布接着提醒', async t => {
+  const rig = await studio(t, 'grok-stale', { ...GROK, remindAfterMs: 1500 })
+  await visit(rig, async page => {
+    rig.fake = args => args.route === 'state' && { ok: true, status: 304, contentType: 'application/json', data: null, base64: false }
+    const { taskId } = (await rig.mcp.call('begin_design_task', { label: '改首页' })).structuredContent
+    // 登记在前、收尾在后，转进队列又在收尾之后：这一条也不能漏
+    rig.slow = 200
+    await page.send('刚开工就发')
+    await when(() => rig.did('delivery.fail').length)
+    assert.equal((await rig.mcp.call('finish_design_task', { taskId })).structuredContent.pendingFeedback, undefined)
+    await when(() => rig.calls.some(call => call.route === 'delivery.fail' && call.answer))
+    rig.slow = 0
+    rig.fake = null
+    assert.equal(await page.host(`H.of('ui/message').length`), 0)
+  }, { hurry: { 4000: 60 } })
+  // 原来那块画布关了，新开的一块接过发送
+  await visit(rig, async page => {
+    await page.until(`H.of('ui/message').length === 1`, '新画布提醒', page.host)
+    assert.match(await page.host(`H.of('ui/message')[0].content[0].text`), /1 条排队的反馈/)
+  }, { hurry: { 4000: 60 } })
+})
+
+live('Grok Build 桌面版：提醒要宿主收下才算，没收下过一阵再提；换画布不重复，不肯收就告诉用户', async t => {
+  const rig = await studio(t, 'grok-retry', { ...GROK, remindAfterMs: 100, remindAgainMs: 700 })
+  const sent = page => page.host(`H.of('ui/message').length`)
+  const queue = async (page, text) => {
+    const { taskId } = (await rig.mcp.call('begin_design_task', { label: '改首页' })).structuredContent
+    const seen = rig.did('delivery.fail').length
+    await page.send(text)
+    await when(() => rig.did('delivery.fail').length > seen && rig.calls.findLast(call => call.route === 'delivery.fail').answer)
+    return () => rig.mcp.call('finish_design_task', { taskId })
+  }
+  const told = () => rig.did('delivery.reminded').length
+  await visit(rig, async page => {
+    const finish = await queue(page, '第一条')
+    await page.host(`void (H.message = { code: -32000, text: 'Temporarily unavailable, try again' })`)
+    await finish()
+    await page.until(`H.of('ui/message').length === 1`, '第一回', page.host)
+    assert.equal(told(), 0, '没收下不算提过')
+    // 第二回一直没回音：不催，也不算提过；晚到的回执照样认
+    await page.host(`void (H.message = 'hang')`)
+    await page.until(`H.of('ui/message').length === 2`, '第二回', page.host)
+    await delay(1000)
+    assert.deepEqual([await sent(page), told()], [2, 0])
+    await page.host(`void (H.message = 'ok'), H.held.shift()()`)
+    await when(() => rig.calls.some(call => call.route === 'delivery.reminded' && call.answer?.ok))
+  }, { hurry: { 4000: 60 } })
+  await visit(rig, async page => {
+    await delay(1000)
+    assert.equal(await sent(page), 0, '换了画布也不再提')
+    // 取走了又退回来，之前提过，也不再提。新来的一条照提；宿主明说不收，就告诉用户，不再缠着
+    const { structuredContent: { items } } = await rig.mcp.call('wait_for_feedback', { timeoutMs: 0 })
+    await rig.mcp.call('ack_feedback', { ids: items.map(item => item.id) })
+    const finish = await queue(page, '第二条')
+    await page.host(`void (H.message = { result: { isError: true } })`)
+    await finish()
+    await page.until(`document.body.innerText.includes('没能在对话里提醒 AI')`)
+    await delay(1000)
+    assert.equal(await sent(page), 1)
+  }, { hurry: { 4000: 60 } })
+})
+
+live('后台没说 AI 忙不忙（升级时还没换掉的旧后台）：会打断的宿主先排队', async t => {
+  const rig = await studio(t, 'grok-old-daemon', GROK)
+  await visit(rig, async page => {
+    rig.fake = args => args.route === 'delivery.begin' && { ok: true, status: 200, contentType: 'application/json', base64: false, data: { ok: true, requestId: args.body.requestId, state: 'pending', proceed: true, deduped: false } }
+    await page.send('旧后台')
+    await when(() => rig.did('delivery.fail').length)
+    assert.equal(await page.host(`H.of('ui/message').length`), 0)
+    rig.fake = null
+  })
+})
+
+live('插件升级后，宿主不再认旧画布：直说要重新打开，不摆没用的「重新连」', async t => {
+  const rig = await studio(t, 'agy-stale', { capabilities: { message: {}, serverTools: {} } })
+  await visit(rig, async page => {
+    await page.until(`!!document.querySelector('.ddp')`)
+    await page.host(`void (H.tools = { code: 7, text: '[permission_denied] permission_denied: mcp server "design-studio" has no enabled MCP App with resource "ui://design-studio/canvas?v=3.2.0-0"' })`)
+    await page.until(`document.querySelector('.ds-expired')?.innerText.includes('让 AI 重新打开设计台')`)
+    await page.until(`!!document.querySelector('.dd-down')`, '画布自己的卡片', page.app, 20_000)
+    assert.equal(await page.app(`getComputedStyle(document.querySelector('.dd-down')).display`), 'none')
+    // 宿主又认了就收掉
+    await page.host(`void (H.tools = null)`)
+    await page.until(`!document.querySelector('.ds-expired')`)
+  })
+})
+
+live('只能嵌在对话里的宿主：给一个独立窗口，连点只开一个，开不了会说', async t => {
+  const opened = []
+  let mode = 'app'
+  const rig = await studio(t, 'grok-window', { ...GROK, openWindow: async (url, id) => { opened.push([url, id]); return { mode, reason: 'headless' } } })
+  await visit(rig, async page => {
+    assert.equal(await page.app(`!!${button('全屏打开')}`), false)
+    await page.press(button('独立窗口打开'))
+    await page.until(`document.body.innerText.includes('已在独立窗口打开')`)
+    await page.press(button('独立窗口打开'))
+    await delay(300)
+    assert.equal(opened.length, 1)
+    assert.match(opened[0][0], /^http:\/\/127\.0\.0\.1:\d+\/#ticket=.+&session=/)
+    await delay(3000)
+    mode = 'link'
+    await page.press(button('独立窗口打开'))
+    await page.until(`document.body.innerText.includes('没能打开独立窗口')`)
+  })
+})
+
+live('能全屏的宿主不出现独立窗口按钮', async t => {
+  const rig = await studio(t, 'no-window')
+  await visit(rig, async page => { assert.equal(await page.app(`!!${button('独立窗口打开')}`), false) })
+})
+
+live('Antigravity：同时最多四个请求，排队的一个不丢', async t => {
+  const rig = await studio(t, 'agy', { files: { 'index.html': '<!doctype html><title>a</title><h1>a</h1>', 'b.html': '<!doctype html><title>b</title><h1>b</h1>', 'c.html': '<!doctype html><title>c</title><h1>c</h1>' },
+    capabilities: { message: {}, serverTools: {} }, context: { 'com.google.antigravity/resources': { write: true } } })
+  rig.slow = 120
+  await visit(rig, async page => {
+    await page.app(`Promise.all(Array.from({ length: 12 }, () => fetch('/dsh-design-studio/api/state?session=x').then(r => r.status, () => 0))).then(all => { window.__all = all })`)
+    assert.equal((await page.app('window.__all')).length, 12)
+    assert.ok(rig.most > 1 && rig.most <= 4, `同时 ${rig.most} 个`)
+    rig.slow = 0
+    await page.send('发一条')
+    await page.until(`H.of('ui/message').length === 1`, '发进对话', page.host)
+  })
+})
+
+live('插件重启后标签页还在：谁先回来都是原来的会话，没发出去的草稿也在', async t => {
+  const rig = await studio(t, 'agy-restart', { agy: true, files: { 'index.html': '<!doctype html><title>旧设计</title><h1>旧</h1>', 'new/index.html': '<!doctype html><title>新设计</title><h1>新</h1>' },
+    capabilities: { message: {}, serverTools: {} } })
+  const shown = text => `document.querySelector('.ddp').innerText.includes(${JSON.stringify(text)})`
+  const expired = `document.querySelector('.ds-expired')`
+  await visit(rig, async page => {
+    await page.until(shown('旧设计'))
+    await page.type('还没发的草稿')
+    // 模型还没动，画布先问
+    await rig.restart()
+    const seen = rig.calls.length
+    await when(() => rig.calls.slice(seen).some(call => call.route === 'state' && call.answer?.target), '没接回来')
+    await delay(300)
+    assert.equal(await page.app(`!!${expired}`), false)
+    // 模型抢在前面
+    rig.cut = () => true
+    await rig.restart()
+    assert.ok(!(await rig.mcp.call('open_studio', { workspace: rig.dir })).isError)
+    const from = rig.calls.length
+    rig.cut = null
+    await when(() => rig.calls.slice(from).some(call => call.route === 'state' && call.answer?.target), '没接回来')
+    await page.until(`!${expired}`)
+    assert.equal(await page.app(`document.querySelector('.ddp-floatchat input').value`), '还没发的草稿')
+    // 模型打开另一套设计，画布跟着换：两边还是同一个会话
+    assert.ok(!(await rig.mcp.call('preview_page', { target: path.join(rig.dir, 'new'), workspace: rig.dir })).isError)
+    await page.until(shown('新设计'), '看到新设计', page.app, 20_000)
+    await page.send('接着改')
+    await page.until(`H.of('ui/message').length === 1`, '发进对话', page.host)
+  })
+})
+
+live('Antigravity：画布取消了的请求，宿主没办完就还占着名额', async t => {
+  const rig = await studio(t, 'agy-cancel', { capabilities: { message: {}, serverTools: {} }, context: { 'com.google.antigravity/resources': { write: true } } })
+  await visit(rig, async page => {
+    await delay(300)
+    rig.slow = 700
+    rig.most = rig.flying
+    const done = await page.app(`(async () => {
+      const stop = new AbortController(), url = '/dsh-design-studio/api/state?cid=t'
+      const first = Array.from({ length: 4 }, () => fetch(url, { signal: stop.signal }).then(() => 'ok', e => e.name))
+      await new Promise(r => setTimeout(r, 150))
+      stop.abort()
+      const next = Array.from({ length: 4 }, () => fetch(url).then(() => 'ok', e => e.name))
+      return Promise.all([...first, ...next])
+    })()`)
+    assert.ok(done.slice(0, 4).includes('AbortError'), JSON.stringify(done))
+    assert.deepEqual(done.slice(4), ['ok', 'ok', 'ok', 'ok'])
+    assert.ok(rig.most <= 4, `同时 ${rig.most} 个`)
+  })
 })

@@ -449,3 +449,6 @@ body {
     animation: none;
   }
 }
+
+/* 画布失效了：上面那条已经说了该怎么办，画布里的「重新连」没有用，不再摆出来 */
+.ds-expired ~ .ds-canvas .dd-down { display: none; }

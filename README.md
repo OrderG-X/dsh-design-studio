@@ -4,7 +4,7 @@
 
 # DSH Design Studio
 
-**开源 AI 设计工作台 · 支持 DSH 与 Codex / Claude Code / Cursor 等全主流 Agent**<br>一句话看三个方向，选中一版做全套。在画布上改细节、改现有旧项目，转成代码后逐屏比对。
+**开源 AI 设计工作台 · 支持 DSH 与 Codex / Claude Code / Grok Build / Antigravity 等全主流 Agent**<br>一句话看三个方向，选中一版做全套。在画布上改细节、改现有旧项目，转成代码后逐屏比对。
 
 <p>
 <a href="https://orderg-x.github.io/"><img alt="Website" src="https://img.shields.io/badge/Website-orderg--x.github.io-4D6BFE?style=flat-square"></a>
@@ -33,7 +33,7 @@
 </div>
 
 > [!TIP]
-> **3.1 原生插件正式发布 · 直嵌 Codex 原生右侧面板，告别 `localhost` 地址栏** — 支持 **Codex 原生插件面板**、**通用 MCP Apps（`ui://`）** 与 **无地址栏独立应用窗口**（`npx -y dsh-design-studio install codex` 或通过 Codex 插件市场直装，[查看全部宿主 ↓](#standalone)）。DSH 0.1–0.4 插件照常兼容，如需老版 2.x 可随时从 [v2.12.3 归档](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.12.3) 下载。
+> **3.2 原生接入更多热门工具** — 画布直接开在 **Codex**、**Antigravity** 和 **Grok Build 桌面版（原 Cursor）** 的右侧面板里，在画布上提的要求会回到当前对话。**Claude Code**、**Grok Build 终端版** 这类命令行工具，画布开在没有地址栏的独立窗口（`npx -y dsh-design-studio install codex`，[查看全部工具 ↓](#standalone)）。DSH 0.1–0.4 插件照常兼容，如需老版 2.x 可随时从 [v2.12.3 归档](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.12.3) 下载。
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="assets/hero-sm.jpg">
@@ -59,12 +59,12 @@
 
 <a id="standalone"></a>
 
-### 方式一：独立版（无需 DSH，Codex / Claude Code / Cursor 等全主流 Agent）
+### 方式一：独立版（无需 DSH，Codex / Claude Code / Grok Build 等全主流 Agent）
 
 支持 macOS / Windows / Linux（x64 与 ARM64；需 Node.js 20+）。在 Node.js 24 上已通过六种原生操作系统/架构组合的实际 npm 安装、CLI、浏览器截图与 MCP 合成客户端反馈验收；Linux 的截图/体检需正常安装的 Chrome 或 Chromium（ARM64 已使用官方稳定版 Chrome 验证，无需放宽沙箱）。数据独立存于 `~/.design-studio/`：
 
 ```bash
-# 把 codex 换成你的工具名：codex / claude / cursor / opencode / vscode / windsurf / antigravity / generic
+# 把 codex 换成你的工具名：codex / claude / grok / antigravity / vscode / opencode / windsurf / generic
 npx -y dsh-design-studio install codex
 
 # 可选：先预览改动 / 仅装进当前仓库 / 干净卸载
@@ -73,7 +73,28 @@ npx -y dsh-design-studio install codex --scope project
 npx -y dsh-design-studio uninstall codex
 ```
 
-装好后在支持原生面板的宿主（如 Codex 桌面端）里让 Agent 直接打开右侧原生设计台并双向回传反馈；纯命令行宿主运行 `design-studio ui` 会自动打开无地址栏独立应用窗口。详见 [独立宿主指南](skills/ui-design/references/standalone-host.md)。
+| 工具 | 安装参数 | 接入方式 | 画布在哪里 |
+| :--- | :--- | :--- | :--- |
+| Codex | `codex` | 原生插件 | 右侧面板 |
+| Antigravity | `antigravity` | 原生插件 | 侧边面板，命令行版用独立窗口 |
+| Grok Build 桌面版（原 Cursor） | `grok` 或 `cursor` | 原生插件 | Agent 窗口自己的画布面板，没有地址栏 |
+| Grok Build 终端版 | `grok` | 原生插件 | 独立窗口 |
+| Claude Code | `claude` | MCP 与技能，也可从插件市场装 | 独立窗口 |
+| VS Code | `vscode` | MCP，也可从 Git 仓库装插件 | 对话里 |
+| OpenCode | `opencode` | MCP 与技能 | 独立窗口 |
+| Windsurf 与其他工具 | `windsurf` / `generic` | MCP | 独立窗口 |
+
+Grok Build 桌面版的面板里就是完整画布，页面是真的：点选、改字、调样式、画笔标注、便签、演示、检查、整套主题、版本恢复、导出、转成代码都在。AI 改完设计或面板要取新内容时会重开一下，停在原来的地方。接入开发服务器（`localhost`）的项目时，面板里是页面当时的静态样子，能点选、标注、提要求，不能在里面操作；要真的操作，用独立窗口。从素材库或设计包装进来的别人的设计也一样，面板里不运行它自带的脚本。项目自己的页面会运行脚本，而 Grok Build 的面板没有沙盒把页面和画布隔开，这些脚本碰得到画布：来路不明的项目别在面板里打开，用独立窗口看。缩略图、检查和开发服务器的页面要用到本机的 Chrome 或 Edge。
+
+Grok Build 终端版也可以从仓库直接装：
+
+```bash
+grok plugin install OrderG-X/dsh-design-studio --trust
+```
+
+这样装的插件用 `PATH` 里的 `node`。如果提示找不到 Node，先运行 `grok plugin uninstall design-studio --confirm`，再运行 `design-studio install grok`，它会写入绝对路径。
+
+独立窗口没有地址栏，运行 `design-studio ui` 打开。详见 [独立宿主指南](skills/ui-design/references/standalone-host.md)。
 
 ### 方式二：DSH 插件
 
@@ -128,6 +149,7 @@ npx -y dsh-design-studio uninstall codex
 
 | 版本 | 变化 |
 | :--- | :--- |
+| [v3.2.0](CHANGELOG.md#v320) | 原生接入 Grok Build（桌面版原 Cursor，另有终端版）与 Antigravity：画布开在工具的右侧面板，改动要求直接回到当前对话。 |
 | [v3.1.0](CHANGELOG.md#v310) | 原生插件与通用 MCP Apps（`ui://`）面板：Codex 右侧原生无地址栏标签页 + 双向直发、静态多屏沙箱与开发服务器实时镜像、纯终端无地址栏独立窗口，DSH 0.1–0.4 零回归。 |
 | [v3.0.0](CHANGELOG.md#v300) | 3.0 正式发布：支持脱离 DSH 独立运行并一键接入 Codex / Claude Code / Cursor / OpenCode / VS Code / Windsurf / Antigravity 与通用 MCP，新增页面/修复便签与富文本编辑，同时完整兼容 DSH 0.1–0.4（[#64](https://github.com/OrderG-X/dsh-design-studio/issues/64)）。 |
 | [v2.12.3](CHANGELOG.md#v2123) | 支持 DSH 0.4.x（同时保留 0.1–0.3），按宿主能力适配设计模式。 |
@@ -136,7 +158,7 @@ npx -y dsh-design-studio uninstall codex
 | [v2.11.0](CHANGELOG.md#v2110) | 新增 199 件克利夫兰艺术博物馆 CC0 真素材（实物、织物、名画），12 套离线模板重做，全部 54 张风格卡随包离线自带。 |
 | [v2.9.1](CHANGELOG.md#v291) | 新增完整中 / 英 / 俄三语界面（[#52](https://github.com/OrderG-X/dsh-design-studio/pull/52)），以及 `find_components` 离线检索全部 168 个组件源码（v2.9.0）。 |
 
-[完整 89 个历史版本](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
+[完整 90 个历史版本](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
 
 <a id="faq"></a>
 

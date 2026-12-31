@@ -270,3 +270,22 @@ test('rejects unsafe ids and content which the outbox could not take later', () 
   fs.writeFileSync(path.join(dir, 'broken.json'), '{"sessionId":"other","entries":[]}')
   assert.throws(() => ledger.status('broken'), /Invalid delivery ledger/)
 })
+
+test('a full ledger drops entries which still owe a reminder last', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-ledger-full-'))
+  try {
+    const ledger = createDeliveryLedger({ dir, maxEntries: 3 })
+    const queue = { enqueue: ({ requestId }) => ({ ok: true, item: { id: 'o-' + requestId } }) }
+    const add = (requestId, held) => {
+      assert.equal(ledger.begin({ sessionId: 's', canvasHandle: 'c', requestId, payload: { text: requestId } }).ok, true)
+      ledger.fallbackToOutbox('s', requestId, queue, { held })
+    }
+    const owed = () => ledger.unreminded('s').map(entry => entry.requestId)
+    add('a', true); add('b', false); add('c', true); add('d', true)
+    assert.deepEqual(owed(), ['a', 'c', 'd'])
+    ledger.markReminded('s', ['c'])
+    assert.deepEqual(owed(), ['a', 'd'])
+    add('e', true); add('f', true)
+    assert.deepEqual(owed(), ['d', 'e', 'f'], 'it never refuses a message to keep a reminder')
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})

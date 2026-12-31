@@ -376,6 +376,325 @@ test('a canvas handle admits only its own conversation and dies with its connect
   await until(async () => (await direct(sessionId, { ui: true })).structuredContent.data.error === 'canvas-expired')
 })
 
+test('each conversation opens its own window, and repeated clicks share one', async t => {
+  const opened = []
+  let release
+  const { paths } = await fixture(t, 'windows', { openWindow: (url, id) => new Promise(resolve => { opened.push(id); release = mode => resolve({ mode, reason: 'headless' }) }) })
+  const dir = workspace('windows')
+  const canvasOf = async threadId => (await conversation(t, paths, { dir, threadId })).canvas()
+  const a = await canvasOf('t1'), b = await canvasOf('t2')
+  const click = async canvas => (await canvas.write('window.open')).data
+  // 慢得超过 3 秒也一样：第二下等的是同一次，没开成就都说没开成
+  const first = click(a)
+  await until(() => opened.length === 1)
+  const again = click(a)
+  await delay(50)
+  release('link')
+  assert.deepEqual([await first, await again], [{ ok: false, reason: 'headless' }, { ok: false, reason: 'headless' }])
+  assert.equal(opened.length, 1)
+  const retry = click(a)
+  await until(() => opened.length === 2)
+  release('app')
+  assert.deepEqual(await retry, { ok: true, mode: 'app' })
+  assert.deepEqual(await click(a), { ok: true, reused: true })
+  // 另一个对话马上点，开的是它自己的
+  const other = click(b)
+  await until(() => opened.length === 3)
+  release('app')
+  assert.deepEqual(await other, { ok: true, mode: 'app' })
+  assert.notEqual(opened[2], opened[1])
+})
+
+test('a canvas left on screen finds its own conversation after the MCP process restarts', async t => {
+  const { paths, client, daemon } = await fixture(t, 'restart')
+  const dir = workspace('restart-a'), elsewhere = workspace('restart-b')
+  const status = reply => [reply.structuredContent.status, reply.structuredContent.data.error]
+  const records = path.join(paths.runtimeDir, 'canvases')
+
+  // 宿主报对话编号
+  const one = await conversation(t, paths, { dir, threadId: 't1' })
+  const canvas = await one.canvas()
+  const { sessionId } = (await canvas.read('capabilities')).data
+  const unused = await one.canvas()
+  const ask = (chat, handle, meta) => chat.call('studio_read', { route: 'capabilities', canvasHandle: handle }, meta)
+  one.stop()
+  const again = await conversation(t, paths, { dir, threadId: 't1' })
+  assert.equal((await ask(again, canvas.canvasHandle, again.meta)).structuredContent.data.sessionId, sessionId)
+  assert.equal((await again.tool('studio_context')).structuredContent.sessionId, sessionId, 'the model comes back to the same session')
+  // 没绑过对话的、别的对话的、别的项目的，都认不回来
+  assert.deepEqual(status(await ask(again, unused.canvasHandle, again.meta)), [401, 'canvas-expired'])
+  for (const meta of [codexMeta(dir, 't2'), codexMeta(elsewhere, 't1')]) {
+    const stranger = await conversation(t, paths)
+    assert.deepEqual(status(await ask(stranger, canvas.canvasHandle, meta)), [401, 'canvas-expired'])
+  }
+  // 落盘的只有指纹
+  const files = fs.readdirSync(records)
+  assert.equal(files.length, 1)
+  assert.ok(!(files[0] + fs.readFileSync(path.join(records, files[0]), 'utf8')).includes(canvas.canvasHandle))
+  if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(records, files[0])).mode & 0o777, 0o600)
+
+  // 会话被删了：说过期，不凭空新建一个
+  daemon.sessions.remove(sessionId)
+  const late = await conversation(t, paths, { dir, threadId: 't1' })
+  const rows = daemon.sessions.list().length
+  assert.deepEqual(status(await ask(late, canvas.canvasHandle, late.meta)), [401, 'canvas-expired'])
+  assert.equal(daemon.sessions.list().length, rows)
+  assert.equal(fs.readdirSync(records).length, 0)
+})
+
+test('Antigravity names its conversation: canvas and model meet again after a restart, new conversations stay apart', async t => {
+  const { paths, daemon } = await fixture(t, 'agy')
+  const dir = workspace('agy-a')
+  const agy = (id, root = id) => ({ 'antigravity.google/conversation_id': id, 'antigravity.google/root_conversation_id': root })
+  const canvasMeta = id => ({ 'antigravity.google/conversation_id': id }) // the canvas names no root
+  const ask = (chat, handle, meta) => chat.call('studio_read', { route: 'capabilities', canvasHandle: handle }, meta)
+  const sessionOf = async pending => (await pending).structuredContent.data.sessionId
+  const open = async (chat, meta) => (await chat.call('open_studio', { workspace: dir }, meta)).structuredContent.sessionId
+  // One process serves every conversation of the app
+  const first = await conversation(t, paths)
+  const inA = await open(first, agy('a')), inB = await open(first, agy('b'))
+  assert.notEqual(inA, inB)
+  assert.equal(await open(first, agy('sub', 'a')), inA, 'a subagent works for its conversation')
+  const canvasA = await first.canvas(), canvasB = await first.canvas()
+  assert.equal(await sessionOf(ask(first, canvasA.canvasHandle, canvasMeta('a'))), inA)
+  assert.equal(await sessionOf(ask(first, canvasB.canvasHandle, canvasMeta('b'))), inB)
+  first.stop()
+  // The model of A comes first, the canvas of B comes first
+  const second = await conversation(t, paths)
+  assert.equal(await open(second, agy('a')), inA)
+  assert.equal(await sessionOf(ask(second, canvasA.canvasHandle, canvasMeta('a'))), inA)
+  assert.equal(await sessionOf(ask(second, canvasB.canvasHandle, canvasMeta('b'))), inB)
+  assert.equal(await open(second, agy('b')), inB)
+  assert.ok(![inA, inB].includes(await open(second, agy('c'))))
+  assert.equal((await ask(second, canvasA.canvasHandle, canvasMeta('c'))).structuredContent.status, 403)
+  assert.equal(daemon.sessions.list().length, 3)
+})
+
+test('a host which names no conversation: a restart expires its canvases, and no model inherits a session', async t => {
+  const { paths, daemon } = await fixture(t, 'quiet')
+  const dir = workspace('quiet-a')
+  const ask = (chat, handle) => chat.call('studio_read', { route: 'capabilities', canvasHandle: handle })
+  const expired = async pending => { const { status, data } = (await pending).structuredContent; assert.deepEqual([status, data.error], [401, 'canvas-expired']) }
+  const open = async chat => (await chat.call('open_studio', { workspace: dir })).structuredContent.sessionId
+  const old = await conversation(t, paths)
+  const before = await open(old)
+  const canvases = [await old.canvas(), await old.canvas()]
+  for (const { canvasHandle } of canvases) assert.equal((await ask(old, canvasHandle)).structuredContent.data.sessionId, before)
+  old.stop()
+  // Two new processes, each reached first by a canvas of the old conversation, then by its own model
+  const next = [await conversation(t, paths), await conversation(t, paths)]
+  await Promise.all(next.map((chat, i) => expired(ask(chat, canvases[i].canvasHandle))))
+  const fresh = await Promise.all(next.map(open))
+  assert.equal(new Set([before, ...fresh]).size, 3)
+  await expired(ask(next[0], canvases[0].canvasHandle))
+  assert.equal(await open(next[0]), fresh[0], 'a refused canvas costs the model nothing')
+  assert.equal(daemon.sessions.list().length, 3)
+  assert.equal(fs.existsSync(path.join(paths.runtimeDir, 'canvases')), false, 'nothing is kept which nobody could claim')
+})
+
+test('Antigravity keeps one canvas address across versions, every other host gets a new one', async t => {
+  const { paths } = await fixture(t, 'address')
+  const seen = async (init, host) => {
+    const chat = await conversation(t, paths, { init, host })
+    const { result: { tools } } = await chat.send('tools/list')
+    const { result: { resources } } = await chat.send('resources/list')
+    const uris = new Set([...tools.map(tool => tool._meta?.ui?.resourceUri).filter(Boolean), ...resources.map(item => item.uri)])
+    assert.equal(uris.size, 1)
+    const [uri] = uris
+    assert.equal((await chat.send('resources/read', { uri })).result.contents[0].uri, uri)
+    return uri
+  }
+  assert.equal(await seen(CODEX, 'antigravity'), 'ui://design-studio/canvas')
+  assert.equal(await seen({ ...CODEX, clientInfo: { name: 'Antigravity', version: '2' } }), 'ui://design-studio/canvas')
+  assert.equal(await seen(CODEX, 'codex'), CANVAS_URI)
+})
+
+test('the directory the model chose outlives the MCP process, for that conversation only', async t => {
+  const { paths } = await fixture(t, 'choice')
+  const a = workspace('choice-a'), b = workspace('choice-b'), sub = workspace('choice-a/sub')
+  const agy = id => ({ 'antigravity.google/conversation_id': id })
+  const context = async (chat, meta, args = {}) => (await chat.call('studio_context', args, meta)).structuredContent
+  const one = await conversation(t, paths, { workspace: b })
+  const { sessionId } = await context(one, agy('c1'), { workspace: a })
+  one.stop()
+  // The canvas or the model comes back first: both land in the chosen project, not in the directory of the process
+  const two = await conversation(t, paths, { workspace: b })
+  assert.deepEqual([(await context(two, agy('c1'))).sessionId, (await context(two, agy('c1'))).workspaceRoot], [sessionId, a])
+  assert.equal((await context(two, agy('c2'))).workspaceRoot, b)
+  // Codex: a directory inside the project stays chosen, but never leaks into another project
+  const inSub = (await context(two, codexMeta(a, 'x1'), { workspace: sub })).sessionId
+  two.stop()
+  const three = await conversation(t, paths)
+  assert.equal((await context(three, codexMeta(a, 'x1'))).sessionId, inSub)
+  assert.equal((await context(three, codexMeta(b, 'x1'))).workspaceRoot, b)
+  // The host moved to another project: the old choice is gone for good, however it names the new one
+  assert.equal((await context(three, { threadId: 'x1', 'x-codex-turn-metadata': { workspaces: { [b]: {} } } })).workspaceRoot, b)
+  for (const first of [codexMeta(b, 'x2'), undefined]) {
+    await context(await conversation(t, paths), codexMeta(a, 'x2'), { workspace: a })
+    const moved = await conversation(t, paths)
+    if (first) await context(moved, first)
+    assert.equal((await context(moved, { threadId: 'x2', 'x-codex-turn-metadata': { workspaces: { [b]: {} } } })).workspaceRoot, b)
+  }
+  // Two processes of one conversation: the latest choice counts in both
+  const p = await conversation(t, paths), q = await conversation(t, paths)
+  await context(p, agy('c4'), { workspace: a })
+  await context(q, agy('c4'), { workspace: b })
+  assert.equal((await context(p, agy('c4'))).workspaceRoot, b)
+  // A pinned session neither reads nor writes choices, and its canvas works from any conversation
+  const pinned = await conversation(t, paths, { workspace: b, sessionId: (await context(q, agy('c4'))).sessionId })
+  await context(q, agy('c5'), { workspace: a })
+  assert.equal((await context(pinned, agy('c5'))).workspaceRoot, b)
+  const { canvasHandle } = await pinned.canvas()
+  assert.equal((await pinned.call('studio_read', { route: 'capabilities', canvasHandle }, agy('c5'))).structuredContent.data.workspaceRoot, b)
+  await pinned.call('studio_context', { workspace: b }, agy('c5'))
+  assert.equal((await context(q, agy('c5'))).workspaceRoot, a)
+  // Started with another --workspace: that is the newer word, unless the choice lies inside it
+  const parent = codexMeta(root, 'x3')
+  const begin = (dir, meta, args) => conversation(t, paths, { workspace: dir }).then(chat => context(chat, meta, args))
+  for (const meta of [parent, agy('c6')]) {
+    await begin(a, meta, { workspace: a })
+    assert.equal((await begin(a, meta)).workspaceRoot, a)
+    assert.equal((await begin(b, meta)).workspaceRoot, b)
+    await begin(b, meta, { workspace: sub })
+    assert.equal((await begin(a, meta)).workspaceRoot, sub)
+  }
+  // The same when the new directory happens to be the cwd. Merely starting there says nothing
+  const here = process.cwd()
+  t.after(() => process.chdir(here))
+  process.chdir(b)
+  const cwd = process.cwd()
+  for (const meta of [codexMeta(root, 'x6'), agy('c7')]) {
+    await begin(a, meta, { workspace: a })
+    assert.equal((await begin(cwd, meta)).workspaceRoot, a)
+    const chat = await conversation(t, paths, { workspace: cwd, workspaceGiven: true })
+    assert.notEqual((await context(chat, meta)).workspaceRoot, a)
+  }
+  process.chdir(here)
+  // A project of its own inside another one: the canvas of the outer project does not join it
+  const outer = await conversation(t, paths)
+  const own = await context(outer, codexMeta(sub, 'x7'))
+  const { data } = (await outer.call('studio_read', { route: 'capabilities', canvasHandle: (await outer.canvas()).canvasHandle },
+    { 'codex/sandbox-state': { sandboxCwd: pathToFileURL(a).href } })).structuredContent
+  assert.deepEqual([data.workspaceRoot, data.sessionId === own.sessionId], [a, false])
+  // A canvas which names only the project joins the one conversation working inside it
+  const r = await conversation(t, paths)
+  await context(r, codexMeta(a, 'x4'), { workspace: sub })
+  r.stop()
+  const s = await conversation(t, paths)
+  const inside = await context(s, codexMeta(a, 'x4'))
+  assert.equal(inside.workspaceRoot, sub)
+  const only = { 'codex/sandbox-state': { sandboxCwd: pathToFileURL(a).href } }
+  const ask = async () => (await s.call('studio_read', { route: 'capabilities', canvasHandle: (await s.canvas()).canvasHandle }, only)).structuredContent
+  assert.equal((await ask()).data.sessionId, inside.sessionId)
+  await context(s, codexMeta(a, 'x5'), { workspace: sub })
+  assert.equal((await ask()).status, 409, 'two of them: no guess')
+  // A directory which is gone is forgotten
+  await context(three, agy('c3'), { workspace: workspace('choice-gone') })
+  three.stop()
+  fs.rmSync(path.join(root, 'choice-gone'), { recursive: true })
+  assert.equal((await context(await conversation(t, paths, { workspace: b }), agy('c3'))).workspaceRoot, b)
+})
+
+test('sessions.resume opens exactly the session asked for, or none', async t => {
+  const { client } = await fixture(t, 'resume')
+  const dir = workspace('resume-a'), elsewhere = workspace('resume-b')
+  const { sessionId } = await client.call('session.open', { workspace: dir, threadId: 't1' })
+  const resume = async params => (await client.call('session.resume', { sessionId, workspace: dir, threadId: 't1', ...params })).session?.sessionId
+  assert.equal(await resume({}), sessionId)
+  for (const wrong of [{ threadId: 't2' }, { threadId: undefined }, { workspace: elsewhere }, { sessionId: 'gone' }, { sessionId: '__proto__' }]) assert.equal(await resume(wrong), undefined, JSON.stringify(wrong))
+  assert.equal((await client.call('session.list', { workspace: dir })).sessions.length, 1)
+})
+
+test('a canvas opened before the host named the conversation belongs to it after a restart', async t => {
+  const { paths } = await fixture(t, 'adopted')
+  const dir = workspace('adopted-a')
+  const ask = (chat, handle, meta) => chat.call('studio_read', { route: 'capabilities', canvasHandle: handle }, meta)
+  const one = await conversation(t, paths)
+  const { sessionId } = (await one.call('open_studio', { workspace: dir })).structuredContent
+  const canvas = await one.canvas()
+  assert.equal((await canvas.read('capabilities')).data.sessionId, sessionId)
+  assert.equal((await one.call('studio_context', {}, codexMeta(dir, 't1'))).structuredContent.sessionId, sessionId)
+  one.stop()
+  const again = await conversation(t, paths)
+  assert.equal((await ask(again, canvas.canvasHandle, codexMeta(dir, 't2'))).structuredContent.status, 401)
+  assert.equal((await ask(again, canvas.canvasHandle, codexMeta(dir, 't1'))).structuredContent.data.sessionId, sessionId)
+  assert.equal((await ask(again, canvas.canvasHandle, codexMeta(dir, 't2'))).structuredContent.status, 403)
+
+  // 没归属过对话的，换个进程就认不回来
+  const x = await conversation(t, paths), y = await conversation(t, paths)
+  await x.call('open_studio', { workspace: dir })
+  const loose = await x.canvas()
+  assert.equal((await loose.read('capabilities')).ok, true)
+  for (const meta of [undefined, codexMeta(dir, 't3')]) assert.equal((await ask(y, loose.canvasHandle, meta)).structuredContent.status, 401)
+})
+
+test('a queued message still gets its reminder after a daemon restart, and when AI took it but never confirmed', async t => {
+  const paths = pathsFor('remind')
+  const dir = workspace('remind-a')
+  const start = async () => {
+    const daemon = await startDaemon({ paths, idleMs: 0, remindAfterMs: 100, remindAgainMs: 300 })
+    const chat = await conversation(t, paths, { dir, threadId: 't1' })
+    const canvas = await chat.canvas()
+    await canvas.write('delivery.claim')
+    return { daemon, chat, canvas, reminder: async () => (await canvas.read('delivery.status', { reminders: 1 })).data.reminder }
+  }
+  const queue = async ({ canvas }, requestId, held) => {
+    await canvas.write('delivery.begin', { requestId, payload: { text: requestId } })
+    assert.equal((await canvas.write('delivery.fail', { requestId, ...(held && { held }) })).data.ok, true)
+  }
+  let now = await start()
+  t.after(() => now.daemon.close())
+  await queue(now, 'plain')
+  await delay(150)
+  assert.equal(await now.reminder(), undefined, 'only messages held back to spare the running task')
+  await queue(now, 'r1', true)
+  assert.equal(await now.reminder(), undefined, 'AI gets time to fetch it')
+  now.chat.stop()
+  await now.daemon.close()
+  now = await start()
+  await delay(150)
+  assert.deepEqual(await now.reminder(), { requestIds: ['r1'], pending: 2 })
+  assert.equal(await now.reminder(), undefined, 'one canvas at a time')
+  // Taken but not confirmed: silent while AI has it, due again once it is back in the queue
+  const { leaseId } = now.daemon.outbox.lease((await now.canvas.read('capabilities')).data.sessionId)
+  await delay(350)
+  assert.equal(await now.reminder(), undefined)
+  now.daemon.outbox.release((await now.canvas.read('capabilities')).data.sessionId, { leaseId })
+  assert.deepEqual((await now.reminder()).requestIds, ['r1'])
+  // A message queued after the reminder went out is not covered by it
+  await queue(now, 'r2', true)
+  assert.equal((await now.canvas.write('delivery.reminded', { requestId: 'x', requestIds: ['r1'] })).data.ok, true)
+  await delay(350)
+  for (let i = 0; i < 3; i++) { assert.deepEqual((await now.reminder()).requestIds, ['r2']); await delay(350) }
+  assert.equal(await now.reminder(), undefined, 'three times, then it stops')
+  // The first is with AI while the second is announced. Back in the queue, the first is still owed
+  const id = (await now.canvas.read('capabilities')).data.sessionId
+  now.daemon.outbox.ack(id, { ids: now.daemon.outbox.list(id).items.map(item => item.id), allowPending: true })
+  await queue(now, 'r3', true)
+  const taken = now.daemon.outbox.lease(id)
+  await queue(now, 'r4', true)
+  await delay(150)
+  assert.deepEqual((await now.reminder()).requestIds, ['r4'])
+  await now.canvas.write('delivery.reminded', { requestId: 'x', requestIds: ['r4'] })
+  now.daemon.outbox.release(id, { leaseId: taken.leaseId })
+  await delay(350)
+  assert.deepEqual((await now.reminder()).requestIds, ['r3'])
+})
+
+test('two processes holding one canvas for a moment: the canvas stays until the last one leaves', async t => {
+  const { paths } = await fixture(t, 'overlap')
+  const dir = workspace('overlap-a')
+  const old = await conversation(t, paths, { dir, threadId: 't1' })
+  const canvas = await old.canvas()
+  const { sessionId } = (await canvas.read('capabilities')).data
+  const next = await conversation(t, paths, { dir, threadId: 't1' })
+  const viaNext = () => next.call('studio_read', { route: 'capabilities', canvasHandle: canvas.canvasHandle }, next.meta)
+  assert.equal((await viaNext()).structuredContent.data.sessionId, sessionId)
+  next.stop()
+  await delay(100)
+  assert.equal((await canvas.read('capabilities')).data?.sessionId, sessionId)
+})
+
 test('a canvas binds to the project its host names, never to the one used last', async t => {
   const { paths, daemon } = await fixture(t, 'bind')
   const a = workspace('bind-a'), b = workspace('bind-b'), c = workspace('bind-c')

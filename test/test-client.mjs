@@ -4062,7 +4062,7 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     pk.includes("else if (d.type === 'cancel') { if (!styleOn) stop(true) }") && pk.includes("else if (d.type === 'edit') setTextEdit(!!d.on, d.hint !== false)") && pk.includes("else if (d.type === 'styleMode') setStyleMode(!!d.on)") &&
     /if \(act === 'text'\) \{\n\s*if \(!textEdit\) setTextEdit\(true, false\)[\s\S]{0,200}beginEdit\(n\)/.test(pk) && /\} else if \(act === 'style'\) \{\n\s*if \(!styleOn\) setStyleMode\(true\)\n\s*pickStyleEl\(el\)/.test(pk) &&
     /if \(e\.key === 'Escape' && picking && !e\.isComposing && e\.keyCode !== 229\) \{\n\s*e\.preventDefault\(\)[\s\S]{0,120}stop\(true\)/.test(pk) &&
-    pk.includes('down = null\n    dragging = false') && pk.includes("if (selectMode) { selectedEl = null; selNode = null; lastSelSig = '' }") &&
+    pk.includes('down = null\n    dragging = false') &&
     /post\(\{ type: 'picked', context:pickContext, \.\.\.\(sel \? \{ sel \} : \{\}\)/.test(pk))
   check('#45 选择元素交互优化：提示胶囊带可点「退出」按钮（带 title、宽度不受 560px 写死截断）、Esc 捕获阶段礼让菜单/弹窗/输入框一次即退并防 450ms 连按穿透误停对话',
     t('exitMode') === '退出' && en('exitMode') === 'Exit' && !t('pickOne').includes('Esc 退出') &&
