@@ -314,3 +314,11 @@ test('a page of a dev server is there to point at, as it looked', needsChrome, a
     assert.match(message.text, /下单/)
   }, { target: `http://localhost:${server.address().port}/` })
 })
+
+test('what is opened from the home view is on screen, not behind it', needsChrome, t => use(t, 'opened', async ui => {
+  await ui.until(`document.querySelector('.ddp-home')?.checkVisibility()`)
+  await ui.again(0)
+  await ui.until(`!document.querySelector('.ddp-home, .ddp-openhtml')?.checkVisibility()`)
+  assert.equal(await ui.design(`document.querySelector('h1').textContent`), '别的设计')
+}, { before: ({ dir }) => { fs.mkdirSync(path.join(dir, 'other')); fs.writeFileSync(path.join(dir, 'other', 'index.html'), page('别的', '别的设计')) },
+  state: { keep: { browsing: true, htmlOpen: true }, calls: [{ id: 'open-another-1', at: Date.now(), route: 'open', body: { target: path.join(root, 'opened', 'shop', 'other', 'index.html') } }] } }))

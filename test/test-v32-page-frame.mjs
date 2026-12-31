@@ -18,7 +18,7 @@ const PICKER = lib('picker.js')
 const bundled = lib('bundle.js')
 const SHIM = bundled.slice(bundled.indexOf('function appShim(C, D) {'), bundled.indexOf('/** 垫片连同配置打成一个 <script>'))
 
-const CSP = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; media-src data: blob:; worker-src blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+const CSP = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; media-src data: blob:; worker-src blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts"
 const browser = createBrowser()
 after(() => browser.destroy())
 const live = (name, fn) => test(name, { skip: browser.available() ? false : 'no Chromium', timeout: 60_000 }, fn)
@@ -47,11 +47,12 @@ ${JSON.stringify(split.map(page => page.html))}.forEach((html, i) => {
   document.body.append(frame)
 })`
   const server = http.createServer((req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*')
     if (process.env.DUMP) fs.writeFileSync(process.env.DUMP, code)
     if (req.url === '/app.js') return res.setHeader('Content-Type', 'text/javascript; charset=utf-8').end(code)
     if (req.url === '/lead.js') return res.setHeader('Content-Type', 'text/javascript').end("window.heard = []; window.problems = []; addEventListener('error', event => problems.push(event.message + ' ' + event.lineno + ':' + event.colno))")
     if (req.url !== '/') return res.writeHead(404).end()
-    res.setHeader('Content-Security-Policy', CSP)
+    res.setHeader('Content-Security-Policy', CSP) // As in the panel it has no origin: reading window.localStorage throws.
     res.setHeader('Content-Type', 'text/html; charset=utf-8')
     res.end('<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#ddd;height:2000px}</style><body><script src="/lead.js"></script><script type="module" src="/app.js"></script>')
   })
@@ -173,3 +174,72 @@ live('A page of someone else does not run', t => show(t, [HOME], async ui => {
   assert.equal(await ui.in('window.marks'), undefined)
   await ui.until(`heard.some(m => m.type === 'hello')`)
 }, { files: FILES, strict: true }))
+
+const MODULES = `<!doctype html><title>Modules</title><p id="n"></p><p id="m"></p><button id="b">+</button>
+<script type="module">import { count, step as by, add, on } from './js/count.js'; import * as all from './js/again.js'; import { count as passed } from './js/again.js'
+const show = () => { document.getElementById('n').textContent = [count, all.count, passed, \`\${count}\`, JSON.stringify({ count, by }), count > 0 ? count : 'none'].join(' ') }
+const own = [7].map(n => n + 1)[0]
+document.getElementById('b').onclick = () => { add(); show(); document.body.dataset.on = on(); document.body.dataset.own = own }
+show()</script>
+<script type="module">import { a } from './js/a.js'; document.body.dataset.cycle = a()</script>
+<script type="module">document.getElementById('m').textContent = [typeof import.meta.url, new URL('x.png', import.meta.url).pathname, import.meta.env === undefined].join(' ')</script>
+<script type="module">throw Error('mine')</script>
+<script type="module">this is not a script</script>
+<script type="module">document.body.dataset.last = 'ran'</script>`
+const MODULE_FILES = {
+  'js/count.js': 'export let count = 0\nexport let on = function () { return this === undefined }\nconst step = 2\nexport { step }\nexport function add() { count += step }',
+  'js/again.js': 'export * from "./count.js"',
+  'js/a.js': 'import { b } from "./b.js"\nexport const a = () => b() + 1\nexport const one = 1', 'js/b.js': 'import { one } from "./a.js"\nexport const b = () => one + 1',
+}
+live('Modules see values which change, know their address, and fail one by one', t => show(t, [MODULES], async ui => {
+  const text = id => ui.in(`document.getElementById('${id}').textContent`)
+  await ui.until(`page(0).document.body.dataset.last === 'ran'`)
+  assert.equal(await text('n'), '0 0 0 0 {"count":0,"by":2} none')
+  assert.equal(await text('m'), 'string /x.png true')
+  await ui.in(`document.getElementById('b').click()`)
+  assert.equal(await text('n'), '2 2 2 2 {"count":2,"by":2} 2')
+  assert.deepEqual(await ui.in('({ ...document.body.dataset })'), { cycle: '3', last: 'ran', on: 'true', own: '8' })
+  assert.match(ui.split[0].error, /./)
+}, { files: MODULE_FILES }))
+
+const LETTERS = (html, more = '') => `<!doctype html><style>html{${html}} :root{--gap:2rem} body{margin:0;font-size:1.6rem} #a{width:10rem;padding-left:var(--gap)} .h-\\[3rem\\]{height:3rem} .w-\\[50vw\\]{width:50vw} .wide{font-size:20px} @media (min-width:20rem){#c{width:7rem}} ${more}</style><div id="a"></div><div id="b" style="width:4rem" class="h-[3rem]"></div><div id="c" class="w-[50vw]"></div><div id="d" class="w-[50vw]"></div>`
+live('rem means the letter size of the page', t => show(t, [LETTERS('font-size:62.5%'), LETTERS(''), LETTERS('font-size:1.25rem'), LETTERS('font-size:10px')], async ui => {
+  const sizes = i => ui.in(`(style => [style('a').width, style('a').paddingLeft, style('b').width, style('b').height, style('c').width, style('d').width, getComputedStyle(document.body).fontSize, getComputedStyle(document.documentElement).fontSize])(id => getComputedStyle(document.getElementById(id)))`, i)
+  assert.deepEqual(await sizes(0), ['100px', '20px', '40px', '30px', '70px', '195px', '16px', await ui.run(`getComputedStyle(Object.assign(document.body.appendChild(document.createElement('p')), { style: 'font-size:62.5%' })).fontSize`)])
+  assert.deepEqual(await sizes(1), ['160px', '32px', '64px', '48px', '112px', '195px', '25.6px', '16px'])
+  assert.deepEqual(await sizes(2), ['200px', '40px', '80px', '60px', '140px', '195px', '32px', '20px'])
+  assert.equal(await ui.in(`document.styleSheets[1].cssRules[3].cssText`), '#a { width: 10rem; padding-left: var(--gap); }', 'Whoever reads the rules sees what was written')
+  // Scripts which fit the letter size to the window.
+  for (const [i, size] of [[0, 20], [1, 12], [2, 8]]) {
+    await ui.in(`document.documentElement.style.fontSize = '${size}px'`, i)
+    await ui.until(`getComputedStyle(page(${i}).document.getElementById('a')).width === '${size * 10}px'`)
+  }
+  await ui.in(`document.getElementById('b').style.width = '5rem'`, 1)
+  await ui.until(`getComputedStyle(page(1).document.getElementById('b')).width === '60px'`)
+  await ui.in(`document.documentElement.className = 'wide'`, 3)
+  await ui.until(`getComputedStyle(page(3).document.getElementById('a')).width === '200px'`)
+}))
+
+/** Runs modules without a browser. */
+async function runModules(entry, files) {
+  const page = splitPage(bundle(`<!doctype html><script type="module">${entry}</script>`, { key: 'p.html', base: 'http://127.0.0.1:9/p.html', mode: 'mcp-app', read: rel => (files[rel] === undefined ? null : Buffer.from(files[rel])) }))
+  assert.equal(page.error, '')
+  const out = [], late = []
+  const own = { window: { out }, setTimeout }
+  new Function(`return (${page.code})`)()(...SCOPE.map(name => own[name]), { names() {}, handlers() {}, module: run => late.push(run), failed: error => { throw error } })
+  await Promise.all(late.map(run => run()))
+  return out
+}
+test('An imported name is not mixed up with others of the same name', async () => {
+  const files = { 'v.js': 'export let v = 1; export const up = () => { v++ }' }
+  const cases = {
+    'window.out.push(v)': [1, 2], 'const o = { v: 5, w: v }; window.out.push(o.v, o.w)': [5, 1, 5, 2], 'const o = { v() { return v } }; window.out.push(o.v())': [1, 2],
+    'window.out.push(((a, { v }) => v)(0, { v: 9 }))': [9, 9], 'try { throw 4 } catch (v) { window.out.push(v) }': [4, 4], 'const f = function (v) { return v }; window.out.push(f(3))': [3, 3],
+    'let a = 0, v = 6; window.out.push(v)': [6, 6], 'for (const v of [8]) window.out.push(v)': [8, 8], 'const { x: v } = { x: 5 }; window.out.push(v)': [5, 5],
+    'window.out.push(true ? v : 0, [v][0], `${v + 1}`)': [1, 1, '2', 2, 2, '3'], 'switch (1) { case v: window.out.push("one"); break; default: window.out.push("more") }': ['one', 'more'],
+    'class A { static get v() { return 3 } get w() { return v } } window.out.push(A.v, new A().w)': [3, 1, 3, 2], 'if (v) { window.out.push(v) }': [1, 2],
+  }
+  for (const [body, expected] of Object.entries(cases)) {
+    assert.deepEqual(await runModules(`import { v, up } from './v.js'; const go = () => { ${body} }; go(); up(); go()`, files), expected, body)
+  }
+})
