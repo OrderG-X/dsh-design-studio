@@ -920,8 +920,10 @@ else {
     const q5 = (v) => ((v >> 3) << 3) | (v >> 5), q6 = (v) => ((v >> 2) << 2) | (v >> 6)
     for (let k = 0, o = 54; k < rgba.length; k += 4, o += 3) { bmp[o] = q5(rgba[k + 2]); bmp[o + 1] = q6(rgba[k + 1]); bmp[o + 2] = q5(rgba[k]) }
     fs.writeFileSync(path.join(design, 'emb-fonts.html'), '<!doctype html><html><head><meta charset="utf-8"><style>.u::after{content:"°C";font-size:11px}input::placeholder{font-size:13px}</style></head><body style="font-family:Arial"><p style="font-weight:700;font-size:20px">温度 <b>92</b></p><p style="display:none;font-size:99px">藏起来</p><span style="font-size:14px">说明</span><input value="25" style="font-size:32px"><input placeholder="水温" style="font-size:30px"><span class="u" style="font-size:14px">9</span></body></html>')
+    await new Promise((r) => setTimeout(r, 800)) // 同下：刚写的文件会叫页面刷新，等它过去再开
     const fontsSeen = await b.withPage({ url: `${entry.origin}/emb-fonts.html`, w: 800, h: 480 }, (page) => page.eval(embeddedTextFonts))
     fs.writeFileSync(path.join(design, 'emb-states.html'), '<!doctype html><html data-state="idle"><head><meta charset="utf-8"><meta name="dsh-states" content="idle:待机, alarm:报警"><style>.al{display:none;font-size:32px;font-weight:700}[data-state="alarm"] .al{display:block}</style></head><body style="font-family:Arial"><p style="font-size:16px">待机</p><div class="al">水箱缺水</div></body></html>')
+    await new Promise((r) => setTimeout(r, 800)) // 同下：刚写的文件会叫页面刷新，等它过去再开
     const stSeen = await b.withPage({ url: `${entry.origin}/emb-states.html`, w: 800, h: 480 }, async (page) => [await page.eval(embeddedTextFonts), await page.eval('document.documentElement.getAttribute("data-state")')])
     check('嵌入式字库：写了几个状态的屏每个状态各量一遍（报警状态才露面的 32px 粗体也量到），量完切回原来的状态',
       JSON.stringify(stSeen[0].map(([z, w]) => z + 'x' + w).sort()) === '["16x400","32x700"]' && stSeen[1] === 'idle', JSON.stringify(stSeen))
