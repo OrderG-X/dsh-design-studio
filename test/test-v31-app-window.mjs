@@ -788,7 +788,7 @@ async function doctorHarness(t, { which = '', launchPath = '', ...deps } = {}) {
 test('doctor reports duplicate registrations for Codex and Claude Code', async t => {
   const doctor = await doctorHarness(t)
   const name = 'Host registrations'
-  assert.deepEqual(await doctor.check(name), { name, required: false, ok: true, detail: 'Not registered with Codex or Claude Code' })
+  assert.deepEqual(await doctor.check(name), { name, required: false, ok: true, detail: 'No host registrations found' })
   await installTarget('codex', doctor.options)
   assert.match((await doctor.check(name)).detail, /^Codex plugin design-studio@design-studio$/)
   await fs.appendFile(doctor.config, '[mcp_servers."design-studio"]\ncommand = "node"\n')

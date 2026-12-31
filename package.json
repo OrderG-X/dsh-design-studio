@@ -1,6 +1,6 @@
 {
   "name": "dsh-design-studio",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "type": "module",
   "bin": {
     "design-studio": "./bin/design-studio.js"
@@ -8,7 +8,7 @@
   "scripts": {
     "test": "node --test --test-concurrency=1 test/*.mjs"
   },
-  "description": "Open-source AI design workbench for Codex, Claude Code, Cursor, any MCP/CLI agent, and DeepSeek Harness (DSH): explore three directions on an offline canvas, restyle existing projects, mark up elements with clicks or brush, run automated design checks, and hand off pixel-checked code.",
+  "description": "Open-source AI design workbench for Codex, Claude Code, Grok Build (formerly Cursor), Antigravity, any MCP/CLI agent, and DeepSeek Harness (DSH): explore three directions on an offline canvas, restyle existing projects, mark up elements with clicks or brush, run automated design checks, and hand off pixel-checked code.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -20,6 +20,8 @@
     "codex",
     "claude-code",
     "cursor",
+    "grok-build",
+    "antigravity",
     "dsh",
     "deepseek-harness",
     "dsh-plugin",
@@ -68,6 +70,9 @@
     ".agents",
     ".codex-plugin",
     ".claude-plugin",
+    ".cursor-plugin",
+    ".grok-plugin",
+    "mcp_config.json",
     "locale",
     "icon.svg",
     "cordis.patch.yml",

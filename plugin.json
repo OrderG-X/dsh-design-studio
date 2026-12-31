@@ -1,6 +1,6 @@
 {
   "name": "design-studio",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "Open-source design workbench for AI agents: preview pages on a canvas, click or brush to give feedback, run design checks and hand off verified code. 给 AI Agent 用的开源设计工作台，在画布里预览、点选、圈画、体检并交付界面。",
   "author": {
     "name": "OrderG-X",
@@ -18,6 +18,19 @@
     "mcp-apps",
     "design-studio"
   ],
+  "logo": "icon.svg",
+  "skills": "./plugin-skills/",
+  "mcpServers": {
+    "design-studio": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/bin/design-studio.js",
+        "mcp",
+        "--host",
+        "generic"
+      ]
+    }
+  },
   "extensions": {
     "com.openai": {
       "requires_local_executor": true

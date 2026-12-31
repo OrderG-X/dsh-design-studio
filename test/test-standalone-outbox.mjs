@@ -306,7 +306,7 @@ test('aborted, timed-out, disposed and successful waits clear timers and listene
     const cases = ['abort', 'timeout', 'success', 'read error', 'dispose']
     for (const name of cases) {
       const controller = new AbortController()
-      const timeoutMs = name === 'timeout' ? 10 : 5_000
+      const timeoutMs = name === 'timeout' ? 200 : 5_000
       let brokenFile
       if (name === 'read error') {
         const dir = process.argv[1]

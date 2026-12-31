@@ -8,12 +8,16 @@ The local MCP server binds each connection to a workspace session. The canvas op
 | 宿主 / Host | 打开方式 / How it opens |
 | --- | --- |
 | Codex（已装插件 / with the plugin） | 右侧原生面板。首次调 `open_studio`，之后用 `preview_page` 刷新 / Native side panel. Call `open_studio` once, then refresh with `preview_page` |
+| Antigravity（已装插件 / with the plugin） | 侧边面板，用法与 Codex 相同。命令行版用独立窗口 / Side panel, used the same way as Codex. The CLI uses its own window |
+| Grok Build 桌面版，原 Cursor（已装插件 / with the plugin） | Agent 窗口右侧的画布面板。每个对话调一次 `open_studio`，再照它返回的步骤做完 / Canvas panel of the Agents Window. Call `open_studio` once per conversation, then carry out the steps it returns |
 | 支持 MCP Apps（`ui://`）的宿主 / Hosts with MCP Apps (`ui://`) | 宿主内的原生面板，用法相同 / Native panel inside the host, used the same way |
-| 终端宿主，如 Claude Code CLI、OpenCode / Terminal hosts such as Claude Code CLI and OpenCode | 运行 `design-studio ui`，画布在没有地址栏的独立窗口打开 / Run `design-studio ui` to open the canvas in its own window without an address bar |
+| 终端宿主，如 Claude Code CLI、Grok Build 终端版、OpenCode / Terminal hosts such as Claude Code CLI, Grok Build TUI and OpenCode | 运行 `design-studio ui`，画布在没有地址栏的独立窗口打开 / Run `design-studio ui` to open the canvas in its own window without an address bar |
 | SSH 或没有桌面的环境 / SSH or no desktop | `design-studio ui` 显示链接，由用户转发端口后打开 / `design-studio ui` prints the link for the user to open through a forwarded port |
 
-- 工具列表里有 `open_studio` 就说明宿主支持原生面板。每个对话只需调一次，用户关掉面板后才重新打开。
-  `open_studio` appears in the tool list when the host supports native panels. Call it once per conversation, and again only after the user closes the panel.
+- 工具列表里有 `open_studio` 就说明画布能在宿主里打开。每个对话只需调一次，用户关掉面板后才重新打开。
+  `open_studio` appears in the tool list when the canvas can open inside the host. Call it once per conversation, and again only after the user closes the panel.
+- 在 Grok Build 桌面版，`open_studio` 只准备好画布，还要做两步才看得到。先用 `open_resource` 打开它给的画布文件，再把它给的监听命令放到后台。用户在画布上发消息时，监听会叫醒对话，这时调 `wait_for_feedback`。每次调工具都带上 `workspace`。同一个项目开了多个对话时，画布上的消息发给最后启动监听的那个对话。画布文件由设计台自己写，不要改。面板里是完整画布，设计一改就自己刷新。接入开发服务器的页面、别人做的设计（素材库、设计包来的）在面板里是静态的，用户想操作它时，运行 `design-studio ui` 打开独立窗口。它给的是浏览器面板的链接时，照返回的步骤做。
+  In Grok Build desktop, `open_studio` only prepares the canvas. Two steps remain: open the canvas file it returns with `open_resource`, then run the watch command it returns in the background. The command wakes the conversation when the user sends something from the canvas. Call `wait_for_feedback` then. Pass `workspace` in every tool call. When several conversations share a project, messages from the canvas go to the one which started its watch command last. Design Studio writes the canvas file itself, so never edit it. The panel is the whole canvas and refreshes when the design changes. Pages of a dev server and designs by others (library, design pack) are static in it: to let the user operate one, run `design-studio ui`, which opens a separate window. When it returns a link for the browser panel instead, follow the steps it lists.
 - 回复里不要贴 `localhost` 或 `127.0.0.1` 链接，也不要让用户去浏览器里打开。只说画布已打开，或说明改了什么。
   Never paste a `localhost` or `127.0.0.1` link in a reply or ask the user to open one. Say that the canvas is open, or what changed.
 - 独立窗口使用单独的浏览器资料，不影响日常浏览器。本机没有 Chrome、Edge、Chromium 或 Brave 时，会改用默认浏览器并说明原因。
@@ -21,16 +25,16 @@ The local MCP server binds each connection to a workspace session. The canvas op
 
 ## 接入 / Setup
 
-- 用 `design-studio install <host>` 接入并重新加载宿主。可用参数为 Claude Code（`claude`）、Codex（`codex`）、Cursor（`cursor`）、OpenCode（`opencode`）、VS Code（`vscode`）、Windsurf（`windsurf`）和 Antigravity（`antigravity`）。
-  Run `design-studio install <host>` and reload the host. Use one of the seven host identifiers above.
+- 用 `design-studio install <host>` 接入并重新加载宿主。可用参数为 Claude Code（`claude`）、Codex（`codex`）、Grok Build（`grok`，桌面版和终端版一起装；只装桌面版用 `cursor`）、OpenCode（`opencode`）、VS Code（`vscode`）、Windsurf（`windsurf`）和 Antigravity（`antigravity`）。
+  Run `design-studio install <host>` and reload the host. Use one of the host identifiers above. `grok` covers both the Grok Build desktop app and the TUI, `cursor` only the desktop app.
 - Codex 会优先安装原生插件，并清理 3.0 留下的 MCP 条目和技能，避免重复。手动改过的内容会保留并给出说明。装好后重启 Codex。旧版 Codex 不支持插件时，自动改为直接注册。
   For Codex, the command installs the native plugin and removes the 3.0 MCP entry and skill, so nothing is registered twice. Anything you edited is kept and reported. Restart Codex afterwards. Codex versions without plugin support get a direct registration instead.
-- 也可以从 Git 安装插件。Codex 先运行 `codex plugin marketplace add OrderG-X/dsh-design-studio`，再运行 `codex plugin add design-studio@design-studio`。Claude Code 先运行 `claude plugin marketplace add OrderG-X/dsh-design-studio`，再运行 `claude plugin install design-studio@design-studio`。
-  You can also install the plugin from Git. For Codex, run `codex plugin marketplace add OrderG-X/dsh-design-studio`, then `codex plugin add design-studio@design-studio`. For Claude Code, run `claude plugin marketplace add OrderG-X/dsh-design-studio`, then `claude plugin install design-studio@design-studio`.
+- 也可以从 Git 安装插件。Grok Build 终端版运行 `grok plugin install OrderG-X/dsh-design-studio --trust`（找不到 Node 时先 `grok plugin uninstall design-studio --confirm`，再运行 `design-studio install grok`）。Antigravity 请用 `design-studio install antigravity`。Codex 先运行 `codex plugin marketplace add OrderG-X/dsh-design-studio`，再运行 `codex plugin add design-studio@design-studio`。Claude Code 先运行 `claude plugin marketplace add OrderG-X/dsh-design-studio`，再运行 `claude plugin install design-studio@design-studio`。
+  You can also install the plugin from Git. For Grok Build TUI, run `grok plugin install OrderG-X/dsh-design-studio --trust`. If it cannot find Node, run `grok plugin uninstall design-studio --confirm`, then `design-studio install grok`. For Antigravity, use `design-studio install antigravity`. For Codex, run `codex plugin marketplace add OrderG-X/dsh-design-studio`, then `codex plugin add design-studio@design-studio`. For Claude Code, run `claude plugin marketplace add OrderG-X/dsh-design-studio`, then `claude plugin install design-studio@design-studio`.
 - 从程序坞启动的 Codex 找不到 Node 时，运行 `design-studio install codex`，插件会记下 Node 的绝对路径。
   If Codex cannot find Node when opened from the Dock, run `design-studio install codex`. It saves the absolute Node path in the plugin.
-- 默认安装到用户级。可加 `--scope project` 安装到当前项目，Windsurf 仅支持 `--scope user`。用相同范围执行 `design-studio uninstall <host>` 可卸载。两个命令均支持 `--dry-run` 预览操作。
-  Installation defaults to user scope. Use `--scope project` for the current project. Windsurf supports user scope only. Run `design-studio uninstall <host>` with the same scope to remove it. Both commands accept `--dry-run`.
+- 默认安装到用户级。可加 `--scope project` 安装到当前项目，Grok Build（`grok`）和 Windsurf 仅支持 `--scope user`。用相同范围执行 `design-studio uninstall <host>` 可卸载。两个命令均支持 `--dry-run` 预览操作。
+  Installation defaults to user scope. Use `--scope project` for the current project. Grok Build (`grok`) and Windsurf support user scope only. Run `design-studio uninstall <host>` with the same scope to remove it. Both commands accept `--dry-run`.
 - T3 Code 等通用宿主可运行 `design-studio install generic` 获取 stdio MCP 配置，并将该注册加入宿主的 MCP 配置。T3 Code 可在其 MCP 设置中添加。
   For T3 Code and other hosts, run `design-studio install generic` and add the printed stdio registration to the host’s MCP configuration. In T3 Code, add it through the MCP settings.
 - `design-studio` 可替换为 `node /绝对路径/bin/design-studio.js`。MCP 进程应在项目目录启动，或传 `--workspace <dir>`。
@@ -59,8 +63,8 @@ These nine tools are available in every host. Hosts with native panels also list
 
 1. 调 `begin_design_task`。新稿有可显示的首屏后立即调 `preview_page`。已有项目先启动自己的开发服务器，再预览对应地址。
    Call `begin_design_task`, then `preview_page` once you have a screen. For an existing project, start its development server and preview its local URL.
-2. 有 `open_studio` 时首次调用它打开原生面板，之后每次 `preview_page` 都会刷新同一个面板。纯终端运行 `design-studio ui` 打开独立窗口，已打开的窗口会自动更新。
-   If `open_studio` is available, call it once to open the native panel. Each later `preview_page` refreshes that panel. In a terminal, run `design-studio ui` to open the canvas window. An open window updates by itself.
+2. 有 `open_studio` 时首次调用它打开画布（Grok Build 桌面版还要做完它返回的两步），之后每次 `preview_page` 都会刷新同一个面板。纯终端运行 `design-studio ui` 打开独立窗口，已打开的窗口会自动更新。
+   If `open_studio` is available, call it once to open the canvas. In Grok Build desktop, also carry out the two steps it returns. Each later `preview_page` refreshes that panel. In a terminal, run `design-studio ui` to open the canvas window. An open window updates by itself.
 3. 改真实设计文件或已有工程的源码。遇到画布上的手改，先读 `studio_context` 和 `read_design_changes`，按已确认的版本继续。
    Edit the design files or project source. When the canvas changes by hand, read `studio_context` and `read_design_changes` before editing.
 4. 用 `check_design` 查尺寸与布局，用 `look_design` 看真实画面并走通相关交互。验证后调 `finish_design_task`，带上实际状态。

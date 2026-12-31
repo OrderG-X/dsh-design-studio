@@ -1,6 +1,6 @@
 {
   "name": "design-studio",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "Design workbench inside Codex: preview pages on a side canvas, click or brush to give feedback, run design checks and hand off verified code. 在 Codex 右侧面板里预览、点选、圈画、体检并交付界面。",
   "author": {
     "name": "OrderG-X",

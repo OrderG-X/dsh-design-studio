@@ -2,8 +2,8 @@
  * v3.1 原生插件打包门禁：
  *   node --test test/test-v31-plugin-packaging.mjs
  *
- * 发版时要同步的版本号：package.json、plugin.json、.codex-plugin/plugin.json、.claude-plugin/plugin.json。
- * 两份 marketplace.json 不写版本，宿主从插件清单读取。漏改任何一处，这里会先红。
+ * 发版时要同步的版本号：package.json、plugin.json、.codex-plugin/plugin.json、.claude-plugin/plugin.json、.cursor-plugin/plugin.json。
+ * 几份 marketplace.json 不写版本，宿主从插件清单读取。漏改任何一处，这里会先红。
  */
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
@@ -19,7 +19,8 @@ const at = rel => path.join(ROOT, rel)
 const read = rel => fs.readFileSync(at(rel), 'utf8')
 const json = rel => JSON.parse(read(rel))
 const MANIFESTS = ['.agents/plugins/marketplace.json', '.codex-plugin/plugin.json', '.codex-plugin/mcp.json',
-  '.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', 'plugin.json']
+  '.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', '.cursor-plugin/plugin.json', '.grok-plugin/marketplace.json',
+  'mcp_config.json', 'plugin.json']
 const SKILL = 'plugin-skills/ui-design/SKILL.md'
 const AGENT_PLUGINS_SCHEMA = 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json'
 
@@ -37,8 +38,8 @@ function frontmatter(text) {
 
 test('every plugin manifest carries the package version and points at files that exist', () => {
   const { version } = json('package.json')
-  assert.equal(version, '3.1.0')
-  for (const file of ['plugin.json', '.codex-plugin/plugin.json', '.claude-plugin/plugin.json']) {
+  assert.equal(version, '3.2.0')
+  for (const file of ['plugin.json', '.codex-plugin/plugin.json', '.claude-plugin/plugin.json', '.cursor-plugin/plugin.json']) {
     const manifest = json(file)
     assert.equal(manifest.name, 'design-studio', file)
     assert.equal(manifest.version, version, file)
@@ -87,6 +88,23 @@ test('Claude Code gets one MCP server and only the plugin skill', () => {
   assert.equal(entry.source, './')
   // 清单里的 skills 只会追加，默认的 skills/ 仍会被扫到。市场条目点名子目录后才不会多出一份 DSH 版技能
   assert.deepEqual(entry.skills, ['./plugin-skills/ui-design'])
+})
+
+test('Grok Build and Antigravity get the MCP server along with the skill', () => {
+  // 3.1.0 的根清单没写 mcpServers：Grok Build 终端版照样显示装好了，却一个工具都没有
+  const server = (root, host) => ({ 'design-studio': { command: 'node', args: [`\${${root}}/bin/design-studio.js`, 'mcp', '--host', host] } })
+  const root = json('plugin.json')
+  assert.equal(root.skills, './plugin-skills/')
+  assert.deepEqual(root.mcpServers, server('CLAUDE_PLUGIN_ROOT', 'generic'))
+  // 桌面版先读 .cursor-plugin，再读 .claude-plugin。它不展开 PLUGIN_ROOT
+  const desktop = json('.cursor-plugin/plugin.json')
+  assert.equal(desktop.skills, './plugin-skills/')
+  assert.deepEqual(desktop.mcpServers, server('CURSOR_PLUGIN_ROOT', 'cursor'))
+  // Antigravity 不认清单里的 mcpServers，只读根目录的 mcp_config.json，变量名也不同
+  assert.deepEqual(json('mcp_config.json'), { mcpServers: server('PLUGIN_ROOT', 'antigravity') })
+  const market = json('.grok-plugin/marketplace.json')
+  assert.deepEqual(market.plugins.map(plugin => [plugin.name, plugin.source]), [['design-studio', { type: 'local', path: './' }]])
+  for (const file of [root.logo, desktop.logo]) assert.ok(fs.existsSync(at(file)), file)
 })
 
 test('the root manifest does not hide the Codex plugin', () => {

@@ -1,15 +1,36 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v3.1.0`（2026-12-30）的全部 **89** 个版本更新记录（含预发布版），内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v3.2.0`（2026-12-31）的全部 **90** 个版本更新记录（含预发布版），内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**89** releases from `v0.3.0` to `v3.1.0`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**90** releases from `v0.3.0` to `v3.2.0`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v3.x 系列**（4 版）：跳至 [v3.1.0](#v310)
+- **v3.x 系列**（5 版）：跳至 [v3.2.0](#v320)
 - **v2.x 系列**（35 版）：跳至 [v2.12.3](#v2123)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
 
 ---
+
+<a id="v320"></a>
+## [v3.2.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v3.2.0) (2026-12-31)
+
+**原生接入 Grok Build 与 Antigravity / Native support for Grok Build and Antigravity**
+
+- **Grok Build 桌面版（原 Cursor）**：装成原生插件，完整画布开在 Agent 窗口自己的面板里，没有地址栏，由 AI 自动打开。页面是真的，点选、改字、调样式、画笔、便签、演示、检查、主题、版本、导出、转成代码都能用，发出的要求会叫醒当前对话。AI 改完设计时面板会重开一下，停在原来的地方。开发服务器的页面、从素材库或设计包装进来的别人的设计，在面板里是静态的，要操作用独立窗口。支持 Agent 窗口，编辑器（IDE）窗口不在支持范围。
+- **Grok Build 终端版**：`install grok` 或 `grok plugin install OrderG-X/dsh-design-studio --trust`。修复 3.1.0 直接从仓库装时显示成功、实际没有任何工具的问题。
+- **Antigravity**：装成原生插件，画布开在侧边面板，再次打开会回到同一个标签页。
+- **点选后直接改**：点中元素再按「改字」或「样式」，马上就能改，不用再点一次（2.8.2 起的问题）。
+- **独立窗口按钮**：只能把画布嵌在对话里的工具，画布顶上多一个「独立窗口打开」。
+- **画布不怕插件重启**：插件进程被工具重启后，留在屏幕上的画布会自己接回原来的对话，不用关掉重开（适用于会报对话编号的工具，如 Codex、Antigravity）。升级版本后，让 AI 重新打开一次画布才会换成新界面，从 3.1 升上来的必须重新打开。
+- **安装更干净**：升级为插件时清掉旧的 MCP 条目，避免同一套工具出现两份。手动改过的内容保留并说明。OpenCode 现在会一并装上设计技能。
+
+- **Grok Build desktop (formerly Cursor)**: installs as a native plugin. The agent opens the whole canvas in the Agents Window's own panel, with no address bar. The pages are real: select, edit text, tune styles, draw, leave notes, present, check, change the theme, restore versions, export and build as code. What you send wakes the current conversation. When AI changes the design the panel restarts for a moment and stays where you were. Dev-server pages and designs by others, from the library or a design pack, are static there. Use the separate window to operate them. The Agents Window is supported, the editor (IDE) window is not.
+- **Grok Build TUI**: run `install grok` or `grok plugin install OrderG-X/dsh-design-studio --trust`. Fixes 3.1.0 reporting a successful install from the repository while providing no tools.
+- **Antigravity**: installs as a native plugin with the canvas in the side panel. Opening it again returns to the same tab.
+- **Edit what you selected**: "Edit text" and "Style" now act on the selected element at once, without a second click (broken since 2.8.2).
+- **Separate window button**: hosts which only embed the canvas in the chat now show "Open in a window" above it.
+- **Canvases survive a plugin restart**: when the host restarts the plugin process, a canvas left on screen reconnects to its own conversation. This needs a host that names the conversation, such as Codex or Antigravity. After an upgrade, ask AI to open the canvas again to get the new interface. Coming from 3.1, this is required.
+- **Cleaner installs**: moving to the plugin removes the old MCP entry, so no tool appears twice. Anything you edited is kept and reported. OpenCode now gets the design skill as well.
 
 <a id="v310"></a>
 ## [v3.1.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v3.1.0) (2026-12-30)
