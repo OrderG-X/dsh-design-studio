@@ -218,7 +218,15 @@ test('a style which could not be written, because the file changed, stays on the
   const go = `[...document.querySelectorAll('.dd-bt.pri.go')].find(e => !e.disabled)`
   await select(ui, '.cta')
   await ui.press(button('样式'))
-  await ui.press(button('粗'))
+  await ui.until(button('粗'))
+  // The panel may start again right after a click, so the click is remembered at once.
+  assert.equal(await ui.app(`(async () => {
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+    for (let was; was !== panel.keep;) { was = panel.keep; await wait(150) }
+    ${button('粗')}.click()
+    await wait(30)
+    return JSON.stringify(panel.keep).includes('"font-weight":"700"')
+  })()`), true)
   await ui.until(go)
   const starts = ui.starts
   at.write('index.html', at.read('index.html').replace('新烘的豆子', '别人写的'))
