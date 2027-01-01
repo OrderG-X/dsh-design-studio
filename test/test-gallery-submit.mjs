@@ -376,6 +376,19 @@ const zip = Buffer.from('PK\x05\x06' + '\0'.repeat(18), 'latin1')
   const ns = {}
   await routes.submit({ method: 'POST', body: { path: zf } }, ns)
   check('路由：不是这次分享打出来的包不投（别的文件也读不到）', ns.code === 404 && ns.body.error === 'notShared' && !calls.some((c) => c && c.zip))
+  // 独立版按项目分开：拿着别的项目那个包的路径，也问不到进度
+  const other = { status: async (reaches) => {
+    const scoped = createLibraryRoutes({
+      admit: () => true, readBody: async (req) => req.body, json: (res, code, obj) => { res.code = code; res.body = obj },
+      tracker: { snapshot: () => null, cwdOf: () => '' }, library: { get: () => null, list: () => [] }, inspiration: null, studio: {}, open: () => {}, storeLoad: () => ({}), exported: new Set(), github,
+      records: { read: (key) => (key === 'zip:' + zf ? { dir: '/other', pack: 'p', share: {} } : null), write: () => {} }, ...(reaches && { reaches }),
+    })
+    const res = {}
+    await scoped.submit({ method: 'POST', body: { path: zf, op: 'status' } }, res)
+    return res
+  } }
+  const shut = await other.status((dir) => dir !== '/other'), free = await other.status()
+  check('路由：别的项目的包查不到投稿进度', shut.code === 404 && shut.body.error === 'notShared' && free.code === 200)
 }
 
 fs.rmSync(tmp, { recursive: true, force: true })

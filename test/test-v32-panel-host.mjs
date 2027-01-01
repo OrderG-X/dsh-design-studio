@@ -134,3 +134,16 @@ test('a message the daemon could not take is refused, not lost', needsChrome, as
   const [long, short, sent] = await run(async ({ submit, state }) => [await submit({ text: 'x'.repeat(260_000) }), (await submit({ text: 'short' })).ok, state.sent.length])
   assert.deepEqual([long, short, sent], [{ ok: false, error: 'tooLarge' }, true, 1])
 })
+
+test('with the panel enlarged, what lies at the lower end makes room for the message box of the host', needsChrome, async () => {
+  const seen = await run(async () => {
+    const at = (inner, outer) => {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: inner })
+      Object.defineProperty(window, 'outerWidth', { configurable: true, value: outer })
+      window.dispatchEvent(new Event('resize'))
+      return document.getElementById('ds-root').style.getPropertyValue('--dd-clear')
+    }
+    return { enlarged: at(1325, 1600), beside: at(380, 1600), wide: at(900, 1600), small: at(380, 700) }
+  })
+  assert.deepEqual(seen, { enlarged: '72px', beside: '0px', wide: '0px', small: '0px' })
+})

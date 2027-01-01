@@ -37,7 +37,7 @@ const mod = (() => {
 })()
 const {
   ZH, STYLES, submitLocalDraft, removeLocalDraftItem, discardLocalFrozenBatch,
-  createFixStatusJournal, fixStatusList, fixNoteFp, draftStorageKey, isPathWithinRoot,
+  createFixStatusJournal, fixStatusList, fixNoteFp, draftStorageKey,
   loadStandaloneDrafts, saveStandaloneDrafts, loadStandaloneFixState, saveStandaloneFixState,
   settleFixDelivery, makeDocBatch, pngToSend, useShell,
 } = mod._test
@@ -377,14 +377,6 @@ test('sessionStorage 刷新持久化按 origin+sid 隔离，恢复草稿、froze
   const j2 = createFixStatusJournal()
   j2.load(savedFix.journal)
   assert.deepEqual(j2.snapshot(), { 'design-A': [{ id: 'fix-1', status: 'sent', fp: 'fp-1' }] })
-
-  // 路径边界检查
-  assert.equal(isPathWithinRoot('/work/coffee-site/systems/a/components.html', '/work/coffee-site'), true)
-  assert.equal(isPathWithinRoot('/work/coffee-site-2/systems/a/components.html', '/work/coffee-site'), false)
-  assert.equal(isPathWithinRoot('/work/coffee-site/../other/components.html', '/work/coffee-site'), false)
-  assert.equal(isPathWithinRoot('/Users/guo/.design-studio/systems/global/components.html', '/work/coffee-site'), false)
-  assert.equal(isPathWithinRoot('C:\\work\\site\\a\\components.html', 'C:\\work\\site'), true)
-  assert.equal(isPathWithinRoot('C:\\work\\site2\\a\\components.html', 'C:\\work\\site'), false)
 })
 
 test('外壳文件守住严格 CSP 和令牌的规矩', () => {
@@ -886,7 +878,7 @@ live('4. 刷新恢复草稿、frozenBatch requestId 与未落盘 sent 回执（�
   assertNoLeak(studio)
 })
 
-live('5. 独立模式风格详情不发 mthumb?i=、工作区外规范样张不出 403 预览按钮、提取规范不硬写 extract_design_system', async t => {
+live('5. 独立模式的素材库：目录能更新、风格带关联模板、项目外的规范样张能看、提取规范点名专用工具', async t => {
   const styleId = STYLES[0].id
   const studio = await mockStudio(t, {
     showcase: {
@@ -922,36 +914,41 @@ live('5. 独立模式风格详情不发 mthumb?i=、工作区外规范样张不�
     },
   })
   await visit(studio, {}, async page => {
-    // 进入素材库（自动落到风格页），打开风格详情
+    // 素材库先落在模板，再去风格
     await page.press(button(ZH.libAssets))
+    await page.until(`[...document.querySelectorAll('.ddp-assetcard')].some(e => e.textContent.includes('关联市场模板'))`, '模板卡片')
+    await page.press(`[...document.querySelectorAll('.ddp [role=tab], .ddp button')].find(e => e.checkVisibility() && e.textContent.startsWith(${JSON.stringify(ZH.lookStyle)}))`)
     await page.until(`document.querySelector('.ddp-stylelib .ddp-assetcard')`, '风格列表')
-    // 离线只读模式不出刷新目录按钮（避免 market?refresh=1 吃 403）
-    assert.equal(await page.eval(`!!document.querySelector('.asset-refresh')`), false)
+    // 目录能联网更新
+    await page.press(`document.querySelector('.asset-refresh:not(.busy)')`)
+    await page.until(`document.querySelector('.asset-refresh:not(.busy)')`, '刷新完')
+    assert.ok(studio.requests.some(({ url }) => url === API + 'market?refresh=1'))
     await page.press(`document.querySelector('.ddp-stylelib .ddp-assetcard .asset-open')`)
     await page.until(`document.querySelector('.ddp-swd')`, '风格详情')
-    // 绝不渲染关联市场模板区，也不发任何 mthumb?i= 请求
-    assert.equal(await page.eval(`!!document.querySelector('.ddp-swd .ddp-related')`), false)
-    assert.equal(studio.requests.some(({ url }) => /mthumb\?.*&i=/.test(url)), false)
+    // 用这个风格做的模板列在下面，小图逐屏取
+    await page.until(`document.querySelector('.ddp-swd .ddp-related')`, '关联模板')
 
     // 进入「我的 › 设计规范」
     await page.press(button(ZH.libMine))
     await page.press(button(ZH.lookBrand))
     await page.until(`document.querySelector('.dd-sysc[data-id="sys-outside"]') && document.querySelector('.dd-sysc[data-id="sys-inside"]')`, '规范卡片')
 
-    // 工作区外的规范不出「预览样张」（其 ⋯ 菜单因无可用项也一并隐藏）
-    assert.equal(await page.eval(`!!document.querySelector('.dd-sysc[data-id="sys-outside"] .dd-sysm')`), false)
-    // 工作区内的规范保留「预览样张」
-    await page.press(`document.querySelector('.dd-sysc[data-id="sys-inside"] .dd-sysm > button')`)
-    await page.until(`[...document.querySelectorAll('.ddp [role=menuitem]')].some(e => e.checkVisibility() && e.textContent.includes(${JSON.stringify(ZH.sysSpecimen)}))`, '工作区内样张按钮')
+    // 规范存在项目外面，样张照样能看
+    for (const id of ['sys-outside', 'sys-inside']) {
+      await page.press(`document.querySelector('.dd-sysc[data-id="${id}"] .dd-sysm > button')`)
+      await page.until(`[...document.querySelectorAll('.ddp [role=menuitem]')].some(e => e.checkVisibility() && e.textContent.includes(${JSON.stringify(ZH.sysSpecimen)}))`, id + ' 的样张按钮')
+      await page.press(`document.querySelector('.dd-sysc[data-id="${id}"] .dd-sysm > button')`)
+      await page.until(`![...document.querySelectorAll('.ddp [role=menuitem]')].some(e => e.checkVisibility())`, '菜单收起')
+    }
 
-    // 提取设计规范生成的提示不硬写 extract_design_system
+    // 提取设计规范的提示点名专用工具
     await page.type('https://example.com', '.dd-sysf input')
     await page.press(`document.querySelector('.dd-sysf button[type="submit"]:not(:disabled)')`)
     await page.until(`document.querySelector('.ddp-floatchat .attachment')`, '提取规范进草稿')
     await page.press(`document.querySelector('.ddp-floatchat .send:not(:disabled)')`)
     await page.until(`!document.querySelector('.ddp-floatchat .attachment')`, '提取规范已发送')
     assert.equal(studio.outbox.length, 1)
-    assert.ok(!studio.outbox[0].text.includes('extract_design_system'), studio.outbox[0].text)
+    assert.ok(studio.outbox[0].text.includes('extract_design_system'), studio.outbox[0].text)
     assert.ok(studio.outbox[0].text.includes('https://example.com'))
     await page.clean()
   })
@@ -1005,7 +1002,7 @@ async function entrances(page) {
 const forbidden = ['shareT', 'phoneShort', 'pubShort', 'wkShare', 'wkReveal'].map(key => ZH[key])
 
 live('没有的能力不留按钮；放开能力时同一条路找得到它们', async t => {
-  const [off, on] = await Promise.all([STANDALONE_CAPABILITIES, Object.fromEntries(Object.keys(STANDALONE_CAPABILITIES).map(key => [key, true]))].map(async capabilities => {
+  const [off, on] = await Promise.all([Object.fromEntries(Object.keys(STANDALONE_CAPABILITIES).map(key => [key, false])), STANDALONE_CAPABILITIES].map(async capabilities => {
     const studio = await mockStudio(t, { capabilities })
     const text = await visit(studio, {}, entrances)
     return { studio, text }

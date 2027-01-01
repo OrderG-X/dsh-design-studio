@@ -1,6 +1,6 @@
 # 套外壳（kind: framed）与新建外壳
 
-外壳存放在 `~/.dsh/design-frames/<id>/`（DSH 自带外壳见 `references/dshplugin.md`）。外壳篡改、脚本、PII、缺文件与 CSS 作用域违规由 `save_frame` 与 `check_design` 自动拦截。
+外壳存放在 `~/.dsh/design-frames/<id>/`，独立版在 `~/.design-studio/design-frames/<id>/`（DSH 自带外壳见 `references/dshplugin.md`）。外壳篡改、脚本、PII、缺文件与 CSS 作用域违规由 `save_frame` 与 `check_design` 自动拦截。
 
 ## 套用已有外壳
 

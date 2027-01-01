@@ -16,6 +16,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'studio-v31-')))
 after(() => fs.rmSync(root, { recursive: true, force: true }))
 process.env.DESIGN_STUDIO_HOME = path.join(root, 'studio')
+process.env.DESIGN_STUDIO_OFFLINE = '1'
 process.env.DESIGN_STUDIO_LOCK_DIR = path.join(root, 'locks')
 const { startDaemon, connectDaemon, readRuntime } = await import('../lib/standalone/daemon.js')
 const { createMcpServer } = await import('../lib/standalone/mcp-transport.js')
@@ -196,6 +197,9 @@ test('host support, thread and workspace come from the measured Codex fields', {
     assert.throws(() => resolveWorkspace({ meta: turn(...dirs), cwd: project }), error => /cannot tell which project.*several.*workspace/.test(error.message) && dirs.every(dir => error.message.includes(dir)))
   }
 
+  // 宿主说了没有项目（从菜单点开时报 /）：进程碰巧在哪个项目里启动不算数
+  if (process.platform !== 'win32') assert.throws(() => resolveWorkspace({ meta: sandbox('file:///'), cwd: project }), /cannot tell which project/)
+
   const plugin = path.join(root, '.codex', 'plugins', 'cache', 'design-studio')
   fs.mkdirSync(plugin, { recursive: true })
   for (const cwd of [plugin, packageRoot, '/', root, path.join(root, 'gone')]) {
@@ -235,10 +239,11 @@ test('the bridge admits what the console admits plus canvas actions, on the righ
   assert.equal(allowed('state', 'GET'), true)
   assert.equal(allowed('open', 'POST', { target: 'x' }), true)
   assert.equal(allowed('open', 'GET'), false)
-  for (const route of ['reveal', 'pubshare', 'constructor', '', undefined, 'outbox', 'delivery.unknown']) {
+  for (const route of ['toggle', 'dropreader', 'constructor', '', undefined, 'outbox', 'delivery.unknown']) {
     for (const method of ['GET', 'POST']) assert.equal(allowed(route, method), false, route)
   }
-  assert.equal(allowed('works', 'POST', { op: 'reveal' }), false)
+  assert.equal(allowed('works', 'POST', { op: 'reveal' }), true)
+  assert.equal(allowed('works', 'POST', { op: 'empty' }), false)
   for (const route of ['delivery.begin', 'delivery.claim', 'delivery.resend', 'live.start', 'task.cancel']) {
     assert.equal(checkBridgePolicy(route, 'GET').status, 405)
     assert.equal(allowed(route, 'POST'), true)
@@ -328,12 +333,12 @@ test('a Codex conversation opens one canvas, previews without links and saves th
   assert.deepEqual([cached.ok, cached.status, cached.data], [true, 304, null])
 
   for (const [route, body, status] of [
-    ['reveal', {}, 403], ['works', { op: 'reveal' }, 403], ['state', {}, 405], ['open', { target: '../other' }, 403],
+    ['toggle', { enabled: false }, 403], ['works', { op: 'empty' }, 403], ['impl', { path: '../other.png' }, 403], ['works', { op: 'relocate', id: 'x', to: '../other' }, 403], ['state', {}, 405], ['open', { target: '../other' }, 403],
     ['open', { target: 'index.html', session: 'someone-else' }, 403], ['delivery.begin', { requestId: 'r', payload: {} }, 400], ['live.start', {}, 409],
   ]) assert.equal((await canvas.write(route, body)).status, status, route)
   assert.equal((await canvas.write('open', { target: '.' })).ok, true)
   const { capabilities, sessionId: bound } = (await canvas.read('capabilities')).data
-  assert.deepEqual([capabilities.pubshare, bound], [false, sessionId])
+  assert.deepEqual([capabilities.pubshare, bound], [true, sessionId])
 })
 
 test('a canvas handle admits only its own conversation and dies with its connection', async t => {
@@ -421,16 +426,18 @@ test('a canvas left on screen finds its own conversation after the MCP process r
   const again = await conversation(t, paths, { dir, threadId: 't1' })
   assert.equal((await ask(again, canvas.canvasHandle, again.meta)).structuredContent.data.sessionId, sessionId)
   assert.equal((await again.tool('studio_context')).structuredContent.sessionId, sessionId, 'the model comes back to the same session')
-  // 没绑过对话的、别的对话的、别的项目的，都认不回来
-  assert.deepEqual(status(await ask(again, unused.canvasHandle, again.meta)), [401, 'canvas-expired'])
+  // 读出来还没用过的，在新进程里照常开始：Codex 会用一个进程读页面，用另一个进程发请求
+  assert.equal((await ask(again, unused.canvasHandle, again.meta)).structuredContent.data.sessionId, sessionId)
+  assert.equal(fs.readdirSync(path.join(paths.runtimeDir, 'issued')).length, 0, '用过就不再算没用过的')
+  // 别的对话的、别的项目的，都认不回来
   for (const meta of [codexMeta(dir, 't2'), codexMeta(elsewhere, 't1')]) {
     const stranger = await conversation(t, paths)
     assert.deepEqual(status(await ask(stranger, canvas.canvasHandle, meta)), [401, 'canvas-expired'])
   }
   // 落盘的只有指纹
   const files = fs.readdirSync(records)
-  assert.equal(files.length, 1)
-  assert.ok(!(files[0] + fs.readFileSync(path.join(records, files[0]), 'utf8')).includes(canvas.canvasHandle))
+  assert.equal(files.length, 2)
+  for (const file of files) for (const { canvasHandle } of [canvas, unused]) assert.ok(!(file + fs.readFileSync(path.join(records, file), 'utf8')).includes(canvasHandle))
   if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(records, files[0])).mode & 0o777, 0o600)
 
   // 会话被删了：说过期，不凭空新建一个
@@ -438,6 +445,7 @@ test('a canvas left on screen finds its own conversation after the MCP process r
   const late = await conversation(t, paths, { dir, threadId: 't1' })
   const rows = daemon.sessions.list().length
   assert.deepEqual(status(await ask(late, canvas.canvasHandle, late.meta)), [401, 'canvas-expired'])
+  assert.deepEqual(status(await ask(late, unused.canvasHandle, late.meta)), [401, 'canvas-expired'])
   assert.equal(daemon.sessions.list().length, rows)
   assert.equal(fs.readdirSync(records).length, 0)
 })
@@ -1052,7 +1060,7 @@ test('a canvas that goes away gives up its browser, and the last one takes the a
   assert.equal(stops[2][1], '0'.padStart(43, '0'))
 })
 
-test('a text host sees nine tools, no resources and no local links', async t => {
+test('a text host sees every tool but the canvas ones, no resources and no local links', async t => {
   const { paths, daemon } = await fixture(t, 'text')
   const dir = workspace('text-a')
   const chat = await conversation(t, paths, { init: { protocolVersion: '2025-11-25', capabilities: {} }, workspace: dir })
@@ -1083,7 +1091,7 @@ test('without a project the tools still list and each call explains what to pass
   t.after(() => process.chdir(cwd))
   const chat = await conversation(t, paths, { init: { capabilities: {} } })
   const { tools } = (await chat.send('tools/list')).result
-  assert.equal(tools.length, 9)
+  assert.equal(tools.length, STANDALONE_TOOLS.size)
   assert.ok(tools.find(tool => tool.name === 'preview_page').inputSchema.properties.workspace)
   const lost = await chat.call('studio_context')
   assert.equal(lost.isError, true)

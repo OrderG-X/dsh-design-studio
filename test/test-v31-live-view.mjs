@@ -16,6 +16,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'studio-live-')))
 after(() => fs.rmSync(root, { recursive: true, force: true }))
 process.env.DESIGN_STUDIO_HOME = path.join(root, 'studio')
+process.env.DESIGN_STUDIO_OFFLINE = '1'
 process.env.DESIGN_STUDIO_LOCK_DIR = path.join(root, 'locks')
 const { createLiveView } = await import('../lib/standalone/live-view.js')
 const { startDaemon } = await import('../lib/standalone/daemon.js')

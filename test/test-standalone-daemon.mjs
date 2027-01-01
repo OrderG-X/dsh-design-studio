@@ -15,6 +15,7 @@ import { promisify } from 'node:util'
 const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'studio-daemon-')))
 after(() => fs.rmSync(root, { recursive: true, force: true }))
 process.env.DESIGN_STUDIO_HOME = path.join(root, 'studio')
+process.env.DESIGN_STUDIO_OFFLINE = '1'
 process.env.DESIGN_STUDIO_LOCK_DIR = path.join(root, 'locks')
 const { startDaemon, ensureDaemon, connectDaemon, readRuntime } = await import('../lib/standalone/daemon.js')
 const { runCli } = await import('../lib/standalone/cli.js')
@@ -69,7 +70,7 @@ async function open(client, dir, sessionId) {
   assert.equal(exchange.status, 200)
   assert.equal(exchange.data.sessionId, opened.sessionId)
   assert.equal(exchange.data.workspaceRoot, dir)
-  assert.equal(exchange.data.capabilities.pubshare, false)
+  assert.equal(exchange.data.capabilities.pubshare, true)
   const tool = (name, args = {}, options) => client.call('tool.call', { sessionId: opened.sessionId, name, args, owner: 'test' }, options)
   return { ...opened, ticket, token: exchange.data.token, tool }
 }
@@ -385,8 +386,14 @@ test('console exchange, CSP, static allowlist, session grants, workspace and rou
   assert.equal((await request(a, S + 'outbox', { sessionId: b.sessionId, text: 'wrong' })).status, 403)
   assert.equal((await request(fresh, API + 'state', undefined, { 'X-Admitted': 'owner' })).status, 401)
   assert.equal((await request(a, API + 'state', undefined, { Origin: b.consoleOrigin + '.invalid' })).status, 403)
-  for (const [route, params] of [['pubshare', {}], ['reveal', {}], ['browser', { path: 'a' }], ['frames', { op: 'reveal' }], ['works', { op: 'reveal' }]]) {
-    assert.ok([403, 405].includes((await request(a, API + route, params)).status), route)
+  for (const [route, params] of [['toggle', { enabled: false }], ['frames', { action: 'reveal' }], ['works', { op: 'empty' }], ['works', { op: 'relocate', id: 'x', to: b.workspaceRoot }],
+    ['muse', { id: 'x', dest: b.workspaceRoot }], ['impl', { path: path.join(b.workspaceRoot, 'index.html') }]]) {
+    assert.equal((await request(a, API + route, params)).status, 403, route)
+  }
+  // Nothing is open yet: these are on, and have nothing to work with. No file of another project is ever shown.
+  for (const [route, params] of [['pubshare', { on: false }], ['reveal', { path: path.join(b.workspaceRoot, 'index.html') }], ['browser', { path: 'a' }]]) {
+    const res = await request(a, API + route, params)
+    assert.ok(route === 'pubshare' ? ![403, 405].includes(res.status) : [400, 404].includes(res.status), route + ' ' + res.status)
   }
   assert.equal((await request(a, API + 'frames?op=reveal')).status, 403)
   fs.symlinkSync(b.workspaceRoot, path.join(a.workspaceRoot, 'linked'), 'junction')

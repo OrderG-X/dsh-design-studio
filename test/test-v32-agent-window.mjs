@@ -16,6 +16,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'studio v32 $agents-')))
 after(() => fs.rmSync(root, { recursive: true, force: true }))
 process.env.DESIGN_STUDIO_HOME = path.join(root, 'studio')
+process.env.DESIGN_STUDIO_OFFLINE = '1'
 process.env.DESIGN_STUDIO_LOCK_DIR = path.join(root, 'locks')
 const { startDaemon } = await import('../lib/standalone/daemon.js')
 const { runMcpStdio, quote } = await import('../lib/standalone/mcp.js')
@@ -256,7 +257,7 @@ test('an open canvas does not hold up an upgrade', async t => {
   const { connectDaemon } = await import('../lib/standalone/daemon.js')
   const client = await connectDaemon({ paths, autoStart: false })
   t.after(() => client.close())
-  assert.deepEqual(await client.call('shutdownIfIdle', { instanceId: daemon.runtime.instanceId }), { ok: true })
+  assert.deepEqual(await client.call('shutdownIfIdle', { instanceId: daemon.runtime.instanceId, version: '999.0.0' }), { ok: true })
   await daemon.closed
 })
 

@@ -420,7 +420,7 @@ test('installing for Codex registers the plugin with an absolute Node path and i
   await fs.writeFile(codex.config, '[mcp_servers.other]\ncommand = "tool"\n')
   for (let index = 0; index < 2; index++) {
     const result = await installTarget('codex', codex.options)
-    assert.match(result.text, /Installed the Codex plugin design-studio@design-studio[\s\S]*Restart Codex/)
+    assert.match(result.text, /Installed the Codex plugin design-studio@design-studio[\s\S]*Tell the user how to open it:\nCodex app: .*sidebar, under More/)
   }
   const { mcpServers } = await json(path.join(codex.stage, '.codex-plugin', 'mcp.json'))
   assert.equal(mcpServers['design-studio'].command, codex.node)
@@ -430,6 +430,33 @@ test('installing for Codex registers the plugin with an absolute Node path and i
   assert.doesNotMatch(await codex.text(), /mcp_servers\.design-studio/)
   await missing(codex.skill)
   assert.deepEqual(await fs.readdir(path.dirname(codex.stage)), ['codex-plugin'])
+})
+
+test('someone with only the Codex app installs with the command line inside the app', async t => {
+  const codex = await codexHarness(t)
+  const { exec } = codex.options.deps
+  const appDirs = [path.join(codex.dir, 'none'), path.join(codex.dir, 'Applications')]
+  const bundled = path.join(appDirs[1], 'ChatGPT.app', 'Contents', 'Resources', 'codex-cli', 'bin', 'codex')
+  const missingCommand = () => Object.assign(new Error('spawn codex ENOENT'), { code: 'ENOENT' })
+  const deps = { ...codex.options.deps, appDirs, platform: 'darwin', exec: async (command, args, opts) => {
+    if (command !== bundled) throw missingCommand()
+    return exec('codex', args, opts)
+  } }
+  await assert.rejects(installTarget('codex', { ...codex.options, deps }), /Could not find the codex command\. Install the Codex app/)
+  await fs.mkdir(path.dirname(bundled), { recursive: true })
+  await fs.writeFile(bundled, '')
+  // Elsewhere the app keeps no such copy.
+  await assert.rejects(installTarget('codex', { ...codex.options, deps: { ...deps, platform: 'linux' } }), /Install the Codex command line/)
+  assert.match((await installTarget('codex', { ...codex.options, deps })).text, /Installed the Codex plugin[\s\S]*Tell the user how to open it/)
+  assert.equal(codex.state.plugin.enabled, true)
+})
+
+test('an install which only adds the tools does not promise an entry in the sidebar', async t => {
+  const codex = await codexHarness(t, { plugins: false })
+  const { text } = await installTarget('codex', codex.options)
+  assert.match(text, /does not support plugins[\s\S]*opens in its own window/)
+  assert.doesNotMatch(text, /sidebar/)
+  assert.doesNotMatch((await installTarget('codex', { ...codex.options, dryRun: true })).text, /Tell the user/)
 })
 
 test('upgrading from 3.0 leaves one registration and keeps tool approvals', async t => {
