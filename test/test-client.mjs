@@ -14,7 +14,7 @@ import { versionAction } from '../lib/edits.js'
 import { readDropFolder } from '../lib/drop-folder.js'
 import { STYLE_PROPS as STYLE_PROPS_CORE } from '../lib/core.js'
 
-const src = fs.readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
+const src = fs.readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8').replaceAll('\r\n', '\n') // Windows checks the source out with CRLF
 
 let keptRefs = null // 要跨两次渲染记住 useRef 的测试：置成 [] 再按顺序取
 let keptAt = 0
