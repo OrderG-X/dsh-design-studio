@@ -4,7 +4,7 @@
 
 For development, enter the absolute path of a local checkout under **Add plugin**; it installs as a `link:`. Client changes still need a restart. `lib/picker.js` is served fresh on every request, so it doesn't.
 
-After a change run `npm test` (81 test files, see Tests below). CI (`.github/workflows/ci.yml`) runs `npm test` on macOS for pushes and PRs (a first failure is retried once automatically) and again on Windows, then packs the plugin and installs it in a fresh DSH (pinned 0.3.0-rc.1 and rc.2 plus latest and next resolved once and deduplicated) to see that it boots without errors; a scheduled run does the same every day. Changes limited to the docs, the READMEs and llms.txt don't trigger it. CI also runs the focused `--compat-smoke` browser check with the same artifact against each of those hosts. Run the other end-to-end cases locally as needed.
+After a change run `npm test` (84 test files, see Tests below). CI (`.github/workflows/ci.yml`) runs `npm test` on macOS for pushes and PRs (a first failure is retried once automatically) and again on Windows, then packs the plugin and installs it in a fresh DSH (pinned 0.3.0-rc.1 and rc.2 plus latest and next resolved once and deduplicated) to see that it boots without errors; a scheduled run does the same every day. Changes limited to the docs, the READMEs and llms.txt don't trigger it. CI also runs the focused `--compat-smoke` browser check with the same artifact against each of those hosts. Run the other end-to-end cases locally as needed.
 
 ## Architecture
 
@@ -60,6 +60,7 @@ The plugin has no third-party dependencies, and every file under `lib/` opens wi
 - `lib/page-settings.js`, `lib/design-page-settings.js` — per-screen type / size / devices (`page-settings.json`, kept next to the design)
 - `lib/design-scope.js`, `lib/design-transactions.js` — a design's identity (real path and hash of a folder or a single file) and write transactions (atomic writes, the write scope of one operation, all-or-nothing rollback)
 - `lib/history.js` — design versions: stored by content (unchanged files are stored once), 40 versions at most, restore a version
+- `lib/design-model.js` — the model for design (#68): remembers the choice, switches design chats over and back with `agent.model.select()` of DSH; for every switch it keeps the `model/selection` event it made (time + model) and the previous model, so only its own switches go back; the key stays with DSH
 - `lib/edits.js` — the note the model gets before its next step after you edited by hand
 - `lib/states.js`, `lib/mock.js`, `lib/components.js`, `lib/comp-io.js` — the three prototype features: page states, mock data and reusable components (expanding `<c-name>` is a pure function; the file layer lives in comp-io.js)
 - `lib/drift.js` — shared parts styled differently across screens
@@ -168,6 +169,7 @@ node test/test-fonts.mjs          # font library: the catalog, finding by name, 
 node test/test-icons.mjs          # icon library: catalog and built-in digests verified, Chinese and English search with filters, offline writes merged into icons.svg losslessly, the extension pack verified before caching and damaged bytes repaired, traversal and symlinks rejected, the HTML returned by the tool resolving to sprite symbols
 node test/test-photos.mjs         # photo library: search by description, downloaded on first use and checked one by one, copied into the design folder without overwriting, the offline switch
 node test/test-styles.mjs         # pick_style: style cards by subject, the full set in the text for the model, the model deciding whether a style is settled
+node test/test-design-model.mjs   # model for design (#68): only design chats change, going back, branches, drafts, two windows at once, manual picks stay, no record means no switch, a missing model never blocks a chat, owner only
 node test/test-default-on.mjs     # chat defaults, manual choices, preset changes, subagents, cross-instance skill cache and composer hints
 node test/test-skill.mjs          # skill, the switchable rows, Design mode: every skill file present, no broken reference links, SKILL.md under 7000 characters, every reference reachable from SKILL.md, Design mode carrying all of Standard mode's tools
 

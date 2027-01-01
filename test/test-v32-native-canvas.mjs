@@ -11,6 +11,7 @@ import { answerKey } from '../lib/standalone/panel-file.js'
 const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'studio-v32-panel-')))
 after(() => fs.rmSync(root, { recursive: true, force: true }))
 process.env.DESIGN_STUDIO_HOME = path.join(root, 'studio')
+process.env.DESIGN_STUDIO_OFFLINE = '1'
 process.env.DESIGN_STUDIO_LOCK_DIR = path.join(root, 'locks')
 const { connectDaemon, startDaemon } = await import('../lib/standalone/daemon.js')
 const { projectSlug } = await import('../lib/standalone/native-canvas.js')
@@ -270,6 +271,19 @@ test('large exports are collected in time and a restart never writes the same id
   assert.deepEqual(fs.readdirSync(dirs.exports).sort(), ['保留-2.png', '保留.png', '成品.png'].sort())
 })
 
+test('a daemon which is writing for a panel counts as busy, so an upgrade waits for the result', needsChrome, async t => {
+  let opened
+  const f = await fixture(t, 'busy', { openWindow: () => new Promise(resolve => { opened = resolve }) })
+  const file = await show(f)
+  await until(() => !f.daemon.host.hasActiveTasks())
+  say(file, { calls: [call('slow', 'window.open', {})] })
+  await until(() => opened)
+  assert.equal(f.daemon.host.hasActiveTasks(), true)
+  opened({ mode: 'app' })
+  await until(() => receipt(f, 'slow'))
+  await until(() => !f.daemon.host.hasActiveTasks())
+})
+
 test('untrusted state cannot redirect a session or call actions outside the panel protocol', needsChrome, async t => {
   const f = await fixture(t, 'malicious')
   const file = await show(f)
@@ -278,14 +292,26 @@ test('untrusted state cannot redirect a session or call actions outside the pane
   const exportBody = { name: '不要写', png: PNG }
   const bad = [call('bad:id', 'export', exportBody), call('__proto__', 'export', exportBody),
     call('no', 'delivery.begin', {}), call('other', 'live.start', {}), call('fake', 'asset.grant', {}),
+    // A script of the design could have written these: each starts a program or acts on GitHub.
+    call('run', 'renderreply', { id: 'x', run: true }), call('build', 'implcmp', { screen: 'index.html', url: f.dir }), call('impl', 'impl', { screen: 'index.html', url: f.dir }),
+    call('exe', 'browser', { path: process.execPath }), call('exe-test', 'browser', { path: process.execPath, test: true }), call('login', 'ghauth', { op: 'start' }), call('submit', 'submit', { path: '/x.zip' }),
+    // And these would let others in.
+    call('share', 'pubshare', { on: true, screens: [{ key: 'index.html' }] }), call('tool', 'pubshare', { download: true }), call('tool2', 'pubshare', { update: true, download: true }), call('lan', 'phone', { on: true, path: '/' }),
     call('redirect', 'export', { ...exportBody, sessionId }), call('moved', 'export', { ...exportBody, targetKey: 'another-target' })]
-  const asks = [{ route: 'history', key: bundle(), query: {}, at: Date.now() },
+  const asks = [...[['pubshare', { peek: 1, on: true }], ['phone', { keep: 1, on: true }]].map(([route, body]) => ({ route, key: answerKey(route, body, true), body, at: Date.now() })),
+    { route: 'history', key: bundle(), query: {}, at: Date.now() },
     { route: 'history', key: 'history {}', query: { x: { toString: null } }, at: Date.now() },
     { route: 'export', key: answerKey('export', exportBody, true), body: exportBody, at: Date.now() }]
   const wanted = note('good', '〔选中元素〕h1\n\n  改小  ', { kind: 'fix', targetKey, sourceRev: 3, attachments: [{ label: '标题', kind: 'pick' }], fixNoteIds: ['n1'], sessionId })
   say(file, { calls: bad, asks, sent: [note('bad:id', '坏消息'), note('__proto__', '坏消息'), note('broken', '', { attachments: null }), wanted] })
   assert.deepEqual(readPanel(file).asks, [])
   assert.deepEqual(readPanel(file).calls.map(c => c.id), ['redirect', 'moved'])
+  // Stopping and saying no are not.
+  const fine = [call('no-run', 'renderreply', { id: 'x', run: false }), call('stop-pub', 'pubshare', { on: false }), call('stop-tool', 'pubshare', { cancel: true }), call('stop-lan', 'phone', { on: false })]
+  const before = fs.readFileSync(dataFileOf(file), 'utf8')
+  fs.writeFileSync(dataFileOf(file), JSON.stringify({ calls: fine }))
+  assert.deepEqual(readPanel(file).calls.map(c => c.id), fine.map(c => c.id))
+  fs.writeFileSync(dataFileOf(file), before)
   const { items } = (await f.tool('wait_for_feedback')).structuredContent
   assert.equal(items.length, 1)
   for (const key of ['kind', 'targetKey', 'text', 'sourceRev', 'fixNoteIds', 'attachments']) assert.deepEqual(items[0][key], wanted[key])
@@ -336,7 +362,10 @@ test('projects with one slug have separate owners, uninstall preserves unsent dr
   assert.equal(listRecords(f.paths).length, 2)
   say(first, { keep: { heldText: [], unsaved: [] } })
   assert.equal(holdsWords(f.paths, { sessionId: f.sessionId, file: first }), false)
-  for (const keep of [{ heldText: [{ text: '没写进去的字' }] }, { unsaved: [{ route: 'annsave' }] }]) {
+  say(first, { keep: { sysForm: { id: 'a', f: { name: '暖色' }, base: { name: '暖色' } } } })
+  assert.equal(holdsWords(f.paths, { sessionId: f.sessionId, file: first }), false, 'opened, and nothing changed')
+  for (const keep of [{ heldText: [{ text: '没写进去的字' }] }, { unsaved: [{ route: 'annsave' }] }, { sysForm: { id: 'a', f: { name: '更暖' }, base: { name: '暖色' } } }, { sysForm: { f: { name: '新的' }, base: null } },
+    { sysForm: { f: { name: '暖色' }, base: { name: '暖色' }, hexes: { accent: '#a1' } } }, { newDraft: { kind: 'web', base: { mode: 'url', url: 'https://example.com/' } } }]) {
     say(first, { keep })
     assert.equal(holdsWords(f.paths, { sessionId: f.sessionId, file: first }), true)
   }

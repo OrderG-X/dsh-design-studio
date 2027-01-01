@@ -185,7 +185,9 @@ test('Grok detects either variant independently and an absent target makes zero 
       assert.deepEqual(f.calls, [])
       continue
     }
-    await installTarget('grok', f.options)
+    const { next } = await installTarget('grok', f.options)
+    // Only what is on this computer: whoever installed it passes this on.
+    assert.deepEqual([/desktop/.test(next), /TUI/.test(next)], [mode === 'desktop', mode === 'terminal'])
     if (mode === 'terminal') {
       await fs.access(f.stage)
       await missing(f.cursor)

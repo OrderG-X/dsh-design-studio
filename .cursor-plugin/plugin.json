@@ -1,6 +1,6 @@
 {
   "name": "design-studio",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "description": "Design workbench inside Grok Build desktop (formerly Cursor): preview pages on a canvas in the side panel, click or brush to give feedback, run design checks and hand off verified code. 在 Grok Build 桌面版（原 Cursor）的右侧面板里预览、点选、圈画、体检并交付界面。",
   "author": {
     "name": "OrderG-X",

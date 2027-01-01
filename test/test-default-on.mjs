@@ -564,7 +564,7 @@ test('composer-only polling, preset and plugin refresh, manual versus default OF
     await g.set(false)
     assert.equal(button().title, T.ZH.composerToggleOffTip)
     await T.ensureStudioEnabled(sid)
-    assert.deepEqual(calls.at(-1), { session: sid, enabled: true })
+    assert.deepEqual(calls.at(-1), { session: sid, enabled: true, draft: true })
     assert.equal(g.enabledBy, 'manual')
     assert.equal(g.enabled, true)
   } finally { p.refs--; p.stop() }

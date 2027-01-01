@@ -1,6 +1,6 @@
 # Design Studio: all features
 
-Features, tool parameters and security boundaries for v3.2.0. See the [quick start](../README.en.md#start) for installation.
+Features, tool parameters and security boundaries for v3.3.0. See the [quick start](../README.en.md#start) for installation.
 
 ## Finding things (2.0)
 
@@ -125,6 +125,19 @@ The plugin is split into parts, each with its own switch under DSH Plugins → D
 | Design mode | The Design entry in the mode menu | On |
 | Design library offline | The design library makes no network requests: no gallery catalog, no downloads. A catalog already cached still shows | Off |
 | Page notes (on by default) | While writing a screen's HTML, the model also writes that screen's notes into `annotations.json` (3–8 per screen: what the screen is for, main areas and actions, rules, states and edge cases). The screen detail has a column of yellow notes that you can add, edit and delete (saved back to `annotations.json` with versioning and conflict checks); edit them as rich text (bold/italic/underline/strike/highlight/colours/headings/lists/quotes/code) with a Markdown source switch. Long unselected notes fold to a few lines and expand when selected. Give a note a `selector` to anchor it to an element/component, or omit it for the whole screen; give it a `state` to bind it to one UI tab (`dsh-states` state), with several notes per tab. Click a note to find its element; a numbered marker on the page locates the note. The Notes tab under Check still lists them all, and handoff notes include them. On wide details, a second blue column on the left holds one-off fix notes (`fix-notes.json`, open/draft/sent/resolved): add, edit, link to an element, or "Fix with AI" to add one to the chat draft (it is sent to the model only when you send the message); it disappears from the active rail once the AI marks it resolved and stays viewable under History. When a page has several open fixes, "Fix all on this page" adds all open fixes across tabs as one numbered chat message without re-adding drafts or already sent notes. The note rail is expanded by default, can be collapsed per design and remembers that choice. At medium widths the two kinds sit behind a Notes/Fixes tab; connectors start from whichever side the rail is actually on | On |
+
+### Model for design
+
+To run design work on your own API and keep the usual DSH model for everything else, click **＋ → Model for design** at the top right of Design Studio, turn the switch on and choose a model. It is off by default, and while it is off nothing changes.
+
+- **Where your API goes**: **Add your own API** in that dialog opens **Settings › Models** of DSH. DSH stores the key. Design Studio neither reads nor stores it.
+- **Which chats change**: chats in Design mode, and chats where you turned on **Studio** yourself. The design chat you are in changes at once, other chats with a history do not. Other new chats with **Studio** on switch once the AI starts designing. A chat which only writes code never does. Helpers started by a design chat use its model by default.
+- **A design draft in a regular chat**: adding it changes nothing. The chat switches once the AI starts on the design.
+- **Chats branched from another one**: they keep the model they came with and do not switch on their own.
+- **You stay in control**: the new model shows next to the input box. Pick another one there and Design Studio leaves it alone, until you save this setting in that chat or turn **Studio** off and on again. Choosing another model also affects only this chat and new ones. Turn the switch off and every chat it changed goes back to its previous model. In other DSH windows that happens from the next step.
+- **When the model is unavailable**: if its API settings were removed or the model is gone, new design chats use the usual model, the dialog says so and you can choose another one there. In a chat which already uses it, choose another one next to the input box. With a wrong key or no credit left, DSH shows the error in the chat and does not switch by itself.
+
+This setting exists in DSH only. Codex, Antigravity, Grok Build and other tools use their own models. A DSH which is too old asks you to update first.
 
 To design only in Design mode and keep other modes clean, turn off the two "(other modes)" switches. Design mode carries its own tool and skill and ignores them. For a single session, toggle `● Design Studio` off in the bottom-left composer bar for zero tool/skill token overhead.
 

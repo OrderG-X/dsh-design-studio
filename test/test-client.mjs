@@ -14,7 +14,7 @@ import { versionAction } from '../lib/edits.js'
 import { readDropFolder } from '../lib/drop-folder.js'
 import { STYLE_PROPS as STYLE_PROPS_CORE } from '../lib/core.js'
 
-const src = fs.readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
+const src = fs.readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8').replaceAll('\r\n', '\n') // Windows checks the source out with CRLF
 
 let keptRefs = null // 要跨两次渲染记住 useRef 的测试：置成 [] 再按顺序取
 let keptAt = 0
@@ -529,7 +529,7 @@ const initial = openedForm.type(openedForm.props)
 const plusGroups = findComp(bar, 'HomeMore').props.groups
 const plusNames = plusGroups.flatMap(([, items]) => items.map(x => x[1]))
 check('首页顶栏「＋」去掉重复的新建，分「打开」「其他」两组', plusGroups.map(([name, items]) => name + '：' + items.map(x => x[1]).join(' / ')).join(' ｜ ') ===
-  '打开：打开 HTML… / 打开设计文件夹 / 打开现有项目 / 导入设计包（zip） ｜ 其他：参考图… / 设计规范… / 无头浏览器 / 怎么用' && !plusNames.includes('新建设计'), plusNames.join(' '))
+  '打开：打开 HTML… / 打开设计文件夹 / 打开现有项目 / 导入设计包（zip） ｜ 其他：参考图… / 设计规范… / 设计专用模型 / 无头浏览器 / 怎么用' && !plusNames.includes('新建设计'), plusNames.join(' '))
 // 新建设计纸页：类型 / 风格 / 参考 / 尺寸与位置；视觉基底只选一种，参考另加；四个小弹层同一套外壳，Esc 一层层退
 {
   const liveOf = (Comp, props) => {
@@ -1446,7 +1446,7 @@ check('首页顶栏「＋」去掉重复的新建，分「打开」「其他」�
   const grps = [], items = []
   findEl(menu, el => { if (el.props?.role === 'group') grps.push(el); if (el.props?.role === 'menuitem') items.push(el); return false })
   check('＋菜单打开：两组带组名和分隔、↑↓ 键照旧、只第一项自动聚焦', grps.map(g => g.props['aria-label']).join() === '打开,其他' &&
-    grps.every(g => findEl(g, el => el.props?.className === 'mgh')) && typeof menu.props.onKeyDown === 'function' && items.length === 8 &&
+    grps.every(g => findEl(g, el => el.props?.className === 'mgh')) && typeof menu.props.onKeyDown === 'function' && items.length === 9 &&
     items.filter(x => x.props.autoFocus).length === 1 && items[0].props.autoFocus && text(items[0]) === '打开 HTML…' && /\.home-menu \.mgrp\+\.mgrp\{[^}]*border-top/.test(mod._test.STYLE))
 }
 for (const lang of ['zh', 'en']) {
@@ -4295,7 +4295,7 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     tplChips.join('|') === '小程序|餐饮|3 屏' && src.includes("return h(AssetCard, { key: e.id, t, id: e.id, type: e.type, name, meta, preview, favorite, onOpen, onAction: () => onPutMarket(e) })") &&
     src.includes("credit ? h('abbr', { key: 'lic', className: 'lic', 'aria-label': t('mkUseBY') }, t('mkCredit')) : null") && !/className: 'asset-dots'/.test(src))
   check('详情 / 快速预览里「用这个开始」按模板隔离存放位置；改过才带进新建页（不再直接复制落盘，统一在新建页「加入对话」时才下载）',
-    src.includes('const [localDest, setLocalDest] = useState(\'\')') && !src.includes('const [saveDest, setSaveDest]') &&
+    src.includes("const [localDest, setLocalDest] = useState(was?.localDest || '')") && !src.includes('const [saveDest, setSaveDest]') &&
     src.includes('h(SaveWhere, { t, where, value: destValue, onChange: setDestValue, onSay })') && src.includes('isTpl && where ? h(\'div\', { className: \'dr-where\' }') &&
     src.includes("...(dest ? { folder: dest } : null)") && !/\buseMarket\b|post\('muse'/.test(src) && !('saveBadDest' in T.ZH) && !('saveBadDest' in T.EN) && !('tplTrying' in T.ZH))
   // SaveWhere：默认目录未就绪时显示确认中（并快轮询 250ms）；展开后按 Esc 收起并把焦点交回「更改」按钮
@@ -4949,7 +4949,8 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
       nv(['子 页.html'], { path: '/%E5%AD%90%20%E9%A1%B5.html' }, 1, [])?.k === 0)
     const md = T.MarketDetail.toString()
     check('实时预览：iframe 只给 allow-scripts allow-same-origin（模板脚本被 CSP 拦、只有带 nonce 的 picker 跑），载好发 demo 开试用模式，只认正在看那一帧的 nav',
-      (md.match(/sandbox: 'allow-scripts allow-same-origin'/g) || []).length === 1 && !/sandbox: 'allow-same-origin'/.test(md) &&
+      md.includes('showLive ? liveFrame({ live: showLive,') && !/sandbox: 'allow-same-origin'/.test(md) && !md.includes("h('iframe'") &&
+      /const liveFrame = [^\n]*live\.page\n[^\n]*PackedFrame[^\n]*\n[^\n]*h\('iframe', [^\n]*sandbox: 'allow-scripts allow-same-origin', referrerPolicy: 'no-referrer' \}\)/.test(src) &&
       md.includes("type: 'demo', on: true") && md.includes('key !== curKey') && src.includes('ev.source !== f.contentWindow') && src.includes('ev.origin !== live.origin') &&
       T.ZH.mkLiveTip.includes('脚本一律拦下') && T.EN.mkLiveTip.includes('scripts are blocked'))
     check('实时预览过场：手机类照 iOS 推进 / 返回 / 页签溶入，旧屏等新屏载好（go）才动，减少动效时全关',
@@ -7559,7 +7560,7 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
   check('修复便签提示带 id / 屏 / 位置 / resolved 收尾',
     (() => { const p = T.fixAskText({ id: 'f1', page: 'home.html', state: 'paid', selector: '.go', anchorLabel: '按钮', title: '对齐', detail: '往左 8px' }, T.makeT(T.ZH)); return p.includes('f1') && p.includes('home.html') && p.includes('paid') && p.includes('.go') && p.includes('对齐') && p.includes('resolved') && p.includes('不要删除') })())
   check('双栏宽屏：顶栏不再盖住左列；底栏居中按左右列差值算，窄/双栏都跟着侧栏走',
-    src.includes("rootProps.style['--rail-aside'] = rightOn ? rightW + 'px' : rail ? (rail.two ? railW - fixRailW : railW) + 'px' : '0px'") &&
+    src.includes("asideNow.current = rightOn ? rightW : rail ? (rail.two ? railW - fixRailW : railW) : 0\n      rootProps.style['--rail-aside'] = asideNow.current + 'px'") &&
     src.includes('.ddp:has(>.ddp-stage.dd-rs)>*{--bar-aside:var(--rail-aside,340px)}') &&
     src.includes("rail && rail.two ? ' dd-both' : ''") && src.includes('.ddp .ddp-stage.dd-both .ddp-stickies{top:108px}'))
   const badAnn = T.StickyNotes({ ...base, t: T.makeT(T.ZH), notes: [], allNotes: [], errors: ['一条写坏的页面便签'] })

@@ -357,6 +357,7 @@ a.more{color:var(--amber)}
   // 删除默认规范同时清空 default，且拒绝路径穿越和软链接
   deleteSystem(crudDir, created.id)
   check('删除默认规范：目录已删且默认已清空', !fs.existsSync(created.dir) && !defaultSystem(crudDir))
+  check('删除规范：先放进 .trash，列表里没有', fs.readdirSync(path.join(crudDir, '.trash')).some((name) => name.startsWith(created.id)) && !listSystems(crudDir).some((x) => x.id === created.id || x.id === '.trash'))
   let travErr = ''
   try { deleteSystem(crudDir, '../proj') } catch (e) { travErr = e.message }
   check('删除规范：拦截路径穿越', !!travErr && fs.existsSync(proj), travErr)

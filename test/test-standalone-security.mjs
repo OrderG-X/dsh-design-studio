@@ -189,7 +189,7 @@ test('page CSP restricts frame sources, rejects directive injection, and all res
     for (const directive of [
       "default-src 'self'", "script-src 'self' 'nonce-nonce_A-1'", "style-src 'self' 'nonce-nonce_A-1'", "connect-src 'self' blob:",
       "img-src 'self' data: blob:", "base-uri 'self'", "form-action 'self'", "object-src 'none'",
-      "frame-ancestors 'none'", 'frame-src blob: http://127.0.0.1:4000 http://localhost:4001 http://[::1]:4002',
+      "frame-ancestors 'none'", "frame-src 'self' blob: http://127.0.0.1:4000 http://localhost:4001 http://[::1]:4002",
     ]) assert.ok(directives.includes(directive), directive)
   }
   const res = new http.ServerResponse({ method: 'GET' })
@@ -232,49 +232,49 @@ test('top-level cross-site document navigation is allowed only for console page 
   assert.equal(auth.verifyRequest(request({ method: 'POST', headers: { ...nav, origin } }), { kind: 'exchange' }).ok, false)
 })
 
-test('exact route and method lists deny unknown and high-risk routes', () => {
-  for (const key of [
-    'pubshare', 'phone', 'reveal', 'ghauth', 'submit', 'usezip', 'pack', 'renderreply', 'impl',
-    'implcmp', 'implshot', 'mstage', 'mshot', 'mlive', 'muse', 'msystem', 'dropreader', 'importhtml', 'toggle',
-    'unregistered', 'toString', '__proto__', 'state/../reveal', 'STATE',
-  ]) {
+test('exact route and method lists deny unknown routes and the three which belong to DSH', () => {
+  for (const key of ['dropreader', 'toggle', 'model', 'unregistered', 'toString', '__proto__', 'state/../reveal', 'STATE']) {
     assert.equal(ALLOWED_ROUTES.has(key), false, key)
     for (const method of ['GET', 'POST']) assert.equal(checkRoutePolicy(key, method).allowed, false, key)
   }
-  for (const key of ['browser', 'fonts', 'market', 'systems', 'frames', 'project', 'state', 'workthumb']) {
+  for (const key of ['market', 'project', 'state', 'workthumb', 'mshot', 'implshot', 'motion']) {
     assert.equal(checkRoutePolicy(key, 'GET').allowed, true, key)
-    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) {
-      assert.equal(checkRoutePolicy(key, method).allowed, false, key)
-    }
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) assert.equal(checkRoutePolicy(key, method).allowed, false, key)
   }
-  for (const key of ['fixsave', 'annsave', 'open', 'view', 'check', 'look']) {
+  for (const key of ['fixsave', 'annsave', 'open', 'view', 'check', 'look', 'phone', 'pubshare', 'pack', 'usezip', 'importhtml',
+    'mstage', 'mlive', 'muse', 'msystem', 'impl', 'implcmp', 'reveal', 'renderreply']) {
     assert.equal(checkRoutePolicy(key, 'POST').allowed, true, key)
     assert.equal(checkRoutePolicy(key, 'GET').allowed, false, key)
   }
-  for (const key of ['pubshare', 'phone', 'submit', 'ghauth', 'reveal', 'browserConfigWrite', 'marketWrite', 'importZip', 'localCompile']) {
-    assert.equal(STANDALONE_CAPABILITIES[key], false)
+  for (const key of ['browser', 'fonts', 'systems', 'inspire']) for (const method of ['GET', 'POST']) {
+    assert.equal(checkRoutePolicy(key, method, method === 'POST' && key === 'inspire' ? { op: 'remove' } : {}).allowed, true, key)
   }
-  for (const key of ['outbox', 'fixNotes', 'existingProject']) assert.equal(STANDALONE_CAPABILITIES[key], true)
+  // The canvas hides what is false, so a feature which works must not be false here. The model is up to the app around it.
+  assert.deepEqual(Object.entries(STANDALONE_CAPABILITIES).filter(([, on]) => !on), [['designModel', false]])
 })
 
-test('nested operations cannot trigger reveal, global frame edits, or market downloads', () => {
-  for (const key of ['frames', 'systems', 'works']) {
-    for (const body of [{ op: 'reveal' }, { action: 'reveal' }, { op: 'pin', action: 'reveal' }, { op: ['reveal'] }]) {
-      for (const method of ['POST', 'GET']) assert.equal(checkRoutePolicy(key, method, body).allowed, false)
+test('a route takes the operations it lists and nothing else', () => {
+  const post = (key, body) => checkRoutePolicy(key, 'POST', body).allowed
+  for (const [key, field, names] of [
+    ['works', 'op', ['pin', 'unpin', 'keep', 'restore', 'hide', 'reveal', 'relocate']], ['screenop', 'op', ['copy', 'paste', 'remove']],
+    ['frames', 'op', ['rename', 'delete', 'reveal']], ['ghauth', 'op', ['start', 'cancel', 'logout']],
+    ['submit', 'op', ['', 'submit', 'verify', 'status', 'withdraw']], ['systems', 'action', ['', 'default', 'create', 'save', 'duplicate', 'delete', 'reveal']],
+    ['inspire', 'op', ['addImage', 'addUrl', 'addStyle', 'addMarket', 'addComponent', 'trashImage', 'restoreImage', 'remove']],
+  ]) {
+    for (const name of names) assert.equal(post(key, { [field]: name }), true, key + ' ' + name)
+    const other = field === 'op' ? 'action' : 'op'
+    for (const body of [{ [field]: 'unknown' }, { [field]: ['reveal'] }, { [field]: names.at(-1), [other]: names.at(-1) }, { [other]: names.at(-1) }]) {
+      assert.equal(post(key, body), false, key + ' ' + JSON.stringify(body))
     }
+    assert.equal(post(key, {}), names[0] === '', key + ' with no operation')
+    assert.equal(checkRoutePolicy(key, 'GET', { [field]: names.at(-1) }).allowed, false, key + ' never acts on a GET')
   }
-  for (const op of ['delete', 'rename']) {
-    assert.equal(checkRoutePolicy('frames', 'POST', { op, id: '../other' }).allowed, false)
-  }
-  assert.equal(checkRoutePolicy('works', 'POST', { op: 'pin' }).allowed, true)
-  assert.equal(checkRoutePolicy('works', 'POST', { op: 'relocate' }).allowed, false)
-  assert.equal(checkRoutePolicy('restore', 'POST', { op: 'plan' }).allowed, true)
-  assert.equal(checkRoutePolicy('restore', 'POST', { planId: 'p' }).allowed, true)
-  assert.equal(checkRoutePolicy('restore', 'POST', {}).allowed, false)
-  assert.equal(checkRoutePolicy('screenop', 'POST', { op: 'unknown' }).allowed, false)
-  assert.equal(checkRoutePolicy('market', 'GET', { refresh: 1 }).allowed, false)
-  assert.equal(checkRoutePolicy('mthumb', 'GET', new URLSearchParams('id=t&i=0')).allowed, false)
-  assert.equal(checkRoutePolicy('mthumb', 'GET', { id: 't' }).allowed, true)
+  for (const key of ['reveal', 'phone', 'pubshare', 'muse', 'fixsave']) for (const field of ['op', 'action']) assert.equal(post(key, { [field]: 'x' }), false, key)
+  assert.equal(post('restore', { op: 'plan' }), true)
+  assert.equal(post('restore', { planId: 'p' }), true)
+  assert.equal(post('restore', {}), false)
+  assert.equal(checkRoutePolicy('market', 'GET', { refresh: 1 }).allowed, true)
+  assert.equal(checkRoutePolicy('mthumb', 'GET', new URLSearchParams('id=t&i=0')).allowed, true)
 })
 
 test('workspace containment handles missing leaves, sibling prefixes and real symlinks', t => {
@@ -329,14 +329,16 @@ test('a parent alias resolves inside a canonical workspace without admitting sym
   assert.equal(assertWithinWorkspace(alias + '/ws/escape/../index.html', root).reason, 'outside-workspace')
 })
 
-test('P0 exposes exactly nine tools and exported sets cannot change admission', () => {
+test('the tools are those of DSH plus the feedback ones, and exported sets cannot change admission', () => {
   const tools = [
     'preview_page', 'check_design', 'look_design', 'read_design_changes', 'studio_context',
+    'find_photos', 'find_icons', 'use_icons', 'find_components', 'use_fonts', 'pick_style',
+    'extract_design_system', 'save_frame', 'handoff_design', 'compare_design',
     'wait_for_feedback', 'ack_feedback', 'begin_design_task', 'finish_design_task',
   ]
   assert.deepEqual(STANDALONE_TOOLS, new Set(tools))
   for (const name of tools) assert.equal(isAllowedTool(name), true)
-  for (const name of ['handoff_design', 'compare_design', 'use_fonts', 'save_frame', 'PREVIEW_PAGE', 'toString', null]) {
+  for (const name of ['open_studio', 'studio_write', 'PREVIEW_PAGE', 'toString', null]) {
     assert.equal(isAllowedTool(name), false)
   }
   try {

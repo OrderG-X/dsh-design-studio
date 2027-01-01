@@ -21,6 +21,7 @@ import zlib from 'node:zlib'
 const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'studio-v31-ui-')))
 after(() => fs.rmSync(root, { recursive: true, force: true }))
 process.env.DESIGN_STUDIO_HOME = path.join(root, 'studio')
+process.env.DESIGN_STUDIO_OFFLINE = '1'
 process.env.DESIGN_STUDIO_LOCK_DIR = path.join(root, 'locks')
 const { startDaemon, connectDaemon } = await import('../lib/standalone/daemon.js')
 const { createLiveView } = await import('../lib/standalone/live-view.js')
@@ -89,7 +90,7 @@ function workspace(name, files = {}) {
   }
   const pause = new Int32Array(new SharedArrayBuffer(4))
   let lastHtmlBorn = 0
-  for (const [file, body] of Object.entries(all)) {
+  for (const [file, body] of Object.entries(all)) if (body != null) {
     const full = path.join(dir, file)
     fs.mkdirSync(path.dirname(full), { recursive: true })
     // Windows NTFS 的文件创建时间按 ~15.6ms 跳一次：连着写两页会拿到同一时刻，退回按名字排会把 about 排到 index 前面
@@ -201,7 +202,7 @@ window.__problems = []
 }
 </script>`
 
-function mcpProcess(t, paths, dir, threadId, agy) {
+function mcpProcess(t, paths, dir, threadId, agy, menu) {
   const stdin = new PassThrough(), stdout = new PassThrough(), stderr = new PassThrough().resume()
   const waiting = new Map()
   const lines = createInterface({ input: stdout })
@@ -214,7 +215,8 @@ function mcpProcess(t, paths, dir, threadId, agy) {
     waiting.set(++seq, resolve)
     stdin.write(JSON.stringify({ jsonrpc: '2.0', id: seq, method, params }) + '\n')
   }, {ready: ""})
-  const _meta = agy ? { 'antigravity.google/conversation_id': threadId } : {
+  // menu：从宿主菜单里点开的，什么都不说
+  const _meta = menu ? {} : agy ? { 'antigravity.google/conversation_id': threadId } : {
     threadId, 'codex/sandbox-state': { sandboxCwd: pathToFileURL(dir).href },
     'x-codex-turn-metadata': { thread_id: threadId, workspaces: { [dir]: {} } },
   }
@@ -222,14 +224,14 @@ function mcpProcess(t, paths, dir, threadId, agy) {
 }
 
 /** 守护进程 + 一个对话 + 假宿主。open() 每次读一份新的画布资源，等于开一个新标签页 */
-async function studio(t, name, { files, target = 'index.html', capabilities = CAPABILITIES, context = {}, asset = origin => origin, sandbox = '', agy = false, ...options } = {}) {
+async function studio(t, name, { files, target = 'index.html', capabilities = CAPABILITIES, context = {}, asset = origin => origin, sandbox = '', agy = false, menu = false, ...options } = {}) {
   const dir = workspace(name, files)
   const paths = resolveStudioPaths({ mode: 'standalone', home: root, rootDir: path.join(process.env.DESIGN_STUDIO_HOME, name) })
   const daemon = await startDaemon({ paths, idleMs: 0, ...options })
   const client = await connectDaemon({ paths, autoStart: false })
   // agy：宿主只报对话，项目由模型自己写
-  const start = async () => {
-    const mcp = mcpProcess(t, paths, dir, 'thread-' + name, agy)
+  const start = async (menu = false) => {
+    const mcp = mcpProcess(t, paths, dir, 'thread-' + name, agy, menu)
     await mcp.send('initialize', { protocolVersion: '2025-06-18', capabilities: { extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: [APP_MIME] } } } })
     return mcp
   }
@@ -237,7 +239,8 @@ async function studio(t, name, { files, target = 'index.html', capabilities = CA
   if (target) { const shown = await mcp.call('preview_page', { target, ...(agy && { workspace: dir }) }); assert.ok(!shown.isError, shown.content[0].text) }
   // lose：办了，回包丢了。cut：根本没送到。fake：不送，直接这样回
   const rig = { dir, daemon, client, mcp, calls: [], lose: null, cut: null, fake: null, pages: new Map(), flying: 0, most: 0, slow: 0,
-    async restart() { rig.mcp.stop(); rig.mcp = await start() } }
+    async restart() { rig.mcp.stop(); rig.mcp = await start(menu) } }
+  if (menu) await rig.restart()
   const server = http.createServer(async (req, res) => {
     const { pathname, searchParams } = new URL(req.url, 'http://x')
     if (pathname === '/call') {
@@ -329,6 +332,8 @@ async function visit(rig, fn, { url, hurry, w = 1200, h = 860, ready = `document
     return fn(ui)
   }, {ready: ""})
 }
+/** DS_SHOTS=目录 时把几个关键画面存下来看 */
+const shoot = async (page, name) => { if (process.env.DS_SHOTS) fs.writeFileSync(path.join(process.env.DS_SHOTS, name + '.png'), await page.shot({ format: 'png' })) }
 const button = name => `[...document.querySelectorAll('button, [role=menuitem], [role=tab]')].find(e => e.checkVisibility() && (e.textContent.trim() === ${JSON.stringify(name)} || e.getAttribute('aria-label') === ${JSON.stringify(name)}))`
 
 const TWO = `document.querySelectorAll('iframe.ddp-frame.cur').length === 2 && top.H.loaded.length >= 2`
@@ -362,6 +367,15 @@ live('原生画布从头开到底：沙盒、素材、主题，一次都不碰�
     await page.until(`document.documentElement.dataset.dsTheme === 'dark'`)
     assert.deepEqual(await look(), ['dark', 'rgb(20, 20, 20)', '12px'])
     assert.equal(await page.app(`document.documentElement.style.color + document.documentElement.style.getPropertyValue('--color-text-primary')`), '')
+
+    // 宿主的输入条浮在底部：工具条和输入框都抬到它上面，挪走了就放回去
+    const lowest = () => page.app(`Math.max(...[...document.querySelectorAll('.ddp-floatchat, .ddp-dock.dd-isl, .ddp-zoom')].map(e => e.getBoundingClientRect().bottom))`)
+    const before = await lowest()
+    await page.host(`H.notify('ui/notifications/host-context-changed', { 'openai/occludingRects': [{ x: 300, y: 780, width: 600, height: 60 }] })`)
+    await page.until(`Math.max(...[...document.querySelectorAll('.ddp-floatchat, .ddp-dock.dd-isl, .ddp-zoom')].map(e => e.getBoundingClientRect().bottom)) <= 780`, '底下几条都让开')
+    await page.host(`H.notify('ui/notifications/host-context-changed', { 'openai/occludingRects': [] })`)
+    await page.until(`document.documentElement.style.getPropertyValue('--dd-clear') === '0px'`)
+    assert.equal(await lowest(), before)
 
     assert.deepEqual((await page.host(`H.ask('ping', {})`)).result, {})
     assert.deepEqual((await page.host(`H.ask('ui/resource-teardown', {})`)).result, {})
@@ -914,16 +928,125 @@ live('这块画布自己看着设计换走又换回来：留着的旧打包也�
   })
 })
 
-live('分不清画布属于哪个对话：说清楚怎么办，不说成连不上', async t => {
-  const rig = await studio(t, 'ambiguous')
-  rig.fake = () => ({ ok: false, status: 409, contentType: 'application/json', data: { error: 'canvas-workspace-ambiguous', message: 'Several projects are open' }, base64: false })
+live('从宿主菜单点开：先看到自己的设计，点一下进去，退回来再换一个，全程不用 AI', async t => {
+  let folder = ''
+  const rig = await studio(t, 'menu', { menu: true, chooseFolder: async () => folder })
+  const card = name => `[...document.querySelectorAll('.ds-launch li button')].find(e => e.innerText.includes(${JSON.stringify(name)}))`
   await visit(rig, async page => {
-    await page.until(`document.querySelector('.ds-gate')?.innerText.includes('分不清这个画布属于哪个对话')`)
-    assert.doesNotMatch(await page.app(`document.querySelector('.ds-gate').innerText`), /连不上|票据/)
-    rig.fake = null
-    await page.press(button('重试'))
-    await page.until(`document.querySelector('.ddp-floatchat')`)
+    await page.until(card('menu'), '作品卡片')
+    assert.doesNotMatch(await page.app(`document.body.innerText`), /让 AI|连不上|失效|分不清/)
+    await page.until(`document.querySelector('.ds-cover img')?.naturalWidth > 0`, '封面', page.app, 20_000)
+    await shoot(page, 'launch')
+    // 首页上报来的输入条位置，进了画布还算数。宿主只握手一次
+    await page.host(`H.notify('ui/notifications/host-context-changed', { 'openai/occludingRects': [{ x: 300, y: 780, width: 600, height: 60 }] })`)
+    await page.until(`document.documentElement.style.getPropertyValue('--dd-clear') === '80px'`)
+    await page.press(card('menu'))
+    await page.until(`document.querySelector('.ddp-floatchat')`, '画布')
+    assert.equal(await page.app(`document.documentElement.style.getPropertyValue('--dd-clear')`), '80px')
+    assert.equal(await page.host(`H.of('ui/initialize').length`), 1)
+    await page.until(`document.querySelectorAll('iframe.ddp-frame.cur').length > 0`, '设计页')
+    await shoot(page, 'launch-canvas')
+    // 设计规范写了一半就点「所有设计」：先问，点了「放弃改动」才走
+    await page.press(button('我的'))
+    await page.press(`[...document.querySelectorAll('[role=tab]')].find(e => e.checkVisibility() && e.textContent.trim().startsWith('设计规范'))`)
+    await page.press(button('新建规范'))
+    const name = `document.querySelector('.ddp input[placeholder="比如：官网 2026"]')`
+    await page.until(name, '规范表单')
+    await page.app(`(el => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '写了一半'); el.dispatchEvent(new InputEvent('input', { bubbles: true })) })(${name})`)
+    await page.press(button('所有设计'))
+    await page.until(`document.body.innerText.includes('改动还没保存，放弃吗？')`, '先问一声')
+    assert.equal(await page.app(`${name}.value`), '写了一半')
+    await page.press(button('放弃改动'))
+    await page.until(card('menu'), '回到首页')
+    await page.press(card('menu'))
+    await page.until(`document.querySelector('.ddp-floatchat')`, '画布')
+    // 退回来，新建一个空的
+    await page.press(button('所有设计'))
+    await page.press(button('新建设计'))
+    await page.until(`document.querySelector('.ds-crumb')?.innerText.includes('新设计')`, '新建的设计')
+    await page.until(`!!document.querySelector('.ddp')`)
+    await shoot(page, 'launch-new')
+    // 选文件夹：取消了就留在首页，不报错
+    await page.press(button('所有设计'))
+    await page.press(button('打开文件夹'))
+    await page.until(`(${button('打开文件夹')})?.getAttribute('aria-disabled') === 'false'`, '取消以后还能点')
+    assert.equal(await page.app(`!!document.querySelector('.ds-launch-error')`), false)
+    folder = path.join(rig.dir, 'img')
+    await page.press(button('打开文件夹'))
+    await page.until(`document.querySelector('.ds-crumb')?.innerText.includes(${JSON.stringify('img')})`, '选中的文件夹')
+    // 停在首页时宿主重启：不变成失效
+    await page.press(button('所有设计'))
+    await page.until(card('menu'))
+    await rig.restart()
+    await page.press(card('menu'))
+    await page.until(`document.querySelector('.ddp-floatchat')`, '重启后照样能打开')
+    assert.deepEqual((await page.problems()).filter(text => !/^(?:warn|error): \[design-studio\]/.test(text)), [])
   }, { ready: '' })
+})
+
+live('首页：列表没取到就说连不上，给重试，不说成还没有设计', async t => {
+  const rig = await studio(t, 'menu-lost', { menu: true })
+  rig.cut = args => args.route === 'launch.list'
+  await visit(rig, async page => {
+    await page.until(`document.querySelector('.ds-launch-empty h2')?.innerText === '连不上 Design Studio'`)
+    assert.doesNotMatch(await page.app(`document.body.innerText`), /还没有设计|offline/)
+    rig.cut = null
+    await page.press(button('重试'))
+    await page.until(`document.querySelectorAll('.ds-launch li').length === 1 && !document.body.innerText.includes('连不上')`)
+    // 开着的时候别处新做了一个：不用切走再回来，自己就出来
+    const other = path.join(rig.dir, '..', 'later')
+    fs.mkdirSync(other)
+    fs.writeFileSync(path.join(other, 'index.html'), '<!doctype html><title>later</title>')
+    assert.ok(!(await rig.mcp.call('preview_page', { target: other, workspace: other })).isError)
+    await page.until(`document.querySelectorAll('.ds-launch li').length === 2`, '新设计')
+    // 列表已经在了，自动刷新失败：留着让人接着点，不整块换成「连不上」
+    let missed = 0
+    rig.cut = args => args.route === 'launch.list' && ++missed > 0
+    await when(() => missed > 0, '自动刷新失败一次')
+    await delay(300)
+    assert.equal(await page.app(`document.querySelectorAll('.ds-launch li').length`), 2)
+    assert.doesNotMatch(await page.app(`document.body.innerText`), /连不上/)
+  }, { ready: '' })
+})
+
+live('整页没有对话、宿主不给发消息：把要求和设计在哪一起复制好，不排队干等', async t => {
+  const { message, updateModelContext, experimental, ...rest } = CAPABILITIES
+  const rig = await studio(t, 'menu-copy', { menu: true, capabilities: rest })
+  await visit(rig, async page => {
+    await page.press(`document.querySelector('.ds-launch li button')`)
+    await page.until(`document.querySelector('.ddp-floatchat')`)
+    await page.app(`(() => { window.copied = ''; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async text => { window.copied = text } } }) })()`)
+    await page.send('标题改大一点')
+    await page.until(`document.body.innerText.includes('在新对话里粘贴发送')`)
+    const text = await page.app(`window.copied`)
+    assert.ok(text.startsWith('标题改大一点\n\n设计在 ' + rig.dir), text)
+    assert.equal(rig.did('delivery.begin').length, 0)
+    assert.equal(await page.host(`H.of('ui/message').length`), 0)
+  }, { ready: '' })
+})
+
+for (const w of [620, 820, 980]) live(`单看一屏、右边开着便签列（宽 ${w}）：底栏几块互不相压，便签标题不折行`, async t => {
+  const rig = await studio(t, 'rail-' + w, { files: { 'about.html': null, 'index.html': '<!doctype html><title>首页</title><h1>首页</h1>' } })
+  await visit(rig, async page => {
+    await page.until(`document.querySelector('.ddp-stage.dd-rs .ddp-stickies')`, '便签列')
+    const apart = `(() => {
+      const row = [...document.querySelectorAll('.ddp-stage .dd-mini, .ddp-stage .ddp-dock.dd-isl, .ddp-stage .ddp-zoom')].map(e => e.getBoundingClientRect()).filter(r => r.width).sort((a, b) => a.left - b.left)
+      const rail = document.querySelector('.ddp-stickies').getBoundingClientRect()
+      return row.length > 0 && row.every((r, i) => r.right <= (row[i + 1] || rail).left + .5)
+    })()`
+    await page.until(apart, '底栏几块排得开')
+    assert.ok(await page.app(`Math.max(...[...document.querySelectorAll('.ddp-stickies-hd > *')].map(e => e.getBoundingClientRect().height)) <= 28`), '标题一行')
+    await shoot(page, 'rail-' + w)
+  }, { w })
+})
+
+live('首页：一个设计都没有时说得明白，窄栏和深色也不破', async t => {
+  const rig = await studio(t, 'menu-empty', { menu: true, target: '', files: {}, context: { theme: 'dark', styles: {} } })
+  await visit(rig, async page => {
+    await page.until(`document.querySelector('.ds-launch-empty h2')?.innerText === '还没有设计'`)
+    assert.equal(await page.app(`document.documentElement.scrollWidth <= innerWidth`), true)
+    await shoot(page, 'launch-empty')
+  }, { ready: '', w: 360, h: 720 })
 })
 
 live('一次传不过去的东西当场说太大：不送出去，不干等', async t => {
@@ -1140,7 +1263,7 @@ live('每个面板都打得开：没有报错，没有失败的调用', async t 
   rig.lose = (args, result) => { const answer = result.structuredContent; if (result.isError || !answer?.ok) failed.push([args.route, answer ?? result.content]); return false }
   await visit(rig, async page => {
     await page.until(TWO)
-    for (const [label, seen] of [['检查', '没发现问题'], ['版本', '还没有版本'], ['导出', '导出 PDF'], ['转成代码', '用什么做'], ['标注', '直接在页面上画'], ['演示', '演示中'], ['首页', '最近设计'], ['素材库', '温暖手作'], ['我的', '设计规范']]) {
+    for (const [label, seen] of [['检查', '没发现问题'], ['版本', '还没有版本'], ['导出', '导出 PDF'], ['转成代码', '用什么做'], ['标注', '直接在页面上画'], ['演示', '演示中'], ['首页', '最近设计'], ['素材库', '拾光书店'], ['我的', '设计规范']]) {
       await page.press(button(label))
       await page.until(`document.querySelector('.ddp').innerText.includes('${seen}')`, label)
       await page.app(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`)
@@ -1425,7 +1548,7 @@ live('插件升级后，宿主不再认旧画布：直说要重新打开，不�
   await visit(rig, async page => {
     await page.until(`!!document.querySelector('.ddp')`)
     await page.host(`void (H.tools = { code: 7, text: '[permission_denied] permission_denied: mcp server "design-studio" has no enabled MCP App with resource "ui://design-studio/canvas?v=3.2.0-0"' })`)
-    await page.until(`document.querySelector('.ds-expired')?.innerText.includes('让 AI 重新打开设计台')`)
+    await page.until(`document.querySelector('.ds-expired')?.innerText.includes('再点一次 Design Studio')`)
     await page.until(`!!document.querySelector('.dd-down')`, '画布自己的卡片', page.app, 20_000)
     assert.equal(await page.app(`getComputedStyle(document.querySelector('.dd-down')).display`), 'none')
     // 宿主又认了就收掉

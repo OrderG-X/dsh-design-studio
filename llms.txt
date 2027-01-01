@@ -12,6 +12,16 @@
 
 ## Quick Install
 
+If a user gives you this repository and asks you to install it, do this:
+
+1. Work out which app you are running in and pick its name: `codex`, `antigravity`, `grok` (Grok Build desktop and TUI), `cursor` (Grok Build desktop only), `claude`, `opencode`, `vscode` or `windsurf`. For any other tool, `generic` prints the configuration. If you are not sure, ask the user. Do not install for every app.
+2. Run `node -v`. If Node.js is missing or older than 20, ask the user first, then install Node.js LTS.
+3. Run `npx -y dsh-design-studio@latest install <name>`. Do not clone the repository. The command uses the network and writes to the home directory, so request permission if you run in a sandbox.
+4. On success the command prints how to open the canvas. Pass that on in the user's language. Codex: Design Studio is in the sidebar under More (open the Plugins page once, or restart Codex). Antigravity: in the side panel of a conversation, + → Plugins → Design Studio; it is in the sidebar too. Grok Build desktop: Design Studio is under Canvas in the side panel of the Agents Window, and shows the design of the current project. In a new project the user has to ask you once to open it. Do not paste a `localhost` link.
+5. If the command fails, say why. Do not work around it by writing the configuration by hand.
+
+For DeepSeek Harness (DSH):
+
 1. Open DeepSeek Harness (DSH) -> Plugins -> Add plugin.
 2. Enter package name `dsh-design-studio` and install (no restart required).
 3. Click "Enable now", create a session, and select the bundled "Design Mode" preset.
@@ -19,16 +29,17 @@
 
 DSH Desktop and Web on macOS and Windows. The declared DSH Tools peer range covers the 0.1 and 0.2 lines plus 0.3.x from 0.3.0-rc.1 and all of 0.4.x including prereleases (excluding 0.5). The 0.4.0-rc.2 DSH host and 0.4.1-alpha.1 preview have been exercised on macOS and Windows; in the preview, Design mode intentionally does not enable the new optional native Computer Use tool by default. The browser and install gates pin 0.3.0-rc.1 and 0.3.0-rc.2 and track latest/next; broader range acceptance does not imply every build has been tested.
 
-## Standalone Mode (v3.2.0)
+## Standalone Mode (v3.3.0)
 
 Native macOS, Windows and Ubuntu Linux x64/ARM64 were tested on Node.js 24 with npm installation, the standalone CLI, Chrome capture, persisted edits, and a synthetic MCP client. Linux screenshot and inspection features need a normally installed Chrome or Chromium.
 
-- Run without DSH via the `design-studio` CLI and zero-dependency MCP stdio server (`npx -y dsh-design-studio install <host>`).
+- Run without DSH via the `design-studio` CLI and zero-dependency MCP stdio server (`npx -y dsh-design-studio@latest install <host>`).
 - One-click `install` / `uninstall` / `doctor` supports `codex`, `claude`, `grok` (Grok Build TUI and desktop), `cursor` (Grok Build desktop, formerly Cursor), `opencode`, `vscode`, `windsurf`, `antigravity`, and `generic`.
 - The canvas opens in the side panel of Codex, Antigravity and the Grok Build desktop Agents Window (there as a native canvas file with the whole canvas in it; dev-server pages and designs installed from others are static there); terminal hosts get their own window with no address bar.
+- Same features as the DSH plugin: template, style, component and guideline library, favorites, fonts, phone preview, temporary online link, design packages, gallery submissions, code hand-off and visual diff. Materials download from npm mirrors on demand; `DESIGN_STUDIO_OFFLINE=1` keeps it offline.
 - Starts a single-instance local daemon with an offline browser canvas (adapted for 420px+ narrow sidebars), durable per-session Outbox feedback loop, one-time ticket auth, workspace confinement, fixed 8-port preview pool, and isolated data under `~/.design-studio/`.
 
-## Key Numbers (v3.2.0)
+## Key Numbers (v3.3.0)
 
 - 130 gallery templates across all 14 core formats plus custom frames. Featured script-free apps include MochiLang, Cardfolio, Miwen Vinyl and PaceSlip. The offline seed ships 12 templates.
 - 54 style cards across 5 mood groups (Minimal, Tactile, Trendy, Business, Eastern) with live try-on (all ship in the offline seed; 20 core styles are built into `pick_style`), plus 5 LVGL-safe embedded HMI styles built into the plugin for `pick_style`
@@ -81,4 +92,4 @@ All 14 tools are gated by the Studio switch for the current session. Design mode
 - Development Guide (ZH): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/开发.md
 - Development Guide (EN): https://github.com/OrderG-X/dsh-design-studio/blob/main/docs/development.md
 - Contributing (ZH/EN): https://github.com/OrderG-X/dsh-design-studio/blob/main/CONTRIBUTING.md
-- Full Changelog (90 releases): https://github.com/OrderG-X/dsh-design-studio/blob/main/CHANGELOG.md
+- Full Changelog (91 releases): https://github.com/OrderG-X/dsh-design-studio/blob/main/CHANGELOG.md

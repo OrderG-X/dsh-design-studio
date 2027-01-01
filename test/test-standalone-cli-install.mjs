@@ -117,7 +117,7 @@ test('MCP explains an offline first list request and retries opening the session
   harness.send('tools/list', 1)
   assert.match((await harness.next()).error.message, /daemon unavailable.*socket refused.*doctor/i)
   harness.send('tools/list', 2)
-  assert.equal((await harness.next()).result.tools.length, 9)
+  assert.equal((await harness.next()).result.tools.length, STANDALONE_TOOLS.size)
 })
 
 test('MCP reconnects to the same session after an IPC disconnect', { timeout: 5_000 }, async t => {
@@ -137,9 +137,9 @@ test('MCP reconnects to the same session after an IPC disconnect', { timeout: 5_
     }
   })
   harness.send('tools/list', 1)
-  assert.equal((await harness.next()).result.tools.length, 9)
+  assert.equal((await harness.next()).result.tools.length, STANDALONE_TOOLS.size)
   harness.send('tools/list', 2)
-  assert.equal((await harness.next()).result.tools.length, 9)
+  assert.equal((await harness.next()).result.tools.length, STANDALONE_TOOLS.size)
   assert.equal(attempts, 2)
 })
 
@@ -211,7 +211,7 @@ test('MCP keeps its IPC binding after a project ENOENT or an upstream reset', { 
     assert.equal((await harness.next()).result.isError, true)
   }
   harness.send('tools/list', 3)
-  assert.equal((await harness.next()).result.tools.length, 9)
+  assert.equal((await harness.next()).result.tools.length, STANDALONE_TOOLS.size)
   assert.equal(opens, 1)
 })
 
@@ -1002,7 +1002,7 @@ test('doctor reports ready prerequisites, live daemon and optional missing CLI, 
   let pinged = false
   let closed = false
   const deps = {
-    nodeVersion: '18.20.8', detectBrowser: () => ({ bin: '/browser/chrome' }),
+    nodeVersion: '18.20.8', appDirs: [], detectBrowser: () => ({ bin: '/browser/chrome' }),
     exec: async (command, args) => {
       assert.deepEqual(args, ['--version'])
       if (command === 'codex') throw Object.assign(new Error('missing'), { code: 'ENOENT' })

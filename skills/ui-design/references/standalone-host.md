@@ -14,6 +14,8 @@ The local MCP server binds each connection to a workspace session. The canvas op
 | 终端宿主，如 Claude Code CLI、Grok Build 终端版、OpenCode / Terminal hosts such as Claude Code CLI, Grok Build TUI and OpenCode | 运行 `design-studio ui`，画布在没有地址栏的独立窗口打开 / Run `design-studio ui` to open the canvas in its own window without an address bar |
 | SSH 或没有桌面的环境 / SSH or no desktop | `design-studio ui` 显示链接，由用户转发端口后打开 / `design-studio ui` prints the link for the user to open through a forwarded port |
 
+- 用户可以自己点开设计台，不用等你来开：Codex 在侧栏「更多 → Design Studio」（刚装完先点进一次「插件」页），Antigravity 在对话右侧面板「+ → 插件 → Design Studio」（侧栏也有，但那是整页、没有对话，要求会复制好让用户粘贴到新对话），Grok Build 桌面版在 Agent 窗口右侧面板的 Canvas 里（新项目要先由你用 `open_studio` 打开一次才会出现）。Codex 和 Antigravity 点开是设计列表，选一个或新建，Grok Build 点开是当前项目的画布。用户问在哪打开时照此告诉他们。
+  The user can open Design Studio without you: in Codex under More in the sidebar (open the Plugins page once after installing), in Antigravity under + → Plugins → Design Studio in the side panel of a conversation (the sidebar entry is a full page with no conversation, where requests are copied for the user to paste into a new one), in Grok Build desktop under Canvas in the side panel of the Agents Window (in a new project only after you have called `open_studio` once). In Codex and Antigravity it opens on a list of designs to pick from or add to, in Grok Build on the canvas of the current project. Tell the user this when they ask where it is.
 - 工具列表里有 `open_studio` 就说明画布能在宿主里打开。每个对话只需调一次，用户关掉面板后才重新打开。
   `open_studio` appears in the tool list when the canvas can open inside the host. Call it once per conversation, and again only after the user closes the panel.
 - 在 Grok Build 桌面版，`open_studio` 只准备好画布，还要做两步才看得到。先用 `open_resource` 打开它给的画布文件，再把它给的监听命令放到后台。用户在画布上发消息时，监听会叫醒对话，这时调 `wait_for_feedback`。每次调工具都带上 `workspace`。同一个项目开了多个对话时，画布上的消息发给最后启动监听的那个对话。画布文件由设计台自己写，不要改。面板里是完整画布，设计一改就自己刷新。接入开发服务器的页面、别人做的设计（素材库、设计包来的）在面板里是静态的，用户想操作它时，运行 `design-studio ui` 打开独立窗口。面板没有沙盒隔开页面脚本和画布，来路不明的项目也用独立窗口看。它给的是浏览器面板的链接时，照返回的步骤做。
@@ -27,8 +29,8 @@ The local MCP server binds each connection to a workspace session. The canvas op
 
 - 用 `design-studio install <host>` 接入并重新加载宿主。可用参数为 Claude Code（`claude`）、Codex（`codex`）、Grok Build（`grok`，桌面版和终端版一起装；只装桌面版用 `cursor`）、OpenCode（`opencode`）、VS Code（`vscode`）、Windsurf（`windsurf`）和 Antigravity（`antigravity`）。
   Run `design-studio install <host>` and reload the host. Use one of the host identifiers above. `grok` covers both the Grok Build desktop app and the TUI, `cursor` only the desktop app.
-- Codex 会优先安装原生插件，并清理 3.0 留下的 MCP 条目和技能，避免重复。手动改过的内容会保留并给出说明。装好后重启 Codex。旧版 Codex 不支持插件时，自动改为直接注册。
-  For Codex, the command installs the native plugin and removes the 3.0 MCP entry and skill, so nothing is registered twice. Anything you edited is kept and reported. Restart Codex afterwards. Codex versions without plugin support get a direct registration instead.
+- Codex 会优先安装原生插件，并清理 3.0 留下的 MCP 条目和技能，避免重复。手动改过的内容会保留并给出说明。装好后点进一次「插件」页或重启 Codex。电脑上只有 Codex 桌面版、没有命令行也能装（macOS）。旧版 Codex 不支持插件时，自动改为直接注册。
+  For Codex, the command installs the native plugin and removes the 3.0 MCP entry and skill, so nothing is registered twice. Anything you edited is kept and reported. Open the Plugins page once afterwards, or restart Codex. On macOS the Codex app alone is enough, without the command line. Codex versions without plugin support get a direct registration instead.
 - 也可以从 Git 安装插件。Grok Build 终端版运行 `grok plugin install OrderG-X/dsh-design-studio --trust`（找不到 Node 时先 `grok plugin uninstall design-studio --confirm`，再运行 `design-studio install grok`）。Antigravity 请用 `design-studio install antigravity`。Codex 先运行 `codex plugin marketplace add OrderG-X/dsh-design-studio`，再运行 `codex plugin add design-studio@design-studio`。Claude Code 先运行 `claude plugin marketplace add OrderG-X/dsh-design-studio`，再运行 `claude plugin install design-studio@design-studio`。
   You can also install the plugin from Git. For Grok Build TUI, run `grok plugin install OrderG-X/dsh-design-studio --trust`. If it cannot find Node, run `grok plugin uninstall design-studio --confirm`, then `design-studio install grok`. For Antigravity, use `design-studio install antigravity`. For Codex, run `codex plugin marketplace add OrderG-X/dsh-design-studio`, then `codex plugin add design-studio@design-studio`. For Claude Code, run `claude plugin marketplace add OrderG-X/dsh-design-studio`, then `claude plugin install design-studio@design-studio`.
 - 从程序坞启动的 Codex 找不到 Node 时，运行 `design-studio install codex`，插件会记下 Node 的绝对路径。
@@ -44,8 +46,8 @@ The local MCP server binds each connection to a workspace session. The canvas op
 
 ## 工具 / Tools
 
-以下九个工具在所有宿主可用。支持原生面板的宿主另有 `open_studio`，用来打开面板。
-These nine tools are available in every host. Hosts with native panels also list `open_studio`, which opens the panel.
+以下工具在所有宿主可用。支持原生面板的宿主另有 `open_studio`，用来打开面板。
+These tools are available in every host. Hosts with native panels also list `open_studio`, which opens the panel.
 
 | 工具 / Tool | 用途 / Purpose |
 | --- | --- |
@@ -58,6 +60,14 @@ These nine tools are available in every host. Hosts with native panels also list
 | `wait_for_feedback` | 接收点选、画笔标注或修复便签 / Receive selections, brush marks or fix notes |
 | `ack_feedback` | 确认已经接收的反馈或变更批次 / Acknowledge received feedback or a batch of changes |
 | `finish_design_task` | 记录任务结束和状态 / Record the task outcome |
+| `find_photos` | 占位照片、博物馆实物抠图、材质、画作 / Placeholder photos, museum cut-outs, textures and paintings |
+| `find_icons`、`use_icons` | 找图标，一次取齐整套 / Search icons and take a whole set at once |
+| `find_components` | 找交互组件和动效，取源码 / Search interactive components and take their source |
+| `use_fonts` | 把字体库里的字体装进设计 / Bring fonts from the library into the design |
+| `pick_style` | 按气质挑配色、字体和圆角 / Choose colors, type and corners by mood |
+| `extract_design_system` | 从网站或项目提取设计规范 / Extract design guidelines from a site or project |
+| `save_frame` | 把外壳存进外壳库 / Save a shell to the library |
+| `handoff_design`、`compare_design` | 转成代码的说明，还原度对比 / Hand-off notes for code, visual diff with the real page |
 
 ## 一次设计 / A design task
 
@@ -102,5 +112,14 @@ The CLI returns screenshots as file paths. `--json` includes file summaries for 
 
 ## 功能范围 / Availability
 
-独立版仅开放上面列出的 MCP 工具。公网分享、手机局域网预览、作品投稿以及 DSH 的素材工具属于 DSH 宿主功能。
-Standalone exposes only the tools listed above. Public sharing, phone preview over LAN, submissions and DSH asset tools require the DSH host.
+独立版的功能和在 DSH 里一样：素材库、收藏、设计规范、外壳库、手机预览、在线链接、设计包、投稿、转成代码和还原度对比都在。
+Standalone has the features of the DSH plugin: the library, favorites, design guidelines, shells, phone preview, online links, design packages, submissions, code hand-off and visual diff.
+
+- 用户存过设计规范或外壳时，`begin_design_task` 和 `studio_context` 的返回里有 `library`，写着默认用哪套、放在哪。照它做，用户另有要求时以用户为准。
+  When the user has saved design guidelines or shells, `begin_design_task` and `studio_context` return `library` with the default one and where it is. Follow it unless the user asks for something else.
+- 素材要联网下载，只在用到时才下，来自 npm 镜像，下过的留在本机。不想联网就设环境变量 `DESIGN_STUDIO_OFFLINE=1` 再重启宿主，这时只有自带的和下载过的能用。
+  Materials are downloaded from npm mirrors when they are needed and stay on this computer. Set `DESIGN_STUDIO_OFFLINE=1` and restart the host to stay offline with what is bundled or downloaded already.
+- 「我的」里只列当前项目的设计，别的项目从首页打开。工具和画布只读写当前项目，以及用户的设计规范和外壳库。
+  My designs lists the current project. Open designs of other projects from the home page. Tools and canvas only touch the current project and the user's guidelines and shells.
+- Grok Build 桌面版的面板每取一次新内容会重新载入一下。投稿和还原度对比在面板里打不开，点了会另开独立窗口。模板里的脚本在面板里不运行，点链接换屏可以。
+  The panel of Grok Build desktop reloads for a moment whenever it fetches something. Submissions and visual diff open in a separate window. Scripts inside templates do not run in the panel, links between their screens do.

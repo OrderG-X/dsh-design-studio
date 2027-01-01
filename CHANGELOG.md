@@ -1,15 +1,58 @@
 # 更新日志 / Changelog
 
-本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v3.2.0`（2026-12-31）的全部 **90** 个版本更新记录（含预发布版），内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
+本文件汇总 `dsh-design-studio` 从 `v0.3.0`（2026-10-19）到 `v3.3.0`（2027-01-01）的全部 **91** 个版本更新记录（含预发布版），内容同步自 [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)。
 
-Full release history for `dsh-design-studio` (**90** releases from `v0.3.0` to `v3.2.0`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
+Full release history for `dsh-design-studio` (**91** releases from `v0.3.0` to `v3.3.0`), synced from [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases).
 
-- **v3.x 系列**（5 版）：跳至 [v3.2.0](#v320)
+- **v3.x 系列**（6 版）：跳至 [v3.3.0](#v330)
 - **v2.x 系列**（35 版）：跳至 [v2.12.3](#v2123)
 - **v1.x 系列**（9 版）：跳至 [v1.5.0](#v150)
 - **v0.x 系列**（41 版）：跳至 [v0.29.0](#v0290)
 
 ---
+
+<a id="v330"></a>
+## [v3.3.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v3.3.0) (2027-01-01)
+
+**素材库回来了，自己点开设计台，把链接发给 AI 就能装 / The full library everywhere, open it yourself, install by sending AI a link**
+
+- **Codex、Antigravity、Grok Build 和独立窗口里，功能和 DSH 一样全**：素材库的模板、组件和设计规范都能用，模板点开就是能操作的真页面。收藏、字体下载、从网站提取规范、外壳库、手机预览、在线链接、导出和导入设计包、投稿、还原度对比也都有。之前这些软件里只有「风格」一栏。Grok Build 的面板里，开始分享、投稿、还原度对比、运行工程和改浏览器路径会另开独立窗口。
+- **AI 也拿得到素材**：多了找照片、图标、组件、字体、配色，提取规范，转代码和对比的 10 个工具。你设的默认设计规范，AI 开始设计前就会知道。
+- **自己点开**：Codex 侧栏「更多」、Antigravity 对话右侧面板的「+ → 插件」和侧栏、Grok Build 桌面版 Agent 窗口的 Canvas 里都有 Design Studio，不用每次让 AI 打开。在 Codex 和 Antigravity 里，点开是你的设计列表，选一个接着改，或者新建。在 Grok Build 里，点开是当前项目的画布；每个新项目要先让 AI 打开一次，因为它的 Agent 窗口不告诉插件打开的是哪个项目。
+- **把仓库链接发给 AI 就能装**：说明里有给 AI 看的步骤，装完会告诉你点哪里打开。电脑上只有 Codex 桌面版、没装命令行，也能装（macOS）。
+- **做设计可以用自己的 API（DSH）**：点「＋ → 设计专用模型」，打开开关选一个模型，做设计的对话就优先用它，写代码的对话不变。默认关。密钥在 DSH 的「设置 › 模型」里填，由 DSH 保存（[#68](https://github.com/OrderG-X/dsh-design-studio/issues/68)）。
+- **设计列表自己更新**：别处新做了一个，开着的列表里会自动出现。
+- **旁边没有对话时也能提要求**：从 Antigravity 侧栏打开整页时，要求会自动复制好，到新对话里粘贴发送，AI 就会接着改。
+- **Codex 的输入条不再盖住画布底部的工具栏**。
+- **右边开着便签时，「版本」按钮不再被工具栏压住**，便签标题也不再折成两行。
+- **Grok Build 面板刷新更快**：AI 改完设计后，黑屏时间缩短约四成。脚本里加载的本地图片现在会显示。
+- **Grok Build 的 Agent 窗口里，面板放久了再点开照样能用**：后台会自己醒过来。插件更新后，旧面板点开会换成新版。
+- **Grok Build 面板放大后，底部的输入框和工具栏不再和 Grok 自己的输入框叠在一起**。
+- **快速预览模板时点「素材库」，会回到列表**，以前点了没反应。
+- **新旧两版同时开着时不再互相关掉后台**。
+- **软件开着时更新插件，设计台不再打不开**：旧进程会改用新装的那一版。找不到新版时，会提示重启软件。
+- **从 Codex 菜单点开时，不再一直提示「会话票据已失效」**。插件更新后再点开，也能从当前设计退回「所有设计」。
+- **后台重启后，画布里的图片和字体能接着加载**。
+- 修复 macOS 上偶尔读不到刚写完的文件。
+
+- **Codex, Antigravity, Grok Build and the separate window have every feature of the DSH plugin**: templates, components and design guidelines are in the library, and a template opens as a working page. Favorites, font downloads, extracting guidelines from a site, shells, phone preview, online links, design packages, submissions and visual diff are there too. Before, only Styles was. In the Grok Build panel, sharing, submissions, visual diff, running a project and the browser path open in a separate window.
+- **AI gets the materials as well**: 10 more tools find photos, icons, components, fonts and colors, extract guidelines, hand off code and compare it. AI knows your default design guidelines before it starts.
+- **Open it yourself**: Design Studio is under More in the Codex sidebar, under + → Plugins in the side panel of an Antigravity conversation and in its sidebar, and under Canvas in the Agents Window of Grok Build desktop. You no longer have to ask AI every time. In Codex and Antigravity it opens on your designs, to continue one or start a new one. In Grok Build it opens on the canvas of the current project. There, AI has to open it once in each new project, because the Agents Window does not tell the plugin which project is open.
+- **Install by sending AI the link to this repository**: the README has steps for the AI, and the installer says where to click afterwards. On macOS the Codex app alone is enough, without its command line.
+- **Design can run on your own API (DSH)**: click + → Model for design, turn the switch on and choose a model. Design chats use it first, coding chats stay as they are. Off by default. The key goes into Settings › Models of DSH, which stores it ([#68](https://github.com/OrderG-X/dsh-design-studio/issues/68)).
+- **The list of designs updates itself**: a design made elsewhere shows up in a list which is already open.
+- **Ask for changes with no conversation next to the canvas**: on the full page from the Antigravity sidebar, your request is copied for you. Paste it into a new conversation and AI takes over.
+- **The input bar in Codex no longer covers the toolbar at the bottom of the canvas**.
+- **With notes open on the right, the toolbar no longer covers the Versions button**, and note titles stay on one line.
+- **Faster refresh in the Grok Build panel**: the blank moment after AI changes a design is about 40% shorter. Local images loaded by a script now show up.
+- **In the Agents Window of Grok Build, a panel left alone for a while still works**: it wakes the background service. After an update, an old panel is replaced when you open it.
+- **With the Grok Build panel enlarged, the message box and toolbar at the bottom no longer overlap Grok's own message box**.
+- **Library now leads back to the list while a template is open in the quick preview**. Before, nothing happened.
+- **Two versions running side by side no longer shut down each other's background service**.
+- **Updating the plugin while an app is open no longer leaves Design Studio unable to open**: the old process goes on with the version just installed. If there is none, it asks you to restart the app.
+- **Opening from the menu of Codex no longer keeps saying that the session has expired**. After an update of the plugin you can still go back from the design to all designs.
+- **Images and fonts on a canvas keep loading after the background service restarts**.
+- Fixed a file which had just been written being unreadable now and then on macOS.
 
 <a id="v320"></a>
 ## [v3.2.0](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v3.2.0) (2026-12-31)

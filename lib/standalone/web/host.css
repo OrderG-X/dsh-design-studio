@@ -452,3 +452,262 @@ body {
 
 /* 画布失效了：上面那条已经说了该怎么办，画布里的「重新连」没有用，不再摆出来 */
 .ds-expired ~ .ds-canvas .dd-down { display: none; }
+
+/* Grok 面板每次更新都整个重来。看着的还是同一个画面，不再从头淡入一遍；页面一放进去就露出来，不等它全加载完 */
+[data-ds-again] :is(*, *::before, *::after) {
+  animation-duration: 1ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+  transition-delay: 0s !important;
+}
+
+[data-ds-again] ds-page.ddp-frame {
+  opacity: 1;
+}
+
+[data-ds-again] .ddp-skel {
+  visibility: hidden;
+}
+
+/* ── 从宿主侧栏点开的首页 ── */
+.ds-launch {
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  padding: clamp(20px, 5vw, 56px) clamp(16px, 5vw, 64px) calc(48px + var(--dd-clear, 0px));
+  container-type: inline-size;
+}
+
+.ds-launch > * {
+  max-width: 1080px;
+  margin-inline: auto;
+}
+
+.ds-launch header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin-bottom: 28px;
+}
+
+.ds-launch :is(h1, h2, p) {
+  margin: 0;
+  text-wrap: balance;
+}
+
+.ds-launch h1 {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.ds-launch h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.ds-launch p {
+  margin-top: 4px;
+  color: var(--ds-text-2);
+}
+
+.ds-launch-do {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ds-launch-do button,
+.ds-launch-empty button {
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--ds-line-2);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ds-text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ds-launch-do button:hover,
+.ds-launch-empty button:hover {
+  background: var(--ds-hover);
+}
+
+.ds-launch-do button.main {
+  border-color: transparent;
+  background: var(--ds-text);
+  color: var(--ds-bg);
+}
+
+.ds-launch-do button.main:hover {
+  opacity: .88;
+}
+
+.ds-launch button[aria-disabled="true"] {
+  cursor: default;
+  opacity: .55;
+}
+
+.ds-launch button:focus-visible,
+.ds-crumb button:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+}
+
+.ds-launch .ds-launch-error {
+  margin-bottom: 16px;
+  color: var(--ds-error);
+}
+
+.ds-launch-empty {
+  padding: 72px 0;
+  color: var(--ds-text-2);
+  text-align: center;
+}
+
+.ds-launch-empty button {
+  margin-top: 16px;
+}
+
+.ds-launch-empty h2 {
+  color: var(--ds-text);
+}
+
+.ds-launch ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: 24px 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.ds-launch li button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ds-launch li button[aria-busy] {
+  cursor: progress;
+  opacity: 1;
+}
+
+.ds-launch li :is(strong, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-launch li strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.ds-launch li small {
+  color: var(--ds-text-3);
+  font-size: 12px;
+}
+
+.ds-launch li small span + span {
+  margin-inline-start: 10px;
+}
+
+.ds-cover {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  margin-bottom: 8px;
+  overflow: hidden;
+  border: 1px solid var(--ds-line);
+  border-radius: 12px;
+  background: var(--ds-surface-2);
+  color: var(--ds-text-3);
+  transition: border-color .15s;
+}
+
+.ds-launch li button:hover .ds-cover {
+  border-color: var(--ds-text-3);
+}
+
+.ds-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left top;
+}
+
+/* 手机竖屏露出整屏上半截，像立在卡片里 */
+.ds-cover img.tall {
+  width: 46%;
+  height: calc(100% - 18px);
+  margin-top: 18px;
+  border-radius: 10px 10px 0 0;
+}
+
+.ds-cover svg {
+  width: 28px;
+  height: 28px;
+}
+
+.ds-crumb {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px 0 6px;
+  border-bottom: 1px solid var(--ds-line);
+  color: var(--ds-text-3);
+  font-size: 12px;
+}
+
+.ds-crumb span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-crumb button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  gap: 2px;
+  height: 26px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--ds-text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ds-crumb .end {
+  margin-inline-start: auto;
+  padding: 0 8px;
+  color: var(--ds-text-2);
+}
+
+.ds-crumb button:hover {
+  background: var(--ds-hover);
+}
+
+.ds-crumb svg {
+  width: 16px;
+  height: 16px;
+}

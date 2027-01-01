@@ -15,7 +15,7 @@
 </p>
 
 **简体中文** · [English](README.en.md)<br>
-[独立版 3.0](#standalone) · [快速上手](#start) · [动效](#featured) · [交付](#handoff) · [更新](#updates) · [答疑](#faq) · [文档](#docs)
+[快速上手](#start) · [动效](#featured) · [交付](#handoff) · [更新](#updates) · [答疑](#faq) · [文档](#docs)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/workflow-zh-dark.svg">
@@ -33,7 +33,7 @@
 </div>
 
 > [!TIP]
-> **3.2 原生接入更多热门工具** — 画布直接开在 **Codex**、**Antigravity** 和 **Grok Build 桌面版（原 Cursor）** 的右侧面板里，在画布上提的要求会回到当前对话。**Claude Code**、**Grok Build 终端版** 这类命令行工具，画布开在没有地址栏的独立窗口（`npx -y dsh-design-studio install codex`，[查看全部工具 ↓](#standalone)）。DSH 0.1–0.4 插件照常兼容，如需老版 2.x 可随时从 [v2.12.3 归档](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.12.3) 下载。
+> **3.2 原生接入更多热门工具** — 画布直接开在 **Codex**、**Antigravity** 和 **Grok Build 桌面版（原 Cursor）** 的右侧面板里，在画布上提的要求会回到当前对话。**Claude Code**、**Grok Build 终端版** 这类命令行工具，画布开在没有地址栏的独立窗口（[怎么装 ↓](#standalone)）。DSH 0.1–0.4 插件照常兼容，如需老版 2.x 可随时从 [v2.12.3 归档](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.12.3) 下载。
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="assets/hero-sm.jpg">
@@ -59,18 +59,49 @@
 
 <a id="standalone"></a>
 
-### 方式一：独立版（无需 DSH，Codex / Claude Code / Grok Build 等全主流 Agent）
+### 装：把这句话发给你的 AI
+
+在 Codex、Antigravity、Grok Build 或 Claude Code 里新开一个对话，粘贴发送：
+
+```text
+帮我装上这个插件，装好后告诉我在哪里点开：https://github.com/OrderG-X/dsh-design-studio
+```
+
+### 用：自己点开
+
+| 软件 | 点哪里 |
+| :--- | :--- |
+| Codex | 侧栏 **更多 → Design Studio**。刚装完没看到，就点进一次 **插件** 页 |
+| Antigravity | 对话右侧面板 **+ → 插件 → Design Studio**（在画布上提要求，AI 直接收到）；侧栏里也有 |
+| Grok Build 桌面版（原 Cursor） | 在 **Agent 窗口**打开项目，右侧面板 **Canvas → Design Studio**。每个项目第一次要先跟 AI 说「打开设计台」 |
+| Claude Code 等命令行工具 | 跟 AI 说「打开设计台」，画布开在独立窗口里 |
+
+在 Codex 和 Antigravity 里，点开是你的设计列表：选一个接着改，或者新建一个。在 Grok Build 里，点开就是当前项目的画布。它的 Agent 窗口不告诉插件打开的是哪个项目，所以新项目里要先让 AI 打开一次，之后自己点就行。从 Antigravity 侧栏打开的是整页，旁边没有对话：在那里提的要求会自动复制好，到新对话里粘贴发送就行。刚装完没出现的话，重启一次软件。
+
+<details>
+<summary><b>给 AI 看的安装步骤</b></summary>
+
+1. 确认你运行在哪个软件里，选对应的安装参数：`codex`、`antigravity`、`grok`（Grok Build，原 Cursor）、`claude`，其他工具见下面的表格。拿不准就问用户，不要全装一遍。
+2. 运行 `node -v`。没有 Node.js 或低于 20 时，先征得用户同意，再装 Node.js LTS。
+3. 运行 `npx -y dsh-design-studio@latest install <安装参数>`，不用克隆仓库。它要联网并写入用户目录，有沙盒时请申请权限。
+4. 命令成功后会输出打开方法。用用户的语言转告：点哪里打开，没看到时重启软件。不要贴 `localhost` 链接。
+5. 命令失败时如实说明原因，不要改用手写配置绕过去。
+
+</details>
+
+<details>
+<summary><b>自己用命令行装，或装到其他工具</b></summary>
 
 支持 macOS / Windows / Linux（x64 与 ARM64；需 Node.js 20+）。在 Node.js 24 上已通过六种原生操作系统/架构组合的实际 npm 安装、CLI、浏览器截图与 MCP 合成客户端反馈验收；Linux 的截图/体检需正常安装的 Chrome 或 Chromium（ARM64 已使用官方稳定版 Chrome 验证，无需放宽沙箱）。数据独立存于 `~/.design-studio/`：
 
 ```bash
 # 把 codex 换成你的工具名：codex / claude / grok / antigravity / vscode / opencode / windsurf / generic
-npx -y dsh-design-studio install codex
+npx -y dsh-design-studio@latest install codex
 
 # 可选：先预览改动 / 仅装进当前仓库 / 干净卸载
-npx -y dsh-design-studio install codex --dry-run
-npx -y dsh-design-studio install codex --scope project
-npx -y dsh-design-studio uninstall codex
+npx -y dsh-design-studio@latest install codex --dry-run
+npx -y dsh-design-studio@latest install codex --scope project
+npx -y dsh-design-studio@latest uninstall codex
 ```
 
 | 工具 | 安装参数 | 接入方式 | 画布在哪里 |
@@ -84,7 +115,7 @@ npx -y dsh-design-studio uninstall codex
 | OpenCode | `opencode` | MCP 与技能 | 独立窗口 |
 | Windsurf 与其他工具 | `windsurf` / `generic` | MCP | 独立窗口 |
 
-Grok Build 桌面版的面板里就是完整画布，页面是真的：点选、改字、调样式、画笔标注、便签、演示、检查、整套主题、版本恢复、导出、转成代码都在。AI 改完设计或面板要取新内容时会重开一下，停在原来的地方。接入开发服务器（`localhost`）的项目时，面板里是页面当时的静态样子，能点选、标注、提要求，不能在里面操作；要真的操作，用独立窗口。从素材库或设计包装进来的别人的设计也一样，面板里不运行它自带的脚本。项目自己的页面会运行脚本，而 Grok Build 的面板没有沙盒把页面和画布隔开，这些脚本碰得到画布：来路不明的项目别在面板里打开，用独立窗口看。缩略图、检查和开发服务器的页面要用到本机的 Chrome 或 Edge。
+Grok Build 桌面版的面板里就是完整画布，页面是真的：点选、改字、调样式、画笔标注、便签、演示、检查、整套主题、版本恢复、导出、转成代码都在。AI 改完设计或面板要取新内容时会重开一下，停在原来的地方。接入开发服务器（`localhost`）的项目时，面板里是页面当时的静态样子，能点选、标注、提要求，不能在里面操作；要真的操作，用独立窗口。从素材库或设计包装进来的别人的设计也一样，面板里不运行它自带的脚本。项目自己的页面会运行脚本，而 Grok Build 的面板没有沙盒把页面和画布隔开，这些脚本碰得到画布：来路不明的项目别在面板里打开，用独立窗口看。开始分享、投稿和运行工程也因此要在独立窗口里点。缩略图、检查和开发服务器的页面要用到本机的 Chrome 或 Edge。
 
 Grok Build 终端版也可以从仓库直接装：
 
@@ -92,11 +123,15 @@ Grok Build 终端版也可以从仓库直接装：
 grok plugin install OrderG-X/dsh-design-studio --trust
 ```
 
-这样装的插件用 `PATH` 里的 `node`。如果提示找不到 Node，先运行 `grok plugin uninstall design-studio --confirm`，再运行 `design-studio install grok`，它会写入绝对路径。
+这样装的插件用 `PATH` 里的 `node`。如果提示找不到 Node，先运行 `grok plugin uninstall design-studio --confirm`，再运行 `npx -y dsh-design-studio@latest install grok`，它会写入绝对路径。
 
-独立窗口没有地址栏，运行 `design-studio ui` 打开。详见 [独立宿主指南](skills/ui-design/references/standalone-host.md)。
+功能和 DSH 里一样：素材库、收藏、设计规范、手机预览、在线链接、设计包、投稿、还原度对比都有。素材用到时才联网下载，不想联网就设环境变量 `DESIGN_STUDIO_OFFLINE=1`。
 
-### 方式二：DSH 插件
+独立窗口没有地址栏，运行 `npx -y dsh-design-studio@latest ui` 打开。详见 [独立宿主指南](skills/ui-design/references/standalone-host.md)。
+
+</details>
+
+### DSH 用户
 
 1. 在 DSH（支持 0.1–0.4）打开 **插件 → 添加插件**，输入 `dsh-design-studio`，安装后点 **立即启用**。
 2. 新建会话选 **设计模式**，把下面这句话发给模型。普通会话也可以点输入框左下角的 **设计台**。
@@ -149,6 +184,7 @@ grok plugin install OrderG-X/dsh-design-studio --trust
 
 | 版本 | 变化 |
 | :--- | :--- |
+| [v3.3.0](CHANGELOG.md#v330) | 素材库在哪个软件里都是全的，功能和 DSH 里一样。在 Codex 和 Antigravity 里自己点开设计台，选设计或新建，不用让 AI 打开。Grok Build 里每个项目让 AI 打开一次，以后也能自己点。安装也只要把仓库链接发给 AI。 |
 | [v3.2.0](CHANGELOG.md#v320) | 原生接入 Grok Build（桌面版原 Cursor，另有终端版）与 Antigravity：画布开在工具的右侧面板，改动要求直接回到当前对话。 |
 | [v3.1.0](CHANGELOG.md#v310) | 原生插件与通用 MCP Apps（`ui://`）面板：Codex 右侧原生无地址栏标签页 + 双向直发、静态多屏沙箱与开发服务器实时镜像、纯终端无地址栏独立窗口，DSH 0.1–0.4 零回归。 |
 | [v3.0.0](CHANGELOG.md#v300) | 3.0 正式发布：支持脱离 DSH 独立运行并一键接入 Codex / Claude Code / Cursor / OpenCode / VS Code / Windsurf / Antigravity 与通用 MCP，新增页面/修复便签与富文本编辑，同时完整兼容 DSH 0.1–0.4（[#64](https://github.com/OrderG-X/dsh-design-studio/issues/64)）。 |
@@ -158,7 +194,7 @@ grok plugin install OrderG-X/dsh-design-studio --trust
 | [v2.11.0](CHANGELOG.md#v2110) | 新增 199 件克利夫兰艺术博物馆 CC0 真素材（实物、织物、名画），12 套离线模板重做，全部 54 张风格卡随包离线自带。 |
 | [v2.9.1](CHANGELOG.md#v291) | 新增完整中 / 英 / 俄三语界面（[#52](https://github.com/OrderG-X/dsh-design-studio/pull/52)），以及 `find_components` 离线检索全部 168 个组件源码（v2.9.0）。 |
 
-[完整 90 个历史版本](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
+[完整 91 个历史版本](CHANGELOG.md) · [GitHub Releases](https://github.com/OrderG-X/dsh-design-studio/releases)
 
 <a id="faq"></a>
 
@@ -172,9 +208,16 @@ grok plugin install OrderG-X/dsh-design-studio --trust
 </details>
 
 <details>
+<summary><b>设计能用自己的 API 或别的模型吗？</b></summary>
+
+能。在 DSH 里点设计台右上角的 **＋ → 设计专用模型**，打开开关，选一个模型。只有做设计的对话会换，写代码的对话照旧。自己的 API 在 DSH 的 **设置 › 模型** 里添加，密钥由 DSH 保存。Codex 等其他软件用它们自己的模型。[详细说明](docs/功能详解.md#设计专用模型)
+
+</details>
+
+<details>
 <summary><b>怎样安装更新？</b></summary>
 
-- **独立版（全主流 Agent）**：支持 macOS / Windows / Linux 的 x64 与 ARM64（Node.js 20+），运行 `npx -y dsh-design-studio install <宿主名>` 即可安装或更新，数据独立存于 `~/.design-studio/`；运行 `uninstall <宿主名>` 即可干净卸载。
+- **独立版（全主流 Agent）**：支持 macOS / Windows / Linux 的 x64 与 ARM64（Node.js 20+），把仓库链接再发给 AI 让它更新，或运行 `npx -y dsh-design-studio@latest install <宿主名>` 即可安装或更新，数据独立存于 `~/.design-studio/`；运行 `uninstall <宿主名>` 即可干净卸载。
 - **DSH 插件**：支持 macOS 和 Windows 上的 DSH 0.1–0.4 桌面版与网页版，DSH 0.2.2 起可在插件页直接点更新，或下载 [最新发布包](https://github.com/OrderG-X/dsh-design-studio/releases/latest/download/dsh-design-studio.tgz)。如需回退老版 2.x，可使用 `dsh-design-studio@2.12.3` 或 [v2.12.3 归档包](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.12.3)。
 
 </details>

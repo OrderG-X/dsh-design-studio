@@ -11,6 +11,7 @@ import { button, openPanel } from './fixtures/native-canvas/panel.mjs'
 const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'studio-v32-use-')))
 after(() => fs.rmSync(root, { recursive: true, force: true }))
 process.env.DESIGN_STUDIO_HOME = path.join(root, 'studio')
+process.env.DESIGN_STUDIO_OFFLINE = '1'
 process.env.DESIGN_STUDIO_LOCK_DIR = path.join(root, 'locks')
 const { startDaemon } = await import('../lib/standalone/daemon.js')
 const { createBrowser, findBrowser } = await import('../lib/browser.js')
@@ -21,7 +22,7 @@ const needsChrome = { skip: !findBrowser() && 'no Chromium browser', timeout: 90
 const page = (title, heading) => `<!doctype html><html lang="zh"><head><meta charset="utf-8"><title>${title}</title><style>:root{--brand:#264653}body{margin:0;font:16px sans-serif;background:#fff7ee}h1{margin:40px}.cta{margin:0 40px;padding:10px 20px;border:0;background:var(--brand);color:#fff}</style></head><body><h1><span>${heading}</span></h1><button class="cta">选一款</button></body></html>`
 
 /** `fn(ui, at)` with the panel of a new project on screen. */
-async function use(t, name, fn, { target = 'index.html', index = page('咖啡', '新烘的豆子'), before, ...options } = {}) {
+async function use(t, name, fn, { target = 'index.html', index = page('咖啡', '新烘的豆子'), before, openWindow, ...options } = {}) {
   const home = path.join(root, name), dir = path.join(home, 'shop')
   fs.mkdirSync(dir, { recursive: true })
   fs.mkdirSync(path.join(home, '.cursor'))
@@ -29,7 +30,7 @@ async function use(t, name, fn, { target = 'index.html', index = page('咖啡', 
   fs.writeFileSync(path.join(dir, 'order.html'), page('订单', '我的订单'))
   const paths = resolveStudioPaths({ mode: 'standalone', home, rootDir: path.join(home, '.design-studio') })
   const failures = []
-  const start = () => startDaemon({ paths, idleMs: 0, log: error => failures.push(error) })
+  const start = () => startDaemon({ paths, idleMs: 0, ...(openWindow && { openWindow }), log: error => failures.push(error) })
   let daemon = await start()
   const browser = createBrowser()
   t.after(async () => { await browser.destroy(); await daemon.close() })
@@ -89,6 +90,31 @@ test('a message goes with its button and with Enter, a deleted note comes back',
   await ui.press(button('撤销'))
   await until(() => at.read('annotations.json').includes('第一条'), 'the note is back')
 }, { w: 1100, before: ({ dir }) => fs.writeFileSync(path.join(dir, 'annotations.json'), JSON.stringify([{ id: 'a', page: 'index.html', title: '第一条' }])) }))
+
+const windows = []
+const openWindow = async url => { windows.push(url); return { mode: 'app' } }
+test('sharing starts in the separate window, not in the panel', needsChrome, t => use(t, 'share', async ui => {
+  await ui.press(button('分享'))
+  for (const [tab, go, title] of [['手机预览', '开启手机预览', 1], ['在线链接', null, 2]]) {
+    if (title > 1) await delay(3100) // Until then it is the window which has just been opened.
+    await ui.press(`[...document.querySelectorAll('.dd-sheet [role=tab]')].find(e => e.textContent.trim() === ${JSON.stringify(tab)})`)
+    await ui.press(`[...document.querySelectorAll('.dd-shbd .dd-bt.pri')].find(e => !e.disabled${go ? ` && e.textContent.trim() === ${JSON.stringify(go)}` : ''})`)
+    await until(() => windows.length === title, 'the window for ' + tab)
+  }
+  assert.match(await ui.app('document.body.innerText'), /分享要在独立窗口里开/)
+}, { openWindow }))
+
+test('a project AI wants to run is confirmed in the separate window, and refused from the panel', needsChrome, t => use(t, 'run', async (ui, at) => {
+  windows.length = 0
+  const { text } = await at.tool('compare_design', { screen: 'index.html', url: 'device' })
+  assert.match(text, /确认/, text)
+  await ui.press(button('打开独立窗口'))
+  await until(() => windows.length === 1, 'the window')
+  await ui.until(button('取消'))
+  await ui.press(button('取消'))
+  await ui.until(`!${button('打开独立窗口')}`)
+  assert.equal(windows.length, 1)
+}, { openWindow, before: ({ dir }) => { fs.mkdirSync(path.join(dir, 'device', 'qml'), { recursive: true }); fs.writeFileSync(path.join(dir, 'device', 'qml', 'Main.qml'), 'import QtQuick\nItem {}\n') } }))
 
 test('words are changed on the page without a reload, and undone', needsChrome, t => use(t, 'words', async (ui, at) => {
   await select(ui, 'h1 span')
@@ -192,7 +218,15 @@ test('a style which could not be written, because the file changed, stays on the
   const go = `[...document.querySelectorAll('.dd-bt.pri.go')].find(e => !e.disabled)`
   await select(ui, '.cta')
   await ui.press(button('样式'))
-  await ui.press(button('粗'))
+  await ui.until(button('粗'))
+  // The panel may start again right after a click, so the click is remembered at once.
+  assert.equal(await ui.app(`(async () => {
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+    for (let was; was !== panel.keep;) { was = panel.keep; await wait(150) }
+    ${button('粗')}.click()
+    await wait(30)
+    return JSON.stringify(panel.keep).includes('"font-weight":"700"')
+  })()`), true)
   await ui.until(go)
   const starts = ui.starts
   at.write('index.html', at.read('index.html').replace('新烘的豆子', '别人写的'))
@@ -287,6 +321,39 @@ test('the scripts of a design by others do not run beside the canvas, also after
   assert.equal(await ui.design(`document.querySelector('h1').textContent`), '新烘的豆子')
   await ui.toast('这是页面当时的样子')
 }, { index: busy, before: ({ dir, paths }) => createLibrary({ dir: paths.libraryDir }).put(dir, { title: '咖啡', trust: 'market', hashes: {} }) }))
+
+test('pictures which only a script names are there, also in strings put together and in styles', needsChrome, t => use(t, 'scripted', async (ui, at) => {
+  const loaded = selector => until(() => ui.design(`document.querySelector(${JSON.stringify(selector)})?.naturalWidth === 1`), selector)
+  for (const id of ['whole', 'made', 'joined', 'html', 'late', 'module', 'case']) await loaded('#' + id)
+  assert.match(await ui.design(`document.querySelector('#styled').style.backgroundImage`), /^url\("data:image\/png/)
+  assert.equal(await ui.design(`document.querySelector('#whole').getAttribute('data-dsh-src')`), 'assets/a.png')
+  assert.equal(await ui.design(`window.broken || 0`), 0)
+  assert.equal(await ui.design(`document.body.dataset.kind`), 'true 0')
+  await ui.design(`document.querySelector('button').click()`)
+  await until(() => ui.design(`document.querySelector('#whole').getAttribute('data-dsh-src') === './assets/b.png?v=2'`), 'the other picture')
+  await loaded('#whole')
+  assert.equal(at.has('assets/a.png'), true)
+}, { index: `<!doctype html><html lang="zh"><head><meta charset="utf-8"><title>器物</title></head><body><button>换</button><img id="whole"><img id="made"><img id="joined"><div id="list"></div><div id="styled"></div>
+<script>const items = [{ id: 'a', src: "assets/a.png" }]
+const at = id => document.getElementById(id)
+for (const image of document.images) image.onerror = () => { window.broken = (window.broken || 0) + 1 }
+at('whole').src = items[0].src
+at('made').src = \`assets/\${items[0].id}.png\`
+at('joined').src = 'assets/' + items[0].id + '.png'
+at('list').innerHTML = '<img id="html" src="/assets/b.png">'
+const late = new Image()
+late.id = 'late'
+late.onload = () => at('list').append(late)
+late.src = 'assets/a.png'
+at('styled').style.backgroundImage = "url('assets/a.png')"
+document.body.dataset.kind = (late instanceof Image) + ' ' + Object.keys(late).length
+document.querySelector('button').onclick = () => { at('whole').src = './assets/b.png?v=2' }
+</script><img id="module"><img id="case"><script type="module" src="app.js"></script></body></html>`, before: ({ dir }) => {
+  fs.mkdirSync(path.join(dir, 'assets'))
+  fs.writeFileSync(path.join(dir, 'data.js'), "export const picture = 'assets/tea%20cup.png', name = 'big'\n")
+  fs.writeFileSync(path.join(dir, 'app.js'), "import { picture, name } from './data.js'\ndocument.querySelector('#module').src = picture\ndocument.querySelector('#case').src = `assets/${name}.png`\n")
+  for (const name of ['a.png', 'b.png', 'tea cup.png', 'Big.PNG']) fs.writeFileSync(path.join(dir, 'assets', name), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aPnkAAAAASUVORK5CYII=', 'base64'))
+} }))
 
 test('a menu stays open while its pictures are on the way', needsChrome, t => use(t, 'menu', async ui => {
   const starts = ui.starts

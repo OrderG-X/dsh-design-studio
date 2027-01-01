@@ -38,7 +38,7 @@ function frontmatter(text) {
 
 test('every plugin manifest carries the package version and points at files that exist', () => {
   const { version } = json('package.json')
-  assert.equal(version, '3.2.0')
+  assert.equal(version, '3.3.0')
   for (const file of ['plugin.json', '.codex-plugin/plugin.json', '.claude-plugin/plugin.json', '.cursor-plugin/plugin.json']) {
     const manifest = json(file)
     assert.equal(manifest.name, 'design-studio', file)

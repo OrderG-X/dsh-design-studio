@@ -45,6 +45,7 @@ const ISSUE58 = argv.includes('--issue58')
 const ISSUE50 = argv.includes('--issue50')
 const COMPAT_SMOKE = ISSUE50 || argv.includes('--compat-smoke')
 const MODE_ONLY = argv.includes('--mode-only') // 只跑「设计模式」那段（改 cordis.patch.yml 时用）
+const ONLY_MODEL = argv.includes('--only-model') // 只跑「设计专用模型」那段（#68）
 const ONLY_MOTION = argv.includes('--only-motion') // 只跑首页「组件库」那段（2.0）
 const ONLY_WALL = argv.includes('--only-wall') // 只跑首页「风格库」那段（2.0）
 const ONLY_LIB = argv.includes('--only-lib') // 只拍「市场」「我的」几页（2.0 打磨用）
@@ -228,7 +229,7 @@ const llm = http.createServer((req, res) => {
     const msgs = body.messages || []
     const last = msgs[msgs.length - 1] || {}
     const agent = Array.isArray(body.tools) && body.tools.length > 0
-    llmLog.push({ path: req.url, agent, tools: (body.tools || []).map((t) => t.name), last: textOf(last).slice(0, 80), ...(COMPAT_SMOKE ? { markers: ['PROBE-OFF-ONLY','PROBE-ON-ONLY','PROBE-OFF-AGAIN','PROBE-DESIGN-MODE'].filter(marker => msgs.some(x=>textOf(x).includes(marker))), studioHint: JSON.stringify(body.system ?? '').includes('ui-design'), toolBindings: ['preview_page','check_design','look_design'].filter(k => JSON.stringify([body.system,body.tools]).includes(k)) } : {}) })
+    llmLog.push({ path: req.url, model: body.model, agent, tools: (body.tools || []).map((t) => t.name), last: textOf(last).slice(0, 80), ...(COMPAT_SMOKE ? { markers: ['PROBE-OFF-ONLY','PROBE-ON-ONLY','PROBE-OFF-AGAIN','PROBE-DESIGN-MODE'].filter(marker => msgs.some(x=>textOf(x).includes(marker))), studioHint: JSON.stringify(body.system ?? '').includes('ui-design'), toolBindings: ['preview_page','check_design','look_design'].filter(k => JSON.stringify([body.system,body.tools]).includes(k)) } : {}) })
     if (!req.url.includes('/messages')) { res.writeHead(404); return res.end() }
     if (!agent) return sse(res, [{ type: 'text', text: '咖啡 App' }], 'end_turn')
     const said = textOf(last)
@@ -283,6 +284,7 @@ const llm = http.createServer((req, res) => {
       if (!(body.tools || []).some((t) => t.name === 'skill')) { probes[probes.length - 1].noSkill = true; return sse(res, [{ type: 'text', text: '没有 skill。' }], 'end_turn') }
       return sse(res, [{ type: 'tool_use', id: `toolu_e2e_skill${probes.length - 1}`, name: 'skill', input: { name: 'office' } }], 'tool_use')
     }
+    if (raw.includes('LOAD-DESIGN') && !raw.includes('toolu_e2e_design')) return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_design', name: 'skill', input: { name: 'ui-design' } }], 'tool_use')
     if (said.includes('ASK-ME')) {
       if (!(body.tools || []).some((t) => t.name === 'ask_user_question')) return sse(res, [{ type: 'text', text: '没有 ask_user_question。' }], 'end_turn')
       return sse(res, [{ type: 'tool_use', id: 'toolu_e2e_ask', name: 'ask_user_question', input: { questions: [{ id: 'feel', header: '风格', question: '想要什么感觉？', options: [{ label: '温暖手作' }, { label: '极简高级' }] }] } }], 'tool_use')
@@ -512,6 +514,11 @@ try {
   if (!MIGRATION || MIGRATION === 'save-old') fs.writeFileSync(profilePatch, previous + '\n- id: workspace-controller\n  config:\n    documentsDirectory: ' + JSON.stringify(documents) + '\n')
   // 2.8.7 起普通新会话默认关着设计台；完整流程走的是普通会话，先打开插件页「新会话默认启用设计台」那行（默认关的样子由 --compat-smoke 看）
   if (!COMPAT_SMOKE) fs.appendFileSync(profilePatch, '- id: dsh-design-studio-default-on\n  disabled: false\n')
+  // 用户自己的 API：另一家，走同一台假模型的 /mine，看请求到底发去了哪
+  if (ONLY_MODEL) {
+    env.MINE_API_KEY = 'sk-mine-fake'
+    fs.appendFileSync(profilePatch, `- id: llm-pi-ai\n  config:\n    providers:\n      mine:\n        displayName: My API\n        apiKeyEnv: MINE_API_KEY\n        api: anthropic-messages\n        baseURL: ${env.DEEPSEEK_BASE_URL}/mine\n        models:\n          - id: mine-big\n            name: Mine Big\n            contextWindow: 200000\n`)
+  }
   if (ANNOT) {
     const patch = path.join(env.DSH_HOME, 'profiles', 'web', 'cordis.patch.yml')
     const old = (fs.existsSync(patch) ? fs.readFileSync(patch, 'utf8') : '').replace(/^\[\]\s*$/m, '')
@@ -1721,6 +1728,120 @@ try {
 
   // ⑬ 设计模式：会话顶上的模式切到「设计模式」，模型拿得到设计台的工具（整组起来了）；
   // 有 Office 的 DSH（0.2.2-rc.2 起）还要：加载 office 技能后有 Office 工具、技能目录里有 DSH 自带的 dsh-doc
+  // 设计专用模型（#68）：在真界面里打开开关、选另一家，看请求真的发去那家；普通对话照旧
+  const modelCheck = async () => {
+    const label = (re) => `[...document.querySelectorAll('button, [role="button"], [role="menuitem"], [role="menuitemradio"], [role="option"]')].filter((x) => x.getClientRects().length && ${re}.test((x.textContent || '').trim()))`
+    const fresh = async (design) => {
+      await until(`(() => { const b = ${label('/^(新会话|New (session|chat))/i')}[0]; if (!b) return false; b.click(); return true })()`, 10000)
+      await until(`${label('/^(标准模式|设计模式|Standard|Design)/i')}.length > 0`, 10000)
+      await sleep(600)
+      const want = design ? '设计模式|Design' : '标准模式|Standard', other = design ? '标准模式|Standard' : '设计模式|Design'
+      if (await page(`${label(`/^(${want})/i`)}.length > 0`)) return true
+      await until(`(() => { const b = ${label(`/^(${other})/i`)}[0]; if (!b) return false; b.click(); return true })()`, 10000)
+      await until(`(() => { const i = ${label(`/^(${want})/`)}.pop(); if (!i) return false; i.click(); return true })()`, 5000)
+      return until(`${label(`/^(${want})/i`)}.length > 0 && ${label(`/^(${other})/i`)}.length === 0`, 5000)
+    }
+    /** 说一句，回：这一轮的请求发去了哪（路径 + 模型名） */
+    const asked = async (text) => {
+      const n = llmLog.length
+      await say(text)
+      const turn = () => llmLog.slice(n).filter((x) => x.agent)
+      for (let i = 0; i < 80 && !turn().length; i++) await sleep(250)
+      await sleep(1500)
+      return turn().map((x) => (x.path.startsWith('/mine') ? 'mine:' : 'deepseek:') + x.model)
+    }
+    const mine = (r) => r.length > 0 && r.every((x) => x === 'mine:mine-big'), own = (r) => r.length > 0 && r.every((x) => x.startsWith('deepseek:'))
+    const dialog = "document.querySelector('.dd-confirm.dd-browser[open]')"
+    const openDialog = async () => {
+      if (!await page("[...document.querySelectorAll('.ddp')].some((x) => x.getBoundingClientRect().width > 100)")) await page("document.querySelector('.ddp-head').click()")
+      await until("!!document.querySelector('.ddp-home, .ddp-page.current')", 15000)
+      await sleep(1200) // 侧栏滑出来要一会儿
+      await until("(() => { const b = [...document.querySelectorAll('.ddp button[aria-haspopup=menu]')].find((x) => x.getClientRects().length && x.closest('.dd-top')); if (!b) return false; b.click(); return true })()", 5000)
+      await until("(() => { const b = [...document.querySelectorAll('.ddp [role=menuitem]')].find((x) => /设计专用模型/.test(x.textContent)); if (!b) return false; b.click(); return true })()", 5000)
+      return until(`!!${dialog}?.querySelector('select')`, 8000)
+    }
+    const first = await asked('EMPTY-HOME')
+    check('没开时：普通对话走 DSH 原来的模型', own(first), first.join())
+    if (!check('「＋」菜单里能打开「设计专用模型」，模型清单读得到', await openDialog(), await page("document.querySelector('.ddp-page.current, .ddp')?.innerText.slice(0, 300)"))) return
+    await sleep(400)
+    await shot('model-1-off', await page(pane))
+    check('默认关着，里面有自己加的那家', await page(`${dialog}.querySelector('[role=switch]').getAttribute('aria-checked') === 'false' && ${dialog}.querySelector('select').disabled && !!${dialog}.querySelector('optgroup[label="My API"]')`))
+    await page(`${dialog}.querySelector('[role=switch]').click()`)
+    await sleep(300)
+    await page(`(() => { const s = ${dialog}.querySelector('select'), o = [...s.options].find((x) => x.textContent === 'Mine Big'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, o.value); s.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    const told = await until(`${dialog}.querySelector('.br-msg')?.textContent || ''`, 8000)
+    check('选好就生效，说清楚新开的设计对话会用它', /Mine Big/.test(told || ''), told)
+    await shot('model-2-on', await page(pane))
+    await page(`[...${dialog}.querySelectorAll('button')].find((x) => x.textContent === '关闭').click()`)
+    await sleep(500)
+    const same = await asked('EMPTY-HOME 再来一句')
+    check('打开后：已经聊过的普通对话不变', own(same), same.join())
+    check('新开一个设计模式的对话', await fresh(true))
+    check('还没发话，输入框旁已经显示换好的模型', await until("document.body.innerText.includes('Mine Big')", 8000))
+    await shot('model-3-design-chat')
+    const des = await asked('EMPTY-HOME 做设计')
+    check('设计模式的对话：请求真的发去了自己的 API', mine(des), des.join())
+    await fresh(false)
+    const plain = await asked('EMPTY-HOME 写代码')
+    check('标准模式的新对话：照旧走原来的模型，DSH 的默认没被改掉', own(plain), plain.join())
+    const flip = () => page("document.querySelector('.ddp-ctog').click()")
+    const was = await page("document.querySelector('.ddp-ctog')?.getAttribute('aria-pressed')")
+    if (was === 'true') { await flip(); await sleep(1200) }
+    await flip()
+    await sleep(1500)
+    const turned = await asked('EMPTY-HOME 手动打开')
+    check('手动打开「设计台」开关：这个对话换过去', mine(turned), turned.join())
+    await flip()
+    await sleep(1500)
+    const back = await asked('EMPTY-HOME 关掉')
+    check('关掉「设计台」开关：换回原来的', own(back), back.join())
+    // 普通对话里放设计草稿：界面也是带着 draft 这样打开的
+    // 对话编号不在地址栏里：看设计台自己的请求带的是哪个
+    await page(`(() => { const real = window.fetch; window.fetch = (u, o) => { const m = /[?&]session=([^&]+)/.exec(String(u?.url || u)); if (m) window.__sid = decodeURIComponent(m[1]); return real(u, o) } })()`)
+    const sid = await until('window.__sid', 15000)
+    const drafted = await page(`fetch('/dsh-design-studio/api/toggle', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session: ${JSON.stringify(sid)}, enabled: true, draft: true }) }).then((r) => r.status)`)
+    const waiting = await asked('EMPTY-HOME 草稿还没开始做')
+    check('普通对话里放了设计草稿：还没开始做设计，不换', drafted === 200 && own(waiting), sid + ' ' + drafted + ' ' + waiting.join())
+    const off = await asked('MODE-PROBE 别的技能')
+    check('加载的是别的技能：还是不换', own(off), off.join())
+    const began = await asked('LOAD-DESIGN')
+    // 换之前要先问这个模型还能不能用：假模型回得比这还快时，要到再下一步才换上
+    const going = await asked('EMPTY-HOME 接着做')
+    check('AI 真的加载了设计技能：接着就换过去', began[0]?.startsWith('deepseek:') && mine(going), began.join() + ' / ' + going.join())
+    // 从这个对话分一个出来：带着同一个模型，关掉时也换得回去
+    const forked = await until(`(() => { const b = [...document.querySelectorAll('button, [role="button"]')].filter((x) => x.getClientRects().length && /分支|分叉|Fork|Branch/i.test((x.getAttribute('aria-label') || '') + (x.title || '') + x.textContent)).pop(); if (!b) return false; b.click(); return true })()`, 5000)
+    await sleep(2500)
+    const sid2 = await until(`window.__sid !== ${JSON.stringify(sid)} && window.__sid`, 15000)
+    check('分出来一个新对话', forked && !!sid2, String(sid2))
+    const branch = await asked('EMPTY-HOME 分支')
+    check('分出来的对话：带着自己的 API', mine(branch), branch.join())
+    // 别的 DSH 窗口关掉了它：这边从下一句起换回原来的
+    const conf = fs.readdirSync(HOME, { recursive: true }).map((f) => path.join(HOME, f)).find((f) => f.endsWith('dsh-design-studio-model.json'))
+    const edit = (next) => { const c = JSON.parse(fs.readFileSync(conf, 'utf8')); fs.writeFileSync(conf, JSON.stringify({ ...c, ...next, rev: c.rev + 1 })) }
+    edit({ on: false })
+    const other = await asked('EMPTY-HOME 别处关掉了')
+    check('别的窗口关掉后：分出来的对话下一句就换回原来的', own(other), other.join())
+    // 上次选的下架了：打开开关不会卡死，能直接换一个
+    edit({ pick: { provider: 'mine', model: 'gone' } })
+    await openDialog()
+    await page(`${dialog}.querySelector('[role=switch]').click()`)
+    await sleep(800)
+    check('上次选的用不了了：打开开关后能直接换一个', await page(`!${dialog}.querySelector('select').disabled && /gone/.test(${dialog}.querySelector('.br-msg.err')?.textContent || '')`), await page(`${dialog}.innerText`))
+    await shot('model-4-gone', await page(pane))
+    await page(`(() => { const s = ${dialog}.querySelector('select'), o = [...s.options].find((x) => x.textContent === 'Mine Big'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, o.value); s.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    check('换一个就存好了', await until(`/Mine Big/.test(${dialog}.querySelector('.br-msg.ok')?.textContent || '')`, 8000), await page(`${dialog}.innerText`))
+    await page(`${dialog}.querySelector('[role=switch]').click()`)
+    const closed = await until(`/已关闭/.test(${dialog}.querySelector('.br-msg.ok')?.textContent || '') && ${dialog}.querySelector('.br-msg.ok').textContent`, 8000)
+    check('关掉时说清楚这个对话现在用哪个', /现在用/.test(closed || '') && !/Mine Big/.test(closed || ''), closed)
+    await shot('model-5-closed', await page(pane))
+    await page(`[...${dialog}.querySelectorAll('button')].find((x) => x.textContent === '关闭').click()`)
+    await sleep(500)
+    await openDialog()
+    await page(`[...${dialog}.querySelectorAll('button')].find((x) => /添加自己的 API/.test(x.textContent)).click()`)
+    await sleep(1500)
+    check('「添加自己的 API」直接打开 DSH 的模型设置', await until("[...document.querySelectorAll('[role=dialog], dialog[open]')].some((x) => /My API/.test(x.textContent))", 5000), await page("document.body.innerText.slice(-400)"))
+    await shot('model-6-settings')
+  }
   const modeCheck = async () => {
     const probe = async (tag) => {
       const n = probes.length
@@ -4040,6 +4161,7 @@ try {
     throw MODE_DONE
   }
   if (MODE_ONLY) { await modeCheck(); logCheck(); throw MODE_DONE }
+  if (ONLY_MODEL) { await modelCheck(); logCheck(); throw MODE_DONE }
   if (argv.includes('--only-pick')) { // 点选 →「加入对话」（#34）：旧选择不挡新的、点链接跳过页、并排看全部状态、消息条不盖点选条
     await say('DESIGN-OPEN 做一个咖啡 App')
     await until(`document.querySelectorAll('.ddp-cell iframe.cur').length >= 3`, 60000)
