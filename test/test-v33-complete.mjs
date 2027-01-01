@@ -103,6 +103,25 @@ function answers() {
 }
 const count = (asked, start) => asked.filter(name => name.startsWith(start)).length
 
+test('a design which is one file brings the pictures its script names as well', async () => {
+  const dir = path.join(root, 'single')
+  fs.mkdirSync(path.join(dir, 'assets'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'assets/logo.png'), 'logo')
+  const paths = resolveStudioPaths({ mode: 'standalone', home: dir, rootDir: path.join(dir, '.design-studio') })
+  const html = '<img><script>document.images[0].src = "assets/logo.png"</script>'
+  const pictures = async (target, more) => {
+    const data = panelData({ paths, call: async route => ({ status: 200, data: route === 'bundle' ? { html, ...more } : {} }) })
+    const state = { rev: 1, screens: [{ key: 'menu.html' }], focus: 'menu.html', target }
+    return (await data.compose(data.start({ boot: { sessionId: 's', workspaceRoot: dir, capabilities: {} }, outbox: {}, state }, {}, []))).pictures
+  }
+  const single = { kind: 'file', root: dir, file: path.join(dir, 'menu.html'), designId: 'menu', scope: 'file' }
+  const logo = { 'assets/logo.png': 'data:image/png;base64,' + Buffer.from('logo').toString('base64') }
+  assert.deepEqual(await pictures(single), logo)
+  assert.deepEqual(await pictures({ ...single, scope: 'directory', directory: true }), logo)
+  assert.deepEqual(await pictures(single, { foreign: true }), {})
+  assert.deepEqual(await pictures({ kind: 'proxy' }), {})
+})
+
 test('one cover brings all covers, a template brings its pictures and screens, one demo brings all', async () => {
   const panel = answers()
   await panel.compose()

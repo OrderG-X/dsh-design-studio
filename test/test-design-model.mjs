@@ -10,6 +10,8 @@ import { Readable } from 'node:stream'
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-model-')))
 process.env.HOME = process.env.USERPROFILE = home
 const { apply } = await import('../lib/index.js')
+const { createDesignModel } = await import('../lib/design-model.js')
+const { atomicWrite, withFileLock } = await import('../lib/design-transactions.js')
 after(() => fs.rmSync(home, { recursive: true, force: true }))
 
 const FLASH = { provider: 'deepseek', model: 'flash' }, MINE = { provider: 'mine', model: 'big' }, OTHER = { provider: 'mine', model: 'small' }
@@ -274,6 +276,35 @@ test('many chats switched in one go each find their own way back', async () => {
   assert.equal(new Set(all.map((a) => a.session.log.at(-1).time)).size, 30)
   await off()
   assert.deepEqual(all.map(now), all.map((_, i) => models[i % 3]))
+})
+
+test('two DSH on this computer switch at the same moment: each chat finds its own way back', async () => {
+  const base = path.join(home, 'two'), file = path.join(base, 'model.json')
+  const set = (on) => atomicWrite(file, JSON.stringify({ on, pick: MINE, since: 1, rev: 1 }))
+  fs.mkdirSync(base)
+  set(true)
+  const open = () => {
+    const chats = new Map()
+    const services = { agents: { get: (id) => chats.get(id) }, llm: { listModels: async () => [{ id: MINE.model }] } }
+    const models = createDesignModel({ file, dir: path.join(base, 'records'), write: atomicWrite, lock: withFileLock, service: (name) => services[name], counts: () => 'yes', fresh: () => true, log: (e) => assert.fail(e) })
+    const add = (id, model) => {
+      const events = []
+      const session = { id, header: {}, get seq() { return events.length }, readEvents: async (at) => events.slice(at) }
+      const select = (data) => { const event = { type: 'model/selection', data, seq: events.length, time: Date.now() }; events.push(event); models.note(id, event) }
+      chats.set(id, { id, session, model: { current: () => events.at(-1)?.data ?? model, select } })
+      return chats.get(id)
+    }
+    return { models, add }
+  }
+  const one = open(), two = open(), chats = []
+  for (let i = 0; i < 40; i++) {
+    const a = one.add('a' + i, FLASH), b = two.add('b' + i, OTHER)
+    await Promise.all([one.models.sync('a' + i), two.models.sync('b' + i)])
+    assert.deepEqual([now(a), now(b)], [MINE, MINE])
+    chats.push([a, one, FLASH], [b, two, OTHER])
+  }
+  set(false)
+  for (const [chat, { models }, model] of chats) { models.align(chat.id); assert.deepEqual(now(chat), model, chat.id) }
 })
 
 test('DSH gives the log new numbers when it is updated: still known', async () => {
@@ -552,6 +583,16 @@ test('what was saved is reported as saved, also when the list of models fails ri
   broken = false
   assert.deepEqual([r.code, r.on, r.groups, r.missing], [200, true, [], false])
   await off()
+})
+
+test('another DSH holds the turn to switch and does not let go: the chat still goes back at once', async () => {
+  await on()
+  const agent = await chat('held', 'design')
+  elsewhere({ on: false })
+  fs.writeFileSync(file + '.turn', JSON.stringify({ pid: process.pid, at: Date.now() }))
+  try { assert.deepEqual(turn(agent), FLASH) } finally { fs.rmSync(file + '.turn', { force: true }) }
+  await settle()
+  assert.match(warnings.pop() ?? '', /./)
 })
 
 test('a model which is gone is not used, and the chat starts all the same', async () => {
